@@ -368,7 +368,7 @@ const icon = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-
 /* ---------- state ---------- */
 
 let state = load();
-const ui = { tab: 'today', planDay: null, progEx: null, swap: null, summary: null, muscle: null, coachBusy: false };
+const ui = { folds: {}, tab: 'today', planDay: null, progEx: null, swap: null, summary: null, muscle: null, coachBusy: false };
 
 function load() {
   let s = null;
@@ -1678,6 +1678,7 @@ function orbitDetail(p, d) {
         <li><span>🚶 Light walk or stretch</span><span class="muted">Helps soreness</span></li>
       </ul>
       ${d.today ? `<button class="btn block" data-action="start" data-type="${type}">Train anyway: ${esc(dayLabel(type))}</button>` : ''}
+      <button class="btn ghost block" data-action="set-train" data-dow="${d.dow}" style="margin-top:6px">Train on ${DAYS[d.dow]}days instead</button>
     </section>`;
   }
   const type = d.type;
@@ -1691,6 +1692,7 @@ function orbitDetail(p, d) {
       ${ai && ai.note ? `<div class="advice ai"><span class="eyebrow">${icon('spark')} AI coach</span>${esc(ai.note)}</div>` : ''}
       <ul class="preview">${p.templates[type].map((ex) => { const g = suggest(p, ex); return `<li><span>${esc(ex.name)}${ex.role === 'main' ? ' <span class="pill">Main</span>' : ''}</span><span class="muted">${ex.sets} × ${g.weight ? fmtW(g.weight, p) + ' × ' : ''}${g.reps[0]}</span></li>`; }).join('')}</ul>
       <button class="btn primary block" data-action="start" data-type="${type}">${d.today || isNext ? `Start ${esc(dayLabel(type))}` : `Do ${esc(dayLabel(type))} today`}</button>
+      <button class="btn ghost block" data-action="set-rest" data-dow="${d.dow}" style="margin-top:6px">Make ${DAYS[d.dow]}days a rest day</button>
       ${d.today && rotation(p).length > 1 ? `<div class="row wrap small muted" style="margin-top:10px">Doing something else?
         ${rotation(p).filter((t) => t !== type).map((t) => `<button class="chip" data-action="start" data-type="${t}">${esc(dayLabel(t))}</button>`).join('')}</div>` : ''}
     </section>`;
@@ -2311,7 +2313,7 @@ function viewProfile(p) {
     </ul></details>` : ''}
   </section>
 
-  <details class="panel fold"><summary>About you</summary><div class="stack fold-body">
+  <details class="panel fold" data-fold="about"${ui.folds['about'] ? ' open' : ''}><summary>About you</summary><div class="stack fold-body">
     <div><label class="field"><span>Main goal</span></label>
       <div class="seg wrap">${Object.entries(GOALS).map(([k, g]) => `<button class="${b.goal === k ? 'on' : ''}" data-action="goal" data-val="${k}">${g.label}</button>`).join('')}</div></div>
     <div><label class="field"><span>Training days (tap to switch training / rest)</span></label>${weekdayToggles(p)}</div>
@@ -2325,7 +2327,7 @@ function viewProfile(p) {
     </div>
   </div></details>
 
-  <details class="panel fold"><summary>${icon('spark')} AI coach</summary><div class="stack fold-body">
+  <details class="panel fold" data-fold="ai"${ui.folds['ai'] ? ' open' : ''}><summary>${icon('spark')} AI coach</summary><div class="stack fold-body">
     <p class="small muted" style="margin:0">By default the built-in coach picks your weights and swaps exercises every 2 weeks, on your device, for free. Add your own Anthropic API key and Claude plans each next workout and each block instead, within the same safety limits (a few cents a workout).</p>
     ${state.aiKey ? `
       <div class="row between"><span class="small">Key saved on this device <span class="muted">(…${esc(state.aiKey.slice(-4))})</span></span>
@@ -2335,20 +2337,21 @@ function viewProfile(p) {
     <p class="tiny muted" style="margin:0">The key is stored only in this browser and is sent only to Anthropic. It's never included in backups. Anyone who uses this device can use it.</p>
   </div></details>
 
-  <details class="panel fold"><summary>Settings</summary><div class="stack fold-body">
+  <details class="panel fold" data-fold="settings"${ui.folds['settings'] ? ' open' : ''}><summary>Settings</summary><div class="stack fold-body">
     <div><label class="field"><span>Units</span></label>
       <div class="seg">${['lb', 'kg'].map((u) => `<button class="${p.units === u ? 'on' : ''}" data-action="units" data-val="${u}">${u === 'lb' ? 'Pounds' : 'Kilograms'}</button>`).join('')}</div>
       <p class="tiny muted" style="margin-top:6px">Switching converts all your logged weights.</p></div>
+    <div><label class="field"><span>Rest days (tap a day to make it a rest day or a training day)</span></label>${weekdayToggles(p)}</div>
     <label class="field"><span>Rest timer (seconds, main lifts get 60 more)</span><input type="number" min="15" max="600" step="15" value="${p.restSec}" data-field="restSec"></label>
   </div></details>
 
-  <details class="panel fold"><summary>Profiles on this device</summary><div class="stack fold-body">
+  <details class="panel fold" data-fold="profiles"${ui.folds['profiles'] ? ' open' : ''}><summary>Profiles on this device</summary><div class="stack fold-body">
     <p class="small muted" style="margin:0">Train with friends? Each person gets their own profile, plan and history.</p>
     ${others.length ? `<div class="chips">${others.map((o) => `<button class="chip" data-action="switch" data-id="${o.id}">Switch to ${esc(o.name)}</button>`).join('')}</div>` : ''}
     <button class="btn block" data-action="add-profile">+ Add a profile</button>
   </div></details>
 
-  <details class="panel fold"><summary>Backup & move devices</summary><div class="stack fold-body">
+  <details class="panel fold" data-fold="backup"${ui.folds['backup'] ? ' open' : ''}><summary>Backup & move devices</summary><div class="stack fold-body">
     <p class="small muted" style="margin:0">Your data lives in this browser only. Back it up to keep it safe or move it to another phone.</p>
     <div class="grid2">
       <button class="btn" data-action="export">Back up my data</button>
@@ -2548,6 +2551,16 @@ document.addEventListener('click', (ev) => {
       startSession(p, d.type); window.scrollTo(0, 0); break;
     case 'wview': ui.wview = d.v; ui.swap = null; window.scrollTo(0, 0); break;
     case 'orbit-day': ui.orbitDay = d.date; break;
+    case 'set-rest':
+    case 'set-train': {
+      const on = a === 'set-train';
+      if (!on && trainingDays(p) <= 1) { toast('You need at least one training day'); return; }
+      p.schedule.days[+d.dow] = on;
+      fitVolume(p);
+      save();
+      toast(on ? `${DAYS[+d.dow]}days are training days now` : `${DAYS[+d.dow]}days are rest days now. The cycle picks up the next day`);
+      break;
+    }
     case 'avatar-pick': ui.avatarPick = !ui.avatarPick; break;
     case 'avatar-char': p.avatar = { type: 'char', id: +d.id }; ui.avatarPick = false; save(); toast(`You're ${CHARS[+d.id][0]} now`); break;
     case 'skip-recovery': p.skipRecovery = weekKey(dateStr()); save(); toast('Recovery week skipped. Back to normal weights'); break;
@@ -2676,6 +2689,7 @@ document.addEventListener('click', (ev) => {
       if (p.session) { toast('Finish your current workout first'); return; }
       changeSplit(p, d.val); save(); toast(`Switched to ${SPLITS[d.val].label}. Your history is kept.`); break;
     case 'toggle-day': {
+      if (p.schedule.days[d.i] && trainingDays(p) <= 1) { toast('You need at least one training day'); return; }
       p.schedule.days[d.i] = !p.schedule.days[d.i];
       const n = fitVolume(p);
       save();
@@ -2905,6 +2919,12 @@ function importText(text) {
     }
   }
 }
+
+// remember which collapsible sections are open so re-drawing the page keeps them open
+document.addEventListener('toggle', (ev) => {
+  const el = ev.target;
+  if (el.dataset && el.dataset.fold) ui.folds[el.dataset.fold] = el.open;
+}, true);
 
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape' && ui.sheet) closeSheet();
