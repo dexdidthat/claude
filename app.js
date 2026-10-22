@@ -1,134 +1,244 @@
 'use strict';
 
 /* =========================================================================
-   PPL Tracker — everything runs in the browser and saves to localStorage.
+   LiftScan: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const TYPES = {
-  push: { label: 'Push', muscles: 'Chest · Shoulders · Triceps' },
-  pull: { label: 'Pull', muscles: 'Back · Rear delts · Biceps' },
-  legs: { label: 'Legs', muscles: 'Quads · Hamstrings · Glutes · Calves' },
+const BLOCK_DAYS = 14; // the coach rotates accessory exercises every 2 weeks
+const AI_MODEL = 'claude-opus-5-5';
+
+// Training splits. Each day lists its main lifts (kept for progression) and
+// accessory slots (rotated by the coach every block).
+const SPLITS = {
+  ppl: {
+    label: 'Push / Pull / Legs', short: 'PPL', blurb: 'Chest, shoulders & triceps → back & biceps → legs. Great at 3 or 6 days.',
+    days: ['push', 'pull', 'legs'], presets: { 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6] },
+  },
+  upperlower: {
+    label: 'Upper / Lower', short: 'U/L', blurb: 'Alternate upper body and lower body. Best at 4 days.',
+    days: ['upper', 'lower'], presets: { 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6] },
+  },
+  fullbody: {
+    label: 'Full Body', short: 'Full', blurb: 'Everything, every session. Ideal for 2–3 busy days a week.',
+    days: ['fullA', 'fullB'], presets: { 2: [2, 5], 3: [1, 3, 5], 4: [1, 2, 4, 5] },
+  },
+  arnold: {
+    label: 'Arnold Split', short: 'Arnold', blurb: 'Chest & back → shoulders & arms → legs.',
+    days: ['chestback', 'shoulderarms', 'legs'], presets: { 3: [1, 3, 5], 6: [1, 2, 3, 4, 5, 6] },
+  },
+  bro: {
+    label: 'Body-Part Split', short: 'Bro', blurb: 'One muscle group per day, five days a week.',
+    days: ['chest', 'back', 'shoulders', 'arms', 'legs'], presets: { 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6] },
+  },
 };
-const ROTATIONS = {
-  'push,pull,legs': 'Push → Pull → Legs',
-  'pull,push,legs': 'Pull → Push → Legs',
-  'legs,push,pull': 'Legs → Push → Pull',
+const DAY_INFO = {
+  push: { label: 'Push', focus: 'Chest · Shoulders · Triceps' },
+  pull: { label: 'Pull', focus: 'Back · Rear delts · Biceps' },
+  legs: { label: 'Legs', focus: 'Quads · Hamstrings · Glutes · Calves' },
+  upper: { label: 'Upper', focus: 'Chest · Back · Shoulders · Arms' },
+  lower: { label: 'Lower', focus: 'Quads · Hamstrings · Glutes · Calves · Core' },
+  fullA: { label: 'Full Body A', focus: 'Squat · Bench · Row' },
+  fullB: { label: 'Full Body B', focus: 'Hinge · Press · Pull-up' },
+  chestback: { label: 'Chest & Back', focus: 'Chest · Lats · Upper back' },
+  shoulderarms: { label: 'Shoulders & Arms', focus: 'Delts · Biceps · Triceps' },
+  chest: { label: 'Chest', focus: 'Chest · Triceps' },
+  back: { label: 'Back', focus: 'Lats · Upper back · Traps' },
+  shoulders: { label: 'Shoulders', focus: 'Front · Side · Rear delts' },
+  arms: { label: 'Arms', focus: 'Biceps · Triceps · Forearms' },
 };
-const DAY_PRESETS = {
-  3: [1, 3, 5],
-  4: [1, 2, 4, 5],
-  5: [1, 2, 3, 4, 5],
-  6: [1, 2, 3, 4, 5, 6],
+const dayLabel = (id) => (DAY_INFO[id] ? DAY_INFO[id].label : id);
+
+// [role, group, exercise, sets, repMin, repMax]
+const TEMPLATES = {
+  push: [
+    ['main', 'chest-flat', 'Barbell Bench Press', 3, 5, 8],
+    ['main', 'shoulder-press', 'Overhead Press', 3, 6, 10],
+    ['accessory', 'chest-incline', 'Incline Dumbbell Press', 3, 8, 12],
+    ['accessory', 'side-delt', 'Lateral Raise', 3, 12, 15],
+    ['accessory', 'chest-fly', 'Cable Fly', 2, 10, 15],
+    ['accessory', 'triceps', 'Triceps Pushdown', 3, 10, 15],
+  ],
+  pull: [
+    ['main', 'vertical-pull', 'Pull-Up', 3, 5, 10],
+    ['main', 'horizontal-row', 'Barbell Row', 3, 6, 10],
+    ['accessory', 'vertical-pull', 'Lat Pulldown', 3, 8, 12],
+    ['accessory', 'rear-delt', 'Face Pull', 3, 12, 15],
+    ['accessory', 'biceps', 'Dumbbell Curl', 3, 8, 12],
+    ['accessory', 'brachialis', 'Hammer Curl', 2, 10, 12],
+  ],
+  legs: [
+    ['main', 'squat', 'Back Squat', 3, 5, 8],
+    ['main', 'hinge', 'Romanian Deadlift', 3, 6, 10],
+    ['accessory', 'quad-2', 'Leg Press', 3, 10, 15],
+    ['accessory', 'hamstring', 'Lying Leg Curl', 3, 10, 15],
+    ['accessory', 'calves', 'Standing Calf Raise', 4, 10, 15],
+    ['accessory', 'core', 'Cable Crunch', 3, 10, 15],
+  ],
+  upper: [
+    ['main', 'chest-flat', 'Barbell Bench Press', 3, 5, 8],
+    ['main', 'horizontal-row', 'Barbell Row', 3, 6, 10],
+    ['accessory', 'shoulder-press', 'Seated DB Shoulder Press', 3, 8, 12],
+    ['accessory', 'vertical-pull', 'Lat Pulldown', 3, 8, 12],
+    ['accessory', 'side-delt', 'Lateral Raise', 3, 12, 15],
+    ['accessory', 'biceps', 'Dumbbell Curl', 2, 8, 12],
+    ['accessory', 'triceps', 'Triceps Pushdown', 2, 10, 15],
+  ],
+  lower: [
+    ['main', 'squat', 'Back Squat', 3, 5, 8],
+    ['main', 'hinge', 'Romanian Deadlift', 3, 6, 10],
+    ['accessory', 'quad-2', 'Bulgarian Split Squat', 3, 8, 12],
+    ['accessory', 'hamstring', 'Seated Leg Curl', 3, 10, 15],
+    ['accessory', 'quad-iso', 'Leg Extension', 2, 12, 15],
+    ['accessory', 'calves', 'Standing Calf Raise', 3, 10, 15],
+    ['accessory', 'core', 'Hanging Leg Raise', 3, 8, 15],
+  ],
+  fullA: [
+    ['main', 'squat', 'Back Squat', 3, 5, 8],
+    ['main', 'chest-flat', 'Barbell Bench Press', 3, 5, 8],
+    ['main', 'horizontal-row', 'Barbell Row', 3, 6, 10],
+    ['accessory', 'side-delt', 'Lateral Raise', 2, 12, 15],
+    ['accessory', 'biceps', 'Dumbbell Curl', 2, 8, 12],
+    ['accessory', 'core', 'Cable Crunch', 2, 10, 15],
+  ],
+  fullB: [
+    ['main', 'hinge', 'Romanian Deadlift', 3, 6, 10],
+    ['main', 'shoulder-press', 'Overhead Press', 3, 6, 10],
+    ['main', 'vertical-pull', 'Pull-Up', 3, 5, 10],
+    ['accessory', 'quad-2', 'Leg Press', 2, 10, 15],
+    ['accessory', 'triceps', 'Overhead Cable Extension', 2, 10, 15],
+    ['accessory', 'calves', 'Seated Calf Raise', 2, 12, 15],
+  ],
+  chestback: [
+    ['main', 'chest-flat', 'Barbell Bench Press', 3, 5, 8],
+    ['main', 'horizontal-row', 'Barbell Row', 3, 6, 10],
+    ['accessory', 'chest-incline', 'Incline Dumbbell Press', 3, 8, 12],
+    ['accessory', 'vertical-pull', 'Lat Pulldown', 3, 8, 12],
+    ['accessory', 'chest-fly', 'Pec Deck', 2, 10, 15],
+    ['accessory', 'horizontal-row', 'Seated Cable Row', 2, 10, 12],
+  ],
+  shoulderarms: [
+    ['main', 'shoulder-press', 'Overhead Press', 3, 6, 10],
+    ['accessory', 'side-delt', 'Lateral Raise', 3, 12, 15],
+    ['accessory', 'rear-delt', 'Reverse Pec Deck', 3, 12, 15],
+    ['accessory', 'biceps', 'Barbell Curl', 3, 8, 12],
+    ['accessory', 'triceps', 'Skull Crushers', 3, 8, 12],
+    ['accessory', 'brachialis', 'Hammer Curl', 2, 10, 12],
+  ],
+  chest: [
+    ['main', 'chest-flat', 'Barbell Bench Press', 4, 5, 8],
+    ['main', 'chest-incline', 'Incline Barbell Bench', 3, 6, 10],
+    ['accessory', 'chest-fly', 'Cable Fly', 3, 10, 15],
+    ['accessory', 'chest-flat', 'Machine Chest Press', 2, 8, 12],
+    ['accessory', 'triceps', 'Dips', 3, 8, 12],
+  ],
+  back: [
+    ['main', 'vertical-pull', 'Pull-Up', 4, 5, 10],
+    ['main', 'horizontal-row', 'Barbell Row', 3, 6, 10],
+    ['accessory', 'horizontal-row', 'Chest-Supported Row', 3, 8, 12],
+    ['accessory', 'vertical-pull', 'Single-Arm Pulldown', 2, 10, 12],
+    ['accessory', 'shrug', 'Dumbbell Shrug', 3, 10, 15],
+  ],
+  shoulders: [
+    ['main', 'shoulder-press', 'Overhead Press', 4, 5, 8],
+    ['accessory', 'shoulder-press', 'Arnold Press', 3, 8, 12],
+    ['accessory', 'side-delt', 'Lateral Raise', 4, 12, 15],
+    ['accessory', 'side-delt', 'Cable Lateral Raise', 2, 12, 15],
+    ['accessory', 'rear-delt', 'Face Pull', 3, 12, 15],
+  ],
+  arms: [
+    ['main', 'biceps', 'Barbell Curl', 3, 6, 10],
+    ['main', 'triceps', 'Close-Grip Bench Press', 3, 6, 10],
+    ['accessory', 'biceps', 'Incline Dumbbell Curl', 3, 8, 12],
+    ['accessory', 'triceps', 'Overhead Cable Extension', 3, 10, 15],
+    ['accessory', 'brachialis', 'Hammer Curl', 3, 10, 12],
+    ['accessory', 'triceps', 'Rope Pushdown', 2, 12, 15],
+  ],
 };
 
 // Exercises in the same `group` are swap-in alternatives for each other.
+// `cat` is only for the "add an exercise" picker.
+const G = (group, cat, names, extra = {}) => names.map((name) => ({ name, group, cat, ...extra }));
 const LIBRARY = [
-  // push
-  { name: 'Barbell Bench Press', day: 'push', group: 'chest-flat', compound: true },
-  { name: 'Dumbbell Bench Press', day: 'push', group: 'chest-flat', compound: true },
-  { name: 'Machine Chest Press', day: 'push', group: 'chest-flat', compound: true },
-  { name: 'Incline Dumbbell Press', day: 'push', group: 'chest-incline', compound: true },
-  { name: 'Incline Barbell Bench', day: 'push', group: 'chest-incline', compound: true },
-  { name: 'Incline Smith Press', day: 'push', group: 'chest-incline', compound: true },
-  { name: 'Overhead Press', day: 'push', group: 'shoulder-press', compound: true },
-  { name: 'Seated DB Shoulder Press', day: 'push', group: 'shoulder-press', compound: true },
-  { name: 'Machine Shoulder Press', day: 'push', group: 'shoulder-press', compound: true },
-  { name: 'Lateral Raise', day: 'push', group: 'side-delt' },
-  { name: 'Cable Lateral Raise', day: 'push', group: 'side-delt' },
-  { name: 'Machine Lateral Raise', day: 'push', group: 'side-delt' },
-  { name: 'Cable Fly', day: 'push', group: 'chest-fly' },
-  { name: 'Pec Deck', day: 'push', group: 'chest-fly' },
-  { name: 'Triceps Pushdown', day: 'push', group: 'triceps' },
-  { name: 'Overhead Cable Extension', day: 'push', group: 'triceps' },
-  { name: 'Skull Crushers', day: 'push', group: 'triceps' },
-  { name: 'Dips', day: 'push', group: 'triceps', compound: true },
-  // pull
-  { name: 'Pull-Up', day: 'pull', group: 'vertical-pull', compound: true },
-  { name: 'Lat Pulldown', day: 'pull', group: 'vertical-pull', compound: true },
-  { name: 'Single-Arm Pulldown', day: 'pull', group: 'vertical-pull', compound: true },
-  { name: 'Barbell Row', day: 'pull', group: 'horizontal-row', compound: true },
-  { name: 'Chest-Supported Row', day: 'pull', group: 'horizontal-row', compound: true },
-  { name: 'Seated Cable Row', day: 'pull', group: 'horizontal-row', compound: true },
-  { name: 'One-Arm Dumbbell Row', day: 'pull', group: 'horizontal-row', compound: true },
-  { name: 'Face Pull', day: 'pull', group: 'rear-delt' },
-  { name: 'Reverse Pec Deck', day: 'pull', group: 'rear-delt' },
-  { name: 'Barbell Curl', day: 'pull', group: 'biceps' },
-  { name: 'Dumbbell Curl', day: 'pull', group: 'biceps' },
-  { name: 'Cable Curl', day: 'pull', group: 'biceps' },
-  { name: 'Hammer Curl', day: 'pull', group: 'brachialis' },
-  { name: 'Preacher Curl', day: 'pull', group: 'brachialis' },
-  { name: 'Barbell Shrug', day: 'pull', group: 'shrug' },
-  { name: 'Dumbbell Shrug', day: 'pull', group: 'shrug' },
-  // legs
-  { name: 'Back Squat', day: 'legs', group: 'squat', compound: true, lower: true },
-  { name: 'Hack Squat', day: 'legs', group: 'squat', compound: true, lower: true },
-  { name: 'Front Squat', day: 'legs', group: 'squat', compound: true, lower: true },
-  { name: 'Romanian Deadlift', day: 'legs', group: 'hinge', compound: true, lower: true },
-  { name: 'Deadlift', day: 'legs', group: 'hinge', compound: true, lower: true },
-  { name: 'Stiff-Leg Deadlift', day: 'legs', group: 'hinge', compound: true, lower: true },
-  { name: 'Leg Press', day: 'legs', group: 'quad-2', compound: true, lower: true },
-  { name: 'Bulgarian Split Squat', day: 'legs', group: 'quad-2', compound: true },
-  { name: 'Walking Lunge', day: 'legs', group: 'quad-2', compound: true },
-  { name: 'Lying Leg Curl', day: 'legs', group: 'hamstring' },
-  { name: 'Seated Leg Curl', day: 'legs', group: 'hamstring' },
-  { name: 'Leg Extension', day: 'legs', group: 'quad-iso' },
-  { name: 'Standing Calf Raise', day: 'legs', group: 'calves' },
-  { name: 'Seated Calf Raise', day: 'legs', group: 'calves' },
-  { name: 'Cable Crunch', day: 'legs', group: 'core' },
-  { name: 'Hanging Leg Raise', day: 'legs', group: 'core' },
-  { name: 'Ab Wheel Rollout', day: 'legs', group: 'core' },
+  ...G('chest-flat', 'Chest', ['Barbell Bench Press', 'Dumbbell Bench Press', 'Machine Chest Press', 'Smith Machine Bench Press'], { compound: true }),
+  ...G('chest-incline', 'Chest', ['Incline Dumbbell Press', 'Incline Barbell Bench', 'Incline Smith Press', 'Incline Machine Press'], { compound: true }),
+  ...G('chest-fly', 'Chest', ['Cable Fly', 'Pec Deck', 'Dumbbell Fly', 'Low-to-High Cable Fly']),
+  ...G('shoulder-press', 'Shoulders', ['Overhead Press', 'Seated DB Shoulder Press', 'Machine Shoulder Press', 'Arnold Press'], { compound: true }),
+  ...G('side-delt', 'Shoulders', ['Lateral Raise', 'Cable Lateral Raise', 'Machine Lateral Raise', 'Lean-Away Lateral Raise']),
+  ...G('rear-delt', 'Shoulders', ['Face Pull', 'Reverse Pec Deck', 'Rear Delt Fly', 'Cable Rear Delt Fly']),
+  ...G('triceps', 'Triceps', ['Triceps Pushdown', 'Rope Pushdown', 'Overhead Cable Extension', 'Skull Crushers', 'Single-Arm Cable Extension']),
+  ...G('triceps', 'Triceps', ['Dips', 'Close-Grip Bench Press'], { compound: true }),
+  ...G('vertical-pull', 'Back', ['Pull-Up', 'Chin-Up', 'Lat Pulldown', 'Neutral-Grip Pulldown', 'Single-Arm Pulldown'], { compound: true }),
+  ...G('horizontal-row', 'Back', ['Barbell Row', 'Chest-Supported Row', 'Seated Cable Row', 'One-Arm Dumbbell Row', 'T-Bar Row', 'Machine Row'], { compound: true }),
+  ...G('shrug', 'Back', ['Barbell Shrug', 'Dumbbell Shrug', 'Cable Shrug']),
+  ...G('biceps', 'Biceps', ['Barbell Curl', 'Dumbbell Curl', 'Cable Curl', 'Incline Dumbbell Curl', 'EZ-Bar Curl']),
+  ...G('brachialis', 'Biceps', ['Hammer Curl', 'Preacher Curl', 'Cross-Body Hammer Curl', 'Reverse Curl']),
+  ...G('squat', 'Legs', ['Back Squat', 'Hack Squat', 'Front Squat', 'Smith Machine Squat'], { compound: true, lower: true }),
+  ...G('hinge', 'Legs', ['Romanian Deadlift', 'Deadlift', 'Stiff-Leg Deadlift', 'Dumbbell RDL'], { compound: true, lower: true }),
+  ...G('glute', 'Legs', ['Hip Thrust', 'Glute Bridge', 'Cable Kickback'], { lower: true }),
+  ...G('quad-2', 'Legs', ['Leg Press', 'Bulgarian Split Squat', 'Walking Lunge', 'Step-Up', 'Goblet Squat'], { compound: true, lower: true }),
+  ...G('hamstring', 'Legs', ['Lying Leg Curl', 'Seated Leg Curl', 'Nordic Curl']),
+  ...G('quad-iso', 'Legs', ['Leg Extension', 'Single-Leg Extension', 'Sissy Squat']),
+  ...G('adductor', 'Legs', ['Adductor Machine', 'Copenhagen Plank']),
+  ...G('calves', 'Legs', ['Standing Calf Raise', 'Seated Calf Raise', 'Leg Press Calf Raise', 'Single-Leg Calf Raise']),
+  ...G('core', 'Core', ['Cable Crunch', 'Hanging Leg Raise', 'Ab Wheel Rollout', 'Decline Crunch', 'Cable Woodchop', 'Pallof Press']),
 ];
 
-// Muscle groups shown on the body scan, grouped by the day that usually trains them.
+// Muscle groups on the body scan. Must match MUSCLE_IDS in body3d.js.
 const MUSCLES = {
-  chest: { label: 'Chest', type: 'push' },
-  frontDelts: { label: 'Front delts', type: 'push' },
-  sideDelts: { label: 'Side delts', type: 'push' },
-  triceps: { label: 'Triceps', type: 'push' },
-  lats: { label: 'Lats', type: 'pull' },
-  upperBack: { label: 'Upper back', type: 'pull' },
-  traps: { label: 'Traps', type: 'pull' },
-  rearDelts: { label: 'Rear delts', type: 'pull' },
-  biceps: { label: 'Biceps', type: 'pull' },
-  forearms: { label: 'Forearms', type: 'pull' },
-  quads: { label: 'Quads', type: 'legs' },
-  hamstrings: { label: 'Hamstrings', type: 'legs' },
-  glutes: { label: 'Glutes', type: 'legs' },
-  adductors: { label: 'Adductors', type: 'legs' },
-  calves: { label: 'Calves', type: 'legs' },
-  lowerBack: { label: 'Lower back', type: 'legs' },
-  abs: { label: 'Abs', type: 'core' },
-  obliques: { label: 'Obliques', type: 'core' },
+  chest: { label: 'Chest', region: 'Chest & shoulders' },
+  frontDelts: { label: 'Front delts', region: 'Chest & shoulders' },
+  sideDelts: { label: 'Side delts', region: 'Chest & shoulders' },
+  rearDelts: { label: 'Rear delts', region: 'Chest & shoulders' },
+  lats: { label: 'Lats', region: 'Back' },
+  upperBack: { label: 'Upper back', region: 'Back' },
+  traps: { label: 'Traps', region: 'Back' },
+  lowerBack: { label: 'Lower back', region: 'Back' },
+  biceps: { label: 'Biceps', region: 'Arms' },
+  triceps: { label: 'Triceps', region: 'Arms' },
+  forearms: { label: 'Forearms', region: 'Arms' },
+  quads: { label: 'Quads', region: 'Legs' },
+  hamstrings: { label: 'Hamstrings', region: 'Legs' },
+  glutes: { label: 'Glutes', region: 'Legs' },
+  adductors: { label: 'Adductors', region: 'Legs' },
+  calves: { label: 'Calves', region: 'Legs' },
+  abs: { label: 'Abs', region: 'Core' },
+  obliques: { label: 'Obliques', region: 'Core' },
 };
+const REGIONS = ['Chest & shoulders', 'Back', 'Arms', 'Legs', 'Core'];
 
 // How hard each exercise group works each muscle: 1 = main mover, 0.5 = helper.
 const GROUP_MUSCLES = {
   'chest-flat': { chest: 1, frontDelts: 0.5, triceps: 0.5 },
   'chest-incline': { chest: 1, frontDelts: 0.5, triceps: 0.5 },
+  'chest-fly': { chest: 1 },
   'shoulder-press': { frontDelts: 1, sideDelts: 0.5, triceps: 0.5 },
   'side-delt': { sideDelts: 1 },
-  'chest-fly': { chest: 1 },
+  'rear-delt': { rearDelts: 1, upperBack: 0.5 },
   triceps: { triceps: 1 },
   'vertical-pull': { lats: 1, biceps: 0.5, upperBack: 0.5 },
   'horizontal-row': { upperBack: 1, lats: 0.5, rearDelts: 0.5, biceps: 0.5 },
-  'rear-delt': { rearDelts: 1, upperBack: 0.5 },
+  shrug: { traps: 1, forearms: 0.5 },
   biceps: { biceps: 1, forearms: 0.5 },
   brachialis: { biceps: 1, forearms: 1 },
-  shrug: { traps: 1, forearms: 0.5 },
   squat: { quads: 1, glutes: 0.5, adductors: 0.5 },
   hinge: { hamstrings: 1, glutes: 1, lowerBack: 0.5 },
+  glute: { glutes: 1, hamstrings: 0.5 },
   'quad-2': { quads: 1, glutes: 1, adductors: 0.5 },
   hamstring: { hamstrings: 1 },
   'quad-iso': { quads: 1 },
+  adductor: { adductors: 1 },
   calves: { calves: 1 },
   core: { abs: 1, obliques: 0.5 },
 };
 const NAME_MUSCLES = {
   Dips: { triceps: 1, chest: 0.5, frontDelts: 0.5 },
+  'Close-Grip Bench Press': { triceps: 1, chest: 0.5, frontDelts: 0.5 },
   Deadlift: { hamstrings: 1, glutes: 1, lowerBack: 1, traps: 0.5, forearms: 0.5 },
   'Face Pull': { rearDelts: 1, upperBack: 0.5, traps: 0.5 },
+  'Cable Woodchop': { obliques: 1, abs: 0.5 },
+  'Pallof Press': { obliques: 1, abs: 0.5 },
 };
 // Best guess for custom exercises, checked in order.
 const KEYWORD_MUSCLES = [
@@ -151,30 +261,11 @@ const KEYWORD_MUSCLES = [
   [/bench|chest|fly|push.?up|press/, { chest: 1, triceps: 0.5 }],
 ];
 
-// [name, sets, repMin, repMax]
-const DEFAULT_TEMPLATES = {
-  push: [
-    ['Barbell Bench Press', 3, 5, 8],
-    ['Overhead Press', 3, 6, 10],
-    ['Incline Dumbbell Press', 3, 8, 12],
-    ['Lateral Raise', 3, 12, 15],
-    ['Triceps Pushdown', 3, 10, 15],
-  ],
-  pull: [
-    ['Pull-Up', 3, 5, 10],
-    ['Barbell Row', 3, 6, 10],
-    ['Lat Pulldown', 3, 8, 12],
-    ['Face Pull', 3, 12, 15],
-    ['Barbell Curl', 3, 8, 12],
-    ['Hammer Curl', 2, 10, 12],
-  ],
-  legs: [
-    ['Back Squat', 3, 5, 8],
-    ['Romanian Deadlift', 3, 6, 10],
-    ['Leg Press', 3, 10, 15],
-    ['Lying Leg Curl', 3, 10, 15],
-    ['Standing Calf Raise', 4, 10, 15],
-  ],
+const GOALS = {
+  muscle: { label: 'Build muscle', rate: 'Aim to gain about 0.25–0.5% of your body weight a week.', dir: 1 },
+  strength: { label: 'Get stronger', rate: 'Keep your weight steady or creeping up slowly.', dir: 0.5 },
+  fat: { label: 'Lose fat', rate: 'Aim to lose about 0.5–1% of your body weight a week.', dir: -1 },
+  maintain: { label: 'Maintain', rate: 'Keep your weekly average within about 1% of where it is.', dir: 0 },
 };
 
 /* ---------- helpers ---------- */
@@ -195,74 +286,110 @@ function parseDate(s) {
   const [y, m, d] = s.split('-').map(Number);
   return new Date(y, m - 1, d);
 }
-function prettyDate(s) {
-  return parseDate(s).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-}
-function fmtW(w, p) {
-  if (!w) return 'BW';
-  return `${+w.toFixed(1)} ${p.units}`;
-}
+function addDays(s, n) { const d = parseDate(s); d.setDate(d.getDate() + n); return dateStr(d); }
+function daysBetween(a, b) { return Math.round((parseDate(b) - parseDate(a)) / 86400000); }
+function prettyDate(s) { return parseDate(s).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); }
+function shortDate(s) { return parseDate(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+function fmtW(w, p) { return w ? `${+w.toFixed(1)} ${p.units}` : 'BW'; }
 function roundTo(x, step) { return Math.round(x / step) * step; }
 const e1rm = (w, r) => (r <= 1 ? w : w * (1 + r / 30)); // Epley
+const initials = (name) => String(name).trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
+
+const ICONS = {
+  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  dumbbell: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  unlock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
+  shuffle: '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
+  spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/>',
+};
+const icon = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
 /* ---------- state ---------- */
 
 let state = load();
-const ui = { tab: 'today', planDay: 'push', progEx: null, swap: null, summary: null, muscle: null };
+const ui = { tab: 'today', planDay: null, progEx: null, swap: null, summary: null, muscle: null, coachBusy: false };
 
 function load() {
+  let s = null;
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) { /* storage unavailable or corrupt — start fresh */ }
-  return { profiles: {}, activeId: null };
+    if (raw) s = JSON.parse(raw);
+  } catch (e) { /* storage unavailable or corrupt: start fresh */ }
+  s = s || { profiles: {}, activeId: null };
+  for (const p of Object.values(s.profiles)) migrate(p);
+  return s;
 }
 function save() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { toast('Could not save — storage is full or blocked'); }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { toast('Could not save: storage is full or blocked'); }
 }
 const P = () => state.profiles[state.activeId];
 
 function defaultInc(units, lib) {
-  if (lib && lib.lower) return units === 'kg' ? 5 : 10;
+  if (lib && lib.lower && lib.compound) return units === 'kg' ? 5 : 10;
   return units === 'kg' ? 2.5 : 5;
 }
-function makeExercise(name, sets, repMin, repMax, units) {
-  return { id: uid(), name, sets, repMin, repMax, inc: defaultInc(units, libFor(name)) };
+function makeSlot(role, group, name, sets, repMin, repMax, units) {
+  return { id: uid(), role, group, name, sets, repMin, repMax, baseSets: sets, baseMin: repMin, baseMax: repMax, inc: defaultInc(units, libFor(name)), locked: false };
 }
-function newProfile(name, units, daysPerWeek) {
-  const templates = {};
-  for (const t of Object.keys(DEFAULT_TEMPLATES)) {
-    templates[t] = DEFAULT_TEMPLATES[t].map(([n, s, a, b]) => makeExercise(n, s, a, b, units));
+function ensureTemplates(p) {
+  for (const d of SPLITS[p.split].days) {
+    if (!p.templates[d]) p.templates[d] = TEMPLATES[d].map(([r, g, n, s, a, b]) => makeSlot(r, g, n, s, a, b, p.units));
   }
-  const days = [false, false, false, false, false, false, false];
-  for (const d of DAY_PRESETS[daysPerWeek] || DAY_PRESETS[6]) days[d] = true;
-  return {
-    id: uid(),
-    name,
-    units,
-    restSec: 120,
-    schedule: { days, rotation: ['push', 'pull', 'legs'] },
-    templates,
-    logs: [],
-    session: null,
+}
+function newProfile({ name, units, split, days, goal }) {
+  const set = [false, false, false, false, false, false, false];
+  const preset = SPLITS[split].presets[days] || Object.values(SPLITS[split].presets)[0];
+  for (const d of preset) set[d] = true;
+  const p = {
+    id: uid(), name, units, split, restSec: 120, createdAt: dateStr(),
+    schedule: { days: set }, templates: {}, logs: [], session: null,
+    body: { goal, heightCm: '', birthYear: '', goalWeight: '' }, weights: [],
+    block: null, rotationHistory: {},
   };
+  ensureTemplates(p);
+  return p;
+}
+
+// Bring profiles saved by older versions of the app up to date.
+function migrate(p) {
+  if (!p.split) {
+    p.split = 'ppl';
+    for (const [day, list] of Object.entries(p.templates || {})) {
+      p.templates[day] = list.map((ex, i) => {
+        const lib = libFor(ex.name);
+        return {
+          ...ex, role: ex.role || (i < 2 ? 'main' : 'accessory'), group: ex.group || (lib ? lib.group : 'custom'),
+          baseSets: ex.baseSets || ex.sets, baseMin: ex.baseMin || ex.repMin, baseMax: ex.baseMax || ex.repMax, locked: !!ex.locked,
+        };
+      });
+    }
+  }
+  p.templates = p.templates || {};
+  p.createdAt = p.createdAt || (p.logs && p.logs.length ? [...p.logs].sort((a, b) => a.date.localeCompare(b.date))[0].date : dateStr());
+  p.body = { goal: 'muscle', heightCm: '', birthYear: '', goalWeight: '', ...(p.body || {}) };
+  if (!GOALS[p.body.goal]) p.body.goal = 'muscle';
+  p.weights = p.weights || [];
+  p.rotationHistory = p.rotationHistory || {};
+  p.block = p.block || null;
+  delete p.food;
+  ensureTemplates(p);
 }
 
 /* =========================================================================
    Progression engine
    Double progression: work inside a rep range; once every set hits the top
    of the range, add weight. If you've sat at one weight for 3+ sessions,
-   it nudges you to go for the next weight — or to deload if you're stuck.
+   it nudges you to go for the next weight, or to deload if you're stuck.
    ========================================================================= */
 
+function sortedLogs(p) { return [...p.logs].sort((a, b) => a.date.localeCompare(b.date)); }
 function history(p, name) {
   const k = keyOf(name);
   const out = [];
-  for (const log of [...p.logs].sort((a, b) => a.date.localeCompare(b.date))) {
-    for (const e of log.entries) {
-      if (keyOf(e.name) === k && e.sets.length) out.push({ date: log.date, sets: e.sets });
-    }
-  }
+  for (const log of sortedLogs(p)) for (const e of log.entries) if (keyOf(e.name) === k && e.sets.length) out.push({ date: log.date, sets: e.sets });
   return out;
 }
 const topWeight = (sets) => Math.max(...sets.map((s) => s.w));
@@ -276,11 +403,10 @@ function suggest(p, ex) {
   if (!h.length) {
     return {
       action: 'start', weight: null, reps: repsFor(ex.repMax),
-      title: 'First time',
+      title: 'New exercise',
       note: `Pick a weight you could do for about ${ex.repMax + 2} reps with clean form. Log it and I'll take it from there.`,
     };
   }
-
   const last = h[h.length - 1];
   const top = topWeight(last.sets);
   const work = last.sets.filter((s) => s.w === top);
@@ -300,7 +426,7 @@ function suggest(p, ex) {
     return {
       action: 'push', weight: top + inc, reps: repsFor(ex.repMin),
       title: `Time to try ${fmtW(top + inc, p)}`,
-      note: `You've been at ${fmtW(top, p)} for ${streak} sessions. You're strong enough — go for the next weight this week, even if it's only ${ex.repMin} reps.`,
+      note: `You've been at ${fmtW(top, p)} for ${streak} sessions. You're strong enough. Go for the next weight this week, even if it's only ${ex.repMin} reps.`,
     };
   }
   if (streak >= 3) {
@@ -308,14 +434,14 @@ function suggest(p, ex) {
     return {
       action: 'deload', weight: lighter, reps: repsFor(Math.min(ex.repMax, ex.repMin + 2)),
       title: `Reset to ${fmtW(lighter, p)}`,
-      note: `Stuck at ${fmtW(top, p)} for ${streak} sessions. Drop ~10%, build back up with good reps and you'll pass it. Swapping to a variation (Plan tab) also works.`,
+      note: `Stuck at ${fmtW(top, p)} for ${streak} sessions. Drop about 10%, build back up with good reps and you'll pass it.`,
     };
   }
   const targets = Array.from({ length: ex.sets }, (_, i) => clamp((work[i] ? work[i].r : minReps) + 1, ex.repMin, ex.repMax));
   return {
     action: 'build', weight: top, reps: targets,
     title: `Stay at ${fmtW(top, p)}, beat your reps`,
-    note: `Last time: ${lastReps}. Aim for ${targets.join(', ')} — once every set hits ${ex.repMax}, you move up.`,
+    note: `Last time: ${lastReps}. Aim for ${targets.join(', ')}. Once every set hits ${ex.repMax}, you move up.`,
   };
 }
 
@@ -327,16 +453,15 @@ function bestE1rm(p, name) {
 
 /* ---------- schedule ---------- */
 
-function sortedLogs(p) { return [...p.logs].sort((a, b) => a.date.localeCompare(b.date)); }
+const rotation = (p) => SPLITS[p.split].days;
 function nextType(p) {
-  const rot = p.schedule.rotation;
-  const logs = sortedLogs(p);
+  const rot = rotation(p);
+  const logs = sortedLogs(p).filter((l) => rot.includes(l.type));
   if (!logs.length) return rot[0];
-  const i = rot.indexOf(logs[logs.length - 1].type);
-  return rot[(i + 1) % rot.length];
+  return rot[(rot.indexOf(logs[logs.length - 1].type) + 1) % rot.length];
 }
 function weekPlan(p) {
-  const rot = p.schedule.rotation;
+  const rot = rotation(p);
   const today = dateStr();
   const doneToday = p.logs.find((l) => l.date === today);
   let idx = rot.indexOf(nextType(p));
@@ -356,52 +481,9 @@ function weekPlan(p) {
   }
   return out;
 }
+const trainingDays = (p) => p.schedule.days.filter(Boolean).length;
 
-/* =========================================================================
-   Rendering
-   ========================================================================= */
-
-function render() {
-  const p = P();
-  $('#tabbar').hidden = !p;
-  $('#profileChip').hidden = !p;
-  if (!p) { $('#app').innerHTML = viewOnboarding(); return; }
-  $('#profileChip').textContent = `👤 ${p.name}`;
-  document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
-  const views = { today: viewToday, plan: viewPlan, progress: viewProgress, profile: viewProfile };
-  $('#app').innerHTML = (p.session && ui.tab === 'today') ? viewSession(p) : views[ui.tab](p);
-  if (ui.tab === 'today' && !p.session) mountScan();
-}
-
-function viewOnboarding() {
-  return `
-  <h1>Train smarter, not just harder.</h1>
-  <p class="muted">Track your push / pull / legs days, and get told exactly when it's time to go for a new weight.</p>
-  <form class="card stack" data-form="onboard">
-    <label class="field"><span>Your name</span><input type="text" name="name" required maxlength="30" placeholder="e.g. Alex" autocomplete="given-name"></label>
-    <div>
-      <label class="field"><span>Units</span></label>
-      <div class="seg" data-seg="units">
-        <button type="button" class="on" data-val="lb">Pounds (lb)</button>
-        <button type="button" data-val="kg">Kilograms (kg)</button>
-      </div>
-    </div>
-    <div>
-      <label class="field"><span>How many days a week can you usually train?</span></label>
-      <div class="seg" data-seg="days">
-        <button type="button" data-val="3">3</button>
-        <button type="button" data-val="4">4</button>
-        <button type="button" data-val="5">5</button>
-        <button type="button" class="on" data-val="6">6</button>
-      </div>
-      <p class="tiny muted" style="margin-top:6px">Don't stress — your schedule can change any week. The app just picks up the next day in the rotation.</p>
-    </div>
-    <button class="btn primary block" type="submit">Let's go</button>
-  </form>
-  ${Object.keys(state.profiles).length ? '' : `<p class="small muted">Sharing a phone or laptop with friends? Everyone can make their own profile from the <b>Me</b> tab.</p>`}`;
-}
-
-/* ---------- weekly body scan ---------- */
+/* ---------- muscles ---------- */
 
 function musclesFor(name) {
   const lib = libFor(name);
@@ -411,6 +493,21 @@ function musclesFor(name) {
   return {};
 }
 
+// How many sessions a week each muscle should get, from this person's own
+// split and training days. 6-day PPL hits chest twice; 4-day upper/lower
+// twice; a 5-day body-part split once.
+function weeklyGoals(p) {
+  const rot = rotation(p);
+  const perDay = trainingDays(p) / rot.length;
+  const goals = {};
+  for (const id of Object.keys(MUSCLES)) {
+    const main = rot.filter((d) => p.templates[d].some((ex) => (musclesFor(ex.name)[id] || 0) >= 1)).length;
+    const any = rot.filter((d) => p.templates[d].some((ex) => musclesFor(ex.name)[id])).length;
+    goals[id] = Math.max(1, Math.round(perDay * (main || any)));
+  }
+  return goals;
+}
+
 function weekStart() {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
@@ -418,16 +515,8 @@ function weekStart() {
   return d;
 }
 
-// How much of this week's cycle each muscle has had. Someone training 6 days
-// should hit every muscle twice; someone training 3–5 days, once.
-function weekScan(p) {
-  const start = weekStart();
-  const end = new Date(start);
-  end.setDate(end.getDate() + 6);
-  const from = dateStr(start), to = dateStr(end);
+function scanRange(p, from, to) {
   const logs = p.logs.filter((l) => l.date >= from && l.date <= to);
-  const days = p.schedule.days.filter(Boolean).length;
-  const goal = Math.max(1, Math.floor(days / 3));
   const muscles = {};
   for (const [id, m] of Object.entries(MUSCLES)) muscles[id] = { ...m, id, hits: 0, sets: 0, exercises: [] };
   for (const log of logs) {
@@ -441,62 +530,370 @@ function weekScan(p) {
     }
     for (const [id, w] of Object.entries(best)) muscles[id].hits += w;
   }
-  for (const m of Object.values(muscles)) m.coverage = Math.min(1, m.hits / goal);
-  return { start, end, workouts: logs.length, days, goal, muscles };
+  return { logs, muscles };
 }
+
+function weekScan(p) {
+  const start = weekStart();
+  const end = new Date(start);
+  end.setDate(end.getDate() + 6);
+  const { logs, muscles } = scanRange(p, dateStr(start), dateStr(end));
+  const goals = weeklyGoals(p);
+  for (const m of Object.values(muscles)) { m.goal = goals[m.id]; m.coverage = Math.min(1, m.hits / m.goal); }
+  return { start, end, workouts: logs.length, days: trainingDays(p), muscles };
+}
+
+/* =========================================================================
+   Coach: every 2 weeks the main lifts stay put (so you keep progressing on
+   them) and the accessory exercises around them rotate to fresh variations.
+   It favours movements you haven't done lately, adds a set for muscles that
+   got missed, and alternates heavier and higher-rep blocks.
+   ========================================================================= */
+
+function blockInfo(p) {
+  const b = p.block;
+  const day = daysBetween(b.start, dateStr());
+  return { ...b, week: Math.min(2, Math.floor(day / 7) + 1), next: addDays(b.start, BLOCK_DAYS), daysLeft: Math.max(0, BLOCK_DAYS - day) };
+}
+const blockStyle = (n) => (n % 2 === 0 ? { label: 'Volume', note: 'Lighter weight, higher reps on accessories' } : { label: 'Strength', note: 'Heavier accessories in your normal rep ranges' });
+
+function recentCoverage(p) {
+  const to = dateStr();
+  const { muscles } = scanRange(p, addDays(to, -13), to);
+  const goals = weeklyGoals(p);
+  const out = {};
+  for (const [id, m] of Object.entries(muscles)) out[id] = Math.min(1, m.hits / (goals[id] * 2));
+  return out;
+}
+
+function candidatesFor(p, day, slot) {
+  const taken = new Set(p.templates[day].filter((s) => s !== slot).map((s) => keyOf(s.name)));
+  return LIBRARY.filter((l) => l.group === slot.group && !taken.has(keyOf(l.name)));
+}
+
+function primaryMuscle(slot) {
+  const m = GROUP_MUSCLES[slot.group] || {};
+  return Object.keys(m).find((k) => m[k] >= 1);
+}
+
+function applyRepScheme(slot, n) {
+  const lib = libFor(slot.name);
+  const volume = n % 2 === 0 && !(lib && lib.compound && lib.lower);
+  slot.repMin = volume ? slot.baseMin + 3 : slot.baseMin;
+  slot.repMax = volume ? slot.baseMax + 3 : slot.baseMax;
+}
+
+// The built-in coach: deterministic rules, no network needed.
+function localPlan(p, n) {
+  const cov = recentCoverage(p);
+  // only judge "missed" muscles once there are two full weeks of workouts to look at
+  const first = sortedLogs(p)[0];
+  const enoughHistory = first && daysBetween(first.date, dateStr()) >= 13;
+  const picks = [];
+  for (const day of rotation(p)) {
+    for (const slot of p.templates[day]) {
+      if (slot.role !== 'accessory' || slot.locked || slot.group === 'custom') continue;
+      const seen = p.rotationHistory[slot.id] || [];
+      const cands = candidatesFor(p, day, slot).filter((c) => keyOf(c.name) !== keyOf(slot.name));
+      if (!cands.length) continue;
+      const scored = cands.map((c) => {
+        const ago = seen.lastIndexOf(c.name);
+        const fresh = ago < 0 ? 2 : (seen.length - ago) * 0.4; // longer since used = better
+        const familiar = history(p, c.name).length ? 0.4 : 0; // can resume its progression
+        return { c, score: fresh + familiar + Math.random() * 0.8 };
+      }).sort((a, b) => b.score - a.score);
+      const pm = primaryMuscle(slot);
+      const missed = enoughHistory && pm && cov[pm] < 0.5;
+      const sets = missed ? Math.min(5, slot.baseSets + 1) : slot.baseSets;
+      picks.push({
+        slot_id: slot.id, exercise: scored[0].c.name, sets,
+        why: missed ? `${MUSCLES[pm].label} got less work than planned the last 2 weeks, so it gets an extra set.` : 'Fresh angle on the same muscles.',
+      });
+    }
+  }
+  const style = blockStyle(n);
+  return { focus: `${style.label} block`, note: `${style.note}, with fresh variations on the same muscles.`, picks };
+}
+
+function findSlot(p, id) {
+  for (const day of rotation(p)) {
+    const slot = p.templates[day].find((s) => s.id === id);
+    if (slot) return { day, slot };
+  }
+  return null;
+}
+
+function applyPlan(p, plan, source) {
+  const n = p.block ? p.block.n + 1 : 1;
+  const changes = [];
+  for (const pick of plan.picks || []) {
+    const hit = findSlot(p, pick.slot_id);
+    if (!hit || hit.slot.role !== 'accessory' || hit.slot.locked) continue;
+    const { day, slot } = hit;
+    const valid = candidatesFor(p, day, slot).some((c) => c.name === pick.exercise) || pick.exercise === slot.name;
+    if (!valid) continue;
+    const from = slot.name;
+    const hist = p.rotationHistory[slot.id] || [];
+    p.rotationHistory[slot.id] = [...hist, from].slice(-8);
+    slot.name = pick.exercise;
+    slot.inc = defaultInc(p.units, libFor(slot.name));
+    slot.sets = clamp(Math.round(pick.sets || slot.baseSets), 1, 6);
+    if (source === 'ai' && pick.rep_min && pick.rep_max && pick.rep_min <= pick.rep_max) {
+      slot.repMin = clamp(Math.round(pick.rep_min), 3, 30);
+      slot.repMax = clamp(Math.round(pick.rep_max), slot.repMin, 30);
+    } else {
+      applyRepScheme(slot, n);
+    }
+    if (from !== slot.name || slot.sets !== slot.baseSets) changes.push({ day, from, to: slot.name, sets: slot.sets, why: pick.why || '' });
+  }
+  p.block = { n, start: dateStr(), source, focus: plan.focus || blockStyle(n).label, note: plan.note || '', changes };
+  return changes.length;
+}
+
+// The optional AI coach: Claude plans the block using the person's own key.
+async function aiPlan(p, n) {
+  const key = state.aiKey;
+  if (!key) throw new Error('no key');
+  const { default: Anthropic } = await import('./vendor/anthropic-sdk.min.mjs');
+  const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true });
+
+  const cov = recentCoverage(p);
+  const days = rotation(p).map((day) => ({
+    day: dayLabel(day),
+    exercises: p.templates[day].map((s) => ({
+      slot_id: s.id,
+      role: s.role === 'main' ? 'main lift (stays)' : s.locked ? 'accessory (locked by user, stays)' : 'accessory (rotate)',
+      current: s.name, sets: s.baseSets, rep_range: `${s.baseMin}-${s.baseMax}`,
+      ...(s.role === 'accessory' && !s.locked && s.group !== 'custom'
+        ? { choose_from: candidatesFor(p, day, s).map((c) => c.name), recently_used: p.rotationHistory[s.id] || [] }
+        : {}),
+    })),
+  }));
+  const context = {
+    goal: GOALS[p.body.goal].label,
+    split: SPLITS[p.split].label,
+    training_days_per_week: trainingDays(p),
+    block_number: n,
+    workouts_last_2_weeks: p.logs.filter((l) => l.date >= addDays(dateStr(), -13)).length,
+    muscle_coverage_last_2_weeks: Object.fromEntries(Object.entries(cov).map(([k, v]) => [MUSCLES[k].label, Math.round(v * 100) + '%'])),
+    days,
+  };
+  const schema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['focus', 'note', 'picks'],
+    properties: {
+      focus: { type: 'string' },
+      note: { type: 'string' },
+      picks: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['slot_id', 'exercise', 'sets', 'rep_min', 'rep_max', 'why'],
+          properties: {
+            slot_id: { type: 'string' },
+            exercise: { type: 'string' },
+            sets: { type: 'integer' },
+            rep_min: { type: 'integer' },
+            rep_max: { type: 'integer' },
+            why: { type: 'string' },
+          },
+        },
+      },
+    },
+  };
+  const res = await client.beta.messages.create({
+    model: AI_MODEL,
+    max_tokens: 16000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'medium', format: { type: 'json_schema', schema } },
+    system: 'You are a strength coach planning the next 2-week training block in a workout app. '
+      + 'Main lifts and locked accessories stay exactly as they are; do not include them. '
+      + 'For every accessory marked "rotate", pick one exercise from its choose_from list (copy the name exactly), '
+      + 'preferring ones not in recently_used, so the person gets variety while training the same muscles. '
+      + 'Give extra sets (max 5) to muscles with low recent coverage, and choose rep ranges that suit the goal. '
+      + 'focus is a 2-4 word block theme. note is one or two plain, encouraging sentences to the lifter. '
+      + 'why is one short sentence per pick.',
+    messages: [{ role: 'user', content: JSON.stringify(context) }],
+  });
+  if (res.stop_reason === 'refusal') throw new Error('refused');
+  const text = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+  return JSON.parse(text);
+}
+
+async function rotateBlock(p, reason) {
+  const n = p.block ? p.block.n + 1 : 1;
+  let plan = null, source = 'coach';
+  if (state.aiKey && state.aiOn !== false) {
+    ui.coachBusy = true;
+    render();
+    try {
+      plan = await aiPlan(p, n);
+      source = 'ai';
+    } catch (e) {
+      toast("AI coach couldn't be reached, so the built-in coach planned this block");
+    }
+    ui.coachBusy = false;
+  }
+  if (!plan) plan = localPlan(p, n);
+  const changed = applyPlan(p, plan, source);
+  save();
+  if (reason !== 'first') toast(`New 2-week block: ${changed} exercise${changed === 1 ? '' : 's'} changed`);
+  render();
+}
+
+function ensureBlock(p) {
+  if (!p.block) {
+    p.block = { n: 1, start: dateStr(), source: 'coach', focus: 'Strength block', note: 'Your first block. Learn the movements and log every set.', changes: [] };
+    save();
+    return;
+  }
+  if (!p.session && !ui.coachBusy && !ui.rotating && daysBetween(p.block.start, dateStr()) >= BLOCK_DAYS) {
+    ui.rotating = true; // run after this render finishes
+    setTimeout(() => rotateBlock(p, 'auto').finally(() => { ui.rotating = false; }));
+  }
+}
+
+/* =========================================================================
+   Body weight
+   ========================================================================= */
+
+function weightSeries(p) { return [...p.weights].sort((a, b) => a.date.localeCompare(b.date)); }
+function weightStats(p) {
+  const s = weightSeries(p);
+  if (!s.length) return null;
+  const last = s[s.length - 1];
+  const since = (days) => {
+    const cut = addDays(dateStr(), -days);
+    const older = s.filter((x) => x.date <= cut);
+    return older.length ? last.w - older[older.length - 1].w : null;
+  };
+  // weekly rate: least-squares slope over the last 4 weeks
+  const recent = s.filter((x) => x.date >= addDays(dateStr(), -28));
+  let rate = null;
+  if (recent.length >= 3) {
+    const xs = recent.map((x) => daysBetween(recent[0].date, x.date));
+    const mx = xs.reduce((a, b) => a + b, 0) / xs.length;
+    const my = recent.reduce((a, b) => a + b.w, 0) / recent.length;
+    const den = xs.reduce((a, x) => a + (x - mx) ** 2, 0);
+    if (den > 0) rate = (xs.reduce((a, x, i) => a + (x - mx) * (recent[i].w - my), 0) / den) * 7;
+  }
+  const week = s.filter((x) => x.date >= addDays(dateStr(), -6));
+  const avg7 = week.length ? week.reduce((a, b) => a + b.w, 0) / week.length : null;
+  return { last, change30: since(30), rate, avg7, count: s.length };
+}
+
+function trendVerdict(p, st) {
+  if (!st || st.rate === null) return 'Weigh in 3+ times over the next couple of weeks and I’ll show your trend.';
+  const pct = (st.rate / st.last.w) * 100;
+  const g = p.body.goal;
+  const r = `${st.rate > 0 ? '+' : ''}${st.rate.toFixed(1)} ${p.units}/week`;
+  if (g === 'muscle') return pct < 0.1 ? `${r}. A little low for building muscle. Try adding a snack a day.` : pct > 0.75 ? `${r}. Faster than needed; some of that is likely fat.` : `${r}. Right on track for building muscle.`;
+  if (g === 'fat') return pct > -0.25 ? `${r}. Slower than planned. Tighten up food a bit.` : pct < -1.2 ? `${r}. That's fast; make sure you keep your strength up.` : `${r}. Steady fat loss, nice.`;
+  if (g === 'strength') return pct < -0.3 ? `${r}. Losing weight can stall strength; eat a bit more.` : `${r}. Good for strength.`;
+  return Math.abs(pct) <= 0.25 ? `${r}. Holding steady.` : `${r}. Drifting ${pct > 0 ? 'up' : 'down'} a little.`;
+}
+
+/* =========================================================================
+   Rendering
+   ========================================================================= */
+
+function render() {
+  const p = P();
+  $('#tabbar').hidden = !p;
+  $('#profileChip').hidden = !p;
+  if (!p) { $('#app').innerHTML = viewOnboarding(); return; }
+  if (!ui.planDay || !rotation(p).includes(ui.planDay)) ui.planDay = rotation(p)[0];
+  ensureBlock(p);
+  $('#profileChip').textContent = initials(p.name);
+  $('#profileChip').setAttribute('aria-label', `${p.name}'s profile`);
+  document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
+  const views = { today: viewToday, plan: viewPlan, progress: viewProgress, profile: viewProfile };
+  $('#app').innerHTML = (p.session && ui.tab === 'today') ? viewSession(p) : views[ui.tab](p);
+  if (ui.tab === 'today' && !p.session) mountScan();
+}
+
+function viewOnboarding() {
+  return `
+  <div class="onboard">
+    <span class="eyebrow">LiftScan</span>
+    <h1>Train smarter, not just harder.</h1>
+    <p class="muted">Log your workouts, watch your body light up as you train it, and get told exactly when it's time to go heavier. Your exercises refresh every 2 weeks so training never gets stale.</p>
+    <form class="stack" data-form="onboard">
+      <label class="field"><span>Your name</span><input type="text" name="name" required maxlength="30" placeholder="e.g. Alex" autocomplete="given-name"></label>
+      <div><label class="field"><span>How do you like to train?</span></label>
+        <div class="split-pick" data-seg="split">
+          ${Object.entries(SPLITS).map(([k, s], i) => `<button type="button" class="${i === 0 ? 'on' : ''}" data-val="${k}"><b>${s.label}</b><span>${s.blurb}</span></button>`).join('')}
+        </div>
+      </div>
+      <div><label class="field"><span>Days a week you can usually train</span></label>
+        <div class="seg" data-seg="days">${[2, 3, 4, 5, 6].map((d) => `<button type="button" class="${d === 4 ? 'on' : ''}" data-val="${d}">${d}</button>`).join('')}</div>
+        <p class="tiny muted" style="margin-top:6px">Life happens. Miss a day and the app just picks up the next workout in your rotation.</p>
+      </div>
+      <div><label class="field"><span>Main goal</span></label>
+        <div class="seg" data-seg="goal">${Object.entries(GOALS).map(([k, g], i) => `<button type="button" class="${i === 0 ? 'on' : ''}" data-val="${k}">${g.label}</button>`).join('')}</div>
+      </div>
+      <div><label class="field"><span>Units</span></label>
+        <div class="seg" data-seg="units"><button type="button" class="on" data-val="lb">Pounds</button><button type="button" data-val="kg">Kilograms</button></div>
+      </div>
+      <button class="btn primary block" type="submit">Let's go</button>
+    </form>
+    ${Object.keys(state.profiles).length ? '' : `<p class="small muted">Sharing a phone or laptop with friends? Everyone can add their own profile later from the Profile tab.</p>`}
+  </div>`;
+}
+
+/* ---------- home ---------- */
 
 function scanInfo(p, scan) {
   const m = ui.muscle && scan.muscles[ui.muscle];
   if (!m) {
     const all = Object.values(scan.muscles);
     const done = all.filter((x) => x.coverage >= 1).length;
-    const untouched = all.filter((x) => !x.hits && x.type !== 'core');
+    const untouched = all.filter((x) => !x.hits && x.region !== 'Core');
     const partial = all.filter((x) => x.hits && x.coverage < 1);
     const list = (xs) => xs.slice(0, 5).map((x) => esc(x.label)).join(', ') + (xs.length > 5 ? ` +${xs.length - 5} more` : '');
     let detail;
     if (!scan.workouts) detail = 'Nothing logged yet this week. Finish a workout and watch your body light up.';
     else if (untouched.length) detail = `Not trained yet: ${list(untouched)}.`;
-    else if (partial.length) detail = `Every muscle hit at least once. Needs ${scan.goal > 1 ? 'another session' : 'more'}: ${list(partial)}.`;
+    else if (partial.length) detail = `Every muscle hit at least once. Needs more: ${list(partial)}.`;
     else detail = 'Every muscle group fully trained this week. 🔥';
     return `
-      <div class="row between"><b>${done} of ${all.length} fully trained</b><span class="tiny muted">Drag to spin · tap a muscle</span></div>
+      <div class="row between"><b>${done} of ${all.length} muscles fully trained</b><span class="tiny muted">Tap a muscle</span></div>
       <p class="small muted" style="margin:4px 0 0">${detail}</p>`;
   }
-  const types = Object.keys(TYPES).filter((t) => p.templates[t].some((ex) => musclesFor(ex.name)[m.id]));
+  const types = rotation(p).filter((t) => p.templates[t].some((ex) => musclesFor(ex.name)[m.id]));
   const next = weekPlan(p).find((d) => d.type && !d.done && types.includes(d.type));
-  const goalTxt = `${+m.hits.toFixed(1)} of ${scan.goal} session${scan.goal > 1 ? 's' : ''}`;
   return `
-    <div class="row between"><b><i class="swatch ${m.coverage >= 1 ? 'hit' : m.hits ? 'part' : ''}"></i>${esc(m.label)}</b><span class="small">${goalTxt}</span></div>
-    <p class="small muted" style="margin:4px 0 0">${m.hits
-      ? `${Math.round(m.sets)} working sets from ${m.exercises.map(esc).join(', ')}.`
-      : `Not hit yet this week.`}
-      ${m.coverage < 1 && next ? ` Next chance: <b>${TYPES[next.type].label}</b> ${next.today ? 'today' : 'on ' + DAYS[next.dow]}.` : ''}
-      ${!types.length ? ' None of your plan days train this — add an exercise in the Plan tab.' : ''}</p>`;
+    <div class="row between"><b><i class="swatch ${m.coverage >= 1 ? 'hit' : m.hits ? 'part' : ''}"></i>${esc(m.label)}</b><span class="small">${+m.hits.toFixed(1)} of ${m.goal} session${m.goal > 1 ? 's' : ''}</span></div>
+    <p class="small muted" style="margin:4px 0 0">${m.hits ? `${Math.round(m.sets)} working sets from ${m.exercises.map(esc).join(', ')}.` : 'Not hit yet this week.'}
+      ${m.coverage < 1 && next ? ` Next chance: <b>${dayLabel(next.type)}</b> ${next.today ? 'today' : 'on ' + DAYS[next.dow]}.` : ''}
+      ${!types.length ? ' None of your workout days train this. Add an exercise in Workouts.' : ''}</p>`;
 }
 
 function viewScan(p) {
   const scan = weekScan(p);
   const fmt = (d) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  const groups = ['push', 'pull', 'legs', 'core'];
   return `
-  <section class="scan-card">
+  <section class="scan">
     <div class="scan-head">
       <div><span class="eyebrow">Weekly body scan</span><div class="scan-range">${fmt(scan.start)} – ${fmt(scan.end)}</div></div>
       <div class="scan-count"><b>${scan.workouts}</b><span>/ ${scan.days}</span><small>workouts</small></div>
     </div>
     <div class="scan-stage" id="bodyMount"><p class="scan-fallback">Loading scan…</p></div>
-    <div class="scan-legend"><span><i class="swatch hit"></i>Trained this week</span><span><i class="swatch part"></i>Needs another session</span><span><i class="swatch"></i>Not hit</span></div>
+    <div class="scan-legend"><span><i class="swatch hit"></i>Trained</span><span><i class="swatch part"></i>Needs more</span><span><i class="swatch"></i>Not hit</span></div>
     <div class="scan-info">${scanInfo(p, scan)}</div>
   </section>
 
-  <section class="card">
-    <div class="row between"><h2 style="margin:0">Muscle coverage</h2><span class="tiny muted">Goal: ${scan.goal}× each this week</span></div>
-    <div class="coverage">
-      ${groups.map((g) => Object.values(scan.muscles).filter((m) => m.type === g).map((m) => `
+  <section class="panel">
+    <div class="row between"><h2>Muscle coverage</h2><span class="tiny muted">Goals set by your ${esc(SPLITS[p.split].short)} split</span></div>
+    ${REGIONS.map((r) => `
+      <div class="cov-region">${r}</div>
+      <div class="coverage">${Object.values(scan.muscles).filter((m) => m.region === r).map((m) => `
         <button class="cov ${ui.muscle === m.id ? 'on' : ''}" data-action="muscle" data-id="${m.id}" aria-pressed="${ui.muscle === m.id}">
-          <span>${esc(m.label)}</span><i style="--w:${Math.round(m.coverage * 100)}%"></i>
-        </button>`).join('')).join('')}
-    </div>
+          <span>${esc(m.label)}</span><small>${+m.hits.toFixed(1)}/${m.goal}</small><i style="--w:${Math.round(m.coverage * 100)}%"></i>
+        </button>`).join('')}</div>`).join('')}
   </section>`;
 }
 
@@ -504,13 +901,17 @@ function mountScan() {
   const el = document.getElementById('bodyMount');
   const p = P();
   if (!el || !p || !window.Body3D) return;
-  const scan = weekScan(p);
-  window.Body3D.mount(el, scan.muscles, ui.muscle, (id) => {
+  window.Body3D.mount(el, weekScan(p).muscles, ui.muscle, (id) => {
     ui.muscle = id && id !== ui.muscle ? id : null;
     render();
   });
 }
 window.addEventListener('body3d-ready', mountScan);
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
 
 function viewToday(p) {
   const plan = weekPlan(p);
@@ -522,70 +923,80 @@ function viewToday(p) {
   if (ui.summary) {
     const s = ui.summary;
     hero = `
-    <section class="card hero ${s.type}">
-      <span class="tag ${s.type}">${TYPES[s.type].label} done</span>
-      <h1>Nice work 💪</h1>
+    <section class="panel hero">
+      <span class="tag">${esc(dayLabel(s.type))} done</span>
+      <h2 class="big">Nice work 💪</h2>
       <p class="muted">${s.sets} sets · ${Math.round(s.volume).toLocaleString()} ${p.units} total volume. Your scan just lit up.</p>
       ${s.prs.length ? `<div class="advice increase"><strong>🏆 New PR${s.prs.length > 1 ? 's' : ''}!</strong>${s.prs.map(esc).join('<br>')}</div>` : ''}
       <button class="btn block" data-action="dismiss-summary">Done</button>
     </section>`;
   } else if (today.done) {
     hero = `
-    <section class="card hero ${today.type}">
-      <span class="tag ${today.type}">Done today</span>
-      <h2 style="margin-top:8px">${TYPES[today.type].label} day is in the books.</h2>
-      <p class="muted small" style="margin:0">Rest up. ${upcoming ? `Next: <b>${TYPES[upcoming.type].label}</b> ${upcoming.today ? 'today' : 'on ' + DAYS[upcoming.dow]}.` : ''}</p>
-    </section>`;
-  } else if (today.type) {
-    hero = `
-    <section class="card hero ${today.type}">
-      <div class="row between"><span class="tag ${today.type}">Today</span><span class="tiny muted">${p.templates[today.type].length} exercises</span></div>
-      <h2 style="margin-top:8px">${TYPES[today.type].label} day</h2>
-      <p class="muted small">${TYPES[today.type].muscles}</p>
-      <button class="btn ${today.type} block" data-action="start" data-type="${today.type}">Start ${TYPES[today.type].label} workout</button>
+    <section class="panel hero">
+      <span class="tag">Done today</span>
+      <h2 class="big">${esc(dayLabel(today.type))} is in the books.</h2>
+      <p class="muted small" style="margin:0">Rest up. ${upcoming ? `Next: <b>${esc(dayLabel(upcoming.type))}</b> ${upcoming.today ? 'today' : 'on ' + DAYS[upcoming.dow]}.` : ''}</p>
     </section>`;
   } else {
+    const type = today.type || next;
+    const list = p.templates[type];
     hero = `
-    <section class="card hero">
-      <span class="tag">Rest day</span>
-      <h2 style="margin-top:8px">Recover today.</h2>
-      <p class="muted small">${upcoming ? `Next up: <b>${TYPES[upcoming.type].label}</b> on ${DAYS[upcoming.dow]}.` : 'No training days scheduled. Set them in the Plan tab.'} Schedule changed? Train anyway:</p>
-      <button class="btn ${next} block" data-action="start" data-type="${next}">Start ${TYPES[next].label} workout</button>
+    <section class="panel hero">
+      <div class="row between"><span class="tag">${today.type ? 'Today' : 'Rest day'}</span><span class="tiny muted">${list.length} exercises</span></div>
+      <h2 class="big">${today.type ? esc(dayLabel(type)) : 'Recover today'}</h2>
+      <p class="muted small">${today.type ? esc(DAY_INFO[type].focus) : `${upcoming ? `Next up: <b>${esc(dayLabel(upcoming.type))}</b> on ${DAYS[upcoming.dow]}. ` : ''}Schedule changed? Train anyway.`}</p>
+      ${today.type ? `<ul class="preview">${list.slice(0, 6).map((ex) => `<li><span>${esc(ex.name)}</span><span class="muted">${ex.sets} × ${ex.repMin}–${ex.repMax}</span></li>`).join('')}</ul>` : ''}
+      <button class="btn primary block" data-action="start" data-type="${type}">Start ${esc(dayLabel(type))}</button>
     </section>`;
   }
 
-  const others = Object.keys(TYPES).filter((t) => t !== (today.type || next));
-  const goals = weeklyGoals(p);
+  const others = rotation(p).filter((t) => t !== (today.type || next));
+  const goals = goForIt(p);
+  const st = weightStats(p);
+  const b = blockInfo(p);
 
   return `
+  <div class="hello"><h1>${greeting()}, ${esc(p.name.split(' ')[0])}</h1></div>
   ${ui.summary ? hero : ''}
   ${viewScan(p)}
   ${ui.summary ? '' : hero}
-  ${!ui.summary && !today.done ? `<div class="row wrap small muted" style="margin:-4px 0 10px">Doing something else today?
-    ${others.map((t) => `<button class="btn sm ghost" data-action="start" data-type="${t}">${TYPES[t].label}</button>`).join('')}</div>` : ''}
+  ${!ui.summary && !today.done && others.length ? `<div class="row wrap small muted" style="margin:-4px 0 14px">Doing something else?
+    ${others.map((t) => `<button class="chip" data-action="start" data-type="${t}">${esc(dayLabel(t))}</button>`).join('')}</div>` : ''}
 
-  <section class="card">
-    <h2>Your cycle</h2>
+  <section class="panel">
+    <div class="row between"><h2>Your week</h2><button class="link" data-action="tab" data-tab="plan">Block ${b.n} · week ${b.week} of 2</button></div>
     <div class="week">
-      ${plan.map((d) => `<div class="day ${d.type || ''} ${d.today ? 'today' : ''} ${d.done ? 'done' : ''}">
-        <b>${DAYS[d.dow]}</b>${d.type ? TYPES[d.type].label : 'Rest'}<i class="dot"></i></div>`).join('')}
+      ${plan.map((d) => `<div class="day ${d.type ? 'train' : ''} ${d.today ? 'today' : ''} ${d.done ? 'done' : ''}">
+        <b>${DAYS[d.dow]}</b><span>${d.type ? esc(dayLabel(d.type)) : 'Rest'}</span><i class="dot"></i></div>`).join('')}
     </div>
   </section>
 
-  <section class="card">
+  <section class="panel">
     <h2>🎯 Go for it this week</h2>
     ${goals.length ? `<ul class="goal-list">${goals.map((g) => `
-      <li><span><span class="tag ${g.type}">${TYPES[g.type].label}</span> ${esc(g.name)}<br><span class="tiny muted">${esc(g.why)}</span></span>
+      <li><span>${esc(g.name)}<br><span class="tiny muted">${esc(dayLabel(g.type))} · ${esc(g.why)}</span></span>
       <span class="target">${fmtW(g.weight, p)}</span></li>`).join('')}</ul>`
     : `<p class="muted small">No weight jumps due yet. Log a few workouts and I'll tell you when it's time to go heavier.</p>`}
   </section>
 
-  ${streakCard(p)}`;
+  <section class="panel weigh">
+    <div><span class="eyebrow">Body weight</span>
+      <div class="weigh-now">${st ? `<b>${+st.last.w.toFixed(1)}</b> ${p.units}` : '<b>—</b>'}
+      ${st && st.change30 !== null ? `<span class="delta ${st.change30 > 0 ? 'up' : st.change30 < 0 ? 'down' : ''}">${st.change30 > 0 ? '+' : ''}${st.change30.toFixed(1)} this month</span>` : ''}</div>
+      <p class="tiny muted" style="margin:0">${st ? `Last weigh-in ${st.last.date === dateStr() ? 'today' : shortDate(st.last.date)}` : 'Track your weight to see your trend'}</p>
+    </div>
+    <form class="weigh-form" data-form="weigh">
+      <input type="number" inputmode="decimal" step="0.1" min="40" max="900" name="w" placeholder="${st ? +st.last.w.toFixed(1) : p.units === 'lb' ? '180' : '80'}" aria-label="Today's weight in ${p.units}">
+      <button class="btn primary" type="submit">Log</button>
+    </form>
+  </section>
+
+  ${statsCard(p)}`;
 }
 
-function weeklyGoals(p) {
+function goForIt(p) {
   const out = [];
-  for (const t of Object.keys(TYPES)) {
+  for (const t of rotation(p)) {
     for (const ex of p.templates[t]) {
       const s = suggest(p, ex);
       if (s.action === 'increase' || s.action === 'push') {
@@ -596,26 +1007,26 @@ function weeklyGoals(p) {
   return out;
 }
 
-function streakCard(p) {
+function weekKey(s) { const d = parseDate(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dateStr(d); }
+function weekStreak(p) {
+  const weeks = new Set(p.logs.map((l) => weekKey(l.date)));
+  let k = weekKey(dateStr());
+  if (!weeks.has(k)) k = addDays(k, -7); // this week isn't over yet
+  let n = 0;
+  while (weeks.has(k)) { n++; k = addDays(k, -7); }
+  return n;
+}
+const countPRs = (p) => p.logs.reduce((n, l) => n + (l.prs ? l.prs.length : 0), 0);
+
+function statsCard(p) {
   if (!p.logs.length) return '';
   return `
-  <section class="card">
-    <div class="grid3">
-      <div class="stat"><b>${weeksTrained(p)}</b><span>Weeks trained</span></div>
-      <div class="stat"><b>${p.logs.length}</b><span>Total workouts</span></div>
-      <div class="stat"><b>${countPRs(p)}</b><span>PRs set</span></div>
-    </div>
+  <section class="stats">
+    <div class="stat"><b>${weekStreak(p)}</b><span>Week streak</span></div>
+    <div class="stat"><b>${p.logs.length}</b><span>Workouts</span></div>
+    <div class="stat"><b>${countPRs(p)}</b><span>PRs</span></div>
   </section>`;
 }
-function weeksTrained(p) {
-  const weeks = new Set(p.logs.map((l) => {
-    const d = parseDate(l.date);
-    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-    return dateStr(d);
-  }));
-  return weeks.size;
-}
-function countPRs(p) { return p.logs.reduce((n, l) => n + (l.prs ? l.prs.length : 0), 0); }
 
 /* ---------- active workout ---------- */
 
@@ -627,7 +1038,7 @@ function startSession(p, type) {
     entries: p.templates[type].map((ex) => {
       const s = suggest(p, ex);
       return {
-        exId: ex.id, name: ex.name, repMin: ex.repMin, repMax: ex.repMax, advice: s,
+        exId: ex.id, name: ex.name, role: ex.role, repMin: ex.repMin, repMax: ex.repMax, advice: s,
         sets: Array.from({ length: ex.sets }, (_, i) => ({ w: s.weight ?? '', r: '', target: s.reps[i], done: false })),
       };
     }),
@@ -639,15 +1050,15 @@ function startSession(p, type) {
 function viewSession(p) {
   const s = p.session;
   return `
-  <section class="card hero ${s.type}">
-    <div class="row between"><span class="tag ${s.type}">${TYPES[s.type].label} day</span><span class="small muted">${prettyDate(s.date)}</span></div>
-    <h1>Let's work.</h1>
-    <p class="muted small">Weights are pre-filled with today's target. Enter your reps and tap ✓ after each set to start the rest timer.</p>
+  <section class="panel hero">
+    <div class="row between"><span class="tag">${esc(dayLabel(s.type))}</span><span class="small muted">${prettyDate(s.date)}</span></div>
+    <h2 class="big">Let's work.</h2>
+    <p class="muted small" style="margin:0">Weights are pre-filled with today's target. Enter your reps and tap ✓ after each set to start the rest timer.</p>
   </section>
   ${s.entries.map((e, ei) => `
-  <section class="card">
+  <section class="panel">
     <div class="ex-head">
-      <div><h3>${esc(e.name)}</h3><span class="small muted">${e.sets.length} sets · ${e.repMin}–${e.repMax} reps</span></div>
+      <div><h3>${esc(e.name)} ${e.role === 'main' ? '<span class="pill">Main lift</span>' : ''}</h3><span class="small muted">${e.sets.length} sets · ${e.repMin}–${e.repMax} reps</span></div>
       <button class="icon-btn" title="Remove from today" aria-label="Remove ${esc(e.name)} from today" data-action="rm-entry" data-ei="${ei}">✕</button>
     </div>
     <div class="advice ${e.advice.action}"><strong>${esc(e.advice.title)}</strong>${esc(e.advice.note)}</div>
@@ -700,40 +1111,56 @@ function finishSession(p) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-/* ---------- plan ---------- */
+/* ---------- workouts (plan) ---------- */
 
 function viewPlan(p) {
   const t = ui.planDay;
-  const rotKey = p.schedule.rotation.join(',');
+  const b = blockInfo(p);
   const used = new Set(p.templates[t].map((e) => keyOf(e.name)));
-  const addable = LIBRARY.filter((l) => l.day === t && !used.has(keyOf(l.name)));
+  const cats = [...new Set(LIBRARY.map((l) => l.cat))];
   return `
-  <h1>Your plan</h1>
-  <p class="muted">Pick the days you can train. If life gets in the way, skip it — the rotation just continues next time you train.</p>
+  <h1>Workouts</h1>
 
-  <section class="card stack">
-    <h2>Training days</h2>
+  <section class="panel coach ${ui.coachBusy ? 'busy' : ''}">
+    <div class="row between">
+      <span class="eyebrow">${icon('spark')} ${b.source === 'ai' ? 'AI coach' : 'Coach'} · Block ${b.n}</span>
+      <span class="tiny muted">Week ${b.week} of 2</span>
+    </div>
+    <h2 class="big">${ui.coachBusy ? 'Planning your next block…' : esc(b.focus)}</h2>
+    <p class="small muted">${esc(b.note)}</p>
+    <div class="block-bar"><i style="--w:${Math.round(((BLOCK_DAYS - b.daysLeft) / BLOCK_DAYS) * 100)}%"></i></div>
+    <p class="tiny muted">Main lifts stay the same so you keep adding weight. The exercises around them change on <b>${shortDate(b.next)}</b>${b.daysLeft ? ` (${b.daysLeft} day${b.daysLeft === 1 ? '' : 's'})` : ''}. Lock any you want to keep.</p>
+    ${b.changes && b.changes.length ? `<details class="changes"><summary class="small">What changed this block (${b.changes.length})</summary><ul>
+      ${b.changes.map((c) => `<li><span class="tiny muted">${esc(dayLabel(c.day))}</span> ${c.from !== c.to ? `${esc(c.from)} → <b>${esc(c.to)}</b>` : `<b>${esc(c.to)}</b>`} · ${c.sets} sets${c.why ? `<br><span class="tiny muted">${esc(c.why)}</span>` : ''}</li>`).join('')}
+    </ul></details>` : ''}
+    <div class="row wrap">
+      <button class="btn sm" data-action="rotate-now" ${ui.coachBusy || p.session ? 'disabled' : ''}>${icon('shuffle')} New block now</button>
+      ${state.aiKey ? '' : `<button class="link small" data-action="tab" data-tab="profile">Turn on the AI coach</button>`}
+    </div>
+  </section>
+
+  <section class="panel stack">
+    <h2>Your split</h2>
+    <div class="chips">${Object.entries(SPLITS).map(([k, s]) => `<button class="chip ${p.split === k ? 'on' : ''}" data-action="split" data-val="${k}">${s.label}</button>`).join('')}</div>
+    <p class="small muted" style="margin:0">${esc(SPLITS[p.split].blurb)}</p>
     <div class="weekday-toggle">
       ${DAYS.map((d, i) => `<button class="${p.schedule.days[i] ? 'on' : ''}" data-action="toggle-day" data-i="${i}" aria-pressed="${p.schedule.days[i]}">${d}</button>`).join('')}
     </div>
-    <label class="field"><span>Rotation order</span>
-      <select data-field="rotation">
-        ${Object.entries(ROTATIONS).map(([k, v]) => `<option value="${k}" ${k === rotKey ? 'selected' : ''}>${v}</option>`).join('')}
-      </select>
-    </label>
-    <p class="small muted">${p.schedule.days.filter(Boolean).length} days a week — each muscle group gets hit about ${(p.schedule.days.filter(Boolean).length / 3).toFixed(1).replace('.0', '')}× a week.</p>
+    <p class="small muted" style="margin:0">${trainingDays(p)} days a week, rotating ${rotation(p).map(dayLabel).join(' → ')}. Miss a day and you just pick up the next one.</p>
   </section>
 
-  <section class="card">
-    <div class="seg" style="margin-bottom:12px">
-      ${Object.keys(TYPES).map((k) => `<button class="${k === t ? 'on' : ''}" data-action="plan-day" data-type="${k}">${TYPES[k].label}</button>`).join('')}
+  <section class="panel">
+    <div class="seg scroll" style="margin-bottom:12px">
+      ${rotation(p).map((k) => `<button class="${k === t ? 'on' : ''}" data-action="plan-day" data-type="${k}">${esc(dayLabel(k))}</button>`).join('')}
     </div>
-    <p class="small muted">${TYPES[t].muscles}. "Jump" is how much weight gets added when you level up.</p>
+    <p class="small muted">${esc(DAY_INFO[t].focus)}. "Jump" is how much weight gets added when you level up.</p>
     ${p.templates[t].map((ex, i) => `
     <div class="ex-edit">
       <div class="row between">
-        <h3>${esc(ex.name)}</h3>
-        <div class="row" style="gap:6px">
+        <div class="ex-title"><h3>${esc(ex.name)}</h3>
+          <span class="pill ${ex.role === 'main' ? '' : ex.locked ? 'locked' : 'rot'}">${ex.role === 'main' ? 'Main lift' : ex.locked ? 'Locked' : ex.group === 'custom' ? 'Custom' : 'Rotates'}</span></div>
+        <div class="ex-tools">
+          ${ex.role === 'accessory' && ex.group !== 'custom' ? `<button class="icon-btn ${ex.locked ? 'on' : ''}" data-action="lock-ex" data-i="${i}" title="${ex.locked ? 'Unlock' : 'Lock: keep this exercise next block'}" aria-label="${ex.locked ? 'Unlock' : 'Lock'} ${esc(ex.name)}">${icon(ex.locked ? 'lock' : 'unlock')}</button>` : ''}
           <button class="icon-btn" data-action="move-ex" data-i="${i}" data-dir="-1" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>↑</button>
           <button class="icon-btn" data-action="move-ex" data-i="${i}" data-dir="1" aria-label="Move down" ${i === p.templates[t].length - 1 ? 'disabled' : ''}>↓</button>
           <button class="icon-btn" data-action="swap-ex" data-i="${i}" title="Swap exercise" aria-label="Swap exercise">⇄</button>
@@ -752,7 +1179,7 @@ function viewPlan(p) {
       <label class="field"><span>Add an exercise</span>
         <select name="lib">
           <option value="">Choose from the list…</option>
-          ${addable.map((l) => `<option>${esc(l.name)}</option>`).join('')}
+          ${cats.map((c) => `<optgroup label="${c}">${LIBRARY.filter((l) => l.cat === c && !used.has(keyOf(l.name))).map((l) => `<option>${esc(l.name)}</option>`).join('')}</optgroup>`).join('')}
         </select>
       </label>
       <div class="row"><input type="text" name="custom" maxlength="40" placeholder="…or type your own"><button class="btn primary" type="submit">Add</button></div>
@@ -762,13 +1189,13 @@ function viewPlan(p) {
 
 function swapPicker(ex, t, i) {
   const lib = libFor(ex.name);
-  const alts = LIBRARY.filter((l) => l.day === t && keyOf(l.name) !== keyOf(ex.name) && (!lib || l.group === lib.group));
-  const rest = LIBRARY.filter((l) => l.day === t && !alts.includes(l) && keyOf(l.name) !== keyOf(ex.name));
+  const alts = LIBRARY.filter((l) => keyOf(l.name) !== keyOf(ex.name) && lib && l.group === lib.group);
+  const rest = LIBRARY.filter((l) => !alts.includes(l) && keyOf(l.name) !== keyOf(ex.name) && (!lib || l.cat === lib.cat));
   return `
   <div class="advice" style="margin-top:10px">
     <strong>Swap ${esc(ex.name)} for…</strong>
-    ${alts.length ? `<p class="tiny muted" style="margin:4px 0 8px">Same muscles, different movement — great for breaking a plateau.</p><div class="chips">${alts.map((a) => `<button class="chip" data-action="do-swap" data-i="${i}" data-name="${esc(a.name)}">${esc(a.name)}</button>`).join('')}</div>` : ''}
-    <details style="margin-top:8px"><summary class="small">Other ${TYPES[t].label.toLowerCase()} exercises</summary>
+    ${alts.length ? `<p class="tiny muted" style="margin:4px 0 8px">Same muscles, different movement.</p><div class="chips">${alts.map((a) => `<button class="chip" data-action="do-swap" data-i="${i}" data-name="${esc(a.name)}">${esc(a.name)}</button>`).join('')}</div>` : ''}
+    <details style="margin-top:8px"><summary class="small">More ${lib ? esc(lib.cat.toLowerCase()) : ''} exercises</summary>
       <div class="chips" style="margin-top:8px">${rest.map((a) => `<button class="chip" data-action="do-swap" data-i="${i}" data-name="${esc(a.name)}">${esc(a.name)}</button>`).join('')}</div>
     </details>
   </div>`;
@@ -781,64 +1208,65 @@ function viewProgress(p) {
   const seen = new Set();
   for (const l of sortedLogs(p).reverse()) for (const e of l.entries) if (!seen.has(keyOf(e.name))) { seen.add(keyOf(e.name)); names.push(e.name); }
   if (!names.length) {
-    return `<h1>Progress</h1><section class="card"><p class="muted">Finish your first workout and your lifts, charts and PRs will show up here.</p></section>`;
+    return `<h1>Progress</h1><section class="panel"><p class="muted">Finish your first workout and your lifts, charts and PRs will show up here.</p></section>`;
   }
   if (!ui.progEx || !seen.has(keyOf(ui.progEx))) ui.progEx = names[0];
   const h = history(p, ui.progEx);
   const points = h.map((s) => ({ date: s.date, v: Math.max(...s.sets.map((x) => e1rm(x.w, x.r))), top: topWeight(s.sets) }));
   const best = points.reduce((a, b) => (b.v > a.v ? b : a), points[0]);
-  const first = points[0];
-  const gain = points[points.length - 1].v - first.v;
-
+  const gain = points[points.length - 1].v - points[0].v;
   const board = names.map((n) => ({ n, v: bestE1rm(p, n) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 8);
 
   return `
   <h1>Progress</h1>
-  <section class="card stack">
+  <section class="panel stack">
     <select data-field="progEx">${names.map((n) => `<option ${n === ui.progEx ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
-    <div class="grid3">
-      <div class="stat"><b>${best.v ? Math.round(best.v) : '—'}</b><span>Best est. 1-rep max (${p.units})</span></div>
-      <div class="stat"><b>${fmtW(points[points.length - 1].top, p)}</b><span>Current working weight</span></div>
-      <div class="stat"><b>${gain > 0 ? '+' : ''}${Math.round(gain)}</b><span>Since first log (${p.units})</span></div>
+    <div class="stats inner">
+      <div class="stat"><b>${best.v ? Math.round(best.v) : '—'}</b><span>Best est. max (${p.units})</span></div>
+      <div class="stat"><b>${fmtW(points[points.length - 1].top, p)}</b><span>Working weight</span></div>
+      <div class="stat"><b>${gain > 0 ? '+' : ''}${Math.round(gain)}</b><span>Since first log</span></div>
     </div>
-    ${points.length > 1 ? chart(points) : '<p class="small muted">Log this lift again to see a trend line.</p>'}
-    <p class="tiny muted">Estimated max uses the Epley formula from your best set each session — no need to actually test a 1-rep max.</p>
+    ${points.length > 1 ? chart(points, 'Estimated max over time') : '<p class="small muted">Log this lift again to see a trend line.</p>'}
+    <p class="tiny muted">Estimated max uses the Epley formula from your best set each session, so there's no need to test a real 1-rep max.</p>
   </section>
 
-  ${board.length ? `<section class="card"><h2>🏆 Your top lifts</h2><ul class="goal-list">
-    ${board.map((b) => `<li><span>${esc(b.n)}</span><span class="target">${Math.round(b.v)} ${p.units}</span></li>`).join('')}</ul></section>` : ''}
+  ${board.length ? `<section class="panel"><h2>🏆 Your top lifts</h2><ul class="goal-list">
+    ${board.map((x) => `<li><span>${esc(x.n)}</span><span class="target">${Math.round(x.v)} ${p.units}</span></li>`).join('')}</ul></section>` : ''}
 
-  <section class="card">
+  <section class="panel">
     <h2>History</h2>
     ${sortedLogs(p).reverse().slice(0, 30).map((l) => `
     <details class="log-item">
-      <summary><span><span class="tag ${l.type}">${TYPES[l.type].label}</span> ${prettyDate(l.date)}</span><span class="small muted">${l.entries.length} exercise${l.entries.length === 1 ? '' : 's'}${l.prs && l.prs.length ? ' · 🏆' : ''}</span></summary>
+      <summary><span><span class="tag">${esc(dayLabel(l.type))}</span> ${prettyDate(l.date)}</span><span class="small muted">${l.entries.length} exercise${l.entries.length === 1 ? '' : 's'}${l.prs && l.prs.length ? ' · 🏆' : ''}</span></summary>
       <ul>${l.entries.map((e) => `<li><b>${esc(e.name)}</b>: ${e.sets.map((s) => `${s.w ? +s.w.toFixed(1) : 'BW'}×${s.r}`).join(', ')}</li>`).join('')}</ul>
       <button class="btn sm ghost danger" data-action="rm-log" data-id="${l.id}" style="margin-top:8px">Delete workout</button>
     </details>`).join('')}
   </section>`;
 }
 
-function chart(points) {
-  const W = 600, H = 200, pad = { l: 40, r: 12, t: 14, b: 28 };
-  const vals = points.map((p) => p.v);
+function chart(points, label, goal = null) {
+  const W = 600, H = 200, pad = { l: 44, r: 12, t: 14, b: 28 };
+  const vals = points.map((p) => p.v).concat(goal ? [goal] : []);
   let lo = Math.min(...vals), hi = Math.max(...vals);
-  if (hi - lo < 1) { lo -= 5; hi += 5; }
+  if (hi - lo < 1) { lo -= 2; hi += 2; }
   const span = hi - lo;
-  lo -= span * 0.1; hi += span * 0.1;
-  const x = (i) => pad.l + (i / (points.length - 1)) * (W - pad.l - pad.r);
+  lo -= span * 0.12; hi += span * 0.12;
+  const t0 = parseDate(points[0].date), t1 = parseDate(points[points.length - 1].date);
+  const tspan = Math.max(1, t1 - t0);
+  const x = (p) => pad.l + ((parseDate(p.date) - t0) / tspan) * (W - pad.l - pad.r);
   const y = (v) => pad.t + (1 - (v - lo) / (hi - lo)) * (H - pad.t - pad.b);
-  const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
-  const area = `${line} L${x(points.length - 1).toFixed(1)},${H - pad.b} L${x(0).toFixed(1)},${H - pad.b} Z`;
+  const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(p).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+  const area = `${line} L${x(points[points.length - 1]).toFixed(1)},${H - pad.b} L${x(points[0]).toFixed(1)},${H - pad.b} Z`;
   const ticks = [lo + (hi - lo) * 0.15, (lo + hi) / 2, hi - (hi - lo) * 0.15];
   const labelEvery = Math.ceil(points.length / 5);
   return `
-  <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Estimated max over time">
+  <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
     ${ticks.map((t) => `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${pad.l - 6}" y="${y(t) + 4}" text-anchor="end">${Math.round(t)}</text>`).join('')}
+    ${goal ? `<line class="goal" x1="${pad.l}" x2="${W - pad.r}" y1="${y(goal)}" y2="${y(goal)}"/><text class="goal-label" x="${W - pad.r}" y="${y(goal) - 6}" text-anchor="end">Goal ${+goal.toFixed(1)}</text>` : ''}
     <path class="area" d="${area}"/>
     <path class="line" d="${line}"/>
-    ${points.map((p, i) => `<circle class="pt" cx="${x(i)}" cy="${y(p.v)}" r="4"><title>${prettyDate(p.date)}: ${Math.round(p.v)}</title></circle>`).join('')}
-    ${points.map((p, i) => (i % labelEvery === 0 || i === points.length - 1) ? `<text x="${x(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle'}">${parseDate(p.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</text>` : '').join('')}
+    ${points.map((p) => `<circle class="pt" cx="${x(p)}" cy="${y(p.v)}" r="${points.length > 40 ? 2.5 : 4}"><title>${prettyDate(p.date)}: ${+p.v.toFixed(1)}</title></circle>`).join('')}
+    ${points.map((p, i) => (i % labelEvery === 0 || i === points.length - 1) ? `<text x="${x(p)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle'}">${shortDate(p.date)}</text>` : '').join('')}
   </svg>`;
 }
 
@@ -846,26 +1274,93 @@ function chart(points) {
 
 function viewProfile(p) {
   const others = Object.values(state.profiles).filter((x) => x.id !== p.id);
+  const st = weightStats(p);
+  const series = weightSeries(p).filter((x) => x.date >= addDays(dateStr(), -120));
+  const b = p.body;
+  const ft = b.heightCm ? Math.floor(b.heightCm / 2.54 / 12) : '';
+  const inch = b.heightCm ? Math.round(b.heightCm / 2.54 - ft * 12) : '';
+  const age = b.birthYear ? new Date().getFullYear() - b.birthYear : null;
+  const goalW = num(b.goalWeight);
+  const since = parseDate(p.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+
   return `
-  <h1>Me</h1>
-  <section class="card stack">
-    <label class="field"><span>Name</span><input type="text" maxlength="30" value="${esc(p.name)}" data-field="name"></label>
+  <section class="profile-head">
+    <div class="avatar">${esc(initials(p.name))}</div>
+    <div>
+      <h1>${esc(p.name)}</h1>
+      <p class="small muted" style="margin:0">${esc(GOALS[b.goal].label)} · ${esc(SPLITS[p.split].label)} · ${trainingDays(p)} days/week</p>
+      <p class="tiny muted" style="margin:0">Training with LiftScan since ${since}</p>
+    </div>
+  </section>
+
+  <section class="stats">
+    <div class="stat"><b>${p.logs.length}</b><span>Workouts</span></div>
+    <div class="stat"><b>${weekStreak(p)}</b><span>Week streak</span></div>
+    <div class="stat"><b>${countPRs(p)}</b><span>PRs</span></div>
+  </section>
+
+  <section class="panel">
+    <div class="row between"><h2>Body weight</h2>${st ? `<span class="tiny muted">${st.count} weigh-in${st.count === 1 ? '' : 's'}</span>` : ''}</div>
+    <div class="stats inner">
+      <div class="stat"><b>${st ? +st.last.w.toFixed(1) : '—'}</b><span>Current (${p.units})</span></div>
+      <div class="stat"><b>${st && st.avg7 ? +st.avg7.toFixed(1) : '—'}</b><span>7-day average</span></div>
+      <div class="stat"><b>${st && st.change30 !== null ? (st.change30 > 0 ? '+' : '') + st.change30.toFixed(1) : '—'}</b><span>30-day change</span></div>
+    </div>
+    ${series.length > 1 ? chart(series.map((x) => ({ date: x.date, v: x.w })), 'Body weight over time', goalW) : ''}
+    <p class="small" style="margin:10px 0">${esc(trendVerdict(p, st))}</p>
+    <p class="tiny muted">${esc(GOALS[b.goal].rate)}${goalW && st ? ` ${Math.abs(st.last.w - goalW).toFixed(1)} ${p.units} to your goal weight.` : ''}</p>
+    <form class="weigh-form" data-form="weigh" style="margin-top:10px">
+      <input type="number" inputmode="decimal" step="0.1" min="40" max="900" name="w" placeholder="Today's weight (${p.units})" aria-label="Today's weight in ${p.units}">
+      <button class="btn primary" type="submit">Log</button>
+    </form>
+    ${p.weights.length ? `<details class="changes" style="margin-top:10px"><summary class="small">Weigh-in history</summary><ul class="goal-list">
+      ${weightSeries(p).reverse().slice(0, 20).map((x) => `<li><span>${prettyDate(x.date)}</span><span><b>${+x.w.toFixed(1)}</b> ${p.units} <button class="link danger small" data-action="rm-weight" data-date="${x.date}" aria-label="Delete weigh-in">✕</button></span></li>`).join('')}
+    </ul></details>` : ''}
+  </section>
+
+  <section class="panel stack">
+    <h2>About you</h2>
+    <div><label class="field"><span>Main goal</span></label>
+      <div class="seg wrap">${Object.entries(GOALS).map(([k, g]) => `<button class="${b.goal === k ? 'on' : ''}" data-action="goal" data-val="${k}">${g.label}</button>`).join('')}</div></div>
+    <div class="grid2">
+      <label class="field"><span>Name</span><input type="text" maxlength="30" value="${esc(p.name)}" data-field="name"></label>
+      <label class="field"><span>Birth year${age ? ` (age ${age})` : ''}</span><input type="number" inputmode="numeric" min="1920" max="${new Date().getFullYear() - 10}" value="${esc(b.birthYear)}" data-body="birthYear"></label>
+      ${p.units === 'lb'
+        ? `<label class="field"><span>Height (ft / in)</span><div class="row"><input type="number" inputmode="numeric" min="3" max="8" value="${ft}" data-body="ft" aria-label="Feet"><input type="number" inputmode="numeric" min="0" max="11" value="${inch}" data-body="in" aria-label="Inches"></div></label>`
+        : `<label class="field"><span>Height (cm)</span><input type="number" inputmode="numeric" min="100" max="250" value="${esc(b.heightCm ? Math.round(b.heightCm) : '')}" data-body="heightCm"></label>`}
+      <label class="field"><span>Goal weight (${p.units})</span><input type="number" inputmode="decimal" step="0.1" value="${esc(b.goalWeight)}" data-body="goalWeight" placeholder="Optional"></label>
+    </div>
+  </section>
+
+  <section class="panel stack">
+    <h2>${icon('spark')} AI coach</h2>
+    <p class="small muted" style="margin:0">Every 2 weeks the coach swaps the exercises around your main lifts. By default that's the built-in coach, which runs on your device and costs nothing. Add your own Anthropic API key and Claude plans each block instead, looking at your goal, what you've trained and what you've missed (a few cents per block).</p>
+    ${state.aiKey ? `
+      <div class="row between"><span class="small">Key saved on this device <span class="muted">(…${esc(state.aiKey.slice(-4))})</span></span>
+        <label class="switch"><input type="checkbox" data-field="aiOn" ${state.aiOn !== false ? 'checked' : ''}><span>Use AI coach</span></label></div>
+      <button class="btn sm ghost danger" data-action="ai-forget">Remove key</button>`
+    : `<form class="row" data-form="ai-key"><input type="password" name="key" placeholder="sk-ant-…" autocomplete="off" aria-label="Anthropic API key"><button class="btn primary" type="submit">Save</button></form>`}
+    <p class="tiny muted" style="margin:0">The key is stored only in this browser and is sent only to Anthropic. It's never included in backups. Anyone who uses this device can use it.</p>
+  </section>
+
+  <section class="panel stack">
+    <h2>Settings</h2>
     <div><label class="field"><span>Units</span></label>
       <div class="seg">${['lb', 'kg'].map((u) => `<button class="${p.units === u ? 'on' : ''}" data-action="units" data-val="${u}">${u === 'lb' ? 'Pounds' : 'Kilograms'}</button>`).join('')}</div>
       <p class="tiny muted" style="margin-top:6px">Switching converts all your logged weights.</p></div>
     <label class="field"><span>Rest timer (seconds)</span><input type="number" min="15" max="600" step="15" value="${p.restSec}" data-field="restSec"></label>
   </section>
 
-  <section class="card stack">
+  <section class="panel stack">
     <h2>Profiles on this device</h2>
-    <p class="small muted">Train with friends? Each person gets their own profile, plan and history.</p>
+    <p class="small muted" style="margin:0">Train with friends? Each person gets their own profile, plan and history.</p>
     ${others.length ? `<div class="chips">${others.map((o) => `<button class="chip" data-action="switch" data-id="${o.id}">Switch to ${esc(o.name)}</button>`).join('')}</div>` : ''}
     <button class="btn block" data-action="add-profile">+ Add a profile</button>
   </section>
 
-  <section class="card stack">
+  <section class="panel stack">
     <h2>Backup & move devices</h2>
-    <p class="small muted">Your data lives in this browser only. Export a backup file to keep it safe or move it to another phone.</p>
+    <p class="small muted" style="margin:0">Your data lives in this browser only. Export a backup file to keep it safe or move it to another phone.</p>
     <div class="grid2">
       <button class="btn" data-action="export">Export backup</button>
       <label class="btn" style="cursor:pointer">Import backup<input type="file" accept="application/json,.json" data-field="import" hidden></label>
@@ -885,7 +1380,7 @@ function toast(msg) {
   el.textContent = msg;
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 3000);
 }
 
 let rest = { end: 0, timer: null };
@@ -901,7 +1396,7 @@ function tickRest() {
   $('#restTime').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   if (left === 0) {
     stopRest();
-    toast('Rest over — next set!');
+    toast('Rest over, next set!');
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
   }
 }
@@ -914,8 +1409,23 @@ function convertUnits(p, to) {
   const cv = (w) => (w ? roundTo(w * f, step) : w);
   for (const l of p.logs) for (const e of l.entries) for (const s of e.sets) s.w = cv(s.w);
   for (const t of Object.keys(p.templates)) for (const ex of p.templates[t]) ex.inc = defaultInc(to, libFor(ex.name));
+  for (const x of p.weights) x.w = Math.round(x.w * f * 10) / 10;
+  if (num(p.body.goalWeight)) p.body.goalWeight = Math.round(num(p.body.goalWeight) * f * 10) / 10;
   if (p.session) for (const e of p.session.entries) for (const s of e.sets) s.w = num(s.w) ? cv(num(s.w)) : s.w;
   p.units = to;
+}
+
+function changeSplit(p, split) {
+  if (p.split === split) return;
+  p.split = split;
+  ensureTemplates(p);
+  const n = trainingDays(p);
+  const presets = SPLITS[split].presets;
+  if (!presets[n]) {
+    const best = Object.keys(presets).map(Number).sort((a, b) => Math.abs(a - n) - Math.abs(b - n))[0];
+    p.schedule.days = p.schedule.days.map((_, i) => presets[best].includes(i));
+  }
+  ui.planDay = SPLITS[split].days[0];
 }
 
 document.addEventListener('click', (ev) => {
@@ -925,7 +1435,7 @@ document.addEventListener('click', (ev) => {
     return;
   }
   const el = ev.target.closest('[data-action]');
-  if (!el) return;
+  if (!el || el.disabled) return;
   const a = el.dataset.action;
   const p = P();
   const d = el.dataset;
@@ -935,7 +1445,7 @@ document.addEventListener('click', (ev) => {
     case 'tab': ui.tab = d.tab; ui.swap = null; window.scrollTo(0, 0); break;
     case 'start':
       if (p.session) { toast('Finish or discard your current workout first'); ui.tab = 'today'; break; }
-      startSession(p, d.type); window.scrollTo(0, 0); break;
+      startSession(p, d.type); ui.tab = 'today'; window.scrollTo(0, 0); break;
     case 'dismiss-summary': ui.summary = null; break;
     case 'muscle': ui.muscle = ui.muscle === d.id ? null : d.id; break;
     case 'set-done': {
@@ -960,29 +1470,43 @@ document.addEventListener('click', (ev) => {
     case 'rest-add': rest.end += 30000; tickRest(); return;
     case 'rest-stop': stopRest(); return;
 
+    case 'split':
+      if (p.session) { toast('Finish your current workout first'); return; }
+      changeSplit(p, d.val); save(); toast(`Switched to ${SPLITS[d.val].label}. Your history is kept.`); break;
     case 'toggle-day': p.schedule.days[d.i] = !p.schedule.days[d.i]; save(); break;
     case 'plan-day': ui.planDay = d.type; ui.swap = null; break;
     case 'move-ex': {
       const i = +d.i, j = i + +d.dir;
       [tpl[i], tpl[j]] = [tpl[j], tpl[i]]; save(); break;
     }
+    case 'lock-ex': tpl[d.i].locked = !tpl[d.i].locked; save(); toast(tpl[d.i].locked ? `${tpl[d.i].name} stays next block` : `${tpl[d.i].name} will rotate`); break;
     case 'swap-ex': ui.swap = ui.swap === tpl[d.i].id ? null : tpl[d.i].id; break;
     case 'do-swap': {
       const ex = tpl[d.i];
+      const lib = libFor(d.name);
       ex.name = d.name;
-      ex.inc = defaultInc(p.units, libFor(d.name));
+      ex.group = lib ? lib.group : 'custom';
+      ex.inc = defaultInc(p.units, lib);
       ui.swap = null; save(); toast(`Swapped in ${d.name}`); break;
     }
     case 'rm-ex':
-      if (!confirm(`Remove ${tpl[d.i].name} from ${TYPES[ui.planDay].label} day? Your history is kept.`)) return;
+      if (!confirm(`Remove ${tpl[d.i].name} from ${dayLabel(ui.planDay)}? Your history is kept.`)) return;
       tpl.splice(d.i, 1); save(); break;
+    case 'rotate-now':
+      if (!confirm('Start a new 2-week block now? Exercises that rotate will change.')) return;
+      rotateBlock(p, 'manual'); return;
 
     case 'rm-log':
       if (!confirm('Delete this workout from your history?')) return;
       p.logs = p.logs.filter((l) => l.id !== d.id); save(); break;
+    case 'rm-weight': p.weights = p.weights.filter((x) => x.date !== d.date); save(); break;
 
+    case 'goal': p.body.goal = d.val; save(); break;
     case 'units': convertUnits(p, d.val); save(); break;
-    case 'switch': state.activeId = d.id; ui.tab = 'today'; ui.summary = null; save(); stopRest(); break;
+    case 'ai-forget':
+      if (!confirm('Remove your API key from this device?')) return;
+      delete state.aiKey; save(); break;
+    case 'switch': state.activeId = d.id; ui.tab = 'today'; ui.summary = null; ui.muscle = null; save(); stopRest(); break;
     case 'add-profile': state.activeId = null; ui.summary = null; break;
     case 'rm-profile':
       if (!confirm(`Delete ${p.name}'s profile and all their workouts? This can't be undone.`)) return;
@@ -990,9 +1514,10 @@ document.addEventListener('click', (ev) => {
       state.activeId = Object.keys(state.profiles)[0] || null;
       ui.tab = 'today'; save(); break;
     case 'export': {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const { aiKey, ...safe } = state; // never put the API key in a backup file
+      const blob = new Blob([JSON.stringify(safe, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
-      const link = Object.assign(document.createElement('a'), { href: url, download: `ppl-backup-${dateStr()}.json` });
+      const link = Object.assign(document.createElement('a'), { href: url, download: `liftscan-backup-${dateStr()}.json` });
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       return;
@@ -1022,15 +1547,30 @@ document.addEventListener('change', (ev) => {
     const ex = p.templates[ui.planDay][el.dataset.plan];
     const v = num(el.value);
     if (v === null || v <= 0) { render(); return; }
-    ex[el.dataset.k] = el.dataset.k === 'inc' ? v : Math.round(v);
+    const k = el.dataset.k;
+    ex[k] = k === 'inc' ? v : Math.round(v);
     if (ex.repMin > ex.repMax) [ex.repMin, ex.repMax] = [ex.repMax, ex.repMin];
+    // your own edits become the new baseline the coach works from
+    if (k === 'sets') ex.baseSets = ex.sets;
+    if (k === 'repMin' || k === 'repMax') { ex.baseMin = ex.repMin; ex.baseMax = ex.repMax; }
+    save(); render(); return;
+  }
+  if (el.dataset.body) {
+    const k = el.dataset.body;
+    if (k === 'ft' || k === 'in') {
+      const ft = num(document.querySelector('[data-body="ft"]').value) || 0;
+      const inch = num(document.querySelector('[data-body="in"]').value) || 0;
+      p.body.heightCm = ft || inch ? Math.round((ft * 12 + inch) * 2.54 * 10) / 10 : '';
+    } else {
+      p.body[k] = el.value;
+    }
     save(); render(); return;
   }
   switch (el.dataset.field) {
-    case 'rotation': p.schedule.rotation = el.value.split(','); break;
     case 'progEx': ui.progEx = el.value; break;
     case 'name': if (el.value.trim()) p.name = el.value.trim(); break;
     case 'restSec': p.restSec = clamp(Math.round(num(el.value) || 120), 15, 600); break;
+    case 'aiOn': state.aiOn = el.checked; break;
     case 'import': importBackup(el.files[0]); return;
     default: return;
   }
@@ -1040,27 +1580,52 @@ document.addEventListener('change', (ev) => {
 document.addEventListener('submit', (ev) => {
   const form = ev.target;
   ev.preventDefault();
-  if (form.dataset.form === 'onboard') {
-    const name = form.elements.name.value.trim();
-    if (!name) return;
-    const units = form.querySelector('[data-seg="units"] .on').dataset.val;
-    const days = +form.querySelector('[data-seg="days"] .on').dataset.val;
-    const p = newProfile(name, units, days);
-    state.profiles[p.id] = p;
-    state.activeId = p.id;
-    ui.tab = 'today';
-    save(); render();
-    toast(`Welcome, ${name}!`);
-  } else if (form.dataset.form === 'add-ex') {
-    const p = P();
-    const name = (form.elements.custom.value.trim() || form.elements.lib.value).slice(0, 40);
-    if (!name) { toast('Pick or type an exercise'); return; }
-    const tpl = p.templates[ui.planDay];
-    if (tpl.some((e) => keyOf(e.name) === keyOf(name))) { toast(`${name} is already on this day`); return; }
-    const lib = libFor(name);
-    tpl.push(makeExercise(lib ? lib.name : name, 3, lib && !lib.compound ? 10 : 6, lib && !lib.compound ? 15 : 10, p.units));
-    save(); render();
-    toast(`Added ${name}`);
+  const p = P();
+  const pick = (name) => form.querySelector(`[data-seg="${name}"] .on`).dataset.val;
+  switch (form.dataset.form) {
+    case 'onboard': {
+      const name = form.elements.name.value.trim();
+      if (!name) return;
+      const prof = newProfile({ name, units: pick('units'), split: pick('split'), days: +pick('days'), goal: pick('goal') });
+      state.profiles[prof.id] = prof;
+      state.activeId = prof.id;
+      ui.tab = 'today';
+      save(); render();
+      window.scrollTo(0, 0);
+      toast(`Welcome, ${name}!`);
+      return;
+    }
+    case 'add-ex': {
+      const name = (form.elements.custom.value.trim() || form.elements.lib.value).slice(0, 40);
+      if (!name) { toast('Pick or type an exercise'); return; }
+      const tpl = p.templates[ui.planDay];
+      if (tpl.some((e) => keyOf(e.name) === keyOf(name))) { toast(`${name} is already on this day`); return; }
+      const lib = libFor(name);
+      const iso = lib && !lib.compound;
+      tpl.push(makeSlot('accessory', lib ? lib.group : 'custom', lib ? lib.name : name, 3, iso ? 10 : 6, iso ? 15 : 10, p.units));
+      save(); render();
+      toast(`Added ${name}`);
+      return;
+    }
+    case 'weigh': {
+      const w = num(form.elements.w.value);
+      if (!w || w < 40 || w > 900) { toast(`Enter your weight in ${p.units}`); return; }
+      const today = dateStr();
+      p.weights = p.weights.filter((x) => x.date !== today).concat({ date: today, w });
+      save(); render();
+      toast(`Logged ${w} ${p.units}`);
+      return;
+    }
+    case 'ai-key': {
+      const key = form.elements.key.value.trim();
+      if (!/^sk-ant-/.test(key)) { toast('That doesn’t look like an Anthropic API key (starts with sk-ant-)'); return; }
+      state.aiKey = key;
+      state.aiOn = true;
+      save(); render();
+      toast('AI coach is on. It will plan your next block.');
+      return;
+    }
+    default:
   }
 });
 
@@ -1074,6 +1639,7 @@ function importBackup(file) {
       let added = 0;
       for (const prof of Object.values(data.profiles)) {
         if (!prof || !prof.id || !prof.templates || !Array.isArray(prof.logs)) continue;
+        migrate(prof);
         state.profiles[prof.id] = prof;
         added++;
       }
@@ -1082,7 +1648,7 @@ function importBackup(file) {
       save(); render();
       toast(`Imported ${added} profile${added > 1 ? 's' : ''}`);
     } catch (e) {
-      toast("That file doesn't look like a PPL Tracker backup");
+      toast("That file doesn't look like a LiftScan backup");
     }
   };
   reader.readAsText(file);
