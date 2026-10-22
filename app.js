@@ -331,7 +331,7 @@ const GOALS = {
 const $ = (sel) => document.querySelector(sel);
 const uid = () => Math.random().toString(36).slice(2, 10);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const libFor = (name) => LIBRARY.find((l) => l.name.toLowerCase() === String(name).toLowerCase());
 const keyOf = (name) => String(name).trim().toLowerCase();
@@ -1164,7 +1164,7 @@ function viewOnboarding() {
     <span class="eyebrow">Muscle Man</span>
     <h1>Train smarter, not just harder.</h1>
     <p class="muted">Log your workouts, watch your body light up as you train it, and get told exactly when it's time to go heavier. Your exercises refresh every 2 weeks so training never gets stale.</p>
-    <form class="stack" data-form="onboard">
+    <form novalidate class="stack" data-form="onboard">
       <label class="field"><span>Your name</span><input type="text" name="name" required maxlength="30" placeholder="e.g. Alex" autocomplete="given-name"></label>
       <div><label class="field"><span>How do you like to train?</span></label>
         <div class="split-pick" data-seg="split">
@@ -1389,8 +1389,8 @@ function viewToday(p) {
       ${st && st.change30 !== null ? `<span class="delta ${st.change30 > 0 ? 'up' : st.change30 < 0 ? 'down' : ''}">${st.change30 > 0 ? '+' : ''}${st.change30.toFixed(1)} this month</span>` : ''}</div>
       <p class="tiny muted" style="margin:0">${st ? `Last weigh-in ${st.last.date === dateStr() ? 'today' : shortDate(st.last.date)}` : 'Track your weight to see your trend'}</p>
     </div>
-    <form class="weigh-form" data-form="weigh">
-      <input type="number" inputmode="decimal" step="0.1" min="40" max="900" name="w" placeholder="${st ? +st.last.w.toFixed(1) : p.units === 'lb' ? '180' : '80'}" aria-label="Today's weight in ${p.units}">
+    <form novalidate class="weigh-form" data-form="weigh">
+      <input type="number" inputmode="decimal" step="any" min="40" max="900" name="w" placeholder="${st ? +st.last.w.toFixed(1) : p.units === 'lb' ? '180' : '80'}" aria-label="Today's weight in ${p.units}">
       <button class="btn primary" type="submit">Log</button>
     </form>
   </section>
@@ -1657,7 +1657,7 @@ function viewSession(p) {
   ${s.entries.map((e, ei) => entryCard(p, e, ei, s.open === ei || s.open === -1)).join('')}
 
   <section class="panel">
-    <form class="stack" data-form="add-entry">
+    <form novalidate class="stack" data-form="add-entry">
       <label class="field"><span>Add an exercise to today</span>
         <select name="lib">
           <option value="">Choose from the list…</option>
@@ -1933,11 +1933,11 @@ function viewBaseline(p) {
   <button class="link back" data-action="wview" data-v="">‹ Workouts</button>
   <h1>Starting strength</h1>
   <p class="small muted">Enter your best recent set for each lift. Don't do one or don't know it? Tap <b>Not sure</b> and it's estimated from your body weight and experience, on the safe side; your first set fixes it.</p>
-  <form class="stack" data-form="baseline">
+  <form novalidate class="stack" data-form="baseline">
     <section class="panel base-lift">
       <h3>About you</h3>
       <div class="row" style="margin-top:10px">
-        <input type="number" inputmode="decimal" step="0.1" name="bw" value="${bw || ''}" placeholder="Body weight (${p.units})" aria-label="Body weight">
+        <input type="number" inputmode="decimal" step="any" name="bw" value="${bw || ''}" placeholder="Body weight (${p.units})" aria-label="Body weight">
         <span class="muted small">${p.units}</span>
       </div>
       <div class="seg wrap" data-seg="exp" style="margin-top:10px">${Object.entries(EXPERIENCE).map(([k, x]) => `<button type="button" class="${exp === k ? 'on' : ''}" data-val="${k}">${x.label}</button>`).join('')}</div>
@@ -2132,7 +2132,7 @@ function viewPlan(p) {
       </div>
       ${ui.swap === ex.id ? swapPicker(ex, t, i) : ''}
     </div>`).join('')}
-    <form class="stack" data-form="add-ex" style="margin-top:14px">
+    <form novalidate class="stack" data-form="add-ex" style="margin-top:14px">
       <label class="field"><span>Add an exercise</span>
         <select name="lib">
           <option value="">Choose from the list…</option>
@@ -2512,8 +2512,8 @@ function viewProfile(p) {
     ${series.length > 1 ? chart(series.map((x) => ({ date: x.date, v: x.w })), 'Body weight over time', goalW) : ''}
     <p class="small" style="margin:10px 0">${esc(trendVerdict(p, st))}</p>
     <p class="tiny muted">${esc(GOALS[b.goal].rate)}${goalW && st ? ` ${Math.abs(st.last.w - goalW).toFixed(1)} ${p.units} to your goal weight.` : ''}</p>
-    <form class="weigh-form" data-form="weigh" style="margin-top:10px">
-      <input type="number" inputmode="decimal" step="0.1" min="40" max="900" name="w" placeholder="Today's weight (${p.units})" aria-label="Today's weight in ${p.units}">
+    <form novalidate class="weigh-form" data-form="weigh" style="margin-top:10px">
+      <input type="number" inputmode="decimal" step="any" min="40" max="900" name="w" placeholder="Today's weight (${p.units})" aria-label="Today's weight in ${p.units}">
       <button class="btn primary" type="submit">Log</button>
     </form>
     ${p.weights.length ? `<details class="changes" style="margin-top:10px"><summary class="small">Weigh-in history</summary><ul class="goal-list">
@@ -2531,7 +2531,7 @@ function viewProfile(p) {
       ${p.units === 'lb'
         ? `<label class="field"><span>Height (ft / in)</span><div class="row"><input type="number" inputmode="numeric" min="3" max="8" value="${ft}" data-body="ft" aria-label="Feet"><input type="number" inputmode="numeric" min="0" max="11" value="${inch}" data-body="in" aria-label="Inches"></div></label>`
         : `<label class="field"><span>Height (cm)</span><input type="number" inputmode="numeric" min="100" max="250" value="${esc(b.heightCm ? Math.round(b.heightCm) : '')}" data-body="heightCm"></label>`}
-      <label class="field"><span>Goal weight (${p.units})</span><input type="number" inputmode="decimal" step="0.1" value="${esc(b.goalWeight)}" data-body="goalWeight" placeholder="Optional"></label>
+      <label class="field"><span>Goal weight (${p.units})</span><input type="number" inputmode="decimal" step="any" value="${esc(b.goalWeight)}" data-body="goalWeight" placeholder="Optional"></label>
     </div>
   </div></details>
 
@@ -2541,7 +2541,7 @@ function viewProfile(p) {
       <div class="row between"><span class="small">Key saved on this device <span class="muted">(…${esc(state.aiKey.slice(-4))})</span></span>
         <label class="switch"><input type="checkbox" data-field="aiOn" ${state.aiOn !== false ? 'checked' : ''}><span>Use AI coach</span></label></div>
       <button class="btn sm ghost danger" data-action="ai-forget">Remove key</button>`
-    : `<form class="row" data-form="ai-key"><input type="password" name="key" placeholder="sk-ant-…" autocomplete="off" aria-label="Anthropic API key"><button class="btn primary" type="submit">Save</button></form>`}
+    : `<form novalidate class="row" data-form="ai-key"><input type="password" name="key" placeholder="sk-ant-…" autocomplete="off" aria-label="Anthropic API key"><button class="btn primary" type="submit">Save</button></form>`}
     <p class="tiny muted" style="margin:0">The key is stored only in this browser and is sent only to Anthropic. It's never included in backups. Anyone who uses this device can use it.</p>
   </div></details>
 
@@ -3059,7 +3059,7 @@ document.addEventListener('submit', (ev) => {
   switch (form.dataset.form) {
     case 'onboard': {
       const name = form.elements.name.value.trim();
-      if (!name) return;
+      if (!name) { toast('Enter your name'); form.elements.name.focus(); return; }
       const days = [0, 1, 2, 3, 4, 5, 6].map((i) => !!form.querySelector(`[data-obday="${i}"].on`));
       if (!days.some(Boolean)) { toast('Pick at least one training day'); return; }
       const prof = newProfile({ name, units: pick('units'), split: pick('split'), days, goal: pick('goal') });
@@ -3099,7 +3099,8 @@ document.addEventListener('submit', (ev) => {
       }
       p.baselineDone = true;
       const bw = num(form.elements.bw.value);
-      if (bw && bw >= 40 && bw <= 900) p.weights = p.weights.filter((x) => x.date !== dateStr()).concat({ date: dateStr(), w: bw });
+      if (bw && (bw < 40 || bw > 900)) toast(`Body weight skipped: enter it in ${p.units}`);
+      else if (bw) p.weights = p.weights.filter((x) => x.date !== dateStr()).concat({ date: dateStr(), w: bw });
       ui.wview = '';
       const t = ui.pendingStart; ui.pendingStart = null;
       if (t) startSession(p, t);
