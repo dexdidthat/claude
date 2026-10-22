@@ -21,6 +21,7 @@ const HEIGHT = 1.78;
 const SPIN_SPEED = 0.32; // radians per second
 
 let renderer, scene, camera, figure, body, wrap, canvas, rain, clock;
+let ringProfile = null, ringScale = 1;
 let bodyMat, scanRing, particles, haloArcs, muscleTags, platform;
 let platformHover = false;
 let raf = 0;
@@ -156,8 +157,38 @@ async function loadBody() {
   body.scale.set(bmax[0] - bmin[0], bmax[1] - bmin[1], bmax[2] - bmin[2]);
   body.position.set(...bmin);
   muscleTags = attr;
+  ringProfile = bodyProfile(pos, bmin, bmax);
   figure.add(body);
   paint();
+}
+
+// How wide the body is at each height (arms left out), smoothed, so the scan
+// ring can hug the figure as it travels instead of jumping between sizes.
+const RING_BINS = 90;
+function bodyProfile(pos, bmin, bmax) {
+  const r = new Float32Array(RING_BINS);
+  const size = [bmax[0] - bmin[0], bmax[1] - bmin[1], bmax[2] - bmin[2]];
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = bmin[0] + (pos[i] / 65535) * size[0];
+    if (Math.abs(x) > 0.25) continue; // the outstretched arms
+    const y = bmin[1] + (pos[i + 1] / 65535) * size[1];
+    const z = bmin[2] + (pos[i + 2] / 65535) * size[2];
+    const b = Math.min(RING_BINS - 1, Math.max(0, Math.floor((y / HEIGHT) * RING_BINS)));
+    r[b] = Math.max(r[b], Math.hypot(x, z));
+  }
+  const out = new Float32Array(RING_BINS);
+  for (let b = 0; b < RING_BINS; b++) {
+    let sum = 0, n = 0;
+    for (let k = -8; k <= 8; k++) { const v = Math.min(r[b + k] || 0, 0.23); if (v) { sum += v; n++; } } // capped so the shoulders don't bulge it
+    out[b] = Math.max(0.08, (n ? sum / n : 0.08) + 0.05);
+  }
+  return out;
+}
+
+function ringRadiusAt(y) {
+  const f = Math.min(RING_BINS - 1.001, Math.max(0, (y / HEIGHT) * RING_BINS - 0.5));
+  const i = Math.floor(f);
+  return ringProfile[i] + (ringProfile[i + 1] - ringProfile[i]) * (f - i);
 }
 
 /* ---------- stage ---------- */
@@ -370,7 +401,11 @@ function frame(now) {
   u.uTime.value = t;
   u.uPulse.value = 0.25 + 0.45 * (Math.sin(t * 5) * 0.5 + 0.5);
   scanRing.position.y = scanY;
-  scanRing.scale.setScalar(scanY > 1.5 ? 0.55 : scanY < 0.85 ? 0.75 : 1);
+  if (ringProfile) {
+    // ease toward the body's width here so the ring glides instead of popping
+    ringScale += (ringRadiusAt(scanY) / 0.3 - ringScale) * Math.min(1, dt * 6);
+    scanRing.scale.setScalar(ringScale);
+  }
   haloArcs.rotation.z = t * 0.5;
   // the platform gently breathes (brighter on hover) to show it can be tapped
   const glowUp = (platformHover ? 1 : 0.7) + 0.25 * Math.sin(t * 2.2);
