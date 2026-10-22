@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '20';
+const BUILD = '21';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const BLOCK_DAYS = 14; // the coach rotates accessory exercises every 2 weeks
@@ -1658,14 +1658,17 @@ function entryCard(p, e, ei, open) {
           <span class="tiny muted">${done.length ? `${done.length} of ${e.sets.length} sets · ${fmtW(top, p)} · ${done.map((x) => x.r).join(', ')} reps` : `${e.sets.length} × ${e.sets[0] ? `${fmtW(num(e.sets[0].w) || 0, p)} × ${e.sets[0].target}` : ''}`}${entryDone(e) && (e.feel || inferFeel(e)) ? ` · ${FEELS[e.feel || inferFeel(e)].emoji}` : ''}${e.pain ? ' · 😣' : ''}</span></span>
         ${hasPR ? '<span class="pr">PR</span>' : ''}
       </button>
+      ${entryDone(e) && !p.session.editing ? `<button class="chip sm one-more" data-action="add-set" data-ei="${ei}" aria-label="One more set of ${esc(e.name)}">+ Set</button>` : ''}
     </section>`;
   }
   const nextSet = e.sets.findIndex((x) => !x.done);
   const warm = warmups(p, e);
   const swaps = ui.swapEntry === ei ? LIBRARY.filter((l) => l.group === e.group && keyOf(l.name) !== keyOf(e.name)) : [];
   const calibrate = e.calibrate && done.length >= 1 && nextSet >= 0 && !isBodyweight(e.name);
+  const prev = p.session.justDone !== undefined && p.session.justDone !== ei && !done.length ? p.session.entries[p.session.justDone] : null;
   return `
   <section class="panel ex-card open" id="entry-${ei}">
+    ${prev ? `<div class="one-more-bar"><span class="small">✓ ${esc(prev.name)} done</span><button class="chip sm" data-action="add-set" data-ei="${p.session.justDone}">+ One more set</button></div>` : ''}
     <div class="ex-head">
       <div><h3>${esc(e.name)} ${e.role === 'main' ? '<span class="pill">Main lift</span>' : ''}</h3>
         <span class="small muted">${e.sets.length} sets · ${e.repMin}–${e.repMax} reps · rest ${Math.round(restFor(p, e) / 60 * 10) / 10} min</span></div>
@@ -2711,6 +2714,9 @@ function markDone(p, ei, si, reps) {
     // exercise finished: move straight on to the next one
     const ne = s.entries.findIndex((x) => !entryDone(x));
     s.open = ne >= 0 ? ne : null;
+    s.justDone = ei; // offers "one more set" for it at the top of the next card
+  } else if (s.justDone !== undefined && s.justDone !== ei) {
+    delete s.justDone; // started the next exercise
   }
   let label = '';
   if (nxt >= 0) label = `Next: set ${nxt + 1} · ${fmtW(num(e.sets[nxt].w) || 0, p)} × ${e.sets[nxt].target}`;
@@ -2724,6 +2730,9 @@ function markDone(p, ei, si, reps) {
 
 // keep the next set's buttons in the middle of the screen, clear of the rest timer
 function focusNextSet() {
+  // just moved on to a new exercise: show its top, with the "one more set" offer
+  const bar = document.querySelector('.ex-card.open .one-more-bar');
+  if (bar) { bar.closest('.ex-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const el = document.querySelector('.calib') || document.querySelector('.set-row.active') || document.querySelector('.finish-cta');
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
@@ -3015,7 +3024,16 @@ document.addEventListener('click', (ev) => {
       const e = p.session.entries[d.ei];
       const last = e.sets[e.sets.length - 1];
       e.sets.push({ w: last ? last.w : '', r: '', target: last ? last.target : e.repMin, done: false });
-      save(); break;
+      const s = p.session;
+      delete s.justDone;
+      if (s.open !== -1 && s.open !== +d.ei) {
+        // the extra set belongs to this exercise: bring it back up
+        s.open = +d.ei;
+        save(); render();
+        document.getElementById(`entry-${d.ei}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else { save(); render(); }
+      toast(`Extra set added to ${e.name}. Just today`);
+      return;
     }
     case 'rm-set': p.session.entries[d.ei].sets.pop(); save(); break;
     case 'rm-entry': {
