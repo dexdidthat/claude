@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '22';
+const BUILD = '23';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const BLOCK_DAYS = 14; // the coach rotates accessory exercises every 2 weeks
@@ -1616,7 +1616,7 @@ function setRow(p, e, ei, set, si, nextSet) {
     return `
     <div class="set-row done">
       <span class="set-badge">✓</span>
-      <span class="set-main"><b>${fmtW(w, p)} × ${set.r}</b>${isPR(e, set) ? ' <span class="pr">PR</span>' : ''}${set.pain ? ' 😣' : ''}<small>${last}</small></span>
+      <span class="set-main"><b>${fmtW(w, p)} × ${set.r}</b>${isPR(e, set) ? ' <span class="pr">PR</span>' : ''}${set.pain ? ' <small class="feel-tag">Hurt</small>' : ''}<small>${last}</small></span>
       <button class="chip sm" data-action="more-rep" data-ei="${ei}" data-si="${si}" aria-label="I did one more rep">+1 rep</button>
       <button class="icon-btn" data-action="undo-set" data-ei="${ei}" data-si="${si}" aria-label="Undo set ${si + 1}">↺</button>
     </div>`;
@@ -1668,7 +1668,7 @@ function entryCard(p, e, ei, open) {
       <button class="ex-toggle" data-action="open-entry" data-ei="${ei}">
         <span class="ex-check">${entryDone(e) ? '✓' : done.length ? `${done.length}/${e.sets.length}` : ei + 1}</span>
         <span class="ex-sum"><b>${esc(e.name)}</b>
-          <span class="tiny muted">${done.length ? `${done.length} of ${e.sets.length} sets · ${fmtW(top, p)} · ${done.map((x) => x.r).join(', ')} reps` : `${e.sets.length} × ${e.sets[0] ? `${fmtW(num(e.sets[0].w) || 0, p)} × ${e.sets[0].target}` : ''}`}${entryDone(e) && (e.feel || inferFeel(e)) ? ` · ${FEELS[e.feel || inferFeel(e)].emoji}` : ''}${e.pain ? ' · 😣' : ''}</span></span>
+          <span class="tiny muted">${done.length ? `${done.length} of ${e.sets.length} sets · ${fmtW(top, p)} · ${done.map((x) => x.r).join(', ')} reps` : `${e.sets.length} × ${e.sets[0] ? `${fmtW(num(e.sets[0].w) || 0, p)} × ${e.sets[0].target}` : ''}`}${entryDone(e) && (e.feel || inferFeel(e)) ? ` · ${FEELS[e.feel || inferFeel(e)].label}` : ''}${e.pain ? ' · Hurt' : ''}</span></span>
         ${hasPR ? '<span class="pr">PR</span>' : ''}
       </button>
       ${entryDone(e) && !p.session.editing ? `<button class="chip sm one-more" data-action="add-set" data-ei="${ei}" aria-label="One more set of ${esc(e.name)}">+ Set</button>` : ''}
@@ -1739,7 +1739,7 @@ function viewFinish(p) {
       <ul class="ex-feels">${s.entries.map((e, ei) => {
         if (!e.sets.some((x) => x.done)) return '';
         const f = effectiveFeel(e);
-        return `<li><span>${esc(e.name)}</span><span class="chips">${['easy', 'good', 'hard'].map((k) => `<button class="chip sm ${f === k || (k === 'hard' && f === 'fail') ? 'on' : ''}" data-action="ex-feel" data-ei="${ei}" data-val="${k}" aria-label="${esc(e.name)}: ${FEELS[k].label}">${FEELS[k].emoji}</button>`).join('')}</span></li>`;
+        return `<li><span>${esc(e.name)}</span><span class="chips">${['easy', 'good', 'hard'].map((k) => `<button class="chip sm ${f === k || (k === 'hard' && f === 'fail') ? 'on' : ''}" data-action="ex-feel" data-ei="${ei}" data-val="${k}" aria-label="${esc(e.name)}: ${FEELS[k].label}">${FEELS[k].label}</button>`).join('')}</span></li>`;
       }).join('')}</ul></details>` : ''}
     <button class="btn primary block finish-cta" data-action="confirm-finish">Save workout</button>
     <button class="btn ghost block" data-action="finish-back" style="margin-top:6px">Back to workout</button>
@@ -1960,7 +1960,7 @@ function orbitDetail(p, d) {
     return d.logs.map((l) => `
     <section class="panel">
       <div class="row between"><h2>${esc(dayLabel(l.type))} · ${prettyDate(l.date)}</h2><button class="btn sm" data-action="edit-log" data-id="${l.id}">Edit</button></div>
-      <ul class="preview">${l.entries.map((e) => `<li><span>${esc(e.name)} ${e.feel ? FEELS[e.feel].emoji : ''}${e.pain ? ' 😣' : ''}</span><span class="muted">${e.sets.map((x) => `${x.w ? +x.w.toFixed(1) : 'BW'}×${x.r}`).join(', ')}</span></li>`).join('')}</ul>
+      <ul class="preview">${l.entries.map((e) => `<li><span>${esc(e.name)}${e.feel || e.pain ? `<small class="feel-tag">${e.feel ? FEELS[e.feel].label : ''}${e.feel && e.pain ? ' · ' : ''}${e.pain ? 'Hurt' : ''}</small>` : ''}</span><span class="muted">${e.sets.map((x) => `${x.w ? +x.w.toFixed(1) : 'BW'}×${x.r}`).join(', ')}</span></li>`).join('')}</ul>
       ${l.prs && l.prs.length ? `<div class="advice increase"><strong>🏆 PRs</strong>${l.prs.map(esc).join('<br>')}</div>` : ''}
     </section>`).join('');
   }
@@ -2310,7 +2310,7 @@ function viewProgress(p) {
     ${sortedLogs(p).reverse().slice(0, 30).map((l) => `
     <details class="log-item">
       <summary><span><span class="tag">${esc(dayLabel(l.type))}</span> ${prettyDate(l.date)}</span><span class="small muted">${l.entries.length} exercise${l.entries.length === 1 ? '' : 's'}${l.prs && l.prs.length ? ' · 🏆' : ''}</span></summary>
-      <ul>${l.entries.map((e) => `<li><b>${esc(e.name)}</b>: ${e.sets.map((s) => `${s.w ? +s.w.toFixed(1) : 'BW'}×${s.r}`).join(', ')}${e.feel ? ` ${FEELS[e.feel].emoji}` : ''}</li>`).join('')}</ul>
+      <ul>${l.entries.map((e) => `<li><b>${esc(e.name)}</b>: ${e.sets.map((s) => `${s.w ? +s.w.toFixed(1) : 'BW'}×${s.r}`).join(', ')}${e.feel ? ` <small class="feel-tag">${FEELS[e.feel].label}</small>` : ''}</li>`).join('')}</ul>
       ${l.duration ? `<p class="tiny muted" style="margin:6px 0 0">${Math.round(l.duration / 60)} min</p>` : ''}
       <div class="row" style="margin-top:8px"><button class="btn sm" data-action="edit-log" data-id="${l.id}">Edit</button>
       <button class="btn sm ghost danger" data-action="rm-log" data-id="${l.id}">Delete</button></div>

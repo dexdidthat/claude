@@ -827,3 +827,5 @@ details.fold > summary .ico { width: 16px; height: 16px; color: var(--accent); }
 .hi.wide { grid-column: 1 / -1; }
 .cardio .cardio-kinds { margin-top: 10px; }
 .cardio .preview { margin: 6px 0 4px; }
+
+.feel-tag { margin-left: 8px; font-size: 11px; color: var(--muted); letter-spacing: .02em; }
