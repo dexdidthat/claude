@@ -1173,42 +1173,25 @@ function summaryCard(p) {
     </section>`;
 }
 
-function todayCard(p) {
+// Home just points to today's workout; starting it happens in Workouts.
+function homeToday(p) {
+  const today = weekPlan(p)[0];
+  let tag, title, sub;
   if (p.session) {
-    const s = p.session;
-    return `
-    <section class="panel hero">
-      <div class="row between"><span class="tag">In progress</span><span class="tiny muted">${setsDone(s)}/${setsTotal(s)} sets</span></div>
-      <h2 class="big">${esc(dayLabel(s.type))}</h2>
-      <button class="btn primary block" data-action="tab" data-tab="plan">Resume workout</button>
-    </section>`;
+    tag = 'In progress'; title = dayLabel(p.session.type); sub = `${setsDone(p.session)}/${setsTotal(p.session)} sets done · tap to resume`;
+  } else if (today.done) {
+    tag = 'Done today'; title = dayLabel(today.type); sub = `Next up: ${dayLabel(nextType(p))}`;
+  } else if (today.type) {
+    tag = 'Today'; title = dayLabel(today.type); sub = `${p.templates[today.type].length} exercises · ~${estMinutes(p, today.type)} min`;
+  } else {
+    tag = 'Rest day'; title = 'Recover'; sub = `Next up: ${dayLabel(nextType(p))}`;
   }
-  const plan = weekPlan(p);
-  const today = plan[0];
-  const next = nextType(p);
-  const upcoming = plan.find((d) => d.type && !d.done);
-  if (today.done) {
-    return `
-    <section class="panel hero">
-      <span class="tag">Done today</span>
-      <h2 class="big">${esc(dayLabel(today.type))} is in the books.</h2>
-      <p class="muted small" style="margin:0">Rest up. ${upcoming ? `Next: <b>${esc(dayLabel(upcoming.type))}</b> ${upcoming.today ? 'today' : 'on ' + DAYS[upcoming.dow]}.` : ''}</p>
-    </section>`;
-  }
-  const type = today.type || next;
-  const list = p.templates[type];
-  const ai = freshAI(p, type);
   return `
-    <section class="panel hero">
-      <div class="row between"><span class="tag">${today.type ? 'Today' : 'Rest day'}</span><span class="tiny muted">${list.length} exercises</span></div>
-      <h2 class="big">${today.type ? esc(dayLabel(type)) : 'Recover today'}</h2>
-      <p class="muted small">${today.type ? esc(DAY_INFO[type].focus) : `${upcoming ? `Next up: <b>${esc(dayLabel(upcoming.type))}</b> on ${DAYS[upcoming.dow]}. ` : ''}Schedule changed? Train anyway.`}</p>
-      ${ai && ai.note ? `<div class="advice ai"><span class="eyebrow">${icon('spark')} AI coach</span>${esc(ai.note)}</div>` : ''}
-      ${today.type ? `<ul class="preview">${list.slice(0, 7).map((ex) => { const g = suggest(p, ex); return `<li><span>${esc(ex.name)}</span><span class="muted">${ex.sets} × ${g.weight ? fmtW(g.weight, p) + ' × ' : ''}${g.reps[0]}</span></li>`; }).join('')}</ul>` : ''}
-      <button class="btn primary block" data-action="start" data-type="${type}">Start ${esc(dayLabel(type))}</button>
-      ${rotation(p).filter((t) => t !== type).length ? `<div class="row wrap small muted" style="margin-top:10px">Doing something else?
-        ${rotation(p).filter((t) => t !== type).map((t) => `<button class="chip" data-action="start" data-type="${t}">${esc(dayLabel(t))}</button>`).join('')}</div>` : ''}
-    </section>`;
+  <button class="today-strip ${p.session ? 'live' : ''}" data-action="tab" data-tab="plan">
+    <span class="tag">${tag}</span>
+    <span class="ts-main"><b>${esc(title)}</b><small>${esc(sub)}</small></span>
+    <span class="ts-go">${p.session ? 'Resume' : 'Workouts'} ›</span>
+  </button>`;
 }
 
 function viewToday(p) {
@@ -1219,8 +1202,8 @@ function viewToday(p) {
 
   return `
   <div class="hello"><h1>${greeting()}, ${esc(p.name.split(' ')[0])}</h1></div>
+  ${homeToday(p)}
   ${viewScan(p)}
-  ${todayCard(p)}
 
   <section class="panel">
     <div class="row between"><h2>Your week</h2><button class="link" data-action="tab" data-tab="plan">Block ${b.n} · week ${b.week} of 2</button></div>
