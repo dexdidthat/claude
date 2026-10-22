@@ -396,6 +396,7 @@ function newProfile({ name, units, split, days, goal }) {
     block: null, rotationHistory: {},
   };
   ensureTemplates(p);
+  fitVolume(p);
   return p;
 }
 
@@ -553,7 +554,11 @@ function suggest(p, ex) {
     s = { action: 'build', weight: top, reps: targets, title: `Stay at ${fmtW(top, p)}, beat your reps`, note: `Last time: ${lastReps}. Aim for ${targets.join(', ')}. Once every set hits ${ex.repMax}, you move up.` };
   }
 
-  // 3. Whole-body fatigue: back everything off for one session.
+  // 3. Scheduled recovery week, then whole-body fatigue: back everything off.
+  if (isRecoveryWeek(p) && !bw && ['increase', 'push', 'build'].includes(s.action)) {
+    const w = floorTo(Math.min(s.weight, top) * 0.9, step);
+    return { action: 'recovery', weight: w, reps: repsFor(mid), title: `Recovery week: ${fmtW(w, p)}`, note: `Every ${recoveryEvery(p)} weeks at ${trainingDays(p)} days a week you get a lighter week so joints and muscles catch up. You'll come back stronger next week.` };
+  }
   if (needsRecovery(p) && !bw && ['increase', 'push', 'build'].includes(s.action)) {
     const w = floorTo(Math.min(s.weight, top) * 0.9, step);
     return { action: 'recovery', weight: w, reps: repsFor(mid), title: `Recovery day: ${fmtW(w, p)}`, note: 'A lot of your sets this week felt hard. 10% lighter today so you recover, then you push again next session.' };
@@ -691,6 +696,54 @@ function primaryMuscle(slot) {
   const m = GROUP_MUSCLES[slot.group] || {};
   return Object.keys(m).find((k) => m[k] >= 1);
 }
+
+/* ---------- fitting training to the person's schedule ---------- */
+
+// Weekly working sets per muscle (main mover = 1 set, helper = half), given
+// how often each workout day comes round with this person's training days.
+const SMALL_MUSCLES = new Set(['calves', 'abs', 'obliques', 'forearms', 'adductors', 'lowerBack', 'traps', 'rearDelts']);
+const setRange = (m) => (SMALL_MUSCLES.has(m) ? [6, 14] : [10, 20]);
+function weeklySets(p) {
+  const rot = rotation(p);
+  const perDay = trainingDays(p) / rot.length;
+  const out = {};
+  for (const d of rot) for (const slot of p.templates[d]) for (const [m, w] of Object.entries(musclesFor(slot.name))) out[m] = (out[m] || 0) + slot.sets * w * perDay;
+  return out;
+}
+
+// Nudge accessory sets so each muscle lands in a sensible weekly range: fewer
+// training days means more sets per session, more days means fewer.
+function fitVolume(p) {
+  const perDay = trainingDays(p) / rotation(p).length;
+  if (!perDay) return 0;
+  let changed = 0;
+  for (let pass = 0; pass < 3; pass++) {
+    const ws = weeklySets(p);
+    for (const d of rotation(p)) {
+      for (const slot of p.templates[d]) {
+        if (slot.role !== 'accessory' || slot.locked) continue;
+        const pm = primaryMuscle(slot) || Object.keys(musclesFor(slot.name)).find((k) => musclesFor(slot.name)[k] >= 1);
+        if (!pm) continue;
+        const [lo, hi] = setRange(pm);
+        if ((ws[pm] || 0) < lo && slot.sets < 5) { slot.sets++; ws[pm] = (ws[pm] || 0) + perDay; changed++; }
+        else if (ws[pm] > hi && slot.sets > 2) { slot.sets--; ws[pm] -= perDay; changed++; }
+        else continue;
+        slot.baseSets = slot.sets;
+      }
+    }
+  }
+  return changed;
+}
+
+// A lighter recovery week comes round more often the fewer rest days you take.
+const recoveryEvery = (p) => (trainingDays(p) >= 6 ? 5 : trainingDays(p) >= 4 ? 6 : 8);
+function ensureRecoveryWeek(p) {
+  if (!p.logs.length) return;
+  const wk = weekKey(dateStr());
+  const from = p.lastRecoveryWeek || weekKey(sortedLogs(p)[0].date);
+  if (wk !== from && daysBetween(from, wk) / 7 >= recoveryEvery(p)) { p.lastRecoveryWeek = wk; save(); }
+}
+const isRecoveryWeek = (p) => p.lastRecoveryWeek === weekKey(dateStr()) && p.skipRecovery !== weekKey(dateStr());
 
 function applyRepScheme(slot, n) {
   const lib = libFor(slot.name);
@@ -855,12 +908,14 @@ async function rotateBlock(p, reason) {
   }
   if (!plan) plan = localPlan(p, n);
   const changed = applyPlan(p, plan, source);
+  fitVolume(p);
   save();
   if (reason !== 'first') toast(`New 2-week block: ${changed} exercise${changed === 1 ? '' : 's'} changed`);
   render();
 }
 
 function ensureBlock(p) {
+  ensureRecoveryWeek(p);
   if (!p.block) {
     p.block = { n: 1, start: dateStr(), source: 'coach', focus: 'Strength block', note: 'Your first block. Learn the movements and log every set.', changes: [] };
     save();
@@ -1495,13 +1550,156 @@ setInterval(() => {
 }, 1000);
 
 
+
+/* ---------- orbit: the week as a ring of days ---------- */
+
+// Monday→Sunday of this week, each with what happened or what's planned.
+function weekDays(p) {
+  const start = dateStr(weekStart());
+  const today = dateStr();
+  const ahead = Object.fromEntries(weekPlan(p).map((d) => [d.date, d]));
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(start, i);
+    const dow = parseDate(date).getDay();
+    const logs = p.logs.filter((l) => l.date === date);
+    const planned = p.schedule.days[dow];
+    const d = { date, dow, today: date === today, past: date < today, logs };
+    if (logs.length) return { ...d, state: 'done', type: logs[0].type, prs: logs.reduce((n, l) => n + (l.prs ? l.prs.length : 0), 0) };
+    if (date < today) return { ...d, state: planned ? 'missed' : 'rest' };
+    const a = ahead[date];
+    return { ...d, state: a && a.type ? 'planned' : 'rest', type: a && a.type };
+  });
+}
+
+const estMinutes = (p, type) => Math.round(p.templates[type].reduce((m, ex) => m + ex.sets * (restFor(p, ex) + 45), 0) / 60 / 5) * 5;
+
+function viewOrbit(p) {
+  const days = weekDays(p);
+  const sel = days.find((d) => d.date === ui.orbitDay) || days.find((d) => d.today);
+  const C = 220, R = 130;
+  const pos = (i, r = R) => {
+    const a = (-90 + (i * 360) / 7) * (Math.PI / 180);
+    return [C + r * Math.cos(a), C + r * Math.sin(a)];
+  };
+  const todayIdx = days.findIndex((d) => d.today);
+  const done = days.filter((d) => d.state === 'done').length;
+  const planned = days.filter((d) => d.state !== 'rest').length;
+  // arc from Monday to today: how far through the week you are
+  const circ = 2 * Math.PI * R;
+  const through = ((todayIdx + 0.5) / 7) * circ;
+
+  const nodes = days.map((d, i) => {
+    const [x, y] = pos(i);
+    const [lx, ly0] = pos(i, R + 44);
+    const ly = ly0 + (ly0 > C ? 6 : -4); // keep labels clear of the node
+    const anchor = 'middle';
+    const r = d.today ? 27 : d.state === 'rest' ? 16 : 21;
+    const inner = d.state === 'done' ? (d.prs ? '🏆' : '✓') : d.state === 'missed' ? '!' : DAYS[d.dow].slice(0, 2);
+    const label = d.type ? dayLabel(d.type) : d.state === 'missed' ? 'Skipped' : 'Rest';
+    return `
+      <g class="node ${d.state} ${d.today ? 'today' : ''} ${d === sel ? 'sel' : ''}" data-action="orbit-day" data-date="${d.date}" role="button" tabindex="0" aria-label="${DAYS[d.dow]}: ${esc(label)}, ${d.state}">
+        ${d.today ? `<circle class="pulse" cx="${x}" cy="${y}" r="${r + 6}"/>` : ''}
+        ${d === sel ? `<circle class="sel-ring" cx="${x}" cy="${y}" r="${r + 7}"/>` : ''}
+        <circle class="hit" cx="${x}" cy="${y}" r="${r + 14}"/>
+        <circle class="dot" cx="${x}" cy="${y}" r="${r}"/>
+        <text class="in" x="${x}" y="${y + 4.5}" text-anchor="middle">${inner}</text>
+        <text class="lab" x="${lx}" y="${ly - 2}" text-anchor="${anchor}">${DAYS[d.dow]}${d.today ? ' · Today' : ''}</text>
+        <text class="lab2" x="${lx}" y="${ly + 13}" text-anchor="${anchor}">${esc(label)}</text>
+      </g>`;
+  }).join('');
+
+  // what the middle of the orbit says about the selected day
+  let center;
+  if (sel.state === 'done') {
+    const l = sel.logs[0];
+    const sets = l.entries.reduce((n, e) => n + e.sets.length, 0);
+    center = `<span class="eyebrow">✓ Done</span><b>${esc(dayLabel(sel.type))}</b><small>${sets} sets${l.duration ? ` · ${Math.round(l.duration / 60)} min` : ''}${sel.prs ? ` · ${sel.prs} PR${sel.prs > 1 ? 's' : ''}` : ''}</small>`;
+  } else if (sel.state === 'missed') {
+    center = `<span class="eyebrow warn">Missed</span><b>${DAYS[sel.dow]}</b><small>No stress. The rotation moved on.</small>`;
+  } else if (sel.state === 'rest') {
+    center = `<span class="eyebrow">Rest</span><b>Recover</b><small>${sel.today ? 'Today is a rest day' : `${DAYS[sel.dow]} is a rest day`}</small>`;
+  } else {
+    center = `<span class="eyebrow">${sel.today ? 'Today' : DAYS[sel.dow]}</span><b>${esc(dayLabel(sel.type))}</b><small>${p.templates[sel.type].length} exercises · ~${estMinutes(p, sel.type)} min</small>`;
+  }
+
+  return `
+  <section class="orbit-wrap">
+    <div class="orbit">
+      <svg viewBox="0 0 440 440" aria-label="This week">
+        <defs><radialGradient id="orbitGlow"><stop offset="0" stop-color="rgba(61,255,143,.16)"/><stop offset="1" stop-color="rgba(61,255,143,0)"/></radialGradient></defs>
+        <circle cx="${C}" cy="${C}" r="${R + 24}" fill="url(#orbitGlow)"/>
+        <circle class="orbit-dash" cx="${C}" cy="${C}" r="${R + 20}"/>
+        <circle class="orbit-track" cx="${C}" cy="${C}" r="${R}"/>
+        <circle class="orbit-arc" cx="${C}" cy="${C}" r="${R}" stroke-dasharray="${through.toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 ${C} ${C})"/>
+        ${nodes}
+      </svg>
+      <div class="orbit-center">${center}
+        <span class="orbit-count"><b>${done}</b>/${planned} this week</span>
+      </div>
+    </div>
+    <div class="orbit-stats">
+      <span>🔥 ${weekStreak(p)}-week streak</span>
+      <span>${trainingDays(p)} training · ${7 - trainingDays(p)} rest</span>
+      <button class="link" data-action="wview" data-v="edit">Change days</button>
+    </div>
+    ${isRecoveryWeek(p) ? `<div class="advice recovery"><strong>Recovery week</strong>Every ${recoveryEvery(p)} weeks at ${trainingDays(p)} days a week, weights drop about 10% so your body catches up. <button class="link" data-action="skip-recovery">Skip it this time</button></div>` : ''}
+  </section>
+  ${orbitDetail(p, sel)}`;
+}
+
+function orbitDetail(p, d) {
+  if (d.state === 'done') {
+    return d.logs.map((l) => `
+    <section class="panel">
+      <div class="row between"><h2>${esc(dayLabel(l.type))} · ${prettyDate(l.date)}</h2><button class="btn sm" data-action="edit-log" data-id="${l.id}">Edit</button></div>
+      <ul class="preview">${l.entries.map((e) => `<li><span>${esc(e.name)} ${e.feel ? FEELS[e.feel].emoji : ''}${e.pain ? ' 😣' : ''}</span><span class="muted">${e.sets.map((x) => `${x.w ? +x.w.toFixed(1) : 'BW'}×${x.r}`).join(', ')}</span></li>`).join('')}</ul>
+      ${l.prs && l.prs.length ? `<div class="advice increase"><strong>🏆 PRs</strong>${l.prs.map(esc).join('<br>')}</div>` : ''}
+    </section>`).join('');
+  }
+  if (d.state === 'missed') {
+    const type = nextType(p);
+    return `
+    <section class="panel">
+      <h2>Missed ${DAYS[d.dow]}</h2>
+      <p class="small muted">Nothing lost: your next workout is still <b>${esc(dayLabel(type))}</b>. If you did train and forgot to log it, add it now.</p>
+      <button class="btn block" data-action="start-on" data-type="${type}" data-date="${d.date}">Log ${esc(dayLabel(type))} for ${DAYS[d.dow]}</button>
+    </section>`;
+  }
+  if (d.state === 'rest') {
+    const type = nextType(p);
+    return `
+    <section class="panel">
+      <h2>Rest day</h2>
+      <ul class="preview">
+        <li><span>😴 Sleep 7–9 hours</span><span class="muted">Muscle grows while you sleep</span></li>
+        <li><span>🍗 Hit your protein</span><span class="muted">Around 0.8 g per lb of body weight</span></li>
+        <li><span>🚶 Light walk or stretch</span><span class="muted">Helps soreness</span></li>
+      </ul>
+      ${d.today ? `<button class="btn block" data-action="start" data-type="${type}">Train anyway: ${esc(dayLabel(type))}</button>` : ''}
+    </section>`;
+  }
+  const type = d.type;
+  const ai = freshAI(p, type);
+  const isNext = type === nextType(p);
+  return `
+    <section class="panel hero">
+      <div class="row between"><span class="tag">${d.today ? 'Today' : DAYS[d.dow]}</span><span class="tiny muted">~${estMinutes(p, type)} min</span></div>
+      <h2 class="big">${esc(dayLabel(type))}</h2>
+      <p class="muted small">${esc(DAY_INFO[type].focus)}</p>
+      ${ai && ai.note ? `<div class="advice ai"><span class="eyebrow">${icon('spark')} AI coach</span>${esc(ai.note)}</div>` : ''}
+      <ul class="preview">${p.templates[type].map((ex) => { const g = suggest(p, ex); return `<li><span>${esc(ex.name)}${ex.role === 'main' ? ' <span class="pill">Main</span>' : ''}</span><span class="muted">${ex.sets} × ${g.weight ? fmtW(g.weight, p) + ' × ' : ''}${g.reps[0]}</span></li>`; }).join('')}</ul>
+      <button class="btn primary block" data-action="start" data-type="${type}">${d.today || isNext ? `Start ${esc(dayLabel(type))}` : `Do ${esc(dayLabel(type))} today`}</button>
+      ${d.today && rotation(p).length > 1 ? `<div class="row wrap small muted" style="margin-top:10px">Doing something else?
+        ${rotation(p).filter((t) => t !== type).map((t) => `<button class="chip" data-action="start" data-type="${t}">${esc(dayLabel(t))}</button>`).join('')}</div>` : ''}
+    </section>`;
+}
+
 /* ---------- workouts tab ---------- */
 
 function viewWorkouts(p) {
   if (p.session) return viewSession(p);
   if (ui.wview === 'baseline') return viewBaseline(p);
   if (ui.wview === 'edit') return `<button class="link back" data-action="wview" data-v="">‹ Workouts</button>${viewPlan(p)}`;
-  const plan = weekPlan(p);
   const needBase = !Object.keys(p.baselines).length && !p.logs.length;
   return `
   <h1>Workouts</h1>
@@ -1513,14 +1711,7 @@ function viewWorkouts(p) {
     <p class="small muted">Enter what you can lift on a few key exercises, once. From then on every weight is picked for you and you just tap ✓ or ✗.</p>
     <button class="btn primary block" data-action="wview" data-v="baseline">Set my starting strength</button>
   </section>` : ''}
-  ${todayCard(p)}
-  <section class="panel">
-    <div class="row between"><h2>This week</h2><span class="tiny muted">${trainingDays(p)} days · ${esc(SPLITS[p.split].label)}</span></div>
-    <div class="week">
-      ${plan.map((d) => `<div class="day ${d.type ? 'train' : ''} ${d.today ? 'today' : ''} ${d.done ? 'done' : ''}">
-        <b>${DAYS[d.dow]}</b><span>${d.type ? esc(dayLabel(d.type)) : 'Rest'}</span><i class="dot"></i></div>`).join('')}
-    </div>
-  </section>
+  ${viewOrbit(p)}
   ${coachCard(p)}
   <div class="grid2">
     <button class="btn" data-action="wview" data-v="edit">Edit plan</button>
@@ -1610,7 +1801,13 @@ async function aiPlanNext(p) {
   });
   const context = {
     goal: GOALS[p.body.goal].label, units: p.units, training_days_per_week: trainingDays(p),
-    next_workout: dayLabel(type), recovery_needed: needsRecovery(p),
+    next_workout: dayLabel(type), recovery_needed: needsRecovery(p) || isRecoveryWeek(p),
+    schedule: { training_days: DAYS.filter((_, i) => p.schedule.days[i]), rest_days_per_week: 7 - trainingDays(p), rotation: rotation(p).map(dayLabel) },
+    weekly_sets_per_muscle: Object.fromEntries(Object.entries(weeklySets(p)).map(([k, v]) => [MUSCLES[k].label, Math.round(v)])),
+    days_since_trained: Object.fromEntries(Object.keys(MUSCLES).map((m) => {
+      const l = sortedLogs(p).reverse().find((x) => x.entries.some((e) => (musclesFor(e.name)[m] || 0) >= 1));
+      return [MUSCLES[m].label, l ? daysBetween(l.date, dateStr()) : null];
+    })),
     starting_bests: Object.fromEntries(Object.entries(p.baselines).map(([k, v]) => [k, `${v.w}x${v.r}`])),
     exercises,
   };
@@ -1636,6 +1833,7 @@ async function aiPlanNext(p) {
         + 'Your job is steady progress without injury. For each exercise give one working weight and a rep target for all sets. '
         + 'Never exceed max_safe_weight. Prefer adding reps before weight, hold or lower weight after sessions that felt hard, failed or hurt, '
         + 'and go easier across the board when recovery_needed is true. Use the rule_suggestion as a sensible default and only deviate with a reason. '
+        + 'Fit the plan to this person’s schedule: with few rest days, be more conservative on muscles trained in the last 48 hours; with more rest days, sessions can push a little harder. '
         + 'Weights must be achievable with normal plates or dumbbells in the given units. '
         + 'why is one short, plain sentence to the lifter. note is one or two encouraging sentences about the whole workout.',
       messages: [{ role: 'user', content: JSON.stringify(context) }],
@@ -2000,6 +2198,7 @@ function changeSplit(p, split) {
     p.schedule.days = p.schedule.days.map((_, i) => presets[best].includes(i));
   }
   ui.planDay = SPLITS[split].days[0];
+  fitVolume(p);
 }
 
 document.addEventListener('click', (ev) => {
@@ -2026,6 +2225,11 @@ document.addEventListener('click', (ev) => {
       ui.wview = '';
       startSession(p, d.type); window.scrollTo(0, 0); break;
     case 'wview': ui.wview = d.v; ui.swap = null; window.scrollTo(0, 0); break;
+    case 'orbit-day': ui.orbitDay = d.date; break;
+    case 'skip-recovery': p.skipRecovery = weekKey(dateStr()); save(); toast('Recovery week skipped. Back to normal weights'); break;
+    case 'start-on':
+      if (p.session) { toast('Finish or discard your current workout first'); break; }
+      startSession(p, d.type, d.date); window.scrollTo(0, 0); break;
     case 'skip-baseline': {
       ui.skippedBaseline = true; ui.wview = '';
       const t = ui.pendingStart; ui.pendingStart = null;
@@ -2142,7 +2346,13 @@ document.addEventListener('click', (ev) => {
     case 'split':
       if (p.session) { toast('Finish your current workout first'); return; }
       changeSplit(p, d.val); save(); toast(`Switched to ${SPLITS[d.val].label}. Your history is kept.`); break;
-    case 'toggle-day': p.schedule.days[d.i] = !p.schedule.days[d.i]; save(); break;
+    case 'toggle-day': {
+      p.schedule.days[d.i] = !p.schedule.days[d.i];
+      const n = fitVolume(p);
+      save();
+      if (n) toast(`Adjusted ${n} set${n === 1 ? '' : 's'} to fit ${trainingDays(p)} days a week`);
+      break;
+    }
     case 'plan-day': ui.planDay = d.type; ui.swap = null; break;
     case 'move-ex': {
       const i = +d.i, j = i + +d.dir;
@@ -2359,6 +2569,10 @@ function importBackup(file) {
   reader.readAsText(file);
 }
 
-document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && ui.sheet) closeSheet(); });
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && ui.sheet) closeSheet();
+  // SVG day nodes in the orbit act like buttons
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('g[data-action]')) { ev.preventDefault(); ev.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+});
 
 render();

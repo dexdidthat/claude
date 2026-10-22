@@ -16,7 +16,8 @@ A mobile-friendly workout tracker with a 3D body scan, a coach that refreshes yo
   - "Something hurt" → stop that exercise, go 20% lighter next time; hurts twice in three sessions → swap it and get it checked.
   - 2+ weeks away → ease back in at 80–90%; lots of hard sets in a week → a 10% lighter recovery session.
   - With the AI coach on, Claude plans the next workout in the background after you finish, always clamped to these safe limits.
-- **Workouts tab**: today's workout, your week, the coach block, plan editing and starting strength all live here, and so does the live workout.
+- **Workouts tab**: your week as an **orbit** of seven days around today's workout: done days light up (🏆 for PRs), skipped days are flagged, rest days are dashed and today pulses. Tap any day to see what you did, what's planned, log a missed day, or get rest-day tips. The coach block, plan editing, starting strength and the live workout all live here too.
+- **Fits each person's week**: rest one day or four, the plan adapts. Weekly sets per muscle are kept in a sensible range (fewer training days means more sets per session), recovery weeks come round more often the fewer rest days you take (every 5 weeks at 6+ days, 6 at 4–5, 8 at 3 or fewer), and the AI coach sees your schedule and how recently each muscle was trained.
 - **Profile + body-weight tracking**: weigh-ins, a trend chart with an optional goal line, a 7-day average, 30-day change and a weekly rate judged against your goal (build muscle, get stronger, lose fat, maintain).
 - **Progress**: estimated 1-rep max chart per lift, top lifts and full history.
 - **Multiple profiles** on one device, lb or kg, and JSON backup/import (the API key is never included in backups).

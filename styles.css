@@ -401,6 +401,61 @@ body.sheet-open { overflow: hidden; }
 .advice.deload { background: rgba(245, 183, 84, .08); border-color: rgba(245, 183, 84, .25); }
 .advice strong { display: block; font-size: 15px; }
 
+/* ---------- orbit (the week as a ring) ---------- */
+
+.orbit-wrap { margin: 0 -16px 6px; }
+.orbit { position: relative; width: min(100%, 460px); margin: 0 auto; aspect-ratio: 1; }
+.orbit svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.orbit text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.orbit svg > circle { pointer-events: none; }
+.orbit-dash { fill: none; stroke: rgba(61, 255, 143, .18); stroke-width: 1; stroke-dasharray: 2 9; transform-origin: 220px 220px; animation: orbit-spin 60s linear infinite; }
+.orbit-track { fill: none; stroke: #1a241e; stroke-width: 3; }
+.orbit-arc { fill: none; stroke: rgba(61, 255, 143, .45); stroke-width: 3; stroke-linecap: round; }
+@keyframes orbit-spin { to { transform: rotate(360deg); } }
+
+.node { cursor: pointer; outline: none; }
+.node .dot { fill: #121a15; stroke: #2b3830; stroke-width: 1.5; transition: fill .2s; }
+.node .in { font-size: 12px; font-weight: 800; fill: var(--muted); pointer-events: none; }
+.node .hit { fill: transparent; }
+.node .lab { font-size: 11px; font-weight: 700; fill: var(--text); }
+.node .lab2 { font-size: 10.5px; fill: var(--muted); }
+.node.done .dot { fill: var(--accent); stroke: none; filter: drop-shadow(0 0 8px rgba(61, 255, 143, .7)); }
+.node.done .in { fill: var(--accent-ink); font-size: 15px; }
+.node.planned .dot { stroke: rgba(61, 255, 143, .45); }
+.node.planned .in { fill: var(--text); }
+.node.missed .dot { stroke: rgba(245, 183, 84, .6); stroke-dasharray: 4 3; }
+.node.missed .in, .node.missed .lab2 { fill: var(--warn); }
+.node.rest .dot { fill: transparent; stroke-dasharray: 3 4; }
+.node.rest .in { font-size: 10px; }
+.node.rest .lab, .node.rest .lab2 { fill: #5f6b64; }
+.node.today .dot { stroke: var(--accent); stroke-width: 3; }
+.node.today.done .dot { stroke: none; }
+.node.today .lab { fill: var(--accent); }
+.node .pulse { fill: none; stroke: var(--accent); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: node-pulse 2s ease-out infinite; }
+@keyframes node-pulse { from { opacity: .8; transform: scale(.85); } to { opacity: 0; transform: scale(1.5); } }
+.node .sel-ring { fill: none; stroke: rgba(255, 255, 255, .55); stroke-width: 1.5; }
+.node:focus-visible .dot { stroke: #fff; }
+
+.orbit-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 52%;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.orbit-center b { font-size: clamp(22px, 7vw, 32px); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.orbit-center small { font-size: 12.5px; color: var(--muted); }
+.orbit-center .eyebrow.warn { color: var(--warn); }
+.orbit-count { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.orbit-count b { font-size: 14px; color: var(--accent); }
+.orbit-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; padding: 0 16px; font-size: 12.5px; color: var(--muted); }
+.orbit-wrap > .advice { margin: 10px 16px 0; }
+
 /* ---------- coach ---------- */
 
 .coach { border-color: var(--border-strong); background: linear-gradient(160deg, rgba(61, 255, 143, .08), rgba(255, 255, 255, .015) 70%); }
