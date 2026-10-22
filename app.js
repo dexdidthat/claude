@@ -3051,11 +3051,31 @@ document.addEventListener('change', (ev) => {
   save(); render();
 });
 
+// The Claude viewer sandboxes the page without form submission, so a real
+// submit never fires there. Submit buttons and Enter hand the form to the
+// submit handler below directly.
+function sendForm(form) {
+  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+}
+document.addEventListener('click', (ev) => {
+  const btn = ev.target.closest('button');
+  if (!btn || btn.type !== 'submit' || !btn.form || !btn.form.dataset.form) return;
+  ev.preventDefault();
+  sendForm(btn.form);
+}, true);
+document.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Enter' || ev.isComposing || ev.target.tagName !== 'INPUT') return;
+  const form = ev.target.form;
+  if (!form || !form.dataset.form) return;
+  ev.preventDefault();
+  sendForm(form);
+});
+
 document.addEventListener('submit', (ev) => {
   const form = ev.target;
   ev.preventDefault();
   const p = P();
-  const pick = (name) => form.querySelector(`[data-seg="${name}"] .on`).dataset.val;
+  const pick = (name) => (form.querySelector(`[data-seg="${name}"] .on`) || form.querySelector(`[data-seg="${name}"] button`)).dataset.val;
   switch (form.dataset.form) {
     case 'onboard': {
       const name = form.elements.name.value.trim();
