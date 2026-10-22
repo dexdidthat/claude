@@ -59,6 +59,8 @@ const LIBRARY = [
   { name: 'Cable Curl', day: 'pull', group: 'biceps' },
   { name: 'Hammer Curl', day: 'pull', group: 'brachialis' },
   { name: 'Preacher Curl', day: 'pull', group: 'brachialis' },
+  { name: 'Barbell Shrug', day: 'pull', group: 'shrug' },
+  { name: 'Dumbbell Shrug', day: 'pull', group: 'shrug' },
   // legs
   { name: 'Back Squat', day: 'legs', group: 'squat', compound: true, lower: true },
   { name: 'Hack Squat', day: 'legs', group: 'squat', compound: true, lower: true },
@@ -74,6 +76,77 @@ const LIBRARY = [
   { name: 'Leg Extension', day: 'legs', group: 'quad-iso' },
   { name: 'Standing Calf Raise', day: 'legs', group: 'calves' },
   { name: 'Seated Calf Raise', day: 'legs', group: 'calves' },
+  { name: 'Cable Crunch', day: 'legs', group: 'core' },
+  { name: 'Hanging Leg Raise', day: 'legs', group: 'core' },
+  { name: 'Ab Wheel Rollout', day: 'legs', group: 'core' },
+];
+
+// Muscle groups shown on the body scan. `type` sets the colour it glows.
+const MUSCLES = {
+  chest: { label: 'Chest', type: 'push' },
+  frontDelts: { label: 'Front delts', type: 'push' },
+  sideDelts: { label: 'Side delts', type: 'push' },
+  triceps: { label: 'Triceps', type: 'push' },
+  lats: { label: 'Lats', type: 'pull' },
+  upperBack: { label: 'Upper back', type: 'pull' },
+  traps: { label: 'Traps', type: 'pull' },
+  rearDelts: { label: 'Rear delts', type: 'pull' },
+  biceps: { label: 'Biceps', type: 'pull' },
+  forearms: { label: 'Forearms', type: 'pull' },
+  quads: { label: 'Quads', type: 'legs' },
+  hamstrings: { label: 'Hamstrings', type: 'legs' },
+  glutes: { label: 'Glutes', type: 'legs' },
+  adductors: { label: 'Adductors', type: 'legs' },
+  calves: { label: 'Calves', type: 'legs' },
+  lowerBack: { label: 'Lower back', type: 'legs' },
+  abs: { label: 'Abs', type: 'core' },
+};
+
+// How hard each exercise group works each muscle: 1 = main mover, 0.5 = helper.
+const GROUP_MUSCLES = {
+  'chest-flat': { chest: 1, frontDelts: 0.5, triceps: 0.5 },
+  'chest-incline': { chest: 1, frontDelts: 0.5, triceps: 0.5 },
+  'shoulder-press': { frontDelts: 1, sideDelts: 0.5, triceps: 0.5 },
+  'side-delt': { sideDelts: 1 },
+  'chest-fly': { chest: 1 },
+  triceps: { triceps: 1 },
+  'vertical-pull': { lats: 1, biceps: 0.5, upperBack: 0.5 },
+  'horizontal-row': { upperBack: 1, lats: 0.5, rearDelts: 0.5, biceps: 0.5 },
+  'rear-delt': { rearDelts: 1, upperBack: 0.5 },
+  biceps: { biceps: 1, forearms: 0.5 },
+  brachialis: { biceps: 1, forearms: 1 },
+  shrug: { traps: 1, forearms: 0.5 },
+  squat: { quads: 1, glutes: 0.5, adductors: 0.5 },
+  hinge: { hamstrings: 1, glutes: 1, lowerBack: 0.5 },
+  'quad-2': { quads: 1, glutes: 1, adductors: 0.5 },
+  hamstring: { hamstrings: 1 },
+  'quad-iso': { quads: 1 },
+  calves: { calves: 1 },
+  core: { abs: 1 },
+};
+const NAME_MUSCLES = {
+  Dips: { triceps: 1, chest: 0.5, frontDelts: 0.5 },
+  Deadlift: { hamstrings: 1, glutes: 1, lowerBack: 1, traps: 0.5, forearms: 0.5 },
+  'Face Pull': { rearDelts: 1, upperBack: 0.5, traps: 0.5 },
+};
+// Best guess for custom exercises, checked in order.
+const KEYWORD_MUSCLES = [
+  [/calf/, { calves: 1 }],
+  [/leg ext/, { quads: 1 }],
+  [/leg curl|hamstring|nordic/, { hamstrings: 1 }],
+  [/squat|leg press|lunge|step.?up/, { quads: 1, glutes: 0.5 }],
+  [/deadlift|rdl|hip thrust|glute|good morning/, { glutes: 1, hamstrings: 1 }],
+  [/adduct/, { adductors: 1 }],
+  [/crunch|ab |abs|plank|sit.?up|leg raise|core/, { abs: 1 }],
+  [/shrug/, { traps: 1 }],
+  [/face pull|rear delt|reverse fly/, { rearDelts: 1 }],
+  [/pull.?up|chin.?up|pulldown|lat /, { lats: 1, biceps: 0.5 }],
+  [/row/, { upperBack: 1, lats: 0.5 }],
+  [/curl/, { biceps: 1 }],
+  [/tricep|pushdown|skull|extension|dip/, { triceps: 1 }],
+  [/lateral|side raise/, { sideDelts: 1 }],
+  [/shoulder|overhead|military|ohp|arnold/, { frontDelts: 1, sideDelts: 0.5 }],
+  [/bench|chest|fly|push.?up|press/, { chest: 1, triceps: 0.5 }],
 ];
 
 // [name, sets, repMin, repMax]
@@ -133,14 +206,14 @@ const e1rm = (w, r) => (r <= 1 ? w : w * (1 + r / 30)); // Epley
 /* ---------- state ---------- */
 
 let state = load();
-const ui = { tab: 'today', planDay: 'push', progEx: null, swap: null, summary: null, theme: state.theme || 'auto' };
+const ui = { tab: 'today', planDay: 'push', progEx: null, swap: null, summary: null, muscle: null };
 
 function load() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) return JSON.parse(raw);
   } catch (e) { /* storage unavailable or corrupt — start fresh */ }
-  return { profiles: {}, activeId: null, theme: 'auto' };
+  return { profiles: {}, activeId: null };
 }
 function save() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { toast('Could not save — storage is full or blocked'); }
@@ -170,8 +243,6 @@ function newProfile(name, units, daysPerWeek) {
     templates,
     logs: [],
     session: null,
-    body: { sex: 'm', age: '', heightCm: '', weight: '', goal: 'maintain' },
-    food: {},
   };
 }
 
@@ -289,16 +360,15 @@ function weekPlan(p) {
    ========================================================================= */
 
 function render() {
-  if (ui.theme === 'auto') delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = ui.theme;
   const p = P();
   $('#tabbar').hidden = !p;
   $('#profileChip').hidden = !p;
   if (!p) { $('#app').innerHTML = viewOnboarding(); return; }
   $('#profileChip').textContent = `👤 ${p.name}`;
   document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
-  const views = { today: viewToday, plan: viewPlan, progress: viewProgress, diet: viewDiet, profile: viewProfile };
+  const views = { today: viewToday, plan: viewPlan, progress: viewProgress, profile: viewProfile };
   $('#app').innerHTML = (p.session && ui.tab === 'today') ? viewSession(p) : views[ui.tab](p);
+  if (ui.tab === 'today' && !p.session) mountScan();
 }
 
 function viewOnboarding() {
@@ -329,6 +399,119 @@ function viewOnboarding() {
   ${Object.keys(state.profiles).length ? '' : `<p class="small muted">Sharing a phone or laptop with friends? Everyone can make their own profile from the <b>Me</b> tab.</p>`}`;
 }
 
+/* ---------- weekly body scan ---------- */
+
+function musclesFor(name) {
+  const lib = libFor(name);
+  if (lib) return NAME_MUSCLES[lib.name] || GROUP_MUSCLES[lib.group] || {};
+  const n = ` ${String(name).toLowerCase()} `;
+  for (const [re, m] of KEYWORD_MUSCLES) if (re.test(n)) return m;
+  return {};
+}
+
+function weekStart() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // weeks start on Monday
+  return d;
+}
+
+// How much of this week's cycle each muscle has had. Someone training 6 days
+// should hit every muscle twice; someone training 3–5 days, once.
+function weekScan(p) {
+  const start = weekStart();
+  const end = new Date(start);
+  end.setDate(end.getDate() + 6);
+  const from = dateStr(start), to = dateStr(end);
+  const logs = p.logs.filter((l) => l.date >= from && l.date <= to);
+  const days = p.schedule.days.filter(Boolean).length;
+  const goal = Math.max(1, Math.floor(days / 3));
+  const muscles = {};
+  for (const [id, m] of Object.entries(MUSCLES)) muscles[id] = { ...m, id, hits: 0, sets: 0, exercises: [] };
+  for (const log of logs) {
+    const best = {};
+    for (const e of log.entries) {
+      for (const [id, w] of Object.entries(musclesFor(e.name))) {
+        best[id] = Math.max(best[id] || 0, w);
+        muscles[id].sets += e.sets.length * w;
+        if (!muscles[id].exercises.includes(e.name)) muscles[id].exercises.push(e.name);
+      }
+    }
+    for (const [id, w] of Object.entries(best)) muscles[id].hits += w;
+  }
+  for (const m of Object.values(muscles)) m.coverage = Math.min(1, m.hits / goal);
+  return { start, end, workouts: logs.length, days, goal, muscles };
+}
+
+function scanInfo(p, scan) {
+  const m = ui.muscle && scan.muscles[ui.muscle];
+  if (!m) {
+    const all = Object.values(scan.muscles);
+    const done = all.filter((x) => x.coverage >= 1).length;
+    const untouched = all.filter((x) => !x.hits && x.type !== 'core');
+    const partial = all.filter((x) => x.hits && x.coverage < 1);
+    const list = (xs) => xs.slice(0, 5).map((x) => esc(x.label)).join(', ') + (xs.length > 5 ? ` +${xs.length - 5} more` : '');
+    let detail;
+    if (!scan.workouts) detail = 'Nothing logged yet this week. Finish a workout and watch your body light up.';
+    else if (untouched.length) detail = `Not trained yet: ${list(untouched)}.`;
+    else if (partial.length) detail = `Every muscle hit at least once. Needs ${scan.goal > 1 ? 'another session' : 'more'}: ${list(partial)}.`;
+    else detail = 'Every muscle group fully trained this week. 🔥';
+    return `
+      <div class="row between"><b>${done} of ${all.length} fully trained</b><span class="tiny muted">Drag to spin · tap a muscle</span></div>
+      <p class="small muted" style="margin:4px 0 0">${detail}</p>`;
+  }
+  const types = Object.keys(TYPES).filter((t) => p.templates[t].some((ex) => musclesFor(ex.name)[m.id]));
+  const next = weekPlan(p).find((d) => d.type && !d.done && types.includes(d.type));
+  const goalTxt = `${+m.hits.toFixed(1)} of ${scan.goal} session${scan.goal > 1 ? 's' : ''}`;
+  return `
+    <div class="row between"><b><i class="swatch ${m.type}"></i>${esc(m.label)}</b><span class="small">${goalTxt}</span></div>
+    <p class="small muted" style="margin:4px 0 0">${m.hits
+      ? `${Math.round(m.sets)} working sets from ${m.exercises.map(esc).join(', ')}.`
+      : `Not hit yet this week.`}
+      ${m.coverage < 1 && next ? ` Next chance: <b>${TYPES[next.type].label}</b> ${next.today ? 'today' : 'on ' + DAYS[next.dow]}.` : ''}
+      ${!types.length ? ' None of your plan days train this — add an exercise in the Plan tab.' : ''}</p>`;
+}
+
+function viewScan(p) {
+  const scan = weekScan(p);
+  const fmt = (d) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const groups = ['push', 'pull', 'legs', 'core'];
+  return `
+  <section class="scan-card">
+    <div class="scan-head">
+      <div><span class="eyebrow">Weekly body scan</span><div class="scan-range">${fmt(scan.start)} – ${fmt(scan.end)}</div></div>
+      <div class="scan-count"><b>${scan.workouts}</b><span>/ ${scan.days}</span><small>workouts</small></div>
+    </div>
+    <div class="scan-stage" id="bodyMount"><p class="scan-fallback">Loading scan…</p></div>
+    <div class="scan-legend">${groups.map((g) => `<span><i class="swatch ${g}"></i>${g === 'core' ? 'Core' : TYPES[g].label}</span>`).join('')}<span><i class="swatch"></i>Not hit</span></div>
+    <div class="scan-info">${scanInfo(p, scan)}</div>
+  </section>
+
+  <section class="card">
+    <div class="row between"><h2 style="margin:0">Muscle coverage</h2><span class="tiny muted">Goal: ${scan.goal}× each this week</span></div>
+    <div class="coverage">
+      ${groups.map((g) => Object.values(scan.muscles).filter((m) => m.type === g).map((m) => `
+        <button class="cov ${m.type} ${ui.muscle === m.id ? 'on' : ''}" data-action="muscle" data-id="${m.id}" aria-pressed="${ui.muscle === m.id}">
+          <span>${esc(m.label)}</span><i style="--w:${Math.round(m.coverage * 100)}%"></i>
+        </button>`).join('')).join('')}
+    </div>
+  </section>`;
+}
+
+function mountScan() {
+  const el = document.getElementById('bodyMount');
+  const p = P();
+  if (!el || !p || !window.Body3D) return;
+  const scan = weekScan(p);
+  window.Body3D.mount(el, scan.muscles, ui.muscle, (id) => {
+    ui.muscle = id && id !== ui.muscle ? id : null;
+    ui.faceMuscle = false;
+    render();
+  }, { face: ui.faceMuscle });
+  ui.faceMuscle = false;
+}
+window.addEventListener('body3d-ready', mountScan);
+
 function viewToday(p) {
   const plan = weekPlan(p);
   const today = plan[0];
@@ -342,7 +525,7 @@ function viewToday(p) {
     <section class="card hero ${s.type}">
       <span class="tag ${s.type}">${TYPES[s.type].label} done</span>
       <h1>Nice work 💪</h1>
-      <p class="muted">${s.sets} sets · ${Math.round(s.volume).toLocaleString()} ${p.units} total volume</p>
+      <p class="muted">${s.sets} sets · ${Math.round(s.volume).toLocaleString()} ${p.units} total volume. Your scan just lit up.</p>
       ${s.prs.length ? `<div class="advice increase"><strong>🏆 New PR${s.prs.length > 1 ? 's' : ''}!</strong>${s.prs.map(esc).join('<br>')}</div>` : ''}
       <button class="btn block" data-action="dismiss-summary">Done</button>
     </section>`;
@@ -350,23 +533,23 @@ function viewToday(p) {
     hero = `
     <section class="card hero ${today.type}">
       <span class="tag ${today.type}">Done today</span>
-      <h1>${TYPES[today.type].label} day is in the books.</h1>
-      <p class="muted">Rest, eat, sleep. ${upcoming ? `Next up: <b>${TYPES[upcoming.type].label}</b> ${upcoming.today ? 'today' : 'on ' + DAYS[upcoming.dow]}.` : ''}</p>
+      <h2 style="margin-top:8px">${TYPES[today.type].label} day is in the books.</h2>
+      <p class="muted small" style="margin:0">Rest up. ${upcoming ? `Next: <b>${TYPES[upcoming.type].label}</b> ${upcoming.today ? 'today' : 'on ' + DAYS[upcoming.dow]}.` : ''}</p>
     </section>`;
   } else if (today.type) {
     hero = `
     <section class="card hero ${today.type}">
-      <span class="tag ${today.type}">Today</span>
-      <h1>${TYPES[today.type].label} day</h1>
-      <p class="muted">${TYPES[today.type].muscles} · ${p.templates[today.type].length} exercises</p>
+      <div class="row between"><span class="tag ${today.type}">Today</span><span class="tiny muted">${p.templates[today.type].length} exercises</span></div>
+      <h2 style="margin-top:8px">${TYPES[today.type].label} day</h2>
+      <p class="muted small">${TYPES[today.type].muscles}</p>
       <button class="btn ${today.type} block" data-action="start" data-type="${today.type}">Start ${TYPES[today.type].label} workout</button>
     </section>`;
   } else {
     hero = `
     <section class="card hero">
       <span class="tag">Rest day</span>
-      <h1>Recover today.</h1>
-      <p class="muted">${upcoming ? `Next up: <b>${TYPES[upcoming.type].label}</b> on ${DAYS[upcoming.dow]}.` : 'No training days scheduled — set them in the Plan tab.'} Schedule changed? Train anyway:</p>
+      <h2 style="margin-top:8px">Recover today.</h2>
+      <p class="muted small">${upcoming ? `Next up: <b>${TYPES[upcoming.type].label}</b> on ${DAYS[upcoming.dow]}.` : 'No training days scheduled. Set them in the Plan tab.'} Schedule changed? Train anyway:</p>
       <button class="btn ${next} block" data-action="start" data-type="${next}">Start ${TYPES[next].label} workout</button>
     </section>`;
   }
@@ -375,12 +558,14 @@ function viewToday(p) {
   const goals = weeklyGoals(p);
 
   return `
-  ${hero}
+  ${ui.summary ? hero : ''}
+  ${viewScan(p)}
+  ${ui.summary ? '' : hero}
   ${!ui.summary && !today.done ? `<div class="row wrap small muted" style="margin:-4px 0 10px">Doing something else today?
     ${others.map((t) => `<button class="btn sm ghost" data-action="start" data-type="${t}">${TYPES[t].label}</button>`).join('')}</div>` : ''}
 
   <section class="card">
-    <h2>This week</h2>
+    <h2>Your cycle</h2>
     <div class="week">
       ${plan.map((d) => `<div class="day ${d.type || ''} ${d.today ? 'today' : ''} ${d.done ? 'done' : ''}">
         <b>${DAYS[d.dow]}</b>${d.type ? TYPES[d.type].label : 'Rest'}<i class="dot"></i></div>`).join('')}
@@ -413,18 +598,22 @@ function weeklyGoals(p) {
 
 function streakCard(p) {
   if (!p.logs.length) return '';
-  const weekAgo = new Date();
-  weekAgo.setDate(weekAgo.getDate() - 6);
-  const thisWeek = p.logs.filter((l) => l.date >= dateStr(weekAgo)).length;
-  const planned = p.schedule.days.filter(Boolean).length;
   return `
   <section class="card">
     <div class="grid3">
-      <div class="stat"><b>${thisWeek}/${planned}</b><span>Workouts, last 7 days</span></div>
+      <div class="stat"><b>${weeksTrained(p)}</b><span>Weeks trained</span></div>
       <div class="stat"><b>${p.logs.length}</b><span>Total workouts</span></div>
       <div class="stat"><b>${countPRs(p)}</b><span>PRs set</span></div>
     </div>
   </section>`;
+}
+function weeksTrained(p) {
+  const weeks = new Set(p.logs.map((l) => {
+    const d = parseDate(l.date);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return dateStr(d);
+  }));
+  return weeks.size;
 }
 function countPRs(p) { return p.logs.reduce((n, l) => n + (l.prs ? l.prs.length : 0), 0); }
 
@@ -653,96 +842,6 @@ function chart(points) {
   </svg>`;
 }
 
-/* ---------- diet ---------- */
-
-function nutrition(p) {
-  const b = p.body;
-  const w = num(b.weight), age = num(b.age), h = num(b.heightCm);
-  if (!w || !age || !h) return null;
-  const kg = p.units === 'lb' ? w * 0.4536 : w;
-  const bmr = 10 * kg + 6.25 * h - 5 * age + (b.sex === 'f' ? -161 : 5); // Mifflin-St Jeor
-  const days = p.schedule.days.filter(Boolean).length;
-  const mult = days <= 1 ? 1.2 : days <= 3 ? 1.375 : days <= 5 ? 1.55 : 1.725;
-  const tdee = bmr * mult;
-  const adj = { cut: -500, maintain: 0, bulk: 300 }[b.goal];
-  const kcal = Math.max(b.sex === 'f' ? 1200 : 1500, Math.round((tdee + adj) / 10) * 10);
-  const protein = Math.round(kg * (b.goal === 'cut' ? 2.2 : 1.8));
-  const fat = Math.round((kcal * 0.25) / 9);
-  const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
-  return { tdee: Math.round(tdee), kcal, protein, fat, carbs, water: Math.round(kg * 0.035 * 10) / 10 };
-}
-
-function viewDiet(p) {
-  const b = p.body;
-  const n = nutrition(p);
-  const today = p.food[dateStr()] || { kcal: 0, protein: 0 };
-  const ft = b.heightCm ? Math.floor(b.heightCm / 2.54 / 12) : '';
-  const inch = b.heightCm ? Math.round(b.heightCm / 2.54 - ft * 12) : '';
-  const pct = (a, t) => clamp(Math.round((a / t) * 100), 0, 100);
-
-  return `
-  <h1>Diet</h1>
-  <p class="muted">Lifting builds the muscle — food is what lets it grow. Here's a solid starting point.</p>
-
-  <section class="card stack">
-    <h2>About you</h2>
-    <div class="seg">
-      ${[['cut', 'Lose fat'], ['maintain', 'Maintain'], ['bulk', 'Build muscle']].map(([k, v]) => `<button class="${b.goal === k ? 'on' : ''}" data-action="goal" data-val="${k}">${v}</button>`).join('')}
-    </div>
-    <div class="grid2">
-      <label class="field"><span>Sex (for the calorie formula)</span>
-        <select data-body="sex"><option value="m" ${b.sex === 'm' ? 'selected' : ''}>Male</option><option value="f" ${b.sex === 'f' ? 'selected' : ''}>Female</option></select></label>
-      <label class="field"><span>Age</span><input type="number" inputmode="numeric" min="13" max="100" value="${esc(b.age)}" data-body="age"></label>
-      <label class="field"><span>Body weight (${p.units})</span><input type="number" inputmode="decimal" min="0" step="any" value="${esc(b.weight)}" data-body="weight"></label>
-      ${p.units === 'lb'
-        ? `<label class="field"><span>Height (ft / in)</span><div class="row"><input type="number" inputmode="numeric" min="3" max="8" value="${ft}" data-body="ft" aria-label="Feet"><input type="number" inputmode="numeric" min="0" max="11" value="${inch}" data-body="in" aria-label="Inches"></div></label>`
-        : `<label class="field"><span>Height (cm)</span><input type="number" inputmode="numeric" min="100" max="250" value="${esc(b.heightCm ? Math.round(b.heightCm) : '')}" data-body="heightCm"></label>`}
-    </div>
-  </section>
-
-  ${n ? `
-  <section class="card">
-    <h2>Your daily targets</h2>
-    <div class="grid2">
-      <div class="stat"><b>${n.kcal.toLocaleString()}</b><span>Calories (maintenance ≈ ${n.tdee.toLocaleString()})</span></div>
-      <div class="stat"><b>${n.protein} g</b><span>Protein</span></div>
-      <div class="stat"><b>${n.carbs} g</b><span>Carbs</span></div>
-      <div class="stat"><b>${n.fat} g</b><span>Fat</span></div>
-    </div>
-    <p class="small muted" style="margin-top:10px">Drink about <b>${n.water} L</b> of water a day, more on training days. Weigh in weekly: if the scale isn't moving the way you want after 2–3 weeks, adjust by ~200 calories.</p>
-  </section>
-
-  <section class="card">
-    <h2>Today's tracker</h2>
-    <div class="macro">
-      <div class="row between small"><b>Protein</b><span>${today.protein} / ${n.protein} g</span></div>
-      <div class="bar protein ${today.protein >= n.protein ? 'done' : ''}"><i style="width:${pct(today.protein, n.protein)}%"></i></div>
-      <div class="chips" style="margin-top:8px">${[10, 20, 30, 40].map((g) => `<button class="chip" data-action="food" data-k="protein" data-v="${g}">+${g} g</button>`).join('')}</div>
-    </div>
-    <div class="macro">
-      <div class="row between small"><b>Calories</b><span>${today.kcal.toLocaleString()} / ${n.kcal.toLocaleString()}</span></div>
-      <div class="bar ${today.kcal >= n.kcal ? 'done' : ''}"><i style="width:${pct(today.kcal, n.kcal)}%"></i></div>
-      <div class="chips" style="margin-top:8px">${[100, 250, 500, 800].map((k) => `<button class="chip" data-action="food" data-k="kcal" data-v="${k}">+${k}</button>`).join('')}</div>
-    </div>
-    <button class="btn sm ghost" data-action="food-reset">Reset today</button>
-  </section>` : `<section class="card"><p class="muted">Fill in your age, weight and height to get calorie and protein targets.</p></section>`}
-
-  <section class="card">
-    <h2>Easy protein wins</h2>
-    <ul class="goal-list small">
-      <li><span>Chicken breast (4 oz / 113 g)</span><span class="target">~35 g</span></li>
-      <li><span>Greek yogurt (1 cup)</span><span class="target">~20 g</span></li>
-      <li><span>Whey protein (1 scoop)</span><span class="target">~25 g</span></li>
-      <li><span>3 eggs</span><span class="target">~18 g</span></li>
-      <li><span>Canned tuna (1 can)</span><span class="target">~25 g</span></li>
-      <li><span>Cottage cheese (1 cup)</span><span class="target">~25 g</span></li>
-      <li><span>Lean ground beef (4 oz / 113 g)</span><span class="target">~22 g</span></li>
-      <li><span>Tofu, firm (½ block)</span><span class="target">~20 g</span></li>
-    </ul>
-    <p class="tiny muted" style="margin-top:10px">These are general estimates, not medical advice. If you have a health condition or are under 18, check with a doctor or dietitian first.</p>
-  </section>`;
-}
-
 /* ---------- profile ---------- */
 
 function viewProfile(p) {
@@ -755,8 +854,6 @@ function viewProfile(p) {
       <div class="seg">${['lb', 'kg'].map((u) => `<button class="${p.units === u ? 'on' : ''}" data-action="units" data-val="${u}">${u === 'lb' ? 'Pounds' : 'Kilograms'}</button>`).join('')}</div>
       <p class="tiny muted" style="margin-top:6px">Switching converts all your logged weights.</p></div>
     <label class="field"><span>Rest timer (seconds)</span><input type="number" min="15" max="600" step="15" value="${p.restSec}" data-field="restSec"></label>
-    <div><label class="field"><span>Theme</span></label>
-      <div class="seg">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([k, v]) => `<button class="${ui.theme === k ? 'on' : ''}" data-action="theme" data-val="${k}">${v}</button>`).join('')}</div></div>
   </section>
 
   <section class="card stack">
@@ -817,7 +914,6 @@ function convertUnits(p, to) {
   const cv = (w) => (w ? roundTo(w * f, step) : w);
   for (const l of p.logs) for (const e of l.entries) for (const s of e.sets) s.w = cv(s.w);
   for (const t of Object.keys(p.templates)) for (const ex of p.templates[t]) ex.inc = defaultInc(to, libFor(ex.name));
-  if (num(p.body.weight)) p.body.weight = Math.round(num(p.body.weight) * f);
   if (p.session) for (const e of p.session.entries) for (const s of e.sets) s.w = num(s.w) ? cv(num(s.w)) : s.w;
   p.units = to;
 }
@@ -841,6 +937,7 @@ document.addEventListener('click', (ev) => {
       if (p.session) { toast('Finish or discard your current workout first'); ui.tab = 'today'; break; }
       startSession(p, d.type); window.scrollTo(0, 0); break;
     case 'dismiss-summary': ui.summary = null; break;
+    case 'muscle': ui.muscle = ui.muscle === d.id ? null : d.id; ui.faceMuscle = !!ui.muscle; break;
     case 'set-done': {
       const set = p.session.entries[d.ei].sets[d.si];
       set.done = !set.done;
@@ -884,16 +981,7 @@ document.addEventListener('click', (ev) => {
       if (!confirm('Delete this workout from your history?')) return;
       p.logs = p.logs.filter((l) => l.id !== d.id); save(); break;
 
-    case 'goal': p.body.goal = d.val; save(); break;
-    case 'food': {
-      const k = dateStr();
-      p.food[k] = p.food[k] || { kcal: 0, protein: 0 };
-      p.food[k][d.k] += +d.v; save(); break;
-    }
-    case 'food-reset': delete p.food[dateStr()]; save(); break;
-
     case 'units': convertUnits(p, d.val); save(); break;
-    case 'theme': ui.theme = d.val; state.theme = d.val; save(); break;
     case 'switch': state.activeId = d.id; ui.tab = 'today'; ui.summary = null; save(); stopRest(); break;
     case 'add-profile': state.activeId = null; ui.summary = null; break;
     case 'rm-profile':
@@ -936,17 +1024,6 @@ document.addEventListener('change', (ev) => {
     if (v === null || v <= 0) { render(); return; }
     ex[el.dataset.k] = el.dataset.k === 'inc' ? v : Math.round(v);
     if (ex.repMin > ex.repMax) [ex.repMin, ex.repMax] = [ex.repMax, ex.repMin];
-    save(); render(); return;
-  }
-  if (el.dataset.body) {
-    const k = el.dataset.body;
-    if (k === 'ft' || k === 'in') {
-      const ft = num(document.querySelector('[data-body="ft"]').value) || 0;
-      const inch = num(document.querySelector('[data-body="in"]').value) || 0;
-      p.body.heightCm = ft || inch ? Math.round((ft * 12 + inch) * 2.54 * 10) / 10 : '';
-    } else {
-      p.body[k] = el.value;
-    }
     save(); render(); return;
   }
   switch (el.dataset.field) {

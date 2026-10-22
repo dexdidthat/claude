@@ -4,6 +4,7 @@ A simple, mobile-friendly push / pull / legs workout tracker that tells you when
 
 ## What it does
 
+- **3D weekly body scan** on the home screen: a holographic figure that spins 360° and lights up every muscle you've trained this week, coloured by push / pull / legs. Drag to spin it, or tap a muscle to see how many sessions and sets it's had and when your next chance to train it is. The goal adapts to your cycle: 6 training days means every muscle should be hit twice a week, 3–5 days means once.
 - **Fits your schedule**: pick the days you can train. Miss a day and the rotation just picks up where you left off (Push → Pull → Legs).
 - **Tells you what to lift**: every exercise has a rep range (e.g. 3 × 6–10). The app uses *double progression*:
   - Hit the top of the range on every set → **add weight** next time.
@@ -14,12 +15,11 @@ A simple, mobile-friendly push / pull / legs workout tracker that tells you when
 - **Workout logging** with pre-filled target weights, a rest timer, and PR detection.
 - **Progress**: estimated 1-rep max chart per lift, your top lifts, full history.
 - **Customize your plan**: add, remove, reorder or swap exercises (with suggested alternatives), and change sets, reps and weight jumps.
-- **Diet**: calorie and macro targets (Mifflin-St Jeor) for cutting, maintaining or building, plus a quick daily protein and calorie tracker.
-- **Multiple profiles** on one device, light and dark mode, lb or kg, and JSON backup/import.
+- **Multiple profiles** on one device, a dark theme, lb or kg, and JSON backup/import.
 
 ## Running it
 
-No build step and no dependencies. Open `index.html` in a browser, or serve the folder:
+No build step. The 3D scan is a JavaScript module, so serve the folder rather than opening the file directly:
 
 ```sh
 python3 -m http.server 8000
@@ -34,5 +34,7 @@ Data is stored in each person's own browser (`localStorage`). Use **Me → Expor
 ## Files
 
 - `index.html`: page shell and navigation
-- `styles.css`: theme (auto light/dark) and layout
-- `app.js`: state, progression engine, views and event handling
+- `styles.css`: dark theme and layout
+- `app.js`: state, progression engine, muscle mapping, views and event handling
+- `body3d.js`: the 3D body scan (Three.js)
+- `vendor/three.module.min.js`: Three.js r160 (MIT, see `vendor/three.LICENSE`)
