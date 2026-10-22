@@ -367,8 +367,15 @@ body.sheet-open { overflow: hidden; }
 .day b { display: block; font-size: 13px; color: var(--text); }
 .day span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
 .day .dot { display: block; margin: 6px auto 0; width: 9px; height: 9px; border-radius: 50%; background: #2b3138; }
-.day.train .dot { background: var(--accent-dim); }
-.day.done .dot { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.day { position: relative; border: 1px solid transparent; }
+.day.planned .dot { background: var(--accent-dim); }
+.day.done { background: rgba(61, 255, 143, .14); border-color: var(--border-strong); color: var(--accent); }
+.day.done b { color: var(--accent); }
+.day .check { display: block; margin: 3px auto 0; height: 13px; font-style: normal; font-size: 13px; line-height: 13px; font-weight: 800; color: var(--accent); text-shadow: 0 0 8px var(--accent); }
+.day.missed span { text-decoration: line-through; opacity: .6; }
+.day.missed .dot { background: transparent; border: 1px solid #4a3a2a; }
+.day.pre { opacity: .45; }
+.day .cardio-dot { position: absolute; top: 3px; right: 4px; font-style: normal; font-size: 8px; color: #ff6b81; }
 .day.today { outline: 1.5px solid var(--accent); }
 
 .goal-list { list-style: none; margin: 0; padding: 0; }

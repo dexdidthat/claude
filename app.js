@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '19';
+const BUILD = '20';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const BLOCK_DAYS = 14; // the coach rotates accessory exercises every 2 weeks
@@ -1445,7 +1445,6 @@ function homeToday(p) {
 }
 
 function viewToday(p) {
-  const plan = weekPlan(p);
   const goals = goForIt(p);
   const st = weightStats(p);
   const b = blockInfo(p);
@@ -1458,8 +1457,12 @@ function viewToday(p) {
   <section class="panel">
     <div class="row between"><h2>Your week</h2><button class="link" data-action="tab" data-tab="plan">Block ${b.n} · week ${b.week} of 2</button></div>
     <div class="week">
-      ${plan.map((d) => `<div class="day ${d.type ? 'train' : ''} ${d.today ? 'today' : ''} ${d.done ? 'done' : ''}">
-        <b>${DAYS[d.dow]}</b><span>${d.type ? esc(dayLabel(d.type)) : 'Rest'}</span><i class="dot"></i></div>`).join('')}
+      ${weekDays(p).map((d) => {
+        const cardio = cardioOn(p, d.date).length > 0;
+        const label = d.type ? esc(dayLabel(d.type)) : d.state === 'missed' ? 'Skipped' : d.state === 'pre' ? '—' : 'Rest';
+        return `<div class="day ${d.state} ${d.today ? 'today' : ''}" aria-label="${DAYS[d.dow]}: ${label}${d.state === 'done' ? ', done' : ''}">
+        <b>${DAYS[d.dow]}</b><span>${label}</span>${d.state === 'done' ? '<i class="check">✓</i>' : '<i class="dot"></i>'}${cardio ? '<i class="cardio-dot" title="Cardio logged">❤</i>' : ''}</div>`;
+      }).join('')}
     </div>
   </section>
 
