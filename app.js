@@ -1932,7 +1932,7 @@ function viewBaseline(p) {
   return `
   <button class="link back" data-action="wview" data-v="">‹ Workouts</button>
   <h1>Starting strength</h1>
-  <p class="small muted">Only fill in what you actually know. Anything marked <b>Not sure</b> is estimated from your body weight and experience, on the safe side, and your first set fixes it.</p>
+  <p class="small muted">Enter your best recent set for each lift. Don't do one or don't know it? Tap <b>Not sure</b> and it's estimated from your body weight and experience, on the safe side; your first set fixes it.</p>
   <form class="stack" data-form="baseline">
     <section class="panel base-lift">
       <h3>About you</h3>
@@ -1944,11 +1944,13 @@ function viewBaseline(p) {
     </section>
     ${BASE_LIFTS.map((name, i) => {
       const b = p.baselines[keyOf(name)];
+      // entering a weight is the default; Not sure stays on only if it was picked before
+      const unsure = !b && p.baselineDone;
       return `
-      <section class="panel base-lift ${b ? '' : 'unsure'}" data-lift="${i}">
+      <section class="panel base-lift ${unsure ? 'unsure' : ''}" data-lift="${i}">
         <div class="row between"><h3>${esc(name)}</h3>
-          <button type="button" class="chip sm ${b ? '' : 'on'}" data-unsure="${i}" aria-pressed="${!b}">Not sure</button></div>
-        <p class="tiny muted bl-guess">We'll estimate this one. Tap <b>Not sure</b> to enter your own.</p>
+          <button type="button" class="chip sm ${unsure ? 'on' : ''}" data-unsure="${i}" aria-pressed="${unsure}">Not sure</button></div>
+        <p class="tiny muted bl-guess">We'll estimate this one from your body weight. Tap <b>Not sure</b> again to enter a weight instead.</p>
         <div class="bl-known">
           <div class="row" style="margin-top:10px">
             <input type="number" inputmode="decimal" min="0" step="any" name="w${i}" value="${b ? b.w : ''}" placeholder="Weight (${p.units})" aria-label="${esc(name)} weight">
