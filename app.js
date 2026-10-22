@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '13';
+const BUILD = '14';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const BLOCK_DAYS = 14; // the coach rotates accessory exercises every 2 weeks
@@ -1960,8 +1960,8 @@ function viewBaseline(p) {
     </section>
     ${BASE_LIFTS.map((name, i) => {
       const b = p.baselines[keyOf(name)];
-      // entering a weight is the default; Not sure stays on only if it was picked before
-      const unsure = has(`unsure${i}`) ? dr[`unsure${i}`] : !b && p.baselineDone;
+      // entering a weight is the default; Not sure stays on only for lifts it was picked for
+      const unsure = has(`unsure${i}`) ? dr[`unsure${i}`] : !b && (p.unsureLifts || []).includes(keyOf(name));
       const w = has(`w${i}`) ? dr[`w${i}`] : b ? b.w : '';
       const reps = has(`seg:r${i}`) ? +dr[`seg:r${i}`] : b ? b.r : 5;
       return `
@@ -3127,8 +3127,10 @@ document.addEventListener('submit', (ev) => {
     }
     case 'baseline': {
       diag(`baseline save: bw="${form.elements.bw.value}" ${BASE_LIFTS.map((n, i) => `w${i}="${form.elements[`w${i}`].value}"${form.querySelector(`[data-unsure="${i}"]`).classList.contains('on') ? '(not sure)' : ''}`).join(' ')}`);
+      p.unsureLifts = [];
       BASE_LIFTS.forEach((name, i) => {
         const unsure = form.querySelector(`[data-unsure="${i}"]`).classList.contains('on');
+        if (unsure) p.unsureLifts.push(keyOf(name));
         const w = num(form.elements[`w${i}`].value);
         const r = +pick(`r${i}`);
         if (!unsure && w && w > 0) p.baselines[keyOf(name)] = { w, r, date: dateStr() };
