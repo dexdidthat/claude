@@ -3,7 +3,8 @@
    tools/build-body.mjs) in a T-pose that slowly spins forever. Every muscle
    is part of the one continuous surface: grey when you haven't trained it
    this week, Matrix green when you have (brighter the more you've hit it).
-   Exposes window.Body3D.mount(el, muscles, selectedId, onPick).
+   Exposes window.Body3D.mount(el, muscles, selectedId, onPick). onPick gets
+   a muscle id, or null plus { platform: true } when the floor ring is tapped.
    ========================================================================= */
 
 import * as THREE from './vendor/three.module.min.js';
@@ -20,7 +21,8 @@ const HEIGHT = 1.78;
 const SPIN_SPEED = 0.32; // radians per second
 
 let renderer, scene, camera, figure, body, wrap, canvas, rain, clock;
-let bodyMat, scanRing, particles, haloArcs, muscleTags;
+let bodyMat, scanRing, particles, haloArcs, muscleTags, platform;
+let platformHover = false;
 let raf = 0;
 let resizeObs = null;
 let muscleData = {};
@@ -169,6 +171,11 @@ function buildStage() {
   );
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
+  // invisible, slightly larger disc so the platform is easy to tap
+  platform = new THREE.Mesh(new THREE.CircleGeometry(0.85, 48), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
+  platform.rotation.x = -Math.PI / 2;
+  platform.position.y = 0.01;
+  scene.add(platform);
   for (const [r, o] of [[0.48, 0.5], [0.64, 0.22]]) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.006, 96), new THREE.MeshBasicMaterial({ ...glow, opacity: o, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2;
@@ -271,13 +278,25 @@ function init() {
 
 function bindPointer() {
   const ray = new THREE.Raycaster();
+  const aim = (e) => {
+    const r = canvas.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  };
+  const onPlatform = () => ray.intersectObject(platform, false).length > 0;
   canvas.addEventListener('pointerdown', (e) => {
     spin.drag = { x: e.clientX, y: e.clientY, lastX: e.clientX, moved: 0 };
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
     const d = spin.drag;
-    if (!d) return;
+    if (!d) {
+      if (e.pointerType === 'mouse') {
+        aim(e);
+        platformHover = onPlatform();
+        canvas.style.cursor = platformHover ? 'pointer' : '';
+      }
+      return;
+    }
     const dx = e.clientX - d.lastX;
     d.moved += Math.abs(dx) + Math.abs(e.clientY - d.y) * 0.1;
     spin.angle += dx * 0.012;
@@ -289,8 +308,7 @@ function bindPointer() {
     spin.drag = null;
     if (!d || d.moved > 6 || e.type === 'pointercancel' || !body) return;
     spin.vel = 0;
-    const r = canvas.getBoundingClientRect();
-    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+    aim(e);
     const hit = ray.intersectObject(body, false)[0];
     let id = null;
     if (hit) {
@@ -299,7 +317,9 @@ function bindPointer() {
       const v = corners[0];
       if (muscleTags[v * 4] && muscleTags[v * 4 + 1] > 70) id = MUSCLE_IDS[muscleTags[v * 4] - 1];
     }
-    if (pickCb) pickCb(id);
+    if (!pickCb) return;
+    if (id) pickCb(id);
+    else pickCb(null, { platform: onPlatform() });
   };
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
@@ -339,6 +359,9 @@ function frame(now) {
   scanRing.position.y = scanY;
   scanRing.scale.setScalar(scanY > 1.5 ? 0.55 : scanY < 0.85 ? 0.75 : 1);
   haloArcs.rotation.z = t * 0.5;
+  // the platform gently breathes (brighter on hover) to show it can be tapped
+  const glowUp = (platformHover ? 1 : 0.7) + 0.25 * Math.sin(t * 2.2);
+  for (const arc of haloArcs.children) arc.material.opacity = glowUp;
 
   const p = particles.geometry.attributes.position;
   for (let i = 0; i < p.count; i++) {

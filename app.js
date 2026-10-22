@@ -940,7 +940,6 @@ function closeSheet() {
 function viewScan(p) {
   const scan = weekScan(p);
   const fmt = (d) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  const done = Object.values(scan.muscles).filter((x) => x.coverage >= 1).length;
   return `
   <section class="scan">
     <div class="scan-head">
@@ -949,10 +948,7 @@ function viewScan(p) {
     </div>
     <div class="scan-stage-wrap">
       <div class="scan-stage" id="bodyMount"><p class="scan-fallback">Loading scan…</p></div>
-      <button class="scan-fab" data-action="sheet-open" aria-label="Show muscle coverage">
-        ${ring(Object.keys(MUSCLES).length ? done / Object.keys(MUSCLES).length : 0, `${done}`)}<span>Muscles</span>
-      </button>
-      <p class="scan-hint tiny">Tap a muscle</p>
+      <p class="scan-hint tiny">Tap the ring for muscle progress</p>
     </div>
     <div class="scan-legend"><span><i class="swatch hit"></i>Trained</span><span><i class="swatch part"></i>Needs more</span><span><i class="swatch"></i>Not hit</span></div>
     ${scanSummary(scan)}
@@ -963,8 +959,9 @@ function mountScan() {
   const el = document.getElementById('bodyMount');
   const p = P();
   if (!el || !p || !window.Body3D) return;
-  window.Body3D.mount(el, weekScan(p).muscles, ui.muscle, (id) => {
+  window.Body3D.mount(el, weekScan(p).muscles, ui.muscle, (id, where = {}) => {
     if (id) openSheet(id);
+    else if (where.platform) { if (ui.sheet) closeSheet(); else openSheet(); }
     else if (ui.sheet) closeSheet();
   });
 }
