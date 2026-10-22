@@ -9,20 +9,14 @@ A mobile-friendly workout tracker with a 3D body scan, a coach that refreshes yo
 - **2-week coach blocks**: your main lifts stay fixed so you keep adding weight to them. Every 2 weeks the accessory exercises around them rotate to fresh variations of the same movement, favouring ones you haven't done lately, adding a set for muscles that were missed, and alternating heavier and higher-rep blocks. Lock any exercise to keep it.
   - The **built-in coach** runs on the device and is free.
   - The optional **AI coach** uses Claude (`claude-opus-5-5`, via the official Anthropic SDK) with the person's own API key to plan each block. It only chooses from valid alternatives, and the built-in coach takes over if the call fails.
-- **Tells you what to lift** using double progression:
-  - Hit the top of the rep range on every set → **add weight** next time.
-  - Stuck at the same weight for 3+ sessions but still hitting your minimum reps → **go for the next weight this week**.
-  - Stuck for 3+ sessions and missing reps → **drop about 10% and build back up**.
-  - Otherwise → keep the weight and beat last time's reps.
-- **Workout logging** built for the gym floor:
-  - One exercise open at a time (finished ones collapse to a summary), with a live clock and progress bar.
-  - Each set shows what you did last time, with +/− buttons for weight and reps; changing a weight carries to the remaining sets.
-  - PRs are flagged the moment you log the set; suggested warm-up sets for main lifts.
-  - "How did that feel?" after each exercise feeds the next suggestion: easy moves you up sooner, hard holds the weight.
-  - Swap an exercise for today if the machine's taken, add exercises mid-workout, and keep notes (seat height, grip) that show every time.
-  - Rest timer that says what's next, with an extra minute after main lifts; the screen stays awake where the browser allows.
-  - Finish summary with time, sets, volume compared with your last session of that day, muscles hit and PRs.
-  - Edit any past workout, or change the date to log one you forgot.
+- **No typing during workouts**: enter your bests once (bench, overhead press, row, squat, RDL, pull-ups). Every exercise's starting weight is worked out from those, then each set just asks **✓ Got it** or **✗ Missed** (tap the reps you got). New exercises ask "too light / just right / too heavy?" after the first set and fix the rest.
+- **Progression that protects you**:
+  - Hit the top of your rep range (or say it felt easy) → one weight jump next time, never more.
+  - Felt hard or missed reps → hold the weight and own it; stuck for 3 sessions → back off 10% and build again.
+  - "Something hurt" → stop that exercise, go 20% lighter next time; hurts twice in three sessions → swap it and get it checked.
+  - 2+ weeks away → ease back in at 80–90%; lots of hard sets in a week → a 10% lighter recovery session.
+  - With the AI coach on, Claude plans the next workout in the background after you finish, always clamped to these safe limits.
+- **Workouts tab**: today's workout, your week, the coach block, plan editing and starting strength all live here, and so does the live workout.
 - **Profile + body-weight tracking**: weigh-ins, a trend chart with an optional goal line, a 7-day average, 30-day change and a weekly rate judged against your goal (build muscle, get stronger, lose fat, maintain).
 - **Progress**: estimated 1-rep max chart per lift, top lifts and full history.
 - **Multiple profiles** on one device, lb or kg, and JSON backup/import (the API key is never included in backups).
