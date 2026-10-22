@@ -278,20 +278,6 @@ canvas.body3d:active { cursor: grabbing; }
 .scan-stage-wrap { position: relative; }
 .scan-hint { position: absolute; left: 0; right: 0; bottom: 6px; margin: 0; text-align: center; color: var(--accent); opacity: .75; letter-spacing: .04em; pointer-events: none; }
 
-.scan-info {
-  display: grid;
-  gap: 4px;
-  width: calc(100% - 32px);
-  margin: 0 16px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: rgba(5, 12, 9, .7);
-  border: 1px solid var(--border);
-  backdrop-filter: blur(8px);
-  text-align: left;
-  cursor: pointer;
-}
-.scan-info:hover { border-color: var(--border-strong); }
 
 /* progress ring */
 .ring { width: 72px; height: 72px; flex: none; transform: rotate(-90deg); }

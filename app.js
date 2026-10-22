@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '16';
+const BUILD = '17';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const BLOCK_DAYS = 14; // the coach rotates accessory exercises every 2 weeks
@@ -1208,24 +1208,6 @@ function viewOnboarding() {
 
 /* ---------- home ---------- */
 
-function scanSummary(scan) {
-  const all = Object.values(scan.muscles);
-  const done = all.filter((x) => x.coverage >= 1).length;
-  const untouched = all.filter((x) => !x.hits && x.region !== 'Core');
-  const partial = all.filter((x) => x.hits && x.coverage < 1);
-  const list = (xs) => xs.slice(0, 4).map((x) => esc(x.label)).join(', ') + (xs.length > 4 ? ` +${xs.length - 4} more` : '');
-  let detail;
-  if (!scan.workouts) detail = 'Nothing logged yet this week. Finish a workout and watch your body light up.';
-  else if (untouched.length) detail = `Not trained yet: ${list(untouched)}.`;
-  else if (partial.length) detail = `Every muscle hit at least once. Needs more: ${list(partial)}.`;
-  else detail = 'Every muscle group fully trained this week. 🔥';
-  return `
-    <button class="scan-info" data-action="sheet-open">
-      <span class="row between"><b>${done} of ${all.length} muscles fully trained</b><span class="link">See muscles ›</span></span>
-      <span class="small muted">${detail}</span>
-    </button>`;
-}
-
 // A progress ring: how much of this week's goal a muscle has had.
 function ring(cov, label) {
   const r = 30, c = 2 * Math.PI * r;
@@ -1312,7 +1294,6 @@ function viewScan(p) {
       <p class="scan-hint tiny">Tap the ring for muscle progress</p>
     </div>
     <div class="scan-legend"><span><i class="swatch hit"></i>Trained</span><span><i class="swatch part"></i>Needs more</span><span><i class="swatch"></i>Not hit</span></div>
-    ${scanSummary(scan)}
   </section>`;
 }
 
