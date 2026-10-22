@@ -558,6 +558,13 @@ body.sheet-open { overflow: hidden; }
 .stepper.wide button { width: 52px; height: 100%; }
 .calib { margin-top: 10px; padding: 12px; border-radius: 14px; border: 1px solid var(--border-strong); background: rgba(61, 255, 143, .05); }
 .feel-row.three { grid-template-columns: repeat(3, 1fr); }
+.feel-row.big { margin: 12px 0 4px; }
+.feel-row.big button { padding: 14px 4px; font-size: 13px; }
+.feel-row.big button span { font-size: 28px; }
+.finish .finish-cta { margin-top: 14px; min-height: 54px; font-size: 17px; }
+.ex-feels { list-style: none; margin: 6px 0 0; padding: 0; }
+.ex-feels li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); font-size: 14px; }
+.ex-feels .chips { flex-wrap: nowrap; gap: 4px; }
 .advice.caution, .advice.swap, .advice.return, .advice.recovery { background: rgba(245, 183, 84, .08); border-color: rgba(245, 183, 84, .25); }
 .advice.ai, .advice .eyebrow { display: block; }
 .advice .eyebrow { margin-bottom: 4px; }

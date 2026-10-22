@@ -452,6 +452,15 @@ function history(p, name) {
   return out;
 }
 const topWeight = (sets) => Math.max(...sets.map((s) => s.w));
+// The weight most sets were done at (heavier wins a tie), so one failed
+// heavy attempt followed by lighter sets is judged on the lighter sets.
+function workingWeight(sets) {
+  const count = {};
+  for (const x of sets) if (x.r > 0) count[x.w] = (count[x.w] || 0) + 1;
+  const ws = Object.keys(count).map(Number);
+  if (!ws.length) return topWeight(sets);
+  return ws.sort((a, b) => count[b] - count[a] || b - a)[0];
+}
 
 const plateStep = (p, name) => (p.units === 'kg' ? (equipmentOf(name) === 'db' ? 2 : 2.5) : 5);
 const floorTo = (x, step) => Math.floor(x / step + 1e-9) * step;
@@ -513,11 +522,11 @@ function suggest(p, ex) {
   }
 
   const last = h[h.length - 1];
-  const top = topWeight(last.sets);
+  const top = workingWeight(last.sets);
   const work = last.sets.filter((s) => s.w === top);
   const minReps = Math.min(...work.map((s) => s.r));
   let streak = 0;
-  for (let i = h.length - 1; i >= 0 && topWeight(h[i].sets) === top; i--) streak++;
+  for (let i = h.length - 1; i >= 0 && workingWeight(h[i].sets) === top; i--) streak++;
   const lastReps = work.map((s) => s.r).join(', ');
   const feel = last.feel; // how the person said it felt last time
   const gap = daysBetween(last.date, dateStr());
@@ -1168,6 +1177,7 @@ function summaryCard(p) {
       ${s.prevVolume ? `<p class="small" style="margin:0 0 8px">${s.volume >= s.prevVolume ? '📈' : '📉'} ${Math.abs(Math.round(((s.volume - s.prevVolume) / s.prevVolume) * 100))}% ${s.volume >= s.prevVolume ? 'more' : 'less'} volume than your last ${esc(dayLabel(s.type))}.</p>` : ''}
       ${s.muscles && s.muscles.length ? `<div class="chips" style="margin:6px 0 10px">${s.muscles.map((m) => `<span class="chip on">${esc(MUSCLES[m].label)}</span>`).join('')}</div>` : ''}
       ${s.prs.length ? `<div class="advice increase"><strong>🏆 New PR${s.prs.length > 1 ? 's' : ''}!</strong>${s.prs.map(esc).join('<br>')}</div>` : ''}
+      ${s.next && s.next.length ? `<div class="advice"><strong>Next time</strong>${s.next.slice(0, 6).join('<br>')}</div>` : ''}
       ${ui.aiPlanning ? `<p class="tiny muted">${icon('spark')} AI coach is planning your next workout…</p>` : ''}
       <button class="btn block" data-action="dismiss-summary">Done</button>
     </section>`;
@@ -1401,7 +1411,7 @@ function entryCard(p, e, ei, open) {
       <button class="ex-toggle" data-action="open-entry" data-ei="${ei}">
         <span class="ex-check">${entryDone(e) ? '✓' : done.length ? `${done.length}/${e.sets.length}` : ei + 1}</span>
         <span class="ex-sum"><b>${esc(e.name)}</b>
-          <span class="tiny muted">${done.length ? `${done.length} of ${e.sets.length} sets · ${fmtW(top, p)} · ${done.map((x) => x.r).join(', ')} reps` : `${e.sets.length} × ${e.sets[0] ? `${fmtW(num(e.sets[0].w) || 0, p)} × ${e.sets[0].target}` : ''}`}${e.feel ? ` · ${FEELS[e.feel].emoji}` : ''}${e.pain ? ' · 😣' : ''}</span></span>
+          <span class="tiny muted">${done.length ? `${done.length} of ${e.sets.length} sets · ${fmtW(top, p)} · ${done.map((x) => x.r).join(', ')} reps` : `${e.sets.length} × ${e.sets[0] ? `${fmtW(num(e.sets[0].w) || 0, p)} × ${e.sets[0].target}` : ''}`}${entryDone(e) && (e.feel || inferFeel(e)) ? ` · ${FEELS[e.feel || inferFeel(e)].emoji}` : ''}${e.pain ? ' · 😣' : ''}</span></span>
         ${hasPR ? '<span class="pr">PR</span>' : ''}
       </button>
     </section>`;
@@ -1439,16 +1449,45 @@ function entryCard(p, e, ei, open) {
       <button class="btn sm ghost" data-action="add-set" data-ei="${ei}">+ Set</button>
       ${e.sets.length > 1 && nextSet >= 0 ? `<button class="btn sm ghost" data-action="rm-set" data-ei="${ei}">− Set</button>` : ''}
     </div>
-    ${entryDone(e) ? `
-      <div class="feel">
-        <span class="small"><b>How did that feel?</b> <span class="muted">This tunes next time's target.</span></span>
-        <div class="feel-row">${Object.entries(FEELS).map(([k, f]) => `<button class="${e.feel === k ? 'on' : ''}" data-action="feel" data-ei="${ei}" data-val="${k}"><span>${f.emoji}</span>${f.label}</button>`).join('')}</div>
-      </div>` : ''}
+  </section>`;
+}
+
+// The whole-workout answer nudges each exercise's own result.
+function effectiveFeel(e) {
+  if (e.feelPick) return e.feelPick;
+  const auto = inferFeel(e);
+  if (!auto) return null;
+  if (ui.dayFeel === 'easy' && auto === 'good') return 'easy';
+  if (ui.dayFeel === 'hard' && (auto === 'good' || auto === 'easy')) return 'hard';
+  return auto;
+}
+
+function viewFinish(p) {
+  const s = p.session;
+  const left = setsTotal(s) - setsDone(s);
+  const logged = s.entries.filter((e) => e.sets.some((x) => x.done));
+  const opts = [['easy', '😎', 'Too easy'], ['right', '💪', 'About right'], ['hard', '🥵', 'Too hard']];
+  return `
+  <section class="panel hero finish">
+    <span class="eyebrow">Last step</span>
+    <h2 class="big">How was today?</h2>
+    <p class="small muted">One tap tunes next time's weights for the whole workout.</p>
+    <div class="feel-row three big">${opts.map(([k, em, label]) => `<button class="${ui.dayFeel === k ? 'on' : ''}" data-action="day-feel" data-val="${k}"><span>${em}</span>${label}</button>`).join('')}</div>
+    ${left ? `<p class="tiny muted" style="margin:10px 0 0">${left} set${left === 1 ? '' : 's'} not done. They just won't count.</p>` : ''}
+    ${logged.length ? `<details class="changes"><summary class="small">One exercise felt different? Tap to change it</summary>
+      <ul class="ex-feels">${s.entries.map((e, ei) => {
+        if (!e.sets.some((x) => x.done)) return '';
+        const f = effectiveFeel(e);
+        return `<li><span>${esc(e.name)}</span><span class="chips">${['easy', 'good', 'hard'].map((k) => `<button class="chip sm ${f === k || (k === 'hard' && f === 'fail') ? 'on' : ''}" data-action="ex-feel" data-ei="${ei}" data-val="${k}" aria-label="${esc(e.name)}: ${FEELS[k].label}">${FEELS[k].emoji}</button>`).join('')}</span></li>`;
+      }).join('')}</ul></details>` : ''}
+    <button class="btn primary block finish-cta" data-action="confirm-finish">Save workout</button>
+    <button class="btn ghost block" data-action="finish-back" style="margin-top:6px">Back to workout</button>
   </section>`;
 }
 
 function viewSession(p) {
   const s = p.session;
+  if (ui.finishing && !s.editing) return viewFinish(p);
   const total = setsTotal(s), done = setsDone(s);
   const cats = [...new Set(LIBRARY.map((l) => l.cat))];
   const used = new Set(s.entries.map((e) => keyOf(e.name)));
@@ -1486,11 +1525,7 @@ function viewSession(p) {
 function finishSession(p, force = false) {
   const s = p.session;
   const left = setsTotal(s) - setsDone(s);
-  if (!s.editing && left > 0 && !force) {
-    ask({ title: 'Finish early?', body: `${left} set${left === 1 ? '' : 's'} not done yet. Everything you've logged is saved.`, ok: 'Finish workout', cancel: 'Keep going' })
-      .then((ok) => { if (ok) { finishSession(p, true); render(); } });
-    return;
-  }
+  if (!s.editing && left > 0 && !force) { ui.finishing = true; return; }
   const entries = [];
   const prs = [];
   for (const e of s.entries) {
@@ -1518,7 +1553,16 @@ function finishSession(p, force = false) {
   const prevVolume = prevSame ? prevSame.entries.flatMap((e) => e.sets).reduce((v, x) => v + x.w * x.r, 0) : 0;
   const muscles = {};
   for (const e of entries) for (const [m, w] of Object.entries(musclesFor(e.name))) if (w >= 1) muscles[m] = true;
-  ui.summary = s.editing ? null : { type: s.type, prs, sets: allSets.length, volume, prevVolume, duration, muscles: Object.keys(muscles) };
+  // what goes up next time, so the progression is visible
+  const next = [];
+  for (const e of entries) {
+    const slot = (p.templates[s.type] || []).find((x) => x.id === e.exId) || { name: e.name, sets: e.sets.length, repMin: 6, repMax: 10, inc: defaultInc(p.units, libFor(e.name)) };
+    const g = suggest(p, slot);
+    const top = workingWeight(e.sets);
+    if (g.weight > top) next.push(`${e.name}: ${fmtW(top, p)} → <b>${fmtW(g.weight, p)}</b>`);
+    else if (g.action === 'build' && g.weight === top) next.push(`${e.name}: same weight, ${g.reps.join('/')} reps`);
+  }
+  ui.summary = s.editing ? null : { type: s.type, prs, sets: allSets.length, volume, prevVolume, duration, muscles: Object.keys(muscles), next };
   if (s.editing) toast('Workout updated');
   p.session = null;
   stopRest();
@@ -2371,6 +2415,18 @@ function confirmThen(opts, action) {
   ask({ cancel: 'Cancel', ...opts }).then((ok) => { if (ok) { action(); render(); } });
 }
 
+// How an exercise went, read from the taps: beat every target = easy,
+// hit every target = good, one short set = hard, more = missed reps.
+function inferFeel(e) {
+  const done = e.sets.filter((x) => x.done);
+  if (!done.length) return null;
+  if (e.pain) return 'fail';
+  const short = done.filter((x) => (num(x.r) || 0) < x.target).length;
+  if (short >= 2) return 'fail';
+  if (short === 1) return 'hard';
+  return done.every((x) => (num(x.r) || 0) > x.target) ? 'easy' : 'good';
+}
+
 function markDone(p, ei, si, reps) {
   const s = p.session;
   const e = s.entries[ei];
@@ -2378,7 +2434,19 @@ function markDone(p, ei, si, reps) {
   set.done = true;
   set.r = reps;
   if (isPR(e, set)) toast(`🏆 New PR on ${e.name}!`);
+  // 3+ reps short: take one weight step off the rest of this exercise so the remaining sets stay clean
+  if (!isBodyweight(e.name) && reps <= set.target - 3 && e.sets.some((x) => !x.done)) {
+    const step = plateStep(p, e.name);
+    for (const x of e.sets) if (!x.done && num(x.w) > step) x.w = num(x.w) - step;
+    const nx = e.sets.find((x) => !x.done);
+    toast(`Dropped the rest of your ${e.name} sets to ${fmtW(num(nx.w), p)} so you can hit your reps`);
+  }
   const nxt = e.sets.findIndex((x) => !x.done);
+  if (nxt < 0 && !s.editing && s.open !== -1) {
+    // exercise finished: move straight on to the next one
+    const ne = s.entries.findIndex((x) => !entryDone(x));
+    s.open = ne >= 0 ? ne : null;
+  }
   let label = '';
   if (nxt >= 0) label = `Next: set ${nxt + 1} · ${fmtW(num(e.sets[nxt].w) || 0, p)} × ${e.sets[nxt].target}`;
   else {
@@ -2391,7 +2459,7 @@ function markDone(p, ei, si, reps) {
 
 // keep the next set's buttons in the middle of the screen, clear of the rest timer
 function focusNextSet() {
-  const el = document.querySelector('.calib') || document.querySelector('.set-row.active') || document.querySelector('.feel');
+  const el = document.querySelector('.calib') || document.querySelector('.set-row.active') || document.querySelector('.finish-cta');
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
@@ -2643,15 +2711,6 @@ document.addEventListener('click', (ev) => {
       ui.swapEntry = null;
       save(); toast(`Swapped in ${d.name} for today`); break;
     }
-    case 'feel': {
-      const s = p.session;
-      s.entries[d.ei].feel = d.val;
-      const ne = s.entries.findIndex((x) => !entryDone(x));
-      if (s.open !== -1) s.open = ne >= 0 ? ne : null; // move on to the next exercise
-      save(); render();
-      if (ne >= 0) document.getElementById(`entry-${ne}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      return;
-    }
     case 'note-entry': {
       const e = p.session.entries[d.ei];
       const k = keyOf(e.name);
@@ -2675,7 +2734,17 @@ document.addEventListener('click', (ev) => {
       confirmThen({ title: `Remove ${s.entries[d.ei].name}?`, body: 'Only from this workout. Your plan stays the same.', ok: 'Remove', danger: true }, () => { s.entries.splice(d.ei, 1); if (s.open !== -1) s.open = Math.max(0, s.entries.findIndex((x) => !entryDone(x))); save(); });
       return;
     }
-    case 'finish-session': finishSession(p); break;
+    case 'finish-session':
+      if (p.session.editing) { finishSession(p, true); break; }
+      ui.finishing = true; ui.dayFeel = 'right'; stopRest(); window.scrollTo(0, 0); break;
+    case 'finish-back': ui.finishing = false; break;
+    case 'day-feel': ui.dayFeel = d.val; break;
+    case 'ex-feel': p.session.entries[d.ei].feelPick = d.val; save(); break;
+    case 'confirm-finish': {
+      for (const e of p.session.entries) e.feel = effectiveFeel(e);
+      ui.finishing = false;
+      finishSession(p, true); break;
+    }
     case 'cancel-session':
       confirmThen({ title: p.session.editing ? 'Stop editing?' : 'Discard this workout?', body: p.session.editing ? 'Your changes won’t be saved.' : 'Nothing from this workout will be saved.', ok: p.session.editing ? 'Stop editing' : 'Discard', danger: true }, () => { p.session = null; stopRest(); keepAwake(false); save(); });
       return;
