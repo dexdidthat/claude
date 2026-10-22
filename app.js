@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '24';
+const BUILD = '25';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const BLOCK_DAYS = 14; // the coach rotates accessory exercises every 2 weeks
@@ -182,7 +182,7 @@ const LIBRARY = [
   ...G('rear-delt', 'Shoulders', ['Face Pull', 'Reverse Pec Deck', 'Rear Delt Fly', 'Cable Rear Delt Fly']),
   ...G('triceps', 'Triceps', ['Triceps Pushdown', 'Rope Pushdown', 'Overhead Cable Extension', 'Skull Crushers', 'Single-Arm Cable Extension']),
   ...G('triceps', 'Triceps', ['Dips', 'Close-Grip Bench Press'], { compound: true }),
-  ...G('vertical-pull', 'Back', ['Pull-Up', 'Chin-Up', 'Lat Pulldown', 'Neutral-Grip Pulldown', 'Single-Arm Pulldown'], { compound: true }),
+  ...G('vertical-pull', 'Back', ['Pull-Up', 'Chin-Up', 'Assisted Pull-Up', 'Lat Pulldown', 'Neutral-Grip Pulldown', 'Single-Arm Pulldown'], { compound: true }),
   ...G('horizontal-row', 'Back', ['Barbell Row', 'Chest-Supported Row', 'Seated Cable Row', 'One-Arm Dumbbell Row', 'T-Bar Row', 'Machine Row'], { compound: true }),
   ...G('shrug', 'Back', ['Barbell Shrug', 'Dumbbell Shrug', 'Cable Shrug']),
   ...G('biceps', 'Biceps', ['Barbell Curl', 'Dumbbell Curl', 'Cable Curl', 'Incline Dumbbell Curl', 'EZ-Bar Curl']),
@@ -218,7 +218,7 @@ const ESTIMATES = {
   'Triceps Pushdown': ['cable', 'Barbell Bench Press', 0.33], 'Rope Pushdown': ['cable', 'Barbell Bench Press', 0.28],
   'Overhead Cable Extension': ['cable', 'Barbell Bench Press', 0.28], 'Skull Crushers': ['barbell', 'Barbell Bench Press', 0.32],
   'Single-Arm Cable Extension': ['cable', 'Barbell Bench Press', 0.1], 'Close-Grip Bench Press': ['barbell', 'Barbell Bench Press', 0.85],
-  Dips: ['bw'], 'Pull-Up': ['bw'], 'Chin-Up': ['bw'],
+  Dips: ['bw'], 'Pull-Up': ['bw'], 'Chin-Up': ['bw'], 'Assisted Pull-Up': ['assist'],
   'Lat Pulldown': ['cable', 'Barbell Row', 0.9], 'Neutral-Grip Pulldown': ['cable', 'Barbell Row', 0.9], 'Single-Arm Pulldown': ['cable', 'Barbell Row', 0.42],
   'Barbell Row': ['barbell', 'Barbell Row', 1], 'Chest-Supported Row': ['machine', 'Barbell Row', 0.85], 'Seated Cable Row': ['cable', 'Barbell Row', 0.9],
   'One-Arm Dumbbell Row': ['db', 'Barbell Row', 0.45], 'T-Bar Row': ['machine', 'Barbell Row', 0.9], 'Machine Row': ['machine', 'Barbell Row', 0.9],
@@ -240,9 +240,12 @@ const ESTIMATES = {
   'Cable Woodchop': ['cable', 'Barbell Row', 0.22], 'Pallof Press': ['cable', 'Barbell Row', 0.15],
 };
 // When there's nothing to go on, start light enough for anyone and calibrate.
-const DEFAULT_START = { barbell: [65, 30], db: [20, 8], cable: [40, 20], machine: [50, 25], bw: [0, 0] };
+const DEFAULT_START = { barbell: [65, 30], db: [20, 8], cable: [40, 20], machine: [50, 25], bw: [0, 0], assist: [60, 25] };
 const equipmentOf = (name) => (ESTIMATES[libFor(name) ? libFor(name).name : name] || ['machine'])[0];
 const isBodyweight = (name) => equipmentOf(name) === 'bw';
+// The machine takes some of your weight: the number is help, so less is harder.
+const isAssisted = (name) => equipmentOf(name) === 'assist';
+const wText = (name, w, p) => (isAssisted(name) && w ? `${fmtW(w, p)} assist` : fmtW(w, p));
 
 // Muscle groups on the body scan. Must match MUSCLE_IDS in body3d.js.
 const MUSCLES = {
@@ -572,6 +575,41 @@ function migrate(p) {
   p.block = p.block || null;
   delete p.food;
   ensureTemplates(p);
+  fitPullUps(p);
+}
+
+// Under 5 strict pull-ups, a couple of reps a set is too little work to build
+// them. Full sets of 6-10 on the assisted machine build them faster, so the plan
+// uses that until the help is nearly gone. Decided once (and again whenever the
+// starting pull-up number changes), so a manual swap afterwards is respected.
+const STRICT_PULLUPS = 5;
+function strictPullBest(p) {
+  const b = p.baselines && p.baselines['pull-up'];
+  let best = b ? b.r : null;
+  for (const n of ['Pull-Up', 'Chin-Up']) for (const x of history(p, n)) for (const set of x.sets) best = Math.max(best || 0, set.r);
+  return best;
+}
+function fitPullUps(p, recheck = false) {
+  if (p.pullPlan && !recheck) return;
+  const best = strictPullBest(p);
+  const assisted = best === null ? p.body.experience === 'new' : best < STRICT_PULLUPS;
+  p.pullPlan = assisted ? 'assisted' : 'strict';
+  const from = assisted ? ['Pull-Up', 'Chin-Up'] : ['Assisted Pull-Up'];
+  const to = assisted ? 'Assisted Pull-Up' : 'Pull-Up';
+  const range = assisted ? [6, 10] : [5, 10];
+  for (const t of Object.values(p.templates)) for (const slot of t) {
+    if (slot.locked || !from.includes(slot.name)) continue;
+    Object.assign(slot, { name: to, repMin: range[0], repMax: range[1], baseMin: range[0], baseMax: range[1], inc: defaultInc(p.units, libFor(to)) });
+  }
+  // a workout already open switches too, as long as no pull-up set is logged yet
+  const s = p.session;
+  if (s && !s.editing) {
+    s.entries.forEach((e, i) => {
+      if (!from.includes(e.name) || e.sets.some((x) => x.done)) return;
+      const slot = Object.values(p.templates).flat().find((x) => x.id === e.exId);
+      if (slot) s.entries[i] = { ...makeEntry(p, slot), planNote: e.planNote };
+    });
+  }
 }
 
 /* =========================================================================
@@ -653,7 +691,40 @@ function needsRecovery(p) {
 }
 
 function suggest(p, ex) {
+  if (isAssisted(ex.name)) return suggestAssisted(p, ex);
+  return suggestCore(p, ex, history(p, ex.name), (w) => fmtW(w, p));
+}
+
+// Assisted pull-ups: progression runs on the weight you actually pull (body
+// weight minus the help), so going up means less help and a reset means more.
+function suggestAssisted(p, ex) {
+  const bw = bodyWeight(p) || (p.units === 'kg' ? 80 : 180);
+  const step = plateStep(p, ex.name);
+  const cap = floorTo(bw * 0.75, step);
+  const toAssist = (load) => clamp(Math.ceil((bw - load) / step - 1e-9) * step, 0, cap);
+  const repsFor = (n) => Array.from({ length: ex.sets }, () => n);
   const h = history(p, ex.name);
+  if (!h.length) {
+    const b = p.baselines && p.baselines['pull-up'];
+    const best = b ? b.r : Math.min(4, experienceOf(p).reps);
+    const a = clamp(Math.ceil((bw * clamp(0.6 - 0.08 * best, 0.2, 0.6)) / step) * step, step, cap);
+    const r = Math.round((ex.repMin + ex.repMax) / 2);
+    return {
+      action: 'start', weight: a, reps: repsFor(r), calibrate: true, estimated: true, title: `Start with ${fmtW(a, p)} assist`,
+      note: `Set the machine to ${fmtW(a, p)} and do full, controlled reps, all the way down. After set 1, tell me if it felt light or heavy. Less help over time means you're getting stronger.`,
+    };
+  }
+  const loads = h.map((x) => ({ ...x, sets: x.sets.map((y) => ({ ...y, w: Math.max(0, bw - y.w) })) }));
+  const r = suggestCore(p, { ...ex, inc: step }, loads, (load) => `${fmtW(toAssist(load), p)} assist`);
+  const note = (r.note || '').replace('Add weight', 'Take some help off').replace('Drop about 10%', 'Add a little help');
+  const a = toAssist(r.weight);
+  if (a === 0) {
+    return { ...r, weight: 0, action: 'graduate', title: 'Ready for strict pull-ups', note: "You're barely using any help now. Tap ⇄ and switch to Pull-Up: strict sets are the next stage." };
+  }
+  return { ...r, weight: a, note };
+}
+
+function suggestCore(p, ex, h, W) {
   const step = plateStep(p, ex.name);
   const inc = ex.inc || step;
   const bw = isBodyweight(ex.name);
@@ -680,7 +751,7 @@ function suggest(p, ex) {
     const st = estimateStart(p, ex, mid);
     return {
       action: 'start', weight: st.weight, reps: repsFor(mid), calibrate: true, estimated: st.estimated,
-      title: `Start at ${fmtW(st.weight, p)}`,
+      title: `Start at ${W(st.weight)}`,
       note: st.source === 'body weight'
         ? 'A safe guess from your body weight and experience. After set 1, tell me if it felt light or heavy and I’ll fix the rest.'
         : st.source
@@ -708,13 +779,13 @@ function suggest(p, ex) {
     const r = repsFor(Math.max(ex.repMin, Math.min(ex.repMax, minReps)));
     return pains >= 2
       ? { action: 'swap', weight: w, reps: r, title: 'Swap this or go very light', note: 'This hurt in 2 of your last 3 sessions. Tap ⇄ to swap it, or keep it very light. If the pain keeps coming back, get it checked by a physio or doctor.' }
-      : { action: 'caution', weight: w, reps: r, title: bw ? 'Easy reps only' : `Go lighter: ${fmtW(w, p)}`, note: 'It hurt last time. Lighter, slow and controlled today. Stop the moment it hurts again.' };
+      : { action: 'caution', weight: w, reps: r, title: bw ? 'Easy reps only' : `Go lighter: ${W(w)}`, note: 'It hurt last time. Lighter, slow and controlled today. Stop the moment it hurts again.' };
   }
   if (gap > 14 && !bw) {
     const f = gap > 28 ? 0.8 : 0.9;
     const w = floorTo(top * f, step);
     return {
-      action: 'return', weight: w, reps: repsFor(mid), title: `Ease back in: ${fmtW(w, p)}`,
+      action: 'return', weight: w, reps: repsFor(mid), title: `Ease back in: ${W(w)}`,
       note: `It's been ${Math.round(gap / 7)} weeks since you did this. ${Math.round(f * 100)}% of your last weight so your joints catch up; you'll be back up fast.`,
     };
   }
@@ -728,29 +799,29 @@ function suggest(p, ex) {
       note: `Last time: ${lastReps}. ${feel === 'hard' || feel === 'fail' ? 'Match those reps with cleaner form.' : `Aim for ${targets.join(', ')}.`}${minReps >= ex.repMax + 5 ? ' You could start adding weight with a belt.' : ''}`,
     };
   } else if (work.length >= ex.sets && minReps >= ex.repMax && feel !== 'hard' && feel !== 'fail') {
-    s = { action: 'increase', weight: top + inc, reps: repsFor(ex.repMin), title: `Go for ${fmtW(top + inc, p)}`, note: `You hit ${ex.repMax}+ reps on every set at ${fmtW(top, p)} (${lastReps}). Add weight and aim for ${ex.repMin}+ reps.` };
+    s = { action: 'increase', weight: top + inc, reps: repsFor(ex.repMin), title: `Go for ${W(top + inc)}`, note: `You hit ${ex.repMax}+ reps on every set at ${W(top)} (${lastReps}). Add weight and aim for ${ex.repMin}+ reps.` };
   } else if (feel === 'easy' && work.length >= ex.sets && minReps >= ex.repMax - 1) {
-    s = { action: 'increase', weight: top + inc, reps: repsFor(ex.repMin), title: `Go for ${fmtW(top + inc, p)}`, note: `You said ${fmtW(top, p)} felt easy (${lastReps}). Move up now and aim for ${ex.repMin}+ reps.` };
+    s = { action: 'increase', weight: top + inc, reps: repsFor(ex.repMin), title: `Go for ${W(top + inc)}`, note: `You said ${W(top)} felt easy (${lastReps}). Move up now and aim for ${ex.repMin}+ reps.` };
   } else if ((feel === 'hard' || feel === 'fail') && minReps >= ex.repMin) {
-    s = { action: 'build', weight: top, reps: Array.from({ length: ex.sets }, (_, i) => clamp(work[i] ? work[i].r : minReps, ex.repMin, ex.repMax)), title: `Own ${fmtW(top, p)} first`, note: `Last time felt ${feel === 'fail' ? 'like a grind' : 'hard'} (${lastReps}). Same weight, match those reps with cleaner form, then build from there.` };
+    s = { action: 'build', weight: top, reps: Array.from({ length: ex.sets }, (_, i) => clamp(work[i] ? work[i].r : minReps, ex.repMin, ex.repMax)), title: `Own ${W(top)} first`, note: `Last time felt ${feel === 'fail' ? 'like a grind' : 'hard'} (${lastReps}). Same weight, match those reps with cleaner form, then build from there.` };
   } else if (streak >= 3 && minReps >= ex.repMin) {
-    s = { action: 'push', weight: top + inc, reps: repsFor(ex.repMin), title: `Time to try ${fmtW(top + inc, p)}`, note: `You've been at ${fmtW(top, p)} for ${streak} sessions. You're strong enough. Go for the next weight, even if it's only ${ex.repMin} reps.` };
+    s = { action: 'push', weight: top + inc, reps: repsFor(ex.repMin), title: `Time to try ${W(top + inc)}`, note: `You've been at ${W(top)} for ${streak} sessions. You're strong enough. Go for the next weight, even if it's only ${ex.repMin} reps.` };
   } else if (streak >= 3 || (feel === 'fail' && streak >= 2)) {
     const lighter = Math.max(0, floorTo(top * 0.9, step));
-    s = { action: 'deload', weight: lighter, reps: repsFor(Math.min(ex.repMax, ex.repMin + 2)), title: `Reset to ${fmtW(lighter, p)}`, note: `Stuck at ${fmtW(top, p)} for ${streak} sessions. Drop about 10%, build back up with good reps and you'll pass it.` };
+    s = { action: 'deload', weight: lighter, reps: repsFor(Math.min(ex.repMax, ex.repMin + 2)), title: `Reset to ${W(lighter)}`, note: `Stuck at ${W(top)} for ${streak} sessions. Drop about 10%, build back up with good reps and you'll pass it.` };
   } else {
     const targets = Array.from({ length: ex.sets }, (_, i) => clamp((work[i] ? work[i].r : minReps) + 1, ex.repMin, ex.repMax));
-    s = { action: 'build', weight: top, reps: targets, title: `Stay at ${fmtW(top, p)}, beat your reps`, note: `Last time: ${lastReps}. Aim for ${targets.join(', ')}. Once every set hits ${ex.repMax}, you move up.` };
+    s = { action: 'build', weight: top, reps: targets, title: `Stay at ${W(top)}, beat your reps`, note: `Last time: ${lastReps}. Aim for ${targets.join(', ')}. Once every set hits ${ex.repMax}, you move up.` };
   }
 
   // 3. Scheduled recovery week, then whole-body fatigue: back everything off.
   if (isRecoveryWeek(p) && !bw && ['increase', 'push', 'build'].includes(s.action)) {
     const w = floorTo(Math.min(s.weight, top) * 0.9, step);
-    return { action: 'recovery', weight: w, reps: repsFor(mid), title: `Recovery week: ${fmtW(w, p)}`, note: `Every ${recoveryEvery(p)} weeks at ${trainingDays(p)} days a week you get a lighter week so joints and muscles catch up. You'll come back stronger next week.` };
+    return { action: 'recovery', weight: w, reps: repsFor(mid), title: `Recovery week: ${W(w)}`, note: `Every ${recoveryEvery(p)} weeks at ${trainingDays(p)} days a week you get a lighter week so joints and muscles catch up. You'll come back stronger next week.` };
   }
   if (needsRecovery(p) && !bw && ['increase', 'push', 'build'].includes(s.action)) {
     const w = floorTo(Math.min(s.weight, top) * 0.9, step);
-    return { action: 'recovery', weight: w, reps: repsFor(mid), title: `Recovery day: ${fmtW(w, p)}`, note: 'A lot of your sets this week felt hard. 10% lighter today so you recover, then you push again next session.' };
+    return { action: 'recovery', weight: w, reps: repsFor(mid), title: `Recovery day: ${W(w)}`, note: 'A lot of your sets this week felt hard. 10% lighter today so you recover, then you push again next session.' };
   }
   return s;
 }
@@ -1470,7 +1541,7 @@ function viewToday(p) {
     <h2>🎯 Go for it this week</h2>
     ${goals.length ? `<ul class="goal-list">${goals.map((g) => `
       <li><span>${esc(g.name)}<br><span class="tiny muted">${esc(dayLabel(g.type))} · ${esc(g.why)}</span></span>
-      <span class="target">${fmtW(g.weight, p)}</span></li>`).join('')}</ul>`
+      <span class="target">${wText(g.name, g.weight, p)}</span></li>`).join('')}</ul>`
     : `<p class="muted small">No weight jumps due yet. Log a few workouts and I'll tell you when it's time to go heavier.</p>`}
   </section>
 
@@ -1599,7 +1670,7 @@ function warmups(p, e) {
   const w = num(e.sets[0] && e.sets[0].w);
   const bar = p.units === 'kg' ? 20 : 45;
   const step = p.units === 'kg' ? 2.5 : 5;
-  if (e.role !== 'main' || !w || w < bar * 1.8) return [];
+  if (e.role !== 'main' || !w || w < bar * 1.8 || isAssisted(e.name)) return [];
   return [[0.4, 8], [0.6, 5], [0.8, 3]].map(([f, r]) => [Math.max(bar, roundTo(w * f, step)), r]).filter(([x], i, a) => i === 0 || x > a[i - 1][0]);
 }
 
@@ -1611,7 +1682,7 @@ const elapsed = (s) => {
   const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
 };
-const isPR = (e, set) => set.done && e.best > 0 && num(set.w) > 0 && e1rm(num(set.w), num(set.r) || 0) > e.best + 0.01;
+const isPR = (e, set) => set.done && !isAssisted(e.name) && e.best > 0 && num(set.w) > 0 && e1rm(num(set.w), num(set.r) || 0) > e.best + 0.01;
 
 function setRow(p, e, ei, set, si, nextSet) {
   const prev = e.prev && e.prev.sets[si];
@@ -1621,7 +1692,7 @@ function setRow(p, e, ei, set, si, nextSet) {
     return `
     <div class="set-row done">
       <span class="set-badge">✓</span>
-      <span class="set-main"><b>${fmtW(w, p)} × ${set.r}</b>${isPR(e, set) ? ' <span class="pr">PR</span>' : ''}${set.pain ? ' <small class="feel-tag">Hurt</small>' : ''}<small>${last}</small></span>
+      <span class="set-main"><b>${wText(e.name, w, p)} × ${set.r}</b>${isPR(e, set) ? ' <span class="pr">PR</span>' : ''}${set.pain ? ' <small class="feel-tag">Hurt</small>' : ''}<small>${last}</small></span>
       <button class="chip sm" data-action="more-rep" data-ei="${ei}" data-si="${si}" aria-label="I did one more rep">+1 rep</button>
       <button class="icon-btn" data-action="undo-set" data-ei="${ei}" data-si="${si}" aria-label="Undo set ${si + 1}">↺</button>
     </div>`;
@@ -1630,7 +1701,7 @@ function setRow(p, e, ei, set, si, nextSet) {
     return `
     <div class="set-row later">
       <span class="set-badge">${si + 1}</span>
-      <span class="set-main"><b>${fmtW(w, p)} × ${set.target}</b><small>${last}</small></span>
+      <span class="set-main"><b>${wText(e.name, w, p)} × ${set.target}</b><small>${last}</small></span>
     </div>`;
   }
   if (ui.miss && ui.miss.ei === ei && ui.miss.si === si) {
@@ -1648,7 +1719,7 @@ function setRow(p, e, ei, set, si, nextSet) {
   return `
     <div class="set-row active">
       <span class="set-badge">${si + 1}</span>
-      <span class="set-main"><small>Set ${si + 1} of ${e.sets.length}</small><b class="target">${fmtW(w, p)} × ${set.target}</b><small>${last}</small></span>
+      <span class="set-main"><small>Set ${si + 1} of ${e.sets.length}</small><b class="target">${wText(e.name, w, p)} × ${set.target}</b><small>${last}</small></span>
       <div class="set-actions">
         <button class="btn primary" data-action="set-hit" data-ei="${ei}" data-si="${si}">✓ Got it</button>
         <button class="btn" data-action="set-miss" data-ei="${ei}" data-si="${si}">✗ Missed</button>
@@ -1656,7 +1727,7 @@ function setRow(p, e, ei, set, si, nextSet) {
       ${isBodyweight(e.name) ? '' : adjusting ? `
       <div class="stepper wide">
         <button data-action="step" data-ei="${ei}" data-si="${si}" data-k="w" data-d="-1" aria-label="Less weight">−</button>
-        <span>${fmtW(w, p)}</span>
+        <span>${wText(e.name, w, p)}</span>
         <button data-action="step" data-ei="${ei}" data-si="${si}" data-k="w" data-d="1" aria-label="More weight">+</button>
       </div>` : `<button class="link tiny" data-action="adjust" data-ei="${ei}">Change weight</button>`}
     </div>`;
@@ -1673,7 +1744,7 @@ function entryCard(p, e, ei, open) {
       <button class="ex-toggle" data-action="open-entry" data-ei="${ei}">
         <span class="ex-check">${entryDone(e) ? '✓' : done.length ? `${done.length}/${e.sets.length}` : ei + 1}</span>
         <span class="ex-sum"><b>${esc(e.name)}</b>
-          <span class="tiny muted">${done.length ? `${done.length} of ${e.sets.length} sets · ${fmtW(top, p)} · ${done.map((x) => x.r).join(', ')} reps` : `${e.sets.length} × ${e.sets[0] ? `${fmtW(num(e.sets[0].w) || 0, p)} × ${e.sets[0].target}` : ''}`}${entryDone(e) && (e.feel || inferFeel(e)) ? ` · ${FEELS[e.feel || inferFeel(e)].label}` : ''}${e.pain ? ' · Hurt' : ''}</span></span>
+          <span class="tiny muted">${done.length ? `${done.length} of ${e.sets.length} sets · ${wText(e.name, top, p)} · ${done.map((x) => x.r).join(', ')} reps` : `${e.sets.length} × ${e.sets[0] ? `${wText(e.name, num(e.sets[0].w) || 0, p)} × ${e.sets[0].target}` : ''}`}${entryDone(e) && (e.feel || inferFeel(e)) ? ` · ${FEELS[e.feel || inferFeel(e)].label}` : ''}${e.pain ? ' · Hurt' : ''}</span></span>
         ${hasPR ? '<span class="pr">PR</span>' : ''}
       </button>
       ${entryDone(e) && !p.session.editing ? `<button class="chip sm one-more" data-action="add-set" data-ei="${ei}" aria-label="One more set of ${esc(e.name)}">+ Set</button>` : ''}
@@ -1703,7 +1774,7 @@ function entryCard(p, e, ei, open) {
     ${warm.length && !done.length ? `<p class="tiny muted warm">Warm up first: ${warm.map(([w, r]) => `${fmtW(w, p)} × ${r}`).join(' · ')}</p>` : ''}
     ${calibrate ? `
       <div class="calib">
-        <span class="small"><b>How did ${fmtW(num(e.sets[0].w) || 0, p)} feel?</b> I’ll fix the rest of your sets.</span>
+        <span class="small"><b>How did ${wText(e.name, num(e.sets[0].w) || 0, p)} feel?</b> I’ll fix the rest of your sets.</span>
         <div class="feel-row three">
           <button data-action="calib" data-ei="${ei}" data-val="light"><span>🪶</span>Too light</button>
           <button data-action="calib" data-ei="${ei}" data-val="right"><span>👌</span>Just right</button>
@@ -1804,7 +1875,7 @@ function finishSession(p, force = false) {
     if (!sets.length) continue;
     const before = bestE1rm(p, e.name, s.editing ? s.id : null);
     const best = Math.max(...sets.map((x) => e1rm(x.w, x.r)));
-    if (before > 0 && best > before + 0.01) {
+    if (before > 0 && best > before + 0.01 && !isAssisted(e.name)) {
       const top = sets.reduce((a, b) => (e1rm(b.w, b.r) > e1rm(a.w, a.r) ? b : a));
       prs.push(`${e.name}: ${fmtW(top.w, p)} × ${top.r} (est. max ${Math.round(best)} ${p.units})`);
     }
@@ -1817,7 +1888,7 @@ function finishSession(p, force = false) {
   p.logs = p.logs.filter((l) => l.id !== s.id).concat(log);
   if (log.date < p.createdAt) p.createdAt = log.date; // a backdated workout moves the start date back
   const allSets = entries.flatMap((e) => e.sets);
-  const volume = allSets.reduce((v, x) => v + x.w * x.r, 0);
+  const volume = entries.filter((e) => !isAssisted(e.name)).flatMap((e) => e.sets).reduce((v, x) => v + x.w * x.r, 0);
   const prevVolume = prevSame ? prevSame.entries.flatMap((e) => e.sets).reduce((v, x) => v + x.w * x.r, 0) : 0;
   const muscles = {};
   for (const e of entries) for (const [m, w] of Object.entries(musclesFor(e.name))) if (w >= 1) muscles[m] = true;
@@ -1827,7 +1898,7 @@ function finishSession(p, force = false) {
     const slot = (p.templates[s.type] || []).find((x) => x.id === e.exId) || { name: e.name, sets: e.sets.length, repMin: 6, repMax: 10, inc: defaultInc(p.units, libFor(e.name)) };
     const g = suggest(p, slot);
     const top = workingWeight(e.sets);
-    if (g.weight > top) next.push(`${e.name}: ${fmtW(top, p)} → <b>${fmtW(g.weight, p)}</b>`);
+    if (isAssisted(e.name) ? g.weight < top : g.weight > top) next.push(`${e.name}: ${wText(e.name, top, p)} → <b>${wText(e.name, g.weight, p)}</b>`);
     else if (g.action === 'build' && g.weight === top) next.push(`${e.name}: same weight, ${g.reps.join('/')} reps`);
   }
   ui.summary = s.editing ? null : { type: s.type, prs, sets: allSets.length, volume, prevVolume, duration, muscles: Object.keys(muscles), next, cardio: cardioOn(p, s.date).map(cardioLabel) };
@@ -2002,7 +2073,7 @@ function orbitDetail(p, d) {
       <h2 class="big">${esc(dayLabel(type))}</h2>
       <p class="muted small">${esc(DAY_INFO[type].focus)}</p>
       ${ai && ai.note ? `<div class="advice ai"><span class="eyebrow">${icon('spark')} AI coach</span>${esc(ai.note)}</div>` : ''}
-      <ul class="preview">${p.templates[type].map((ex) => { const g = suggest(p, ex); return `<li><span>${esc(ex.name)}${ex.role === 'main' ? ' <span class="pill">Main</span>' : ''}</span><span class="muted">${ex.sets} × ${g.weight ? fmtW(g.weight, p) + ' × ' : ''}${g.reps[0]}</span></li>`; }).join('')}</ul>
+      <ul class="preview">${p.templates[type].map((ex) => { const g = suggest(p, ex); return `<li><span>${esc(ex.name)}${ex.role === 'main' ? ' <span class="pill">Main</span>' : ''}</span><span class="muted">${ex.sets} × ${g.weight ? wText(ex.name, g.weight, p) + ' × ' : ''}${g.reps[0]}</span></li>`; }).join('')}</ul>
       <button class="btn primary block" data-action="start" data-type="${type}">${d.today || isNext ? `Start ${esc(dayLabel(type))}` : `Do ${esc(dayLabel(type))} today`}</button>
       <button class="btn ghost block" data-action="set-rest" data-dow="${d.dow}" style="margin-top:6px">Make ${DAYS[d.dow]}days a rest day</button>
       ${d.today && rotation(p).length > 1 ? `<div class="row wrap small muted" style="margin-top:10px">Doing something else?
@@ -2112,7 +2183,7 @@ function freshAI(p, type) {
 // Blend the AI's plan with the rules, clamped to safe limits.
 function aiAdvice(p, ex, rule, ai) {
   const t = ai && ai.targets[keyOf(ex.name)];
-  if (!t || isBodyweight(ex.name) && !t.reps) return rule;
+  if (!t || isAssisted(ex.name) || isBodyweight(ex.name) && !t.reps) return rule;
   const step = plateStep(p, ex.name);
   const cap = safeCap(p, ex, rule);
   const w = isBodyweight(ex.name) ? 0 : clamp(floorTo(t.weight, step), Math.max(step, floorTo((rule.weight || 0) * 0.7, step)), cap);
@@ -2368,7 +2439,7 @@ function bestWeekStreak(p) {
   return best;
 }
 
-function lifetimeVolume(p) { return p.logs.reduce((v, l) => v + l.entries.reduce((a, e) => a + e.sets.reduce((b, x) => b + x.w * x.r, 0), 0), 0); }
+function lifetimeVolume(p) { return p.logs.reduce((v, l) => v + l.entries.reduce((a, e) => a + (isAssisted(e.name) ? 0 : e.sets.reduce((b, x) => b + x.w * x.r, 0)), 0), 0); }
 const totalSets = (p) => p.logs.reduce((n, l) => n + l.entries.reduce((a, e) => a + e.sets.length, 0), 0);
 
 function playerLevel(p) {
@@ -2398,7 +2469,7 @@ function big3(p) {
 }
 
 function trophies(p) {
-  const names = [...new Set(p.logs.flatMap((l) => l.entries.map((e) => e.name)))].filter((n) => !isBodyweight(n));
+  const names = [...new Set(p.logs.flatMap((l) => l.entries.map((e) => e.name)))].filter((n) => !isBodyweight(n) && !isAssisted(n));
   return names.map((name) => {
     const h = history(p, name);
     let best = { v: 0 };
@@ -2725,9 +2796,10 @@ function markDone(p, ei, si, reps) {
   // 3+ reps short: take one weight step off the rest of this exercise so the remaining sets stay clean
   if (!isBodyweight(e.name) && reps <= set.target - 3 && e.sets.some((x) => !x.done)) {
     const step = plateStep(p, e.name);
-    for (const x of e.sets) if (!x.done && num(x.w) > step) x.w = num(x.w) - step;
+    const help = isAssisted(e.name); // easier means more help on the machine
+    for (const x of e.sets) if (!x.done && (help || num(x.w) > step)) x.w = num(x.w) + (help ? step : -step);
     const nx = e.sets.find((x) => !x.done);
-    toast(`Dropped the rest of your ${e.name} sets to ${fmtW(num(nx.w), p)} so you can hit your reps`);
+    toast(`${help ? 'Added help: the rest of your' : 'Dropped the rest of your'} ${e.name} sets ${help ? 'are at' : 'to'} ${wText(e.name, num(nx.w), p)} so you can hit your reps`);
   }
   const nxt = e.sets.findIndex((x) => !x.done);
   if (nxt < 0 && !s.editing && s.open !== -1) {
@@ -2739,7 +2811,7 @@ function markDone(p, ei, si, reps) {
     delete s.justDone; // started the next exercise
   }
   let label = '';
-  if (nxt >= 0) label = `Next: set ${nxt + 1} · ${fmtW(num(e.sets[nxt].w) || 0, p)} × ${e.sets[nxt].target}`;
+  if (nxt >= 0) label = `Next: set ${nxt + 1} · ${wText(e.name, num(e.sets[nxt].w) || 0, p)} × ${e.sets[nxt].target}`;
   else {
     const ne = s.entries.findIndex((x, k) => k > ei && !entryDone(x));
     if (ne >= 0) label = `Next: ${s.entries[ne].name}`;
@@ -2998,11 +3070,13 @@ document.addEventListener('click', (ev) => {
           // known lifts: up ~8% (max two plate steps), down ~12%.
           // estimated lifts are only a guess, so they can move further: up ~20% (max four steps), down ~15%.
           const up = e.estimated ? [0.2, 4] : [0.08, 2];
-          x.w = d.val === 'light'
+          // on an assisted machine "too light" means take help off, so the number goes down
+          const addWeight = (d.val === 'light') !== isAssisted(e.name);
+          x.w = addWeight
             ? cur + clamp(floorTo(cur * up[0], step), step, step * up[1])
             : Math.max(step, Math.min(cur - step, floorTo(cur * (e.estimated ? 0.85 : 0.88), step)));
         }
-        toast(d.val === 'light' ? 'Bumped the rest of your sets up' : 'Lightened the rest of your sets');
+        toast(isAssisted(e.name) ? (d.val === 'light' ? 'Took some help off the rest of your sets' : 'Added help to the rest of your sets') : d.val === 'light' ? 'Bumped the rest of your sets up' : 'Lightened the rest of your sets');
       }
       e.calibrate = false;
       save(); break;
@@ -3272,6 +3346,7 @@ document.addEventListener('submit', (ev) => {
         else p.baselines[k] = { w: 0, r: +pr, date: dateStr() };
       }
       p.baselineDone = true;
+      fitPullUps(p, true);
       const bw = num(form.elements.bw.value);
       if (bw && (bw < 40 || bw > 900)) toast(`Body weight skipped: enter it in ${p.units}`);
       else if (bw) p.weights = p.weights.filter((x) => x.date !== dateStr()).concat({ date: dateStr(), w: bw });
