@@ -36,7 +36,7 @@ button:disabled { opacity: .45; cursor: default; }
 
 .topbar {
   position: sticky;
-  top: 0;
+  top: env(safe-area-inset-top, 0px);
   z-index: 10;
   display: flex;
   align-items: center;
@@ -764,6 +764,31 @@ details.fold > summary .ico { width: 16px; height: 16px; color: var(--accent); }
   font-size: 14px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, .5);
 }
+
+.dlg-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .6); backdrop-filter: blur(3px); animation: fade .2s ease; }
+.dlg {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 51;
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 48px);
+  overflow-y: auto;
+  transform: translate(-50%, -50%);
+  padding: 20px;
+  border-radius: 22px;
+  background: #0b130f;
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+  animation: dlg-in .22s cubic-bezier(.2, .9, .3, 1);
+}
+.dlg h2 { font-size: 19px; margin-bottom: 6px; }
+.dlg textarea { width: 100%; margin-top: 4px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: rgba(0, 0, 0, .35); color: var(--text); font: inherit; font-size: 14px; resize: vertical; outline: none; }
+.dlg textarea:focus { border-color: var(--accent); }
+.dlg-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.dlg-actions .btn:only-child { grid-column: 1 / -1; }
+.btn.danger-fill { background: var(--bad); color: #1a0606; border-color: transparent; }
+@keyframes dlg-in { from { opacity: 0; transform: translate(-50%, -46%); } }
 
 [hidden] { display: none !important; }
 

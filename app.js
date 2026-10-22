@@ -395,7 +395,7 @@ function newProfile({ name, units, split, days, goal }) {
     body: { goal, heightCm: '', birthYear: '', goalWeight: '' }, weights: [],
     block: null, rotationHistory: {},
   };
-  ensureTemplates(p);
+  migrate(p); // fills in every field a saved profile has (baselines, notes, …)
   fitVolume(p);
   return p;
 }
@@ -1489,10 +1489,14 @@ function viewSession(p) {
   </section>`;
 }
 
-function finishSession(p) {
+function finishSession(p, force = false) {
   const s = p.session;
   const left = setsTotal(s) - setsDone(s);
-  if (!s.editing && left > 0 && !confirm(`${left} set${left === 1 ? '' : 's'} not marked done. Finish anyway? Sets with reps typed in still count.`)) return;
+  if (!s.editing && left > 0 && !force) {
+    ask({ title: 'Finish early?', body: `${left} set${left === 1 ? '' : 's'} not done yet. Everything you've logged is saved.`, ok: 'Finish workout', cancel: 'Keep going' })
+      .then((ok) => { if (ok) { finishSession(p, true); render(); } });
+    return;
+  }
   const entries = [];
   const prs = [];
   for (const e of s.entries) {
@@ -2348,11 +2352,12 @@ function viewProfile(p) {
   </div></details>
 
   <details class="panel fold"><summary>Backup & move devices</summary><div class="stack fold-body">
-    <p class="small muted" style="margin:0">Your data lives in this browser only. Export a backup file to keep it safe or move it to another phone.</p>
+    <p class="small muted" style="margin:0">Your data lives in this browser only. Back it up to keep it safe or move it to another phone.</p>
     <div class="grid2">
-      <button class="btn" data-action="export">Export backup</button>
-      <label class="btn" style="cursor:pointer">Import backup<input type="file" accept="application/json,.json" data-field="import" hidden></label>
+      <button class="btn" data-action="export">Back up my data</button>
+      <button class="btn" data-action="paste-backup">Paste a backup</button>
     </div>
+    <label class="link small" style="cursor:pointer">Or import a backup file<input type="file" accept="application/json,.json" data-field="import" hidden></label>
   </div></details>
 
   <button class="btn ghost danger block" data-action="rm-profile">Delete ${esc(p.name)}'s profile</button>`;
@@ -2361,6 +2366,10 @@ function viewProfile(p) {
 /* =========================================================================
    Events
    ========================================================================= */
+
+function confirmThen(opts, action) {
+  ask({ cancel: 'Cancel', ...opts }).then((ok) => { if (ok) { action(); render(); } });
+}
 
 function markDone(p, ei, si, reps) {
   const s = p.session;
@@ -2384,6 +2393,76 @@ function markDone(p, ei, si, reps) {
 function focusNextSet() {
   const el = document.querySelector('.calib') || document.querySelector('.set-row.active') || document.querySelector('.feel');
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// In-page dialog (the browser's confirm/prompt boxes don't work everywhere this
+// app runs). Resolves true/false, or the typed text / null when `input` is given.
+function ask({ title, body = '', ok = 'OK', cancel = 'Cancel', danger = false, input = null, max = 0, extra = '' }) {
+  return new Promise((resolve) => {
+    const el = $('#dialog');
+    const typed = input !== null;
+    el.innerHTML = `
+      <div class="dlg-backdrop" data-dlg="cancel"></div>
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+        <h2 id="dlgTitle">${esc(title)}</h2>
+        ${body ? `<p class="small muted">${esc(body)}</p>` : ''}
+        ${typed ? `<textarea id="dlgInput" rows="3"${max ? ` maxlength="${max}"` : ''}>${esc(input)}</textarea>` : ''}
+        ${extra}
+        <div class="dlg-actions">
+          ${cancel ? `<button class="btn" data-dlg="cancel">${esc(cancel)}</button>` : ''}
+          <button class="btn ${danger ? 'danger-fill' : 'primary'}" data-dlg="ok">${esc(ok)}</button>
+        </div>
+      </div>`;
+    el.hidden = false;
+    const done = (v) => {
+      el.hidden = true;
+      el.innerHTML = '';
+      el.onclick = null;
+      document.removeEventListener('keydown', onKey);
+      resolve(v);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') done(typed ? null : false); };
+    document.addEventListener('keydown', onKey);
+    el.onclick = (e) => {
+      const b = e.target.closest('[data-dlg]');
+      if (!b) return;
+      e.stopPropagation();
+      if (b.dataset.dlg === 'ok') done(typed ? $('#dlgInput').value : true);
+      else if (b.dataset.dlg === 'cancel') done(typed ? null : false);
+    };
+    setTimeout(() => (typed ? $('#dlgInput') : el.querySelector('[data-dlg=ok]')).focus());
+  });
+}
+
+// Show the backup so it can be copied (downloads are blocked in some places
+// this app runs), with a download button for everywhere else.
+function showBackup() {
+  const { aiKey, ...safe } = state; // never put the API key in a backup file
+  const json = JSON.stringify(safe);
+  ask({
+    title: 'Your backup',
+    body: 'Copy this and keep it somewhere safe (notes app, email to yourself). Paste it into "Paste a backup" on another device to move your data.',
+    ok: 'Copy', cancel: 'Close',
+    extra: `<textarea id="backupText" rows="5" readonly>${esc(json)}</textarea>
+      <button class="btn sm ghost" data-dlg="download" style="margin-top:6px">Download as a file instead</button>`,
+  }).then((ok) => {
+    if (!ok) return;
+    navigator.clipboard.writeText(json).then(() => toast('Backup copied')).catch(() => {
+      showBackup();
+      setTimeout(() => { const t = $('#backupText'); if (t) { t.focus(); t.select(); } toast('Select all and copy'); }, 50);
+    });
+  });
+  // the download button lives inside the dialog
+  setTimeout(() => {
+    const btn = document.querySelector('[data-dlg=download]');
+    if (!btn) return;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const url = URL.createObjectURL(new Blob([JSON.stringify(safe, null, 2)], { type: 'application/json' }));
+      Object.assign(document.createElement('a'), { href: url, download: `liftscan-backup-${dateStr()}.json` }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  });
 }
 
 let toastTimer;
@@ -2492,16 +2571,20 @@ document.addEventListener('click', (ev) => {
       e.pain = true;
       e.sets[d.si].pain = true;
       ui.miss = null;
-      if (confirm(`Stop ${e.name} for today? That's the safe call. Next time it will be lighter, and if it keeps hurting I'll suggest swapping it.`)) {
-        e.sets = e.sets.filter((x, k) => x.done || k === +d.si);
-        e.sets[d.si] && Object.assign(e.sets[e.sets.length - 1], { done: true, r: 0 });
-        e.feel = e.feel || 'fail';
-        const s = p.session;
-        const ne = s.entries.findIndex((x) => !entryDone(x));
-        if (s.open !== -1) s.open = ne >= 0 ? ne : null;
-      } else {
-        markDone(p, +d.ei, +d.si, Math.max(0, e.sets[d.si].target - 2));
-      }
+      ask({ title: `Stop ${e.name} for today?`, body: "That's the safe call. Next time it will be lighter, and if it keeps hurting I'll suggest swapping it.", ok: 'Stop this exercise', cancel: 'Keep going lighter' })
+        .then((stop) => {
+          if (stop) {
+            e.sets = e.sets.filter((x, k) => x.done || k === +d.si);
+            Object.assign(e.sets[e.sets.length - 1], { done: true, r: 0 });
+            e.feel = e.feel || 'fail';
+            const s = p.session;
+            const ne = s.entries.findIndex((x) => !entryDone(x));
+            if (s.open !== -1) s.open = ne >= 0 ? ne : null;
+          } else {
+            markDone(p, +d.ei, +d.si, Math.max(0, e.sets[d.si].target - 2));
+          }
+          save(); render();
+        });
       save(); break;
     }
     case 'more-rep': p.session.entries[d.ei].sets[d.si].r = (num(p.session.entries[d.ei].sets[d.si].r) || 0) + 1; save(); break;
@@ -2557,10 +2640,13 @@ document.addEventListener('click', (ev) => {
     case 'note-entry': {
       const e = p.session.entries[d.ei];
       const k = keyOf(e.name);
-      const txt = prompt(`Note for ${e.name} (e.g. seat height, grip). Shows every time you do it.`, p.exerciseNotes[k] || '');
-      if (txt === null) return;
-      if (txt.trim()) p.exerciseNotes[k] = txt.trim().slice(0, 140); else delete p.exerciseNotes[k];
-      save(); break;
+      ask({ title: `Note for ${e.name}`, body: 'Seat height, grip, anything. It shows every time you do this exercise.', input: p.exerciseNotes[k] || '', max: 140, ok: 'Save note' })
+        .then((txt) => {
+          if (txt === null) return;
+          if (txt.trim()) p.exerciseNotes[k] = txt.trim().slice(0, 140); else delete p.exerciseNotes[k];
+          save(); render();
+        });
+      return;
     }
     case 'add-set': {
       const e = p.session.entries[d.ei];
@@ -2571,15 +2657,13 @@ document.addEventListener('click', (ev) => {
     case 'rm-set': p.session.entries[d.ei].sets.pop(); save(); break;
     case 'rm-entry': {
       const s = p.session;
-      if (!confirm(`Remove ${s.entries[d.ei].name} from this workout?`)) return;
-      s.entries.splice(d.ei, 1);
-      if (s.open !== -1) s.open = Math.max(0, s.entries.findIndex((x) => !entryDone(x)));
-      save(); break;
+      confirmThen({ title: `Remove ${s.entries[d.ei].name}?`, body: 'Only from this workout. Your plan stays the same.', ok: 'Remove', danger: true }, () => { s.entries.splice(d.ei, 1); if (s.open !== -1) s.open = Math.max(0, s.entries.findIndex((x) => !entryDone(x))); save(); });
+      return;
     }
     case 'finish-session': finishSession(p); break;
     case 'cancel-session':
-      if (!confirm(p.session.editing ? 'Stop editing? Your changes won’t be saved.' : 'Discard this workout? Nothing will be saved.')) return;
-      p.session = null; stopRest(); keepAwake(false); save(); break;
+      confirmThen({ title: p.session.editing ? 'Stop editing?' : 'Discard this workout?', body: p.session.editing ? 'Your changes won’t be saved.' : 'Nothing from this workout will be saved.', ok: p.session.editing ? 'Stop editing' : 'Discard', danger: true }, () => { p.session = null; stopRest(); keepAwake(false); save(); });
+      return;
     case 'edit-log':
       if (p.session) { toast('Finish or discard your current workout first'); return; }
       editLog(p, d.id); ui.tab = 'plan'; window.scrollTo(0, 0); break;
@@ -2612,38 +2696,33 @@ document.addEventListener('click', (ev) => {
       ui.swap = null; save(); toast(`Swapped in ${d.name}`); break;
     }
     case 'rm-ex':
-      if (!confirm(`Remove ${tpl[d.i].name} from ${dayLabel(ui.planDay)}? Your history is kept.`)) return;
-      tpl.splice(d.i, 1); save(); break;
+      confirmThen({ title: `Remove ${tpl[d.i].name}?`, body: `It comes off ${dayLabel(ui.planDay)}. Your history for it is kept.`, ok: 'Remove', danger: true }, () => { tpl.splice(d.i, 1); save(); });
+      return;
     case 'rotate-now':
-      if (!confirm('Start a new 2-week block now? Exercises that rotate will change.')) return;
-      rotateBlock(p, 'manual'); return;
+      ask({ title: 'Start a new block now?', body: 'Exercises that rotate will change. Main lifts and locked exercises stay.', ok: 'New block' })
+        .then((ok) => { if (ok) rotateBlock(p, 'manual'); });
+      return;
 
     case 'rm-log':
-      if (!confirm('Delete this workout from your history?')) return;
-      p.logs = p.logs.filter((l) => l.id !== d.id); save(); break;
+      confirmThen({ title: 'Delete this workout?', body: 'It will be removed from your history and stats.', ok: 'Delete', danger: true }, () => { p.logs = p.logs.filter((l) => l.id !== d.id); save(); });
+      return;
     case 'rm-weight': p.weights = p.weights.filter((x) => x.date !== d.date); save(); break;
 
     case 'goal': p.body.goal = d.val; save(); break;
     case 'units': convertUnits(p, d.val); save(); break;
     case 'ai-forget':
-      if (!confirm('Remove your API key from this device?')) return;
-      delete state.aiKey; save(); break;
+      confirmThen({ title: 'Remove your API key?', body: 'The built-in coach takes over again.', ok: 'Remove key', danger: true }, () => { delete state.aiKey; save(); });
+      return;
     case 'switch': state.activeId = d.id; ui.tab = 'today'; ui.summary = null; ui.muscle = null; save(); stopRest(); break;
     case 'add-profile': state.activeId = null; ui.summary = null; break;
     case 'rm-profile':
-      if (!confirm(`Delete ${p.name}'s profile and all their workouts? This can't be undone.`)) return;
-      delete state.profiles[p.id];
-      state.activeId = Object.keys(state.profiles)[0] || null;
-      ui.tab = 'today'; save(); break;
-    case 'export': {
-      const { aiKey, ...safe } = state; // never put the API key in a backup file
-      const blob = new Blob([JSON.stringify(safe, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = Object.assign(document.createElement('a'), { href: url, download: `liftscan-backup-${dateStr()}.json` });
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      confirmThen({ title: `Delete ${p.name}'s profile?`, body: 'All their workouts and stats go too. This can’t be undone.', ok: 'Delete profile', danger: true }, () => { delete state.profiles[p.id]; state.activeId = Object.keys(state.profiles)[0] || null; ui.tab = 'today'; save(); });
       return;
-    }
+    case 'export': showBackup(); return;
+    case 'paste-backup':
+      ask({ title: 'Paste a backup', body: 'Paste the backup text you copied from another device.', input: '', ok: 'Import' })
+        .then((txt) => { if (txt) importText(txt); });
+      return;
     default: return;
   }
   render();
@@ -2798,9 +2877,13 @@ document.addEventListener('submit', (ev) => {
 function importBackup(file) {
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = () => importText(reader.result);
+  reader.readAsText(file);
+}
+function importText(text) {
+  {
     try {
-      const data = JSON.parse(reader.result);
+      const data = JSON.parse(text);
       if (!data || typeof data.profiles !== 'object') throw new Error('bad file');
       let added = 0;
       for (const prof of Object.values(data.profiles)) {
@@ -2814,10 +2897,9 @@ function importBackup(file) {
       save(); render();
       toast(`Imported ${added} profile${added > 1 ? 's' : ''}`);
     } catch (e) {
-      toast("That file doesn't look like a LiftScan backup");
+      toast("That doesn't look like a LiftScan backup");
     }
-  };
-  reader.readAsText(file);
+  }
 }
 
 document.addEventListener('keydown', (ev) => {
