@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '12';
+const BUILD = '13';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const BLOCK_DAYS = 14; // the coach rotates accessory exercises every 2 weeks
@@ -369,7 +369,7 @@ const icon = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-
 /* ---------- state ---------- */
 
 let state = load();
-const ui = { folds: {}, tab: 'today', planDay: null, progEx: null, swap: null, summary: null, muscle: null, coachBusy: false };
+const ui = { draft: {}, folds: {}, tab: 'today', planDay: null, progEx: null, swap: null, summary: null, muscle: null, coachBusy: false };
 
 function load() {
   let s = null;
@@ -426,6 +426,15 @@ function stateFromCloud(docs) {
   return st;
 }
 
+// A short private log of errors on the person's own account, so problems
+// that only happen inside their viewer can be looked at. Never shared.
+const diagLog = [];
+function diag(msg) {
+  diagLog.push({ t: new Date().toISOString(), v: BUILD, msg: String(msg).slice(0, 400) });
+  if (diagLog.length > 30) diagLog.shift();
+  if (cloud.ready) cloud.db.collection(`data/users/${cloud.uid}`).doc('diag').set({ ua: navigator.userAgent.slice(0, 200), log: diagLog }).catch(() => {});
+}
+
 function schedulePush() {
   if (!cloud.ready) return;
   clearTimeout(cloud.timer);
@@ -451,6 +460,7 @@ async function pushCloud() {
     if (cloud.status !== 'cloud') { cloud.status = 'cloud'; refreshSyncLine(); }
   } catch (e) {
     const code = e && e.code;
+    diag(`sync: ${code || ''} ${e && e.message}`);
     cloud.status = code === 'invalid_argument' ? 'readonly' : code === 'quota_exceeded' ? 'full' : 'error';
     refreshSyncLine();
     if (code === 'invalid_argument' || code === 'quota_exceeded' || code === 'revoked') cloud.ready = code !== 'revoked' && code !== 'invalid_argument';
@@ -472,6 +482,8 @@ async function cloudInit() {
     const snap = await db.collection(`data/users/${uid}`).get();
     const docs = {};
     for (const d of snap.docs) if (d.exists) docs[d.id] = d.data();
+    if (docs.diag && Array.isArray(docs.diag.log)) diagLog.push(...docs.diag.log.slice(-20));
+    delete docs.diag; // not part of the app's data
     for (const [id, body] of Object.entries(docs)) cloud.last[id] = JSON.stringify(body);
     cloud.ready = true;
     cloud.status = 'cloud';
@@ -491,6 +503,7 @@ async function cloudInit() {
     refreshSyncLine();
   } catch (e) {
     cloud.status = 'error';
+    diag(`account load: ${e && e.code || ''} ${e && e.message}`);
     refreshSyncLine();
   }
 }
@@ -1391,7 +1404,7 @@ function viewToday(p) {
       <p class="tiny muted" style="margin:0">${st ? `Last weigh-in ${st.last.date === dateStr() ? 'today' : shortDate(st.last.date)}` : 'Track your weight to see your trend'}</p>
     </div>
     <form novalidate class="weigh-form" data-form="weigh">
-      <input type="number" inputmode="decimal" step="any" min="40" max="900" name="w" placeholder="${st ? +st.last.w.toFixed(1) : p.units === 'lb' ? '180' : '80'}" aria-label="Today's weight in ${p.units}">
+      <input type="text" inputmode="decimal" autocomplete="off" name="w" placeholder="${st ? +st.last.w.toFixed(1) : p.units === 'lb' ? '180' : '80'}" aria-label="Today's weight in ${p.units}">
       <button class="btn primary" type="submit">Log</button>
     </form>
   </section>
@@ -1927,9 +1940,11 @@ function viewWorkouts(p) {
 // else is estimated from these, then calibrated with taps in the first session.
 function viewBaseline(p) {
   const repOpts = [1, 3, 5, 8, 10, 12];
-  const pull = p.baselines['pull-up'];
-  const bw = bodyWeight(p);
-  const exp = p.body.experience || 'some';
+  const dr = ui.draft; // what's been typed or tapped so far survives a re-draw
+  const has = (k) => Object.prototype.hasOwnProperty.call(dr, k);
+  const pull = has('seg:pull') ? (dr['seg:pull'] === '?' ? null : { r: +dr['seg:pull'] }) : p.baselines['pull-up'];
+  const bw = has('bw') ? dr.bw : bodyWeight(p);
+  const exp = dr['seg:exp'] || p.body.experience || 'some';
   return `
   <button class="link back" data-action="wview" data-v="">‹ Workouts</button>
   <h1>Starting strength</h1>
@@ -1938,7 +1953,7 @@ function viewBaseline(p) {
     <section class="panel base-lift">
       <h3>About you</h3>
       <div class="row" style="margin-top:10px">
-        <input type="number" inputmode="decimal" step="any" name="bw" value="${bw || ''}" placeholder="Body weight (${p.units})" aria-label="Body weight">
+        <input type="text" inputmode="decimal" autocomplete="off" name="bw" value="${esc(bw || '')}" placeholder="Body weight (${p.units})" aria-label="Body weight">
         <span class="muted small">${p.units}</span>
       </div>
       <div class="seg wrap" data-seg="exp" style="margin-top:10px">${Object.entries(EXPERIENCE).map(([k, x]) => `<button type="button" class="${exp === k ? 'on' : ''}" data-val="${k}">${x.label}</button>`).join('')}</div>
@@ -1946,7 +1961,9 @@ function viewBaseline(p) {
     ${BASE_LIFTS.map((name, i) => {
       const b = p.baselines[keyOf(name)];
       // entering a weight is the default; Not sure stays on only if it was picked before
-      const unsure = !b && p.baselineDone;
+      const unsure = has(`unsure${i}`) ? dr[`unsure${i}`] : !b && p.baselineDone;
+      const w = has(`w${i}`) ? dr[`w${i}`] : b ? b.w : '';
+      const reps = has(`seg:r${i}`) ? +dr[`seg:r${i}`] : b ? b.r : 5;
       return `
       <section class="panel base-lift ${unsure ? 'unsure' : ''}" data-lift="${i}">
         <div class="row between"><h3>${esc(name)}</h3>
@@ -1954,10 +1971,10 @@ function viewBaseline(p) {
         <p class="tiny muted bl-guess">We'll estimate this one from your body weight. Tap <b>Not sure</b> again to enter a weight instead.</p>
         <div class="bl-known">
           <div class="row" style="margin-top:10px">
-            <input type="number" inputmode="decimal" min="0" step="any" name="w${i}" value="${b ? b.w : ''}" placeholder="Weight (${p.units})" aria-label="${esc(name)} weight">
+            <input type="text" inputmode="decimal" autocomplete="off" name="w${i}" value="${esc(w)}" placeholder="Weight (${p.units})" aria-label="${esc(name)} weight">
             <span class="muted small">for</span>
           </div>
-          <div class="seg" data-seg="r${i}" style="margin-top:8px">${repOpts.map((r) => `<button type="button" class="${(b ? b.r : 5) === r ? 'on' : ''}" data-val="${r}">${r}</button>`).join('')}</div>
+          <div class="seg" data-seg="r${i}" style="margin-top:8px">${repOpts.map((r) => `<button type="button" class="${reps === r ? 'on' : ''}" data-val="${r}">${r}</button>`).join('')}</div>
           <p class="tiny muted" style="margin:6px 0 0">reps, your best recent set</p>
         </div>
       </section>`;
@@ -1965,7 +1982,7 @@ function viewBaseline(p) {
     <section class="panel base-lift">
       <h3>Pull-ups</h3>
       <p class="tiny muted" style="margin:2px 0 8px">Most strict reps in one go</p>
-      <div class="seg wrap" data-seg="pull">${['?', 0, 1, 3, 5, 8, 10, 12, 15, 20].map((r) => `<button type="button" class="${(pull ? pull.r : '?') === r ? 'on' : ''}" data-val="${r}">${r === '?' ? 'Not sure' : r === 0 ? "Can't yet" : r}</button>`).join('')}</div>
+      <div class="seg wrap" data-seg="pull">${['?', 0, 1, 3, 5, 8, 10, 12, 15, 20].map((r) => `<button type="button" class="${String(pull ? pull.r : '?') === String(r) ? 'on' : ''}" data-val="${r}">${r === '?' ? 'Not sure' : r === 0 ? "Can't yet" : r}</button>`).join('')}</div>
     </section>
     <button class="btn primary block" type="submit">Save and ${ui.pendingStart ? 'start my workout' : 'continue'}</button>
     ${ui.pendingStart ? `<button type="button" class="btn ghost block" data-action="skip-baseline">Skip, start light</button>` : ''}
@@ -2514,7 +2531,7 @@ function viewProfile(p) {
     <p class="small" style="margin:10px 0">${esc(trendVerdict(p, st))}</p>
     <p class="tiny muted">${esc(GOALS[b.goal].rate)}${goalW && st ? ` ${Math.abs(st.last.w - goalW).toFixed(1)} ${p.units} to your goal weight.` : ''}</p>
     <form novalidate class="weigh-form" data-form="weigh" style="margin-top:10px">
-      <input type="number" inputmode="decimal" step="any" min="40" max="900" name="w" placeholder="Today's weight (${p.units})" aria-label="Today's weight in ${p.units}">
+      <input type="text" inputmode="decimal" autocomplete="off" name="w" placeholder="Today's weight (${p.units})" aria-label="Today's weight in ${p.units}">
       <button class="btn primary" type="submit">Log</button>
     </form>
     ${p.weights.length ? `<details class="changes" style="margin-top:10px"><summary class="small">Weigh-in history</summary><ul class="goal-list">
@@ -2758,6 +2775,7 @@ document.addEventListener('click', (ev) => {
     unsure.classList.toggle('on', on);
     unsure.setAttribute('aria-pressed', on);
     unsure.closest('.base-lift').classList.toggle('unsure', on);
+    ui.draft[`unsure${unsure.dataset.unsure}`] = on;
     if (!on) unsure.closest('.base-lift').querySelector('input')?.focus();
     return;
   }
@@ -2775,6 +2793,7 @@ document.addEventListener('click', (ev) => {
   const segBtn = ev.target.closest('[data-seg] button');
   if (segBtn) {
     segBtn.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === segBtn));
+    if (segBtn.closest('[data-form=baseline]')) ui.draft[`seg:${segBtn.parentElement.dataset.seg}`] = segBtn.dataset.val;
     return;
   }
   const el = ev.target.closest('[data-action]');
@@ -2791,10 +2810,10 @@ document.addEventListener('click', (ev) => {
     case 'start':
       ui.tab = 'plan';
       if (p.session) { toast('Finish or discard your current workout first'); break; }
-      if (!Object.keys(p.baselines).length && !p.baselineDone && !p.logs.length && !ui.skippedBaseline) { ui.pendingStart = d.type; ui.wview = 'baseline'; window.scrollTo(0, 0); break; }
+      if (!Object.keys(p.baselines).length && !p.baselineDone && !p.logs.length && !ui.skippedBaseline) { ui.pendingStart = d.type; ui.draft = {}; ui.wview = 'baseline'; window.scrollTo(0, 0); break; }
       ui.wview = '';
       startSession(p, d.type); window.scrollTo(0, 0); break;
-    case 'wview': ui.wview = d.v; ui.swap = null; window.scrollTo(0, 0); break;
+    case 'wview': if (d.v === 'baseline') ui.draft = {}; ui.wview = d.v; ui.swap = null; window.scrollTo(0, 0); break;
     case 'orbit-day': ui.orbitDay = d.date; break;
     case 'set-rest':
     case 'set-train': {
@@ -2994,6 +3013,7 @@ document.addEventListener('click', (ev) => {
 
 document.addEventListener('input', (ev) => {
   const el = ev.target;
+  if (el.form && el.form.dataset.form === 'baseline' && el.name) ui.draft[el.name] = el.value;
   const p = P();
   if (!p) return;
   if (el.dataset.k && el.dataset.ei !== undefined && p.session) {
@@ -3106,6 +3126,7 @@ document.addEventListener('submit', (ev) => {
       return;
     }
     case 'baseline': {
+      diag(`baseline save: bw="${form.elements.bw.value}" ${BASE_LIFTS.map((n, i) => `w${i}="${form.elements[`w${i}`].value}"${form.querySelector(`[data-unsure="${i}"]`).classList.contains('on') ? '(not sure)' : ''}`).join(' ')}`);
       BASE_LIFTS.forEach((name, i) => {
         const unsure = form.querySelector(`[data-unsure="${i}"]`).classList.contains('on');
         const w = num(form.elements[`w${i}`].value);
@@ -3123,7 +3144,7 @@ document.addEventListener('submit', (ev) => {
       const bw = num(form.elements.bw.value);
       if (bw && (bw < 40 || bw > 900)) toast(`Body weight skipped: enter it in ${p.units}`);
       else if (bw) p.weights = p.weights.filter((x) => x.date !== dateStr()).concat({ date: dateStr(), w: bw });
-      ui.wview = '';
+      ui.wview = ''; ui.draft = {};
       const t = ui.pendingStart; ui.pendingStart = null;
       if (t) startSession(p, t);
       save(); render(); window.scrollTo(0, 0);
@@ -3207,8 +3228,17 @@ document.addEventListener('keydown', (ev) => {
 });
 
 // Show unexpected errors instead of failing silently, so a stuck button says why.
-window.addEventListener('error', (ev) => { if (ev.message && ev.message !== 'Script error.') toast(`Something went wrong: ${ev.message}`); });
-window.addEventListener('unhandledrejection', (ev) => { const m = ev.reason && ev.reason.message; if (m) toast(`Something went wrong: ${m}`); });
+window.addEventListener('error', (ev) => {
+  if (!ev.message || ev.message === 'Script error.') return;
+  toast(`Something went wrong: ${ev.message}`);
+  diag(`${ev.message} @${ev.lineno}:${ev.colno} ${(ev.error && ev.error.stack || '').slice(0, 200)}`);
+});
+window.addEventListener('unhandledrejection', (ev) => {
+  const m = ev.reason && ev.reason.message;
+  if (!m) return;
+  toast(`Something went wrong: ${m}`);
+  diag(`promise: ${m} ${(ev.reason.stack || '').slice(0, 200)}`);
+});
 
 render();
 cloudInit();
