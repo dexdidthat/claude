@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '21';
+const BUILD = '22';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const BLOCK_DAYS = 14; // the coach rotates accessory exercises every 2 weeks
@@ -1549,9 +1549,22 @@ function makeEntry(p, ex, ai = null) {
   };
 }
 
+// Why an exercise has more or fewer sets than the standard plan, so a planned
+// change never looks like a leftover from something you tapped.
+function setsNote(type, ex) {
+  const std = (TEMPLATES[type] || []).find((t) => t[1] === ex.group);
+  if (!std || std[3] === ex.sets) return null;
+  const m = primaryMuscle(ex);
+  const muscle = m && MUSCLES[m] ? MUSCLES[m].label.toLowerCase() : 'this muscle';
+  const many = muscle.endsWith('s');
+  return ex.sets > std[3]
+    ? `${ex.sets} sets this block instead of ${std[3]}: your ${muscle} need${many ? '' : 's'} more work across the week. Tap − Set if today calls for fewer.`
+    : `${ex.sets} sets this block instead of ${std[3]}: your ${muscle} already get${many ? '' : 's'} plenty from your other lifts.`;
+}
+
 function startSession(p, type, date = dateStr()) {
   const ai = freshAI(p, type);
-  p.session = { id: uid(), type, date, startedAt: Date.now(), open: 0, entries: p.templates[type].map((ex) => makeEntry(p, ex, ai)) };
+  p.session = { id: uid(), type, date, startedAt: Date.now(), open: 0, entries: p.templates[type].map((ex) => ({ ...makeEntry(p, ex, ai), planNote: setsNote(type, ex) })) };
   ui.summary = null;
   save();
   keepAwake(true);
@@ -1671,7 +1684,8 @@ function entryCard(p, e, ei, open) {
     ${prev ? `<div class="one-more-bar"><span class="small">✓ ${esc(prev.name)} done</span><button class="chip sm" data-action="add-set" data-ei="${p.session.justDone}">+ One more set</button></div>` : ''}
     <div class="ex-head">
       <div><h3>${esc(e.name)} ${e.role === 'main' ? '<span class="pill">Main lift</span>' : ''}</h3>
-        <span class="small muted">${e.sets.length} sets · ${e.repMin}–${e.repMax} reps · rest ${Math.round(restFor(p, e) / 60 * 10) / 10} min</span></div>
+        <span class="small muted">${e.sets.length} sets · ${e.repMin}–${e.repMax} reps · rest ${Math.round(restFor(p, e) / 60 * 10) / 10} min</span>
+        ${e.planNote ? `<span class="tiny plan-note">${icon('spark')} ${esc(e.planNote)}</span>` : ''}</div>
       <div class="ex-tools">
         ${e.group !== 'custom' ? `<button class="icon-btn" data-action="swap-entry" data-ei="${ei}" title="Swap for today" aria-label="Swap ${esc(e.name)} for today">⇄</button>` : ''}
         <button class="icon-btn" data-action="note-entry" data-ei="${ei}" title="Note" aria-label="Note for ${esc(e.name)}">📝</button>

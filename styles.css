@@ -494,6 +494,8 @@ body.sheet-open { overflow: hidden; }
 .ex-card.closed { padding: 0; display: flex; align-items: center; }
 .ex-card.closed .ex-toggle { flex: 1; min-width: 0; }
 .ex-card .one-more { flex: none; margin-right: 12px; }
+.plan-note { display: block; margin-top: 4px; color: var(--accent); opacity: .85; }
+.plan-note .ico { width: 12px; height: 12px; vertical-align: -1px; }
 .one-more-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -4px 0 12px; padding: 8px 10px 8px 12px; border-radius: 12px; background: rgba(61, 255, 143, .06); border: 1px solid var(--border); color: var(--accent); }
 .ex-card.complete { border-color: rgba(61, 255, 143, .22); }
 .ex-toggle { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 0; background: none; text-align: left; cursor: pointer; }
