@@ -14,7 +14,15 @@ A mobile-friendly workout tracker with a 3D body scan, a coach that refreshes yo
   - Stuck at the same weight for 3+ sessions but still hitting your minimum reps → **go for the next weight this week**.
   - Stuck for 3+ sessions and missing reps → **drop about 10% and build back up**.
   - Otherwise → keep the weight and beat last time's reps.
-- **Workout logging** with pre-filled target weights, a rest timer and PR detection.
+- **Workout logging** built for the gym floor:
+  - One exercise open at a time (finished ones collapse to a summary), with a live clock and progress bar.
+  - Each set shows what you did last time, with +/− buttons for weight and reps; changing a weight carries to the remaining sets.
+  - PRs are flagged the moment you log the set; suggested warm-up sets for main lifts.
+  - "How did that feel?" after each exercise feeds the next suggestion: easy moves you up sooner, hard holds the weight.
+  - Swap an exercise for today if the machine's taken, add exercises mid-workout, and keep notes (seat height, grip) that show every time.
+  - Rest timer that says what's next, with an extra minute after main lifts; the screen stays awake where the browser allows.
+  - Finish summary with time, sets, volume compared with your last session of that day, muscles hit and PRs.
+  - Edit any past workout, or change the date to log one you forgot.
 - **Profile + body-weight tracking**: weigh-ins, a trend chart with an optional goal line, a 7-day average, 30-day change and a weekly rate judged against your goal (build muscle, get stronger, lose fat, maintain).
 - **Progress**: estimated 1-rep max chart per lift, top lifts and full history.
 - **Multiple profiles** on one device, lb or kg, and JSON backup/import (the API key is never included in backups).

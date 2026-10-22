@@ -373,6 +373,7 @@ function migrate(p) {
   if (!GOALS[p.body.goal]) p.body.goal = 'muscle';
   p.weights = p.weights || [];
   p.rotationHistory = p.rotationHistory || {};
+  p.exerciseNotes = p.exerciseNotes || {};
   p.block = p.block || null;
   delete p.food;
   ensureTemplates(p);
@@ -389,7 +390,7 @@ function sortedLogs(p) { return [...p.logs].sort((a, b) => a.date.localeCompare(
 function history(p, name) {
   const k = keyOf(name);
   const out = [];
-  for (const log of sortedLogs(p)) for (const e of log.entries) if (keyOf(e.name) === k && e.sets.length) out.push({ date: log.date, sets: e.sets });
+  for (const log of sortedLogs(p)) for (const e of log.entries) if (keyOf(e.name) === k && e.sets.length) out.push({ date: log.date, sets: e.sets, feel: e.feel, logId: log.id });
   return out;
 }
 const topWeight = (sets) => Math.max(...sets.map((s) => s.w));
@@ -414,12 +415,28 @@ function suggest(p, ex) {
   let streak = 0;
   for (let i = h.length - 1; i >= 0 && topWeight(h[i].sets) === top; i--) streak++;
   const lastReps = work.map((s) => s.r).join(', ');
+  const feel = last.feel; // how the person said it felt last time
 
   if (work.length >= ex.sets && minReps >= ex.repMax) {
     return {
       action: 'increase', weight: top + inc, reps: repsFor(ex.repMin),
       title: `Go for ${fmtW(top + inc, p)}`,
       note: `You hit ${ex.repMax}+ reps on every set at ${fmtW(top, p)} (${lastReps}). Add weight and aim for ${ex.repMin}+ reps.`,
+    };
+  }
+  if (feel === 'easy' && work.length >= ex.sets && minReps >= ex.repMax - 1) {
+    return {
+      action: 'increase', weight: top + inc, reps: repsFor(ex.repMin),
+      title: `Go for ${fmtW(top + inc, p)}`,
+      note: `You said ${fmtW(top, p)} felt easy (${lastReps}). Move up now and aim for ${ex.repMin}+ reps.`,
+    };
+  }
+  if ((feel === 'hard' || feel === 'fail') && minReps >= ex.repMin) {
+    const targets = Array.from({ length: ex.sets }, (_, i) => clamp(work[i] ? work[i].r : minReps, ex.repMin, ex.repMax));
+    return {
+      action: 'build', weight: top, reps: targets,
+      title: `Own ${fmtW(top, p)} first`,
+      note: `Last time felt ${feel === 'fail' ? 'like a grind' : 'hard'} (${lastReps}). Same weight, match those reps with cleaner form, then build from there.`,
     };
   }
   if (streak >= 3 && minReps >= ex.repMin) {
@@ -429,7 +446,7 @@ function suggest(p, ex) {
       note: `You've been at ${fmtW(top, p)} for ${streak} sessions. You're strong enough. Go for the next weight this week, even if it's only ${ex.repMin} reps.`,
     };
   }
-  if (streak >= 3) {
+  if (streak >= 3 || (feel === 'fail' && streak >= 2)) {
     const lighter = Math.max(0, roundTo(top * 0.9, step));
     return {
       action: 'deload', weight: lighter, reps: repsFor(Math.min(ex.repMax, ex.repMin + 2)),
@@ -445,9 +462,9 @@ function suggest(p, ex) {
   };
 }
 
-function bestE1rm(p, name) {
+function bestE1rm(p, name, excludeLogId = null) {
   let best = 0;
-  for (const s of history(p, name)) for (const set of s.sets) best = Math.max(best, e1rm(set.w, set.r));
+  for (const s of history(p, name)) if (s.logId !== excludeLogId) for (const set of s.sets) best = Math.max(best, e1rm(set.w, set.r));
   return best;
 }
 
@@ -985,7 +1002,13 @@ function viewToday(p) {
     <section class="panel hero">
       <span class="tag">${esc(dayLabel(s.type))} done</span>
       <h2 class="big">Nice work 💪</h2>
-      <p class="muted">${s.sets} sets · ${Math.round(s.volume).toLocaleString()} ${p.units} total volume. Your scan just lit up.</p>
+      <div class="stats inner" style="margin:10px 0">
+        <div class="stat"><b>${s.duration ? Math.max(1, Math.round(s.duration / 60)) : '—'}</b><span>Min</span></div>
+        <div class="stat"><b>${s.sets}</b><span>Sets</span></div>
+        <div class="stat"><b>${Math.round(s.volume).toLocaleString()}</b><span>Volume (${p.units})</span></div>
+      </div>
+      ${s.prevVolume ? `<p class="small" style="margin:0 0 8px">${s.volume >= s.prevVolume ? '📈' : '📉'} ${Math.abs(Math.round(((s.volume - s.prevVolume) / s.prevVolume) * 100))}% ${s.volume >= s.prevVolume ? 'more' : 'less'} volume than your last ${esc(dayLabel(s.type))}.</p>` : ''}
+      ${s.muscles && s.muscles.length ? `<div class="chips" style="margin:6px 0 10px">${s.muscles.map((m) => `<span class="chip on">${esc(MUSCLES[m].label)}</span>`).join('')}</div>` : ''}
       ${s.prs.length ? `<div class="advice increase"><strong>🏆 New PR${s.prs.length > 1 ? 's' : ''}!</strong>${s.prs.map(esc).join('<br>')}</div>` : ''}
       <button class="btn block" data-action="dismiss-summary">Done</button>
     </section>`;
@@ -1089,61 +1112,179 @@ function statsCard(p) {
 
 /* ---------- active workout ---------- */
 
-function startSession(p, type) {
+const FEELS = {
+  easy: { label: 'Easy', emoji: '😎', note: 'Had more in the tank' },
+  good: { label: 'Good', emoji: '💪', note: 'Tough but solid' },
+  hard: { label: 'Hard', emoji: '🥵', note: 'Barely got it' },
+  fail: { label: 'Missed reps', emoji: '😵', note: "Couldn't finish" },
+};
+
+const restFor = (p, e) => p.restSec + (e && e.role === 'main' ? 60 : 0); // main lifts get a longer rest
+
+function makeEntry(p, ex) {
+  const s = suggest(p, ex);
+  const last = history(p, ex.name).slice(-1)[0];
+  return {
+    exId: ex.id, name: ex.name, role: ex.role || 'accessory', group: ex.group || (libFor(ex.name) || {}).group || 'custom',
+    repMin: ex.repMin, repMax: ex.repMax, inc: ex.inc || defaultInc(p.units, libFor(ex.name)), advice: s,
+    best: bestE1rm(p, ex.name),
+    prev: last ? { date: last.date, sets: last.sets } : null,
+    sets: Array.from({ length: ex.sets }, (_, i) => ({ w: s.weight ?? '', r: '', target: s.reps[i], done: false })),
+    feel: null,
+  };
+}
+
+function startSession(p, type, date = dateStr()) {
+  p.session = { id: uid(), type, date, startedAt: Date.now(), open: 0, entries: p.templates[type].map((ex) => makeEntry(p, ex)) };
+  ui.summary = null;
+  save();
+  keepAwake(true);
+}
+
+// Load a logged workout back into the editor.
+function editLog(p, id) {
+  const log = p.logs.find((l) => l.id === id);
+  if (!log) return;
   p.session = {
-    id: uid(),
-    type,
-    date: dateStr(),
-    entries: p.templates[type].map((ex) => {
-      const s = suggest(p, ex);
+    id: log.id, editing: true, type: log.type, date: log.date, startedAt: Date.now() - (log.duration || 0) * 1000, open: -1,
+    entries: log.entries.map((e) => {
+      const lib = libFor(e.name);
       return {
-        exId: ex.id, name: ex.name, role: ex.role, repMin: ex.repMin, repMax: ex.repMax, advice: s,
-        sets: Array.from({ length: ex.sets }, (_, i) => ({ w: s.weight ?? '', r: '', target: s.reps[i], done: false })),
+        exId: e.exId, name: e.name, role: 'accessory', group: lib ? lib.group : 'custom', repMin: 1, repMax: 30,
+        inc: defaultInc(p.units, lib), advice: null, best: bestE1rm(p, e.name, log.id), prev: null, feel: e.feel || null,
+        sets: e.sets.map((x) => ({ w: x.w, r: x.r, target: x.r, done: true })),
       };
     }),
   };
-  ui.summary = null;
+  ui.tab = 'today';
   save();
+}
+
+// Simple warm-up ramp for main lifts: roughly 40% / 60% / 80% of the working weight.
+function warmups(p, e) {
+  const w = num(e.sets[0] && e.sets[0].w);
+  const bar = p.units === 'kg' ? 20 : 45;
+  const step = p.units === 'kg' ? 2.5 : 5;
+  if (e.role !== 'main' || !w || w < bar * 1.8) return [];
+  return [[0.4, 8], [0.6, 5], [0.8, 3]].map(([f, r]) => [Math.max(bar, roundTo(w * f, step)), r]).filter(([x], i, a) => i === 0 || x > a[i - 1][0]);
+}
+
+const entryDone = (e) => e.sets.length > 0 && e.sets.every((s) => s.done);
+const setsDone = (s) => s.entries.reduce((n, e) => n + e.sets.filter((x) => x.done).length, 0);
+const setsTotal = (s) => s.entries.reduce((n, e) => n + e.sets.length, 0);
+const elapsed = (s) => {
+  const t = Math.max(0, Math.floor((Date.now() - s.startedAt) / 1000));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
+};
+const isPR = (e, set) => set.done && e.best > 0 && num(set.w) > 0 && e1rm(num(set.w), num(set.r) || 0) > e.best + 0.01;
+
+function entryCard(p, e, ei, open) {
+  const done = e.sets.filter((x) => x.done);
+  const top = done.length ? Math.max(...done.map((x) => num(x.w) || 0)) : 0;
+  const note = p.exerciseNotes && p.exerciseNotes[keyOf(e.name)];
+  const hasPR = e.sets.some((x) => isPR(e, x));
+  if (!open) {
+    return `
+    <section class="panel ex-card closed ${entryDone(e) ? 'complete' : ''}">
+      <button class="ex-toggle" data-action="open-entry" data-ei="${ei}">
+        <span class="ex-check">${entryDone(e) ? '✓' : done.length ? `${done.length}/${e.sets.length}` : ei + 1}</span>
+        <span class="ex-sum"><b>${esc(e.name)}</b>
+          <span class="tiny muted">${done.length ? `${done.length} of ${e.sets.length} sets · ${fmtW(top, p)} · ${done.map((x) => x.r).join(', ')} reps` : `${e.sets.length} sets · ${e.repMin}–${e.repMax} reps`}${e.feel ? ` · ${FEELS[e.feel].emoji}` : ''}</span></span>
+        ${hasPR ? '<span class="pr">PR</span>' : ''}
+      </button>
+    </section>`;
+  }
+  const nextSet = e.sets.findIndex((x) => !x.done);
+  const warm = warmups(p, e);
+  const swaps = ui.swapEntry === ei ? LIBRARY.filter((l) => l.group === e.group && keyOf(l.name) !== keyOf(e.name)) : [];
+  return `
+  <section class="panel ex-card open" id="entry-${ei}">
+    <div class="ex-head">
+      <div><h3>${esc(e.name)} ${e.role === 'main' ? '<span class="pill">Main lift</span>' : ''}</h3>
+        <span class="small muted">${e.sets.length} sets · ${e.repMin}–${e.repMax} reps · rest ${Math.round(restFor(p, e) / 60 * 10) / 10} min</span></div>
+      <div class="ex-tools">
+        ${e.group !== 'custom' ? `<button class="icon-btn" data-action="swap-entry" data-ei="${ei}" title="Swap for today" aria-label="Swap ${esc(e.name)} for today">⇄</button>` : ''}
+        <button class="icon-btn" data-action="rm-entry" data-ei="${ei}" title="Remove from today" aria-label="Remove ${esc(e.name)} from today">✕</button>
+      </div>
+    </div>
+    ${swaps.length ? `<div class="advice"><strong>Machine taken? Swap for today</strong><div class="chips" style="margin-top:8px">${swaps.map((l) => `<button class="chip" data-action="do-swap-entry" data-ei="${ei}" data-name="${esc(l.name)}">${esc(l.name)}</button>`).join('')}</div><p class="tiny muted" style="margin:8px 0 0">Your plan stays the same. Change it for good in Workouts.</p></div>` : ''}
+    ${e.advice ? `<div class="advice ${e.advice.action}"><strong>${esc(e.advice.title)}</strong>${esc(e.advice.note)}</div>` : ''}
+    ${note ? `<p class="ex-note small">📝 ${esc(note)}</p>` : ''}
+    ${warm.length ? `<p class="tiny muted warm">Warm-up: ${warm.map(([w, r]) => `${fmtW(w, p)} × ${r}`).join(' · ')}</p>` : ''}
+    <div class="set-grid">
+      <span class="sg-h">Set</span><span class="sg-h">${p.units}</span><span class="sg-h">Reps</span><span class="sg-h"></span>
+      ${e.sets.map((set, si) => {
+        const prev = e.prev && e.prev.sets[si];
+        return `
+        <div class="set-num ${set.done ? 'done' : ''} ${si === nextSet ? 'next' : ''}"><b>${si + 1}</b><small>${prev ? `${prev.w ? +prev.w.toFixed(1) : 'BW'}×${prev.r}` : '—'}</small></div>
+        <div class="stepper ${set.done ? 'done' : ''}">
+          <button data-action="step" data-ei="${ei}" data-si="${si}" data-k="w" data-d="-1" aria-label="Less weight">−</button>
+          <input type="number" inputmode="decimal" min="0" step="any" value="${esc(set.w)}" placeholder="0" data-ei="${ei}" data-si="${si}" data-k="w" aria-label="Set ${si + 1} weight">
+          <button data-action="step" data-ei="${ei}" data-si="${si}" data-k="w" data-d="1" aria-label="More weight">+</button>
+        </div>
+        <div class="stepper ${set.done ? 'done' : ''}">
+          <button data-action="step" data-ei="${ei}" data-si="${si}" data-k="r" data-d="-1" aria-label="Fewer reps">−</button>
+          <input type="number" inputmode="numeric" min="0" step="1" value="${esc(set.r)}" placeholder="${set.target}" data-ei="${ei}" data-si="${si}" data-k="r" aria-label="Set ${si + 1} reps">
+          <button data-action="step" data-ei="${ei}" data-si="${si}" data-k="r" data-d="1" aria-label="More reps">+</button>
+        </div>
+        <button class="set-done ${set.done ? 'on' : ''}" data-action="set-done" data-ei="${ei}" data-si="${si}" aria-label="Mark set ${si + 1} done">${isPR(e, set) ? '🏆' : '✓'}</button>`;
+      }).join('')}
+    </div>
+    ${e.prev ? `<p class="tiny muted" style="margin:6px 0 0">Grey numbers are what you did last time (${shortDate(e.prev.date)}).</p>` : ''}
+    <div class="row wrap" style="margin-top:8px">
+      <button class="btn sm ghost" data-action="add-set" data-ei="${ei}">+ Set</button>
+      ${e.sets.length > 1 ? `<button class="btn sm ghost" data-action="rm-set" data-ei="${ei}">− Set</button>` : ''}
+      <button class="btn sm ghost" data-action="note-entry" data-ei="${ei}">📝 ${note ? 'Edit note' : 'Note'}</button>
+    </div>
+    ${entryDone(e) ? `
+      <div class="feel">
+        <span class="small"><b>How did that feel?</b> <span class="muted">This tunes next time's target.</span></span>
+        <div class="feel-row">${Object.entries(FEELS).map(([k, f]) => `<button class="${e.feel === k ? 'on' : ''}" data-action="feel" data-ei="${ei}" data-val="${k}"><span>${f.emoji}</span>${f.label}</button>`).join('')}</div>
+      </div>` : ''}
+  </section>`;
 }
 
 function viewSession(p) {
   const s = p.session;
+  const total = setsTotal(s), done = setsDone(s);
+  const cats = [...new Set(LIBRARY.map((l) => l.cat))];
+  const used = new Set(s.entries.map((e) => keyOf(e.name)));
   return `
-  <section class="panel hero">
-    <div class="row between"><span class="tag">${esc(dayLabel(s.type))}</span><span class="small muted">${prettyDate(s.date)}</span></div>
-    <h2 class="big">Let's work.</h2>
-    <p class="muted small" style="margin:0">Weights are pre-filled with today's target. Enter your reps and tap ✓ after each set to start the rest timer.</p>
-  </section>
-  ${s.entries.map((e, ei) => `
-  <section class="panel">
-    <div class="ex-head">
-      <div><h3>${esc(e.name)} ${e.role === 'main' ? '<span class="pill">Main lift</span>' : ''}</h3><span class="small muted">${e.sets.length} sets · ${e.repMin}–${e.repMax} reps</span></div>
-      <button class="icon-btn" title="Remove from today" aria-label="Remove ${esc(e.name)} from today" data-action="rm-entry" data-ei="${ei}">✕</button>
+  <div class="session-bar">
+    <div>
+      <span class="eyebrow">${s.editing ? 'Editing' : 'Live'} · ${esc(dayLabel(s.type))}</span>
+      <div class="session-meta"><b id="sessionClock">${s.editing ? prettyDate(s.date) : elapsed(s)}</b><span class="tiny muted">${done}/${total} sets</span></div>
     </div>
-    <div class="advice ${e.advice.action}"><strong>${esc(e.advice.title)}</strong>${esc(e.advice.note)}</div>
-    <table class="sets">
-      <thead><tr><th></th><th>Weight (${p.units})</th><th>Reps</th><th></th></tr></thead>
-      <tbody>
-      ${e.sets.map((set, si) => `
-        <tr class="${set.done ? 'done' : ''}">
-          <td>${si + 1}</td>
-          <td><input type="number" inputmode="decimal" min="0" step="any" value="${esc(set.w)}" placeholder="0" data-ei="${ei}" data-si="${si}" data-k="w" aria-label="Set ${si + 1} weight"></td>
-          <td><input type="number" inputmode="numeric" min="0" step="1" value="${esc(set.r)}" placeholder="${set.target}" data-ei="${ei}" data-si="${si}" data-k="r" aria-label="Set ${si + 1} reps"></td>
-          <td><button class="set-done" data-action="set-done" data-ei="${ei}" data-si="${si}" aria-label="Mark set ${si + 1} done">✓</button></td>
-        </tr>`).join('')}
-      </tbody>
-    </table>
-    <div class="row"><button class="btn sm ghost" data-action="add-set" data-ei="${ei}">+ Add set</button>
-    ${e.sets.length > 1 ? `<button class="btn sm ghost" data-action="rm-set" data-ei="${ei}">− Remove set</button>` : ''}</div>
-  </section>`).join('')}
-  <div class="sticky-actions">
-    <button class="btn" data-action="cancel-session">Discard</button>
-    <button class="btn primary" data-action="finish-session">Finish workout</button>
-  </div>`;
+    <button class="btn primary sm" data-action="finish-session">${s.editing ? 'Save' : 'Finish'}</button>
+    <div class="session-progress"><i style="--w:${total ? Math.round((done / total) * 100) : 0}%"></i></div>
+  </div>
+
+  ${s.entries.map((e, ei) => entryCard(p, e, ei, s.open === ei || s.open === -1)).join('')}
+
+  <section class="panel">
+    <form class="stack" data-form="add-entry">
+      <label class="field"><span>Add an exercise to today</span>
+        <select name="lib">
+          <option value="">Choose from the list…</option>
+          ${cats.map((c) => `<optgroup label="${c}">${LIBRARY.filter((l) => l.cat === c && !used.has(keyOf(l.name))).map((l) => `<option>${esc(l.name)}</option>`).join('')}</optgroup>`).join('')}
+        </select>
+      </label>
+      <div class="row"><input type="text" name="custom" maxlength="40" placeholder="…or type your own"><button class="btn" type="submit">Add</button></div>
+    </form>
+  </section>
+
+  <section class="panel stack">
+    <label class="field"><span>Workout date</span><input type="date" value="${s.date}" max="${dateStr()}" data-field="sessionDate"></label>
+    <p class="tiny muted" style="margin:0">Forgot to log a workout? Change the date and fill it in.</p>
+    <button class="btn ghost danger block" data-action="cancel-session">${s.editing ? 'Cancel editing' : 'Discard workout'}</button>
+  </section>`;
 }
 
 function finishSession(p) {
   const s = p.session;
+  const left = setsTotal(s) - setsDone(s);
+  if (!s.editing && left > 0 && !confirm(`${left} set${left === 1 ? '' : 's'} not marked done. Finish anyway? Sets with reps typed in still count.`)) return;
   const entries = [];
   const prs = [];
   for (const e of s.entries) {
@@ -1152,23 +1293,52 @@ function finishSession(p) {
       .map((x) => ({ w: num(x.w) || 0, r: Math.round(num(x.r) ?? x.target) }))
       .filter((x) => x.r > 0);
     if (!sets.length) continue;
-    const before = bestE1rm(p, e.name);
+    const before = bestE1rm(p, e.name, s.editing ? s.id : null);
     const best = Math.max(...sets.map((x) => e1rm(x.w, x.r)));
     if (before > 0 && best > before + 0.01) {
       const top = sets.reduce((a, b) => (e1rm(b.w, b.r) > e1rm(a.w, a.r) ? b : a));
       prs.push(`${e.name}: ${fmtW(top.w, p)} × ${top.r} (est. max ${Math.round(best)} ${p.units})`);
     }
-    entries.push({ exId: e.exId, name: e.name, sets });
+    entries.push({ exId: e.exId, name: e.name, sets, ...(e.feel ? { feel: e.feel } : {}) });
   }
   if (!entries.length) { toast('Log at least one set first'); return; }
-  p.logs.push({ id: s.id, date: s.date, type: s.type, entries, prs });
+  const duration = s.editing ? (p.logs.find((l) => l.id === s.id) || {}).duration : Math.round((Date.now() - s.startedAt) / 1000);
+  const log = { id: s.id, date: s.date, type: s.type, entries, prs, ...(duration ? { duration } : {}) };
+  const prevSame = sortedLogs(p).filter((l) => l.type === s.type && l.id !== s.id && l.date <= s.date).slice(-1)[0];
+  p.logs = p.logs.filter((l) => l.id !== s.id).concat(log);
   const allSets = entries.flatMap((e) => e.sets);
-  ui.summary = { type: s.type, prs, sets: allSets.length, volume: allSets.reduce((v, x) => v + x.w * x.r, 0) };
+  const volume = allSets.reduce((v, x) => v + x.w * x.r, 0);
+  const prevVolume = prevSame ? prevSame.entries.flatMap((e) => e.sets).reduce((v, x) => v + x.w * x.r, 0) : 0;
+  const muscles = {};
+  for (const e of entries) for (const [m, w] of Object.entries(musclesFor(e.name))) if (w >= 1) muscles[m] = true;
+  ui.summary = s.editing ? null : { type: s.type, prs, sets: allSets.length, volume, prevVolume, duration, muscles: Object.keys(muscles) };
+  if (s.editing) toast('Workout updated');
   p.session = null;
   stopRest();
+  keepAwake(false);
   save();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
+
+// Keep the phone screen on during a workout where the browser allows it.
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && 'wakeLock' in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request('screen');
+    if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) { wakeLock = null; }
+}
+document.addEventListener('visibilitychange', () => {
+  const p = P();
+  if (document.visibilityState === 'visible' && p && p.session && !p.session.editing) { wakeLock = null; keepAwake(true); }
+});
+
+// Tick the workout clock without re-rendering the page.
+setInterval(() => {
+  const p = P();
+  const el = document.getElementById('sessionClock');
+  if (el && p && p.session && !p.session.editing) el.textContent = elapsed(p.session);
+}, 1000);
 
 /* ---------- workouts (plan) ---------- */
 
@@ -1293,12 +1463,14 @@ function viewProgress(p) {
     ${board.map((x) => `<li><span>${esc(x.n)}</span><span class="target">${Math.round(x.v)} ${p.units}</span></li>`).join('')}</ul></section>` : ''}
 
   <section class="panel">
-    <h2>History</h2>
+    <div class="row between"><h2>History</h2><button class="link" data-action="start" data-type="${nextType(p)}">+ Log a workout</button></div>
     ${sortedLogs(p).reverse().slice(0, 30).map((l) => `
     <details class="log-item">
       <summary><span><span class="tag">${esc(dayLabel(l.type))}</span> ${prettyDate(l.date)}</span><span class="small muted">${l.entries.length} exercise${l.entries.length === 1 ? '' : 's'}${l.prs && l.prs.length ? ' · 🏆' : ''}</span></summary>
-      <ul>${l.entries.map((e) => `<li><b>${esc(e.name)}</b>: ${e.sets.map((s) => `${s.w ? +s.w.toFixed(1) : 'BW'}×${s.r}`).join(', ')}</li>`).join('')}</ul>
-      <button class="btn sm ghost danger" data-action="rm-log" data-id="${l.id}" style="margin-top:8px">Delete workout</button>
+      <ul>${l.entries.map((e) => `<li><b>${esc(e.name)}</b>: ${e.sets.map((s) => `${s.w ? +s.w.toFixed(1) : 'BW'}×${s.r}`).join(', ')}${e.feel ? ` ${FEELS[e.feel].emoji}` : ''}</li>`).join('')}</ul>
+      ${l.duration ? `<p class="tiny muted" style="margin:6px 0 0">${Math.round(l.duration / 60)} min</p>` : ''}
+      <div class="row" style="margin-top:8px"><button class="btn sm" data-action="edit-log" data-id="${l.id}">Edit</button>
+      <button class="btn sm ghost danger" data-action="rm-log" data-id="${l.id}">Delete</button></div>
     </details>`).join('')}
   </section>`;
 }
@@ -1407,7 +1579,7 @@ function viewProfile(p) {
     <div><label class="field"><span>Units</span></label>
       <div class="seg">${['lb', 'kg'].map((u) => `<button class="${p.units === u ? 'on' : ''}" data-action="units" data-val="${u}">${u === 'lb' ? 'Pounds' : 'Kilograms'}</button>`).join('')}</div>
       <p class="tiny muted" style="margin-top:6px">Switching converts all your logged weights.</p></div>
-    <label class="field"><span>Rest timer (seconds)</span><input type="number" min="15" max="600" step="15" value="${p.restSec}" data-field="restSec"></label>
+    <label class="field"><span>Rest timer (seconds, main lifts get 60 more)</span><input type="number" min="15" max="600" step="15" value="${p.restSec}" data-field="restSec"></label>
   </section>
 
   <section class="panel stack">
@@ -1443,8 +1615,9 @@ function toast(msg) {
 }
 
 let rest = { end: 0, timer: null };
-function startRest(sec) {
+function startRest(sec, next = '') {
   rest.end = Date.now() + sec * 1000;
+  $('#restNext').textContent = next;
   clearInterval(rest.timer);
   rest.timer = setInterval(tickRest, 250);
   tickRest();
@@ -1510,10 +1683,67 @@ document.addEventListener('click', (ev) => {
     case 'sheet-open': openSheet(); return;
     case 'sheet-close': closeSheet(); return;
     case 'set-done': {
-      const set = p.session.entries[d.ei].sets[d.si];
+      const s = p.session;
+      const e = s.entries[d.ei];
+      const set = e.sets[d.si];
       set.done = !set.done;
       if (set.done && !num(set.r)) set.r = set.target;
-      if (set.done) startRest(p.restSec);
+      if (set.done) {
+        if (isPR(e, set)) toast(`🏆 New PR on ${e.name}!`);
+        // carry this weight to the remaining sets if they're empty or still on the suggested weight
+        const suggested = e.advice ? e.advice.weight : null;
+        for (const x of e.sets) if (!x.done && (num(x.w) === null || num(x.w) === suggested)) x.w = set.w;
+        const nxt = e.sets.findIndex((x) => !x.done);
+        let label = '';
+        if (nxt >= 0) label = `Next: set ${nxt + 1} · ${fmtW(num(e.sets[nxt].w) || 0, p)} × ${e.sets[nxt].target}`;
+        else {
+          const ne = s.entries.findIndex((x, k) => k > d.ei && !entryDone(x));
+          if (ne >= 0) label = `Next: ${s.entries[ne].name}`;
+        }
+        if (!s.editing && (nxt >= 0 || label)) startRest(restFor(p, e), label);
+      }
+      save(); break;
+    }
+    case 'step': {
+      const set = p.session.entries[d.ei].sets[d.si];
+      const e = p.session.entries[d.ei];
+      if (d.k === 'w') {
+        const step = p.units === 'kg' ? 2.5 : 5;
+        const cur = num(set.w) || 0;
+        set.w = Math.max(0, roundTo(cur + +d.d * Math.min(step, e.inc || step), 0.5));
+      } else {
+        const cur = num(set.r) ?? set.target ?? 0;
+        set.r = Math.max(0, cur + +d.d);
+      }
+      save(); break;
+    }
+    case 'open-entry': p.session.open = p.session.open === +d.ei ? null : +d.ei; ui.swapEntry = null; save(); break;
+    case 'swap-entry': ui.swapEntry = ui.swapEntry === +d.ei ? null : +d.ei; break;
+    case 'do-swap-entry': {
+      const s = p.session;
+      const old = s.entries[d.ei];
+      const lib = libFor(d.name);
+      const fresh = makeEntry(p, { id: old.exId, name: d.name, role: old.role, group: lib ? lib.group : old.group, sets: old.sets.length, repMin: old.repMin, repMax: old.repMax, inc: defaultInc(p.units, lib) });
+      fresh.sets.forEach((x, i) => { if (old.sets[i] && old.sets[i].done) Object.assign(x, old.sets[i]); });
+      s.entries[d.ei] = fresh;
+      ui.swapEntry = null;
+      save(); toast(`Swapped in ${d.name} for today`); break;
+    }
+    case 'feel': {
+      const s = p.session;
+      s.entries[d.ei].feel = d.val;
+      const ne = s.entries.findIndex((x) => !entryDone(x));
+      if (s.open !== -1) s.open = ne >= 0 ? ne : null; // move on to the next exercise
+      save(); render();
+      if (ne >= 0) document.getElementById(`entry-${ne}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    case 'note-entry': {
+      const e = p.session.entries[d.ei];
+      const k = keyOf(e.name);
+      const txt = prompt(`Note for ${e.name} (e.g. seat height, grip). Shows every time you do it.`, p.exerciseNotes[k] || '');
+      if (txt === null) return;
+      if (txt.trim()) p.exerciseNotes[k] = txt.trim().slice(0, 140); else delete p.exerciseNotes[k];
       save(); break;
     }
     case 'add-set': {
@@ -1523,11 +1753,20 @@ document.addEventListener('click', (ev) => {
       save(); break;
     }
     case 'rm-set': p.session.entries[d.ei].sets.pop(); save(); break;
-    case 'rm-entry': p.session.entries.splice(d.ei, 1); save(); break;
+    case 'rm-entry': {
+      const s = p.session;
+      if (!confirm(`Remove ${s.entries[d.ei].name} from this workout?`)) return;
+      s.entries.splice(d.ei, 1);
+      if (s.open !== -1) s.open = Math.max(0, s.entries.findIndex((x) => !entryDone(x)));
+      save(); break;
+    }
     case 'finish-session': finishSession(p); break;
     case 'cancel-session':
-      if (!confirm('Discard this workout? Nothing will be saved.')) return;
-      p.session = null; stopRest(); save(); break;
+      if (!confirm(p.session.editing ? 'Stop editing? Your changes won’t be saved.' : 'Discard this workout? Nothing will be saved.')) return;
+      p.session = null; stopRest(); keepAwake(false); save(); break;
+    case 'edit-log':
+      if (p.session) { toast('Finish or discard your current workout first'); return; }
+      editLog(p, d.id); window.scrollTo(0, 0); break;
     case 'rest-add': rest.end += 30000; tickRest(); return;
     case 'rest-stop': stopRest(); return;
 
@@ -1629,6 +1868,9 @@ document.addEventListener('change', (ev) => {
   }
   switch (el.dataset.field) {
     case 'progEx': ui.progEx = el.value; break;
+    case 'sessionDate':
+      if (p.session && el.value && el.value <= dateStr()) p.session.date = el.value;
+      break;
     case 'name': if (el.value.trim()) p.name = el.value.trim(); break;
     case 'restSec': p.restSec = clamp(Math.round(num(el.value) || 120), 15, 600); break;
     case 'aiOn': state.aiOn = el.checked; break;
@@ -1665,6 +1907,20 @@ document.addEventListener('submit', (ev) => {
       const iso = lib && !lib.compound;
       tpl.push(makeSlot('accessory', lib ? lib.group : 'custom', lib ? lib.name : name, 3, iso ? 10 : 6, iso ? 15 : 10, p.units));
       save(); render();
+      toast(`Added ${name}`);
+      return;
+    }
+    case 'add-entry': {
+      const s = p.session;
+      const name = (form.elements.custom.value.trim() || form.elements.lib.value).slice(0, 40);
+      if (!name) { toast('Pick or type an exercise'); return; }
+      if (s.entries.some((e) => keyOf(e.name) === keyOf(name))) { toast(`${name} is already in this workout`); return; }
+      const lib = libFor(name);
+      const iso = lib && !lib.compound;
+      s.entries.push(makeEntry(p, makeSlot('accessory', lib ? lib.group : 'custom', lib ? lib.name : name, 3, iso ? 10 : 6, iso ? 15 : 10, p.units)));
+      if (s.open !== -1) s.open = s.entries.length - 1;
+      save(); render();
+      document.getElementById(`entry-${s.entries.length - 1}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       toast(`Added ${name}`);
       return;
     }
