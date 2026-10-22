@@ -4,6 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
+const BUILD = '12';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const BLOCK_DAYS = 14; // the coach rotates accessory exercises every 2 weeks
@@ -2560,6 +2561,7 @@ function viewProfile(p) {
   </div></details>
 
   <p class="tiny muted sync-line" id="syncLine">${syncLine()}</p>
+  <p class="tiny muted">Version ${BUILD}</p>
   <details class="panel fold" data-fold="backup"${ui.folds['backup'] ? ' open' : ''}><summary>Backup & move devices</summary><div class="stack fold-body">
     <p class="small muted" style="margin:0">Your data lives in this browser only. Back it up to keep it safe or move it to another phone.</p>
     <div class="grid2">
@@ -3203,6 +3205,10 @@ document.addEventListener('keydown', (ev) => {
   // SVG day nodes in the orbit act like buttons
   if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('g[data-action]')) { ev.preventDefault(); ev.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
 });
+
+// Show unexpected errors instead of failing silently, so a stuck button says why.
+window.addEventListener('error', (ev) => { if (ev.message && ev.message !== 'Script error.') toast(`Something went wrong: ${ev.message}`); });
+window.addEventListener('unhandledrejection', (ev) => { const m = ev.reason && ev.reason.message; if (m) toast(`Something went wrong: ${m}`); });
 
 render();
 cloudInit();
