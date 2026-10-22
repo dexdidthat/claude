@@ -4,9 +4,25 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '25';
+const BUILD = '26';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// Show unexpected errors instead of failing silently, so a stuck button says
+// why. Registered first so even a problem while starting up gets reported;
+// errors from before the account connects are sent once it does.
+const earlyErrors = [];
+function reportError(e, where = '') {
+  const msg = `${where}${e && e.message || e} ${(e && e.stack || '').slice(0, 200)}`;
+  try { toast(`Something went wrong: ${e && e.message || e}`); } catch (x) { /* page not ready yet */ }
+  try { diag(msg); } catch (x) { earlyErrors.push(msg); }
+}
+window.addEventListener('error', (ev) => {
+  if (!ev.message || ev.message === 'Script error.') return;
+  reportError(ev.error || ev.message, `@${ev.lineno}:${ev.colno} `);
+});
+window.addEventListener('unhandledrejection', (ev) => { if (ev.reason && ev.reason.message) reportError(ev.reason, 'promise: '); });
+
+const STRICT_PULLUPS = 5; // fewer strict pull-ups than this: the plan uses the assisted machine
 const BLOCK_DAYS = 14; // the coach rotates accessory exercises every 2 weeks
 const AI_MODEL = 'claude-opus-5-5';
 
@@ -381,7 +397,9 @@ function load() {
     if (raw) s = JSON.parse(raw);
   } catch (e) { /* storage unavailable or corrupt: start fresh */ }
   s = s || { profiles: {}, activeId: null };
-  for (const p of Object.values(s.profiles)) migrate(p);
+  for (const p of Object.values(s.profiles)) {
+    try { migrate(p); } catch (e) { reportError(e); } // one bad upgrade step must never blank the app
+  }
   return s;
 }
 function save() {
@@ -491,6 +509,7 @@ async function cloudInit() {
     for (const [id, body] of Object.entries(docs)) cloud.last[id] = JSON.stringify(body);
     cloud.ready = true;
     cloud.status = 'cloud';
+    earlyErrors.splice(0).forEach((m) => diag(m));
     const local = Object.keys(state.profiles).length;
     if (docs.state && (docs.state.savedAt || 0) >= (state.savedAt || 0)) {
       // the account copy is newer: use it (keeping this device's AI key)
@@ -575,14 +594,13 @@ function migrate(p) {
   p.block = p.block || null;
   delete p.food;
   ensureTemplates(p);
-  fitPullUps(p);
+  try { fitPullUps(p); } catch (e) { reportError(e); }
 }
 
 // Under 5 strict pull-ups, a couple of reps a set is too little work to build
 // them. Full sets of 6-10 on the assisted machine build them faster, so the plan
 // uses that until the help is nearly gone. Decided once (and again whenever the
 // starting pull-up number changes), so a manual swap afterwards is respected.
-const STRICT_PULLUPS = 5;
 function strictPullBest(p) {
   const b = p.baselines && p.baselines['pull-up'];
   let best = b ? b.r : null;
@@ -3433,18 +3451,10 @@ document.addEventListener('keydown', (ev) => {
   if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('g[data-action]')) { ev.preventDefault(); ev.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
 });
 
-// Show unexpected errors instead of failing silently, so a stuck button says why.
-window.addEventListener('error', (ev) => {
-  if (!ev.message || ev.message === 'Script error.') return;
-  toast(`Something went wrong: ${ev.message}`);
-  diag(`${ev.message} @${ev.lineno}:${ev.colno} ${(ev.error && ev.error.stack || '').slice(0, 200)}`);
-});
-window.addEventListener('unhandledrejection', (ev) => {
-  const m = ev.reason && ev.reason.message;
-  if (!m) return;
-  toast(`Something went wrong: ${m}`);
-  diag(`promise: ${m} ${(ev.reason.stack || '').slice(0, 200)}`);
-});
 
-render();
+try { render(); } catch (e) {
+  // never leave a blank page: say so, and keep the account sync running so a fix can load
+  reportError(e, 'start: ');
+  $('#app').innerHTML = `<section class="panel"><h2>Something went wrong</h2><p class="small muted">Muscle Man hit an error while opening. Your data is safe. Close and reopen the page; if it keeps happening, tell us: ${esc(e && e.message || String(e))}</p></section>`;
+}
 cloudInit();
