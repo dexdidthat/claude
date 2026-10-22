@@ -49,6 +49,18 @@ const DAY_INFO = {
   arms: { label: 'Arms', focus: 'Biceps · Triceps · Forearms' },
 };
 const dayLabel = (id) => (DAY_INFO[id] ? DAY_INFO[id].label : id);
+const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]; // show weeks Monday first
+const QUICK_DAYS = { 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6] };
+function daysNote(set) {
+  const n = set.filter(Boolean).length;
+  const rest = WEEK_ORDER.filter((i) => !set[i]).map((i) => DAYS[i]);
+  if (!n) return 'Pick at least one day.';
+  return `${n} training day${n === 1 ? '' : 's'} · ${rest.length ? `Rest: ${rest.join(', ')}` : 'No rest days (make sure you recover!)'}. Miss a day and the app just picks up the next workout.`;
+}
+function weekdayToggles(p) {
+  return `<div class="weekday-toggle">${WEEK_ORDER.map((i) => `<button class="${p.schedule.days[i] ? 'on' : ''}" data-action="toggle-day" data-i="${i}" aria-pressed="${p.schedule.days[i]}">${DAYS[i]}</button>`).join('')}</div>
+    <p class="tiny muted" style="margin:6px 0 0">${daysNote(p.schedule.days)}</p>`;
+}
 
 // [role, group, exercise, sets, repMin, repMax]
 const TEMPLATES = {
@@ -386,9 +398,7 @@ function ensureTemplates(p) {
   }
 }
 function newProfile({ name, units, split, days, goal }) {
-  const set = [false, false, false, false, false, false, false];
-  const preset = SPLITS[split].presets[days] || Object.values(SPLITS[split].presets)[0];
-  for (const d of preset) set[d] = true;
+  const set = days.slice(); // which weekdays (Sun..Sat) they train
   const p = {
     id: uid(), name, units, split, restSec: 120, createdAt: dateStr(),
     schedule: { days: set }, templates: {}, logs: [], session: null,
@@ -1000,12 +1010,13 @@ function viewOnboarding() {
           ${Object.entries(SPLITS).map(([k, s], i) => `<button type="button" class="${i === 0 ? 'on' : ''}" data-val="${k}"><b>${s.label}</b><span>${s.blurb}</span></button>`).join('')}
         </div>
       </div>
-      <div><label class="field"><span>Days a week you can usually train</span></label>
-        <div class="seg" data-seg="days">${[2, 3, 4, 5, 6].map((d) => `<button type="button" class="${d === 4 ? 'on' : ''}" data-val="${d}">${d}</button>`).join('')}</div>
-        <p class="tiny muted" style="margin-top:6px">Life happens. Miss a day and the app just picks up the next workout in your rotation.</p>
+      <div><label class="field"><span>Which days do you train?</span></label>
+        <div class="ob-presets"><span class="tiny muted">Quick pick:</span>${[3, 4, 5, 6].map((n) => `<button type="button" class="chip sm" data-obpreset="${n}">${n} days</button>`).join('')}</div>
+        <div class="weekday-toggle" id="obDays">${WEEK_ORDER.map((i) => `<button type="button" class="${[1, 2, 4, 5].includes(i) ? 'on' : ''}" data-obday="${i}" aria-pressed="${[1, 2, 4, 5].includes(i)}">${DAYS[i]}</button>`).join('')}</div>
+        <p class="tiny muted" id="obDaysNote" style="margin-top:6px">${daysNote([false, true, true, false, true, true, false])}</p>
       </div>
       <div><label class="field"><span>Main goal</span></label>
-        <div class="seg" data-seg="goal">${Object.entries(GOALS).map(([k, g], i) => `<button type="button" class="${i === 0 ? 'on' : ''}" data-val="${k}">${g.label}</button>`).join('')}</div>
+        <div class="seg wrap" data-seg="goal">${Object.entries(GOALS).map(([k, g], i) => `<button type="button" class="${i === 0 ? 'on' : ''}" data-val="${k}">${g.label}</button>`).join('')}</div>
       </div>
       <div><label class="field"><span>Units</span></label>
         <div class="seg" data-seg="units"><button type="button" class="on" data-val="lb">Pounds</button><button type="button" data-val="kg">Kilograms</button></div>
@@ -1518,6 +1529,7 @@ function finishSession(p, force = false) {
   const log = { id: s.id, date: s.date, type: s.type, entries, prs, ...(duration ? { duration } : {}) };
   const prevSame = sortedLogs(p).filter((l) => l.type === s.type && l.id !== s.id && l.date <= s.date).slice(-1)[0];
   p.logs = p.logs.filter((l) => l.id !== s.id).concat(log);
+  if (log.date < p.createdAt) p.createdAt = log.date; // a backdated workout moves the start date back
   const allSets = entries.flatMap((e) => e.sets);
   const volume = allSets.reduce((v, x) => v + x.w * x.r, 0);
   const prevVolume = prevSame ? prevSame.entries.flatMap((e) => e.sets).reduce((v, x) => v + x.w * x.r, 0) : 0;
@@ -1569,7 +1581,7 @@ function weekDays(p) {
     const planned = p.schedule.days[dow];
     const d = { date, dow, today: date === today, past: date < today, logs };
     if (logs.length) return { ...d, state: 'done', type: logs[0].type, prs: logs.reduce((n, l) => n + (l.prs ? l.prs.length : 0), 0) };
-    if (date < today) return { ...d, state: planned ? 'missed' : 'rest' };
+    if (date < today) return { ...d, state: date < p.createdAt ? 'pre' : planned ? 'missed' : 'rest' };
     const a = ahead[date];
     return { ...d, state: a && a.type ? 'planned' : 'rest', type: a && a.type };
   });
@@ -1587,7 +1599,7 @@ function viewOrbit(p) {
   };
   const todayIdx = days.findIndex((d) => d.today);
   const done = days.filter((d) => d.state === 'done').length;
-  const planned = days.filter((d) => d.state !== 'rest').length;
+  const planned = days.filter((d) => !['rest', 'pre'].includes(d.state)).length;
   // arc from Monday to today: how far through the week you are
   const circ = 2 * Math.PI * R;
   const through = ((todayIdx + 0.5) / 7) * circ;
@@ -1599,7 +1611,7 @@ function viewOrbit(p) {
     const anchor = 'middle';
     const r = d.today ? 27 : d.state === 'rest' ? 16 : 21;
     const inner = d.state === 'done' ? (d.prs ? '🏆' : '✓') : d.state === 'missed' ? '!' : DAYS[d.dow].slice(0, 2);
-    const label = d.type ? dayLabel(d.type) : d.state === 'missed' ? 'Skipped' : 'Rest';
+    const label = d.type ? dayLabel(d.type) : d.state === 'missed' ? 'Skipped' : d.state === 'pre' ? '—' : 'Rest';
     return `
       <g class="node ${d.state} ${d.today ? 'today' : ''} ${d === sel ? 'sel' : ''}" data-action="orbit-day" data-date="${d.date}" role="button" tabindex="0" aria-label="${DAYS[d.dow]}: ${esc(label)}, ${d.state}">
         ${d.today ? `<circle class="pulse" cx="${x}" cy="${y}" r="${r + 6}"/>` : ''}
@@ -1620,6 +1632,8 @@ function viewOrbit(p) {
     center = `<span class="eyebrow">✓ Done</span><b>${esc(dayLabel(sel.type))}</b><small>${sets} sets${l.duration ? ` · ${Math.round(l.duration / 60)} min` : ''}${sel.prs ? ` · ${sel.prs} PR${sel.prs > 1 ? 's' : ''}` : ''}</small>`;
   } else if (sel.state === 'missed') {
     center = `<span class="eyebrow warn">Missed</span><b>${DAYS[sel.dow]}</b><small>No stress. The rotation moved on.</small>`;
+  } else if (sel.state === 'pre') {
+    center = `<span class="eyebrow">${DAYS[sel.dow]}</span><b>Before you started</b><small>Your week counts from the day you joined</small>`;
   } else if (sel.state === 'rest') {
     center = `<span class="eyebrow">Rest</span><b>Recover</b><small>${sel.today ? 'Today is a rest day' : `${DAYS[sel.dow]} is a rest day`}</small>`;
   } else {
@@ -1669,6 +1683,7 @@ function orbitDetail(p, d) {
       <button class="btn block" data-action="start-on" data-type="${type}" data-date="${d.date}">Log ${esc(dayLabel(type))} for ${DAYS[d.dow]}</button>
     </section>`;
   }
+  if (d.state === 'pre') return '';
   if (d.state === 'rest') {
     const type = nextType(p);
     return `
@@ -1894,10 +1909,8 @@ function viewPlan(p) {
     <h2>Your split</h2>
     <div class="chips">${Object.entries(SPLITS).map(([k, s]) => `<button class="chip ${p.split === k ? 'on' : ''}" data-action="split" data-val="${k}">${s.label}</button>`).join('')}</div>
     <p class="small muted" style="margin:0">${esc(SPLITS[p.split].blurb)}</p>
-    <div class="weekday-toggle">
-      ${DAYS.map((d, i) => `<button class="${p.schedule.days[i] ? 'on' : ''}" data-action="toggle-day" data-i="${i}" aria-pressed="${p.schedule.days[i]}">${d}</button>`).join('')}
-    </div>
-    <p class="small muted" style="margin:0">${trainingDays(p)} days a week, rotating ${rotation(p).map(dayLabel).join(' → ')}. Miss a day and you just pick up the next one.</p>
+    ${weekdayToggles(p)}
+    <p class="small muted" style="margin:0">Rotating ${rotation(p).map(dayLabel).join(' → ')} on your training days.</p>
   </section>
 
   <section class="panel">
@@ -2318,6 +2331,7 @@ function viewProfile(p) {
   <details class="panel fold"><summary>About you</summary><div class="stack fold-body">
     <div><label class="field"><span>Main goal</span></label>
       <div class="seg wrap">${Object.entries(GOALS).map(([k, g]) => `<button class="${b.goal === k ? 'on' : ''}" data-action="goal" data-val="${k}">${g.label}</button>`).join('')}</div></div>
+    <div><label class="field"><span>Training days (tap to switch training / rest)</span></label>${weekdayToggles(p)}</div>
     <div class="grid2">
       <label class="field"><span>Name</span><input type="text" maxlength="30" value="${esc(p.name)}" data-field="name"></label>
       <label class="field"><span>Birth year${age ? ` (age ${age})` : ''}</span><input type="number" inputmode="numeric" min="1920" max="${new Date().getFullYear() - 10}" value="${esc(b.birthYear)}" data-body="birthYear"></label>
@@ -2510,18 +2524,23 @@ function convertUnits(p, to) {
 function changeSplit(p, split) {
   if (p.split === split) return;
   p.split = split;
-  ensureTemplates(p);
-  const n = trainingDays(p);
-  const presets = SPLITS[split].presets;
-  if (!presets[n]) {
-    const best = Object.keys(presets).map(Number).sort((a, b) => Math.abs(a - n) - Math.abs(b - n))[0];
-    p.schedule.days = p.schedule.days.map((_, i) => presets[best].includes(i));
-  }
+  ensureTemplates(p); // training days stay exactly as the person set them
   ui.planDay = SPLITS[split].days[0];
   fitVolume(p);
 }
 
 document.addEventListener('click', (ev) => {
+  // sign-up day picker: update in place so the rest of the form keeps what was typed
+  const ob = ev.target.closest('[data-obday], [data-obpreset]');
+  if (ob) {
+    const btns = [...document.querySelectorAll('[data-obday]')];
+    if (ob.dataset.obpreset) btns.forEach((b) => b.classList.toggle('on', QUICK_DAYS[ob.dataset.obpreset].includes(+b.dataset.obday)));
+    else ob.classList.toggle('on');
+    btns.forEach((b) => b.setAttribute('aria-pressed', b.classList.contains('on')));
+    const set = [0, 1, 2, 3, 4, 5, 6].map((i) => btns.some((b) => +b.dataset.obday === i && b.classList.contains('on')));
+    $('#obDaysNote').textContent = daysNote(set);
+    return;
+  }
   const segBtn = ev.target.closest('[data-seg] button');
   if (segBtn) {
     segBtn.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === segBtn));
@@ -2798,7 +2817,9 @@ document.addEventListener('submit', (ev) => {
     case 'onboard': {
       const name = form.elements.name.value.trim();
       if (!name) return;
-      const prof = newProfile({ name, units: pick('units'), split: pick('split'), days: +pick('days'), goal: pick('goal') });
+      const days = [0, 1, 2, 3, 4, 5, 6].map((i) => !!form.querySelector(`[data-obday="${i}"].on`));
+      if (!days.some(Boolean)) { toast('Pick at least one training day'); return; }
+      const prof = newProfile({ name, units: pick('units'), split: pick('split'), days, goal: pick('goal') });
       state.profiles[prof.id] = prof;
       state.activeId = prof.id;
       ui.tab = 'today';

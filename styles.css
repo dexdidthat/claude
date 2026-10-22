@@ -426,6 +426,8 @@ body.sheet-open { overflow: hidden; }
 .node.missed .dot { stroke: rgba(245, 183, 84, .6); stroke-dasharray: 4 3; }
 .node.missed .in, .node.missed .lab2 { fill: var(--warn); }
 .node.rest .dot { fill: transparent; stroke-dasharray: 3 4; }
+.node.pre .dot { fill: transparent; stroke: #1f2924; }
+.node.pre .in, .node.pre .lab, .node.pre .lab2 { fill: #4a554f; }
 .node.rest .in { font-size: 10px; }
 .node.rest .lab, .node.rest .lab2 { fill: #5f6b64; }
 .node.today .dot { stroke: var(--accent); stroke-width: 3; }
@@ -575,6 +577,7 @@ body.sheet-open { overflow: hidden; }
 .ex-edit .nums input { min-height: 40px; padding: 6px 8px; text-align: center; }
 .ex-edit .nums span { font-size: 11px; color: var(--muted); display: block; text-align: center; margin-bottom: 3px; }
 
+.ob-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
 .weekday-toggle { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .weekday-toggle button { min-height: 44px; border-radius: 12px; border: 1px solid var(--border); background: rgba(0, 0, 0, .25); cursor: pointer; font-weight: 650; font-size: 14px; color: var(--muted); }
 .weekday-toggle button.on { background: rgba(61, 255, 143, .14); color: var(--accent); border-color: var(--border-strong); }
