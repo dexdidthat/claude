@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14161a">
+  <meta name="description" content="A simple push / pull / legs tracker that tells you when to go for a new max.">
+  <title>PPL Tracker</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏋️</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">PPL<span>Tracker</span></div>
+    <button class="profile-chip" data-action="tab" data-tab="profile" id="profileChip" hidden></button>
+  </header>
+
+  <main id="app" aria-live="polite"></main>
+
+  <div class="rest-timer" id="restTimer" hidden>
+    <span>Rest</span>
+    <strong id="restTime">2:00</strong>
+    <button data-action="rest-add">+30s</button>
+    <button data-action="rest-stop">Skip</button>
+  </div>
+
+  <nav class="tabbar" id="tabbar" hidden>
+    <button data-action="tab" data-tab="today"><span class="ico">🏠</span>Today</button>
+    <button data-action="tab" data-tab="plan"><span class="ico">🗓️</span>Plan</button>
+    <button data-action="tab" data-tab="progress"><span class="ico">📈</span>Progress</button>
+    <button data-action="tab" data-tab="diet"><span class="ico">🥗</span>Diet</button>
+    <button data-action="tab" data-tab="profile"><span class="ico">👤</span>Me</button>
+  </nav>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
