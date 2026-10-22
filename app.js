@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '26';
+const BUILD = '27';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Show unexpected errors instead of failing silently, so a stuck button says
@@ -1472,7 +1472,7 @@ function summaryCard(p) {
 const CARDIO = { walk: ['🚶', 'Incline walk'], run: ['🏃', 'Run'], bike: ['🚴', 'Bike'], stairs: ['🪜', 'Stairs'], elliptical: ['⭕', 'Elliptical'], row: ['🚣', 'Rower'], other: ['❤️', 'Other'] };
 const CARDIO_MIN = [10, 15, 20, 30, 45, 60];
 const cardioOn = (p, date) => p.cardio.filter((c) => c.date === date);
-const cardioLabel = (c) => `${CARDIO[c.kind][0]} ${c.min} min ${CARDIO[c.kind][1].toLowerCase()}`;
+const cardioLabel = (c) => `${c.min} min ${CARDIO[c.kind][1].toLowerCase()}`;
 
 function cardioWeekMin(p) {
   const start = dateStr(weekStart());
@@ -1504,9 +1504,9 @@ function cardioPanel(p, date) {
   const when = date === dateStr() ? 'today' : `on ${DAYS[parseDate(date).getDay()]}`;
   return `
   <section class="panel cardio">
-    <div class="row between"><h2>❤️ Cardio ${when}</h2><span class="tiny muted">${streak ? `🔥 ${streak} day${streak === 1 ? '' : 's'} · ` : ''}${cardioWeekMin(p)} min this week</span></div>
+    <div class="row between"><h2>Cardio ${when}</h2><span class="tiny muted">${streak ? `${streak}-day streak · ` : ''}${cardioWeekMin(p)} min this week</span></div>
     ${list.length ? `<ul class="preview">${list.map((c) => `<li><span>${cardioLabel(c)}</span><button class="link tiny" data-action="cardio-del" data-id="${c.id}" aria-label="Remove ${esc(CARDIO[c.kind][1])}">Remove</button></li>`).join('')}</ul>` : ''}
-    <div class="chips cardio-kinds">${Object.entries(CARDIO).map(([k, [em, label]]) => `<button type="button" class="chip ${k === kind ? 'on' : ''}" data-action="cardio-kind" data-val="${k}">${em} ${label}</button>`).join('')}</div>
+    <div class="chips cardio-kinds">${Object.entries(CARDIO).map(([k, [, label]]) => `<button type="button" class="chip ${k === kind ? 'on' : ''}" data-action="cardio-kind" data-val="${k}">${label}</button>`).join('')}</div>
     <div class="seg" style="margin:10px 0">${CARDIO_MIN.map((m) => `<button type="button" class="${m === min ? 'on' : ''}" data-action="cardio-min" data-val="${m}">${m}</button>`).join('')}</div>
     <button class="btn block" data-action="cardio-add" data-date="${date}" data-kind="${kind}" data-min="${min}">${list.length ? 'Add' : 'Log'} ${min} min ${esc(CARDIO[kind][1].toLowerCase())}</button>
   </section>`;
