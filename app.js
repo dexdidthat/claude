@@ -381,8 +381,129 @@ function load() {
   return s;
 }
 function save() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { toast('Could not save: storage is full or blocked'); }
+  state.savedAt = Date.now();
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { if (!cloud.ready) toast('Could not save: storage is full or blocked'); }
+  schedulePush();
 }
+
+/* =========================================================================
+   Account sync. Inside the Claude viewer the page gets a private store on
+   the signed-in person's account (the `db` capability). Browser storage
+   stays as a fast local copy; the account copy is what survives reloads,
+   republishes and switching devices. Workouts are stored one document per
+   profile per month so no document gets near the size limit. The AI key
+   never leaves the device.
+   ========================================================================= */
+
+const cloud = { db: null, uid: null, ready: false, status: 'local', timer: null, busy: false, again: false, last: {} };
+
+function cloudDocs(st) {
+  const docs = {};
+  const profiles = {};
+  for (const [id, p] of Object.entries(st.profiles)) {
+    const { logs, ...rest } = p;
+    profiles[id] = rest;
+    for (const l of logs || []) {
+      const key = `logs~${id}~${l.date.slice(0, 7)}`;
+      (docs[key] = docs[key] || { logs: [] }).logs.push(l);
+    }
+  }
+  docs.state = { v: 2, savedAt: st.savedAt || Date.now(), activeId: st.activeId, aiOn: st.aiOn !== false, profiles };
+  return docs;
+}
+
+function stateFromCloud(docs) {
+  const meta = docs.state;
+  const st = { profiles: {}, activeId: meta.activeId, aiOn: meta.aiOn, savedAt: meta.savedAt };
+  for (const [id, p] of Object.entries(meta.profiles || {})) st.profiles[id] = { ...p, logs: [] };
+  for (const [key, d] of Object.entries(docs)) {
+    const [kind, pid] = key.split('~');
+    if (kind === 'logs' && st.profiles[pid]) st.profiles[pid].logs.push(...(d.logs || []));
+  }
+  for (const p of Object.values(st.profiles)) migrate(p);
+  if (!st.profiles[st.activeId]) st.activeId = Object.keys(st.profiles)[0] || null;
+  return st;
+}
+
+function schedulePush() {
+  if (!cloud.ready) return;
+  clearTimeout(cloud.timer);
+  cloud.timer = setTimeout(pushCloud, 1200);
+}
+
+async function pushCloud() {
+  if (!cloud.ready) return;
+  if (cloud.busy) { cloud.again = true; return; }
+  cloud.busy = true;
+  try {
+    const docs = cloudDocs(state);
+    const col = cloud.db.collection(`data/users/${cloud.uid}`);
+    for (const [id, body] of Object.entries(docs)) {
+      const json = JSON.stringify(body);
+      if (cloud.last[id] === json) continue;
+      await col.doc(id).set(body); // one write at a time
+      cloud.last[id] = json;
+    }
+    for (const id of Object.keys(cloud.last)) {
+      if (!docs[id]) { await col.doc(id).delete(); delete cloud.last[id]; }
+    }
+    if (cloud.status !== 'cloud') { cloud.status = 'cloud'; refreshSyncLine(); }
+  } catch (e) {
+    const code = e && e.code;
+    cloud.status = code === 'invalid_argument' ? 'readonly' : code === 'quota_exceeded' ? 'full' : 'error';
+    refreshSyncLine();
+    if (code === 'invalid_argument' || code === 'quota_exceeded' || code === 'revoked') cloud.ready = code !== 'revoked' && code !== 'invalid_argument';
+  } finally {
+    cloud.busy = false;
+    if (cloud.again) { cloud.again = false; schedulePush(); }
+  }
+}
+
+async function cloudInit() {
+  if (!window.claude || typeof window.claude.use !== 'function') return;
+  try {
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if (!db || !user) return;
+    const uid = await user.id();
+    if (!uid) return;
+    cloud.db = db;
+    cloud.uid = uid;
+    const snap = await db.collection(`data/users/${uid}`).get();
+    const docs = {};
+    for (const d of snap.docs) if (d.exists) docs[d.id] = d.data();
+    for (const [id, body] of Object.entries(docs)) cloud.last[id] = JSON.stringify(body);
+    cloud.ready = true;
+    cloud.status = 'cloud';
+    const local = Object.keys(state.profiles).length;
+    if (docs.state && (docs.state.savedAt || 0) >= (state.savedAt || 0)) {
+      // the account copy is newer: use it (keeping this device's AI key)
+      const aiKey = state.aiKey;
+      state = stateFromCloud(docs);
+      if (aiKey) state.aiKey = aiKey;
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* the account copy is enough */ }
+      for (const [id, body] of Object.entries(cloudDocs(state))) cloud.last[id] = JSON.stringify(body);
+      if (!local && Object.keys(state.profiles).length) toast('Welcome back! Restored from your Claude account');
+      render();
+    } else if (local) {
+      schedulePush(); // first visit with the account store: upload what this device has
+    }
+    refreshSyncLine();
+  } catch (e) {
+    cloud.status = 'error';
+    refreshSyncLine();
+  }
+}
+
+function syncLine() {
+  return {
+    cloud: '✅ Saved to your Claude account. It stays when you reload and follows you to other devices where you\'re signed in.',
+    local: '📱 Saved on this device only. Open the app inside Claude while signed in to keep it on your account.',
+    readonly: '⚠️ This link is view-only for you, so your progress is only saved on this device. Ask the owner to give you Contributor access.',
+    full: '⚠️ Your account storage for this app is full. Delete old workouts or profiles to keep saving.',
+    error: '⚠️ Couldn\'t reach your account just now. Your progress is saved on this device and will sync when it can.',
+  }[cloud.status];
+}
+function refreshSyncLine() { const el = document.getElementById('syncLine'); if (el) el.textContent = syncLine(); }
 const P = () => state.profiles[state.activeId];
 
 function defaultInc(units, lib) {
@@ -2436,6 +2557,7 @@ function viewProfile(p) {
     <button class="btn block" data-action="add-profile">+ Add a profile</button>
   </div></details>
 
+  <p class="tiny muted sync-line" id="syncLine">${syncLine()}</p>
   <details class="panel fold" data-fold="backup"${ui.folds['backup'] ? ' open' : ''}><summary>Backup & move devices</summary><div class="stack fold-body">
     <p class="small muted" style="margin:0">Your data lives in this browser only. Back it up to keep it safe or move it to another phone.</p>
     <div class="grid2">
@@ -3060,3 +3182,4 @@ document.addEventListener('keydown', (ev) => {
 });
 
 render();
+cloudInit();

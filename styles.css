@@ -699,6 +699,7 @@ body.sheet-open { overflow: hidden; }
 .heat-key { display: flex; gap: 4px; }
 .heat-key .hc { width: 11px; height: 11px; }
 
+.sync-line { margin: 14px 4px 0; }
 details.fold { padding: 0; }
 details.fold > summary { display: flex; align-items: center; gap: 8px; padding: 14px 16px; cursor: pointer; list-style: none; font-weight: 700; }
 details.fold > summary::-webkit-details-marker { display: none; }

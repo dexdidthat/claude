@@ -42,7 +42,7 @@ python3 -m http.server 8000
 
 Turn on **GitHub Pages** for this repo (Settings → Pages → deploy from branch, root folder). Everyone gets a link they can open on their phone and "Add to Home Screen".
 
-Data is stored in each person's own browser (`localStorage`). Use **Profile → Export backup** to save it or move it to another device.
+Inside the Claude viewer, each signed-in person's profile is saved to a private store on their own Claude account (the artifact `db` capability under `data/users/<id>/`), so it survives reloads and follows them across devices; browser storage is a fast local copy. Anywhere else (e.g. GitHub Pages) data lives in the browser only. **Profile → Backup & move devices** copies or restores everything as text. The AI key is never synced or backed up.
 
 ## Files
 
