@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '23';
+const BUILD = '24';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const BLOCK_DAYS = 14; // the coach rotates accessory exercises every 2 weeks
@@ -1503,13 +1503,18 @@ function goForIt(p) {
 }
 
 function weekKey(s) { const d = parseDate(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dateStr(d); }
+// A week only counts once it's over (Monday to Sunday) and had a workout in it.
 function weekStreak(p) {
   const weeks = new Set(p.logs.map((l) => weekKey(l.date)));
-  let k = weekKey(dateStr());
-  if (!weeks.has(k)) k = addDays(k, -7); // this week isn't over yet
+  let k = addDays(weekKey(dateStr()), -7); // this week isn't over yet
   let n = 0;
   while (weeks.has(k)) { n++; k = addDays(k, -7); }
   return n;
+}
+function streakLine(p) {
+  const n = weekStreak(p);
+  if (n) return `${n}-week streak`;
+  return p.logs.some((l) => weekKey(l.date) === weekKey(dateStr())) ? 'Finish this week to start your streak' : 'Train this week to start a streak';
 }
 const countPRs = (p) => p.logs.reduce((n, l) => n + (l.prs ? l.prs.length : 0), 0);
 
@@ -1946,7 +1951,7 @@ function viewOrbit(p) {
       </div>
     </div>
     <div class="orbit-stats">
-      <span>🔥 ${weekStreak(p)}-week streak</span>
+      <span>🔥 ${streakLine(p)}</span>
       <span>${trainingDays(p)} training · ${7 - trainingDays(p)} rest</span>
       <button class="link" data-action="wview" data-v="edit">Change days</button>
     </div>
@@ -2356,7 +2361,8 @@ const RANKS = [[1, 'Rookie', '#87958d'], [5, 'Iron', '#b0bec5'], [10, 'Bronze', 
 const xpForLevel = (L) => 150 * (L - 1) * L; // total XP needed to reach level L
 
 function bestWeekStreak(p) {
-  const weeks = [...new Set(p.logs.map((l) => weekKey(l.date)))].sort();
+  const now = weekKey(dateStr());
+  const weeks = [...new Set(p.logs.map((l) => weekKey(l.date)))].filter((w) => w < now).sort();
   let best = 0, run = 0, prev = null;
   for (const w of weeks) { run = prev && daysBetween(prev, w) === 7 ? run + 1 : 1; best = Math.max(best, run); prev = w; }
   return best;
@@ -2583,7 +2589,7 @@ function viewProfile(p) {
   </section>` : ''}
 
   <section class="hi-stats">
-    <div class="hi"><span class="hi-ico">🔥</span><b>${cur}</b><span>week streak</span><small>Best: ${best} week${best === 1 ? '' : 's'}</small></div>
+    <div class="hi"><span class="hi-ico">🔥</span><b>${cur}</b><span>week streak</span><small>${cur || best ? `Best: ${best} week${best === 1 ? '' : 's'}` : 'Counts once a full week is done'}</small></div>
     <div class="hi"><span class="hi-ico">🏋️</span><b>${p.logs.length}</b><span>workouts</span><small>Best week: ${bestWeek}</small></div>
     <div class="hi"><span class="hi-ico">🏆</span><b>${countPRs(p)}</b><span>PRs</span><small>${tro.length} lift${tro.length === 1 ? '' : 's'} tracked</small></div>
     <div class="hi"><span class="hi-ico">⚖️</span><b>${compact(vol)}</b><span>${p.units} lifted</span><small>${volumeFun(p, vol) || 'Every rep counts'}</small></div>
