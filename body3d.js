@@ -112,10 +112,23 @@ function makeBodyMat() {
   });
 }
 
+// The mesh ships as raw binary; where only text files can be hosted it
+// ships as base64 text instead (assets/body.txt).
+async function fetchBody() {
+  try {
+    const res = await fetch(new URL('./assets/body.bin', import.meta.url));
+    if (res.ok) return await res.arrayBuffer();
+  } catch (e) { /* fall through to the text copy */ }
+  const res = await fetch(new URL('./assets/body.txt', import.meta.url));
+  if (!res.ok) throw new Error(`body mesh ${res.status}`);
+  const bin = atob((await res.text()).trim());
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
+}
+
 async function loadBody() {
-  const res = await fetch(new URL('./assets/body.bin', import.meta.url));
-  if (!res.ok) throw new Error(`body.bin ${res.status}`);
-  const buf = await res.arrayBuffer();
+  const buf = await fetchBody();
   const head = new Float32Array(buf, 0, 9);
   const [vc, ic, big] = head;
   const bmin = [head[3], head[4], head[5]];
