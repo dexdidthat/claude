@@ -981,7 +981,7 @@ function render() {
   $('#profileChip').innerHTML = avatarHtml(p);
   $('#profileChip').setAttribute('aria-label', `${p.name}'s profile`);
   document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
-  const views = { today: viewToday, plan: viewWorkouts, progress: viewProgress, profile: viewProfile };
+  const views = { today: viewToday, plan: viewWorkouts, arnold: viewArnold, profile: viewProfile };
   $('#app').innerHTML = views[ui.tab](p);
   if (ui.tab === 'today') mountScan();
   renderSheet();
@@ -1700,6 +1700,7 @@ function viewWorkouts(p) {
   if (p.session) return viewSession(p);
   if (ui.wview === 'baseline') return viewBaseline(p);
   if (ui.wview === 'edit') return `<button class="link back" data-action="wview" data-v="">‹ Workouts</button>${viewPlan(p)}`;
+  if (ui.wview === 'progress') return `<button class="link back" data-action="wview" data-v="">‹ Workouts</button>${viewProgress(p)}`;
   const needBase = !Object.keys(p.baselines).length && !p.logs.length;
   return `
   <h1>Workouts</h1>
@@ -1713,6 +1714,7 @@ function viewWorkouts(p) {
   </section>` : ''}
   ${viewOrbit(p)}
   ${coachCard(p)}
+  <button class="btn block" data-action="wview" data-v="progress" style="margin-bottom:10px">📈 History & charts</button>
   <div class="grid2">
     <button class="btn" data-action="wview" data-v="edit">Edit plan</button>
     <button class="btn" data-action="wview" data-v="baseline">Starting strength</button>
@@ -1953,7 +1955,7 @@ function viewProgress(p) {
   const seen = new Set();
   for (const l of sortedLogs(p).reverse()) for (const e of l.entries) if (!seen.has(keyOf(e.name))) { seen.add(keyOf(e.name)); names.push(e.name); }
   if (!names.length) {
-    return `<h1>Progress</h1><section class="panel"><p class="muted">Finish your first workout and your lifts, charts and PRs will show up here.</p></section>`;
+    return `<h1>History & charts</h1><section class="panel"><p class="muted">Finish your first workout and your lifts, charts and PRs will show up here.</p></section>`;
   }
   if (!ui.progEx || !seen.has(keyOf(ui.progEx))) ui.progEx = names[0];
   const h = history(p, ui.progEx);
@@ -1963,7 +1965,7 @@ function viewProgress(p) {
   const board = names.map((n) => ({ n, v: bestE1rm(p, n) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 8);
 
   return `
-  <h1>Progress</h1>
+  <h1>History & charts</h1>
   <section class="panel stack">
     <select data-field="progEx">${names.map((n) => `<option ${n === ui.progEx ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
     <div class="stats inner">
@@ -2015,6 +2017,12 @@ function chart(points, label, goal = null) {
     ${points.map((p) => `<circle class="pt" cx="${x(p)}" cy="${y(p.v)}" r="${points.length > 40 ? 2.5 : 4}"><title>${prettyDate(p.date)}: ${+p.v.toFixed(1)}</title></circle>`).join('')}
     ${points.map((p, i) => (i % labelEvery === 0 || i === points.length - 1) ? `<text x="${x(p)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle'}">${shortDate(p.date)}</text>` : '').join('')}
   </svg>`;
+}
+
+/* ---------- Arnold (coming later) ---------- */
+
+function viewArnold() {
+  return `<h1>Arnold <span aria-hidden="true">💪</span></h1>`;
 }
 
 /* ---------- profile stats: levels, streaks, trophies, badges ---------- */

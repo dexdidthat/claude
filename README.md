@@ -25,7 +25,8 @@ A mobile-friendly workout tracker with a 3D body scan, a coach that refreshes yo
   - Trophy case of your best lifts (estimated max, best set, how much it's gone up) with your latest PR in the spotlight, plus your big-3 total.
   - 12 badges with progress bars for the locked ones, and a 12-week consistency heat grid.
   - Body-weight tracking: weigh-ins, a trend chart with an optional goal line, a 7-day average, 30-day change and a weekly rate judged against your goal. Settings live in tidy collapsible sections.
-- **Progress**: estimated 1-rep max chart per lift, top lifts and full history.
+- **History & charts** (in Workouts): estimated 1-rep max chart per lift, top lifts and full history.
+- **Arnold 💪**: a tab reserved for what's coming next.
 - **Multiple profiles** on one device, lb or kg, and JSON backup/import (the API key is never included in backups).
 
 ## Running it
