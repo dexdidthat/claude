@@ -4,7 +4,7 @@ A simple, mobile-friendly push / pull / legs workout tracker that tells you when
 
 ## What it does
 
-- **3D weekly body scan** on the home screen: a holographic figure that spins 360° and lights up every muscle you've trained this week, coloured by push / pull / legs. Drag to spin it, or tap a muscle to see how many sessions and sets it's had and when your next chance to train it is. The goal adapts to your cycle: 6 training days means every muscle should be hit twice a week, 3–5 days means once.
+- **3D weekly body scan** on the home screen: a holographic figure in a T-pose that slowly spins non-stop over falling Matrix-style code. Every muscle is its own shape: grey if you haven't trained it this week, green once you have (brighter the closer you are to your weekly goal). Drag to give it an extra spin, or tap a muscle to see how many sessions and sets it's had and when your next chance to train it is. The goal adapts to your cycle: 6 training days means every muscle should be hit twice a week, 3–5 days means once.
 - **Fits your schedule**: pick the days you can train. Miss a day and the rotation just picks up where you left off (Push → Pull → Legs).
 - **Tells you what to lift**: every exercise has a rep range (e.g. 3 × 6–10). The app uses *double progression*:
   - Hit the top of the range on every set → **add weight** next time.

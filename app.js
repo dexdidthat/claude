@@ -81,7 +81,7 @@ const LIBRARY = [
   { name: 'Ab Wheel Rollout', day: 'legs', group: 'core' },
 ];
 
-// Muscle groups shown on the body scan. `type` sets the colour it glows.
+// Muscle groups shown on the body scan, grouped by the day that usually trains them.
 const MUSCLES = {
   chest: { label: 'Chest', type: 'push' },
   frontDelts: { label: 'Front delts', type: 'push' },
@@ -100,6 +100,7 @@ const MUSCLES = {
   calves: { label: 'Calves', type: 'legs' },
   lowerBack: { label: 'Lower back', type: 'legs' },
   abs: { label: 'Abs', type: 'core' },
+  obliques: { label: 'Obliques', type: 'core' },
 };
 
 // How hard each exercise group works each muscle: 1 = main mover, 0.5 = helper.
@@ -122,7 +123,7 @@ const GROUP_MUSCLES = {
   hamstring: { hamstrings: 1 },
   'quad-iso': { quads: 1 },
   calves: { calves: 1 },
-  core: { abs: 1 },
+  core: { abs: 1, obliques: 0.5 },
 };
 const NAME_MUSCLES = {
   Dips: { triceps: 1, chest: 0.5, frontDelts: 0.5 },
@@ -137,7 +138,8 @@ const KEYWORD_MUSCLES = [
   [/squat|leg press|lunge|step.?up/, { quads: 1, glutes: 0.5 }],
   [/deadlift|rdl|hip thrust|glute|good morning/, { glutes: 1, hamstrings: 1 }],
   [/adduct/, { adductors: 1 }],
-  [/crunch|ab |abs|plank|sit.?up|leg raise|core/, { abs: 1 }],
+  [/oblique|twist|woodchop|side plank/, { obliques: 1, abs: 0.5 }],
+  [/crunch|ab |abs|plank|sit.?up|leg raise|core/, { abs: 1, obliques: 0.5 }],
   [/shrug/, { traps: 1 }],
   [/face pull|rear delt|reverse fly/, { rearDelts: 1 }],
   [/pull.?up|chin.?up|pulldown|lat /, { lats: 1, biceps: 0.5 }],
@@ -464,7 +466,7 @@ function scanInfo(p, scan) {
   const next = weekPlan(p).find((d) => d.type && !d.done && types.includes(d.type));
   const goalTxt = `${+m.hits.toFixed(1)} of ${scan.goal} session${scan.goal > 1 ? 's' : ''}`;
   return `
-    <div class="row between"><b><i class="swatch ${m.type}"></i>${esc(m.label)}</b><span class="small">${goalTxt}</span></div>
+    <div class="row between"><b><i class="swatch ${m.coverage >= 1 ? 'hit' : m.hits ? 'part' : ''}"></i>${esc(m.label)}</b><span class="small">${goalTxt}</span></div>
     <p class="small muted" style="margin:4px 0 0">${m.hits
       ? `${Math.round(m.sets)} working sets from ${m.exercises.map(esc).join(', ')}.`
       : `Not hit yet this week.`}
@@ -483,7 +485,7 @@ function viewScan(p) {
       <div class="scan-count"><b>${scan.workouts}</b><span>/ ${scan.days}</span><small>workouts</small></div>
     </div>
     <div class="scan-stage" id="bodyMount"><p class="scan-fallback">Loading scan…</p></div>
-    <div class="scan-legend">${groups.map((g) => `<span><i class="swatch ${g}"></i>${g === 'core' ? 'Core' : TYPES[g].label}</span>`).join('')}<span><i class="swatch"></i>Not hit</span></div>
+    <div class="scan-legend"><span><i class="swatch hit"></i>Trained this week</span><span><i class="swatch part"></i>Needs another session</span><span><i class="swatch"></i>Not hit</span></div>
     <div class="scan-info">${scanInfo(p, scan)}</div>
   </section>
 
@@ -491,7 +493,7 @@ function viewScan(p) {
     <div class="row between"><h2 style="margin:0">Muscle coverage</h2><span class="tiny muted">Goal: ${scan.goal}× each this week</span></div>
     <div class="coverage">
       ${groups.map((g) => Object.values(scan.muscles).filter((m) => m.type === g).map((m) => `
-        <button class="cov ${m.type} ${ui.muscle === m.id ? 'on' : ''}" data-action="muscle" data-id="${m.id}" aria-pressed="${ui.muscle === m.id}">
+        <button class="cov ${ui.muscle === m.id ? 'on' : ''}" data-action="muscle" data-id="${m.id}" aria-pressed="${ui.muscle === m.id}">
           <span>${esc(m.label)}</span><i style="--w:${Math.round(m.coverage * 100)}%"></i>
         </button>`).join('')).join('')}
     </div>
@@ -505,10 +507,8 @@ function mountScan() {
   const scan = weekScan(p);
   window.Body3D.mount(el, scan.muscles, ui.muscle, (id) => {
     ui.muscle = id && id !== ui.muscle ? id : null;
-    ui.faceMuscle = false;
     render();
-  }, { face: ui.faceMuscle });
-  ui.faceMuscle = false;
+  });
 }
 window.addEventListener('body3d-ready', mountScan);
 
@@ -937,7 +937,7 @@ document.addEventListener('click', (ev) => {
       if (p.session) { toast('Finish or discard your current workout first'); ui.tab = 'today'; break; }
       startSession(p, d.type); window.scrollTo(0, 0); break;
     case 'dismiss-summary': ui.summary = null; break;
-    case 'muscle': ui.muscle = ui.muscle === d.id ? null : d.id; ui.faceMuscle = !!ui.muscle; break;
+    case 'muscle': ui.muscle = ui.muscle === d.id ? null : d.id; break;
     case 'set-done': {
       const set = p.session.entries[d.ei].sets[d.si];
       set.done = !set.done;
