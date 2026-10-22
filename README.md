@@ -10,6 +10,7 @@ A mobile-friendly workout tracker with a 3D body scan, a coach that refreshes yo
   - The **built-in coach** runs on the device and is free.
   - The optional **AI coach** uses Claude (`claude-opus-5-5`, via the official Anthropic SDK) with the person's own API key to plan each block. It only chooses from valid alternatives, and the built-in coach takes over if the call fails.
 - **No typing during workouts**: enter your bests once (bench, overhead press, row, squat, RDL, pull-ups). Every exercise's starting weight is worked out from those, then each set just asks **✓ Got it** or **✗ Missed** (tap the reps you got). New exercises ask "too light / just right / too heavy?" after the first set and fix the rest.
+- **One-tap review**: there's no rating after every exercise. How each one went is read from your taps (every rep hit = good, +1 rep beyond the target = easy, missed reps = hard) and you move straight on. Miss a set by 3+ reps and the rest of that exercise drops one weight step. When you finish, one "How was today?" check (Too easy / About right / Too hard, About right preselected) tunes next time, with an optional per-exercise override, and the summary shows what goes up next time.
 - **Progression that protects you**:
   - Hit the top of your rep range (or say it felt easy) → one weight jump next time, never more.
   - Felt hard or missed reps → hold the weight and own it; stuck for 3 sessions → back off 10% and build again.
