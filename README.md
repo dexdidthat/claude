@@ -4,7 +4,7 @@ A mobile-friendly workout tracker with a 3D body scan, a coach that refreshes yo
 
 ## What it does
 
-- **3D weekly body scan** on the home screen: a sculpted figurine in a T-pose that slowly spins non-stop over falling Matrix-style code. Every muscle is part of one continuous body: grey if you haven't trained it this week, green once you have (brighter the closer you are to your weekly goal). Goals come from your own split and training days. Tap a muscle on the body or in the coverage list to see its sessions, sets and the next day that trains it.
+- **3D weekly body scan** on the home screen: a sculpted figurine in a T-pose that slowly spins non-stop over falling Matrix-style code. Every muscle is part of one continuous body: grey if you haven't trained it this week, green once you have (brighter the closer you are to your weekly goal). Goals come from your own split and training days. Tap a muscle on the body (or the round Muscles button) and a panel slides up with a progress ring for that muscle, its sets and exercises, the next day that trains it, and the full coverage list.
 - **Any split**: Push / Pull / Legs, Upper / Lower, Full Body, Arnold or a body-part split, on whichever days you can train. Miss a day and the rotation just picks up where you left off.
 - **2-week coach blocks**: your main lifts stay fixed so you keep adding weight to them. Every 2 weeks the accessory exercises around them rotate to fresh variations of the same movement, favouring ones you haven't done lately, adding a set for muscles that were missed, and alternating heavier and higher-rep blocks. Lock any exercise to keep it.
   - The **built-in coach** runs on the device and is free.

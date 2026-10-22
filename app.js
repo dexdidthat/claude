@@ -804,7 +804,7 @@ function render() {
   const p = P();
   $('#tabbar').hidden = !p;
   $('#profileChip').hidden = !p;
-  if (!p) { $('#app').innerHTML = viewOnboarding(); return; }
+  if (!p) { $('#app').innerHTML = viewOnboarding(); renderSheet(); return; }
   if (!ui.planDay || !rotation(p).includes(ui.planDay)) ui.planDay = rotation(p)[0];
   ensureBlock(p);
   $('#profileChip').textContent = initials(p.name);
@@ -813,6 +813,7 @@ function render() {
   const views = { today: viewToday, plan: viewPlan, progress: viewProgress, profile: viewProfile };
   $('#app').innerHTML = (p.session && ui.tab === 'today') ? viewSession(p) : views[ui.tab](p);
   if (ui.tab === 'today' && !p.session) mountScan();
+  renderSheet();
 }
 
 function viewOnboarding() {
@@ -846,54 +847,115 @@ function viewOnboarding() {
 
 /* ---------- home ---------- */
 
-function scanInfo(p, scan) {
-  const m = ui.muscle && scan.muscles[ui.muscle];
-  if (!m) {
-    const all = Object.values(scan.muscles);
-    const done = all.filter((x) => x.coverage >= 1).length;
-    const untouched = all.filter((x) => !x.hits && x.region !== 'Core');
-    const partial = all.filter((x) => x.hits && x.coverage < 1);
-    const list = (xs) => xs.slice(0, 5).map((x) => esc(x.label)).join(', ') + (xs.length > 5 ? ` +${xs.length - 5} more` : '');
-    let detail;
-    if (!scan.workouts) detail = 'Nothing logged yet this week. Finish a workout and watch your body light up.';
-    else if (untouched.length) detail = `Not trained yet: ${list(untouched)}.`;
-    else if (partial.length) detail = `Every muscle hit at least once. Needs more: ${list(partial)}.`;
-    else detail = 'Every muscle group fully trained this week. 🔥';
-    return `
-      <div class="row between"><b>${done} of ${all.length} muscles fully trained</b><span class="tiny muted">Tap a muscle</span></div>
-      <p class="small muted" style="margin:4px 0 0">${detail}</p>`;
-  }
+function scanSummary(scan) {
+  const all = Object.values(scan.muscles);
+  const done = all.filter((x) => x.coverage >= 1).length;
+  const untouched = all.filter((x) => !x.hits && x.region !== 'Core');
+  const partial = all.filter((x) => x.hits && x.coverage < 1);
+  const list = (xs) => xs.slice(0, 4).map((x) => esc(x.label)).join(', ') + (xs.length > 4 ? ` +${xs.length - 4} more` : '');
+  let detail;
+  if (!scan.workouts) detail = 'Nothing logged yet this week. Finish a workout and watch your body light up.';
+  else if (untouched.length) detail = `Not trained yet: ${list(untouched)}.`;
+  else if (partial.length) detail = `Every muscle hit at least once. Needs more: ${list(partial)}.`;
+  else detail = 'Every muscle group fully trained this week. 🔥';
+  return `
+    <button class="scan-info" data-action="sheet-open">
+      <span class="row between"><b>${done} of ${all.length} muscles fully trained</b><span class="link">See muscles ›</span></span>
+      <span class="small muted">${detail}</span>
+    </button>`;
+}
+
+// A progress ring: how much of this week's goal a muscle has had.
+function ring(cov, label) {
+  const r = 30, c = 2 * Math.PI * r;
+  return `
+    <svg class="ring" viewBox="0 0 72 72" role="img" aria-label="${Math.round(cov * 100)}% of weekly goal">
+      <circle class="ring-bg" cx="36" cy="36" r="${r}"/>
+      <circle class="ring-fg ${cov >= 1 ? 'full' : ''}" cx="36" cy="36" r="${r}" stroke-dasharray="${(c * cov).toFixed(1)} ${c.toFixed(1)}"/>
+      <text x="36" y="41" text-anchor="middle">${label}</text>
+    </svg>`;
+}
+
+function muscleDetail(p, m) {
   const types = rotation(p).filter((t) => p.templates[t].some((ex) => musclesFor(ex.name)[m.id]));
   const next = weekPlan(p).find((d) => d.type && !d.done && types.includes(d.type));
+  const status = m.coverage >= 1 ? 'Fully trained this week' : m.hits ? 'Needs another session' : 'Not hit yet this week';
   return `
-    <div class="row between"><b><i class="swatch ${m.coverage >= 1 ? 'hit' : m.hits ? 'part' : ''}"></i>${esc(m.label)}</b><span class="small">${+m.hits.toFixed(1)} of ${m.goal} session${m.goal > 1 ? 's' : ''}</span></div>
-    <p class="small muted" style="margin:4px 0 0">${m.hits ? `${Math.round(m.sets)} working sets from ${m.exercises.map(esc).join(', ')}.` : 'Not hit yet this week.'}
-      ${m.coverage < 1 && next ? ` Next chance: <b>${dayLabel(next.type)}</b> ${next.today ? 'today' : 'on ' + DAYS[next.dow]}.` : ''}
+    <div class="muscle-detail">
+      ${ring(m.coverage, `${+m.hits.toFixed(1)}/${m.goal}`)}
+      <div>
+        <span class="eyebrow">${esc(m.region)}</span>
+        <h2 class="big" style="margin:2px 0">${esc(m.label)}</h2>
+        <p class="small ${m.coverage >= 1 ? 'good' : 'muted'}" style="margin:0">${status}</p>
+      </div>
+    </div>
+    <p class="small muted" style="margin:10px 0 0">${m.hits ? `${Math.round(m.sets)} working sets from ${m.exercises.map(esc).join(', ')}.` : ''}
+      ${m.coverage < 1 && next ? ` Next chance: <b>${esc(dayLabel(next.type))}</b> ${next.today ? 'today' : 'on ' + DAYS[next.dow]}.` : ''}
       ${!types.length ? ' None of your workout days train this. Add an exercise in Workouts.' : ''}</p>`;
+}
+
+function viewSheet(p, scan) {
+  const m = ui.muscle && scan.muscles[ui.muscle];
+  return `
+  <div class="sheet-backdrop" data-action="sheet-close"></div>
+  <section class="sheet ${ui.sheetEnter ? 'enter' : ''}" role="dialog" aria-modal="true" aria-label="Muscle coverage">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div class="row between">
+      <div><span class="eyebrow">Muscle coverage</span><div class="tiny muted">Goals set by your ${esc(SPLITS[p.split].short)} split · ${scan.days} days a week</div></div>
+      <button class="icon-btn" data-action="sheet-close" aria-label="Close">✕</button>
+    </div>
+    ${m ? muscleDetail(p, m) : ''}
+    ${REGIONS.map((r) => `
+      <div class="cov-region">${r}</div>
+      <div class="coverage">${Object.values(scan.muscles).filter((x) => x.region === r).map((x) => `
+        <button class="cov ${ui.muscle === x.id ? 'on' : ''}" data-action="muscle" data-id="${x.id}" aria-pressed="${ui.muscle === x.id}">
+          <span>${esc(x.label)}</span><small>${+x.hits.toFixed(1)}/${x.goal}</small><i style="--w:${Math.round(x.coverage * 100)}%"></i>
+        </button>`).join('')}</div>`).join('')}
+  </section>`;
+}
+
+function renderSheet() {
+  const el = $('#sheet');
+  const p = P();
+  const show = !!(p && ui.sheet && ui.tab === 'today' && !p.session);
+  el.hidden = !show;
+  document.body.classList.toggle('sheet-open', show);
+  el.innerHTML = show ? viewSheet(p, weekScan(p)) : '';
+  ui.sheetEnter = false;
+  mountScan(); // keep the selected muscle pulsing on the body
+}
+
+function openSheet(id) {
+  if (id) ui.muscle = id;
+  if (!ui.sheet) ui.sheetEnter = true;
+  ui.sheet = true;
+  renderSheet();
+}
+function closeSheet() {
+  ui.sheet = false;
+  ui.muscle = null;
+  renderSheet();
 }
 
 function viewScan(p) {
   const scan = weekScan(p);
   const fmt = (d) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const done = Object.values(scan.muscles).filter((x) => x.coverage >= 1).length;
   return `
   <section class="scan">
     <div class="scan-head">
       <div><span class="eyebrow">Weekly body scan</span><div class="scan-range">${fmt(scan.start)} – ${fmt(scan.end)}</div></div>
       <div class="scan-count"><b>${scan.workouts}</b><span>/ ${scan.days}</span><small>workouts</small></div>
     </div>
-    <div class="scan-stage" id="bodyMount"><p class="scan-fallback">Loading scan…</p></div>
+    <div class="scan-stage-wrap">
+      <div class="scan-stage" id="bodyMount"><p class="scan-fallback">Loading scan…</p></div>
+      <button class="scan-fab" data-action="sheet-open" aria-label="Show muscle coverage">
+        ${ring(Object.keys(MUSCLES).length ? done / Object.keys(MUSCLES).length : 0, `${done}`)}<span>Muscles</span>
+      </button>
+      <p class="scan-hint tiny">Tap a muscle</p>
+    </div>
     <div class="scan-legend"><span><i class="swatch hit"></i>Trained</span><span><i class="swatch part"></i>Needs more</span><span><i class="swatch"></i>Not hit</span></div>
-    <div class="scan-info">${scanInfo(p, scan)}</div>
-  </section>
-
-  <section class="panel">
-    <div class="row between"><h2>Muscle coverage</h2><span class="tiny muted">Goals set by your ${esc(SPLITS[p.split].short)} split</span></div>
-    ${REGIONS.map((r) => `
-      <div class="cov-region">${r}</div>
-      <div class="coverage">${Object.values(scan.muscles).filter((m) => m.region === r).map((m) => `
-        <button class="cov ${ui.muscle === m.id ? 'on' : ''}" data-action="muscle" data-id="${m.id}" aria-pressed="${ui.muscle === m.id}">
-          <span>${esc(m.label)}</span><small>${+m.hits.toFixed(1)}/${m.goal}</small><i style="--w:${Math.round(m.coverage * 100)}%"></i>
-        </button>`).join('')}</div>`).join('')}
+    ${scanSummary(scan)}
   </section>`;
 }
 
@@ -902,8 +964,8 @@ function mountScan() {
   const p = P();
   if (!el || !p || !window.Body3D) return;
   window.Body3D.mount(el, weekScan(p).muscles, ui.muscle, (id) => {
-    ui.muscle = id && id !== ui.muscle ? id : null;
-    render();
+    if (id) openSheet(id);
+    else if (ui.sheet) closeSheet();
   });
 }
 window.addEventListener('body3d-ready', mountScan);
@@ -1442,12 +1504,14 @@ document.addEventListener('click', (ev) => {
   const tpl = p ? p.templates[ui.planDay] : null;
 
   switch (a) {
-    case 'tab': ui.tab = d.tab; ui.swap = null; window.scrollTo(0, 0); break;
+    case 'tab': ui.tab = d.tab; ui.swap = null; ui.sheet = false; ui.muscle = null; window.scrollTo(0, 0); break;
     case 'start':
       if (p.session) { toast('Finish or discard your current workout first'); ui.tab = 'today'; break; }
       startSession(p, d.type); ui.tab = 'today'; window.scrollTo(0, 0); break;
     case 'dismiss-summary': ui.summary = null; break;
-    case 'muscle': ui.muscle = ui.muscle === d.id ? null : d.id; break;
+    case 'muscle': ui.muscle = ui.muscle === d.id ? null : d.id; renderSheet(); return;
+    case 'sheet-open': openSheet(); return;
+    case 'sheet-close': closeSheet(); return;
     case 'set-done': {
       const set = p.session.entries[d.ei].sets[d.si];
       set.done = !set.done;
@@ -1653,5 +1717,7 @@ function importBackup(file) {
   };
   reader.readAsText(file);
 }
+
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && ui.sheet) closeSheet(); });
 
 render();
