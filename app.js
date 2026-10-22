@@ -978,7 +978,7 @@ function render() {
   if (!p) { $('#app').innerHTML = viewOnboarding(); renderSheet(); return; }
   if (!ui.planDay || !rotation(p).includes(ui.planDay)) ui.planDay = rotation(p)[0];
   ensureBlock(p);
-  $('#profileChip').textContent = initials(p.name);
+  $('#profileChip').innerHTML = avatarHtml(p);
   $('#profileChip').setAttribute('aria-label', `${p.name}'s profile`);
   document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
   const views = { today: viewToday, plan: viewWorkouts, progress: viewProgress, profile: viewProfile };
@@ -2017,6 +2017,196 @@ function chart(points, label, goal = null) {
   </svg>`;
 }
 
+/* ---------- profile stats: levels, streaks, trophies, badges ---------- */
+
+const RANKS = [[1, 'Rookie', '#87958d'], [5, 'Iron', '#b0bec5'], [10, 'Bronze', '#d08b5b'], [15, 'Silver', '#cfd8dc'], [22, 'Gold', '#ffd54f'], [30, 'Platinum', '#80deea'], [40, 'Diamond', '#b388ff'], [55, 'Legend', '#3dff8f']];
+const xpForLevel = (L) => 150 * (L - 1) * L; // total XP needed to reach level L
+
+function bestWeekStreak(p) {
+  const weeks = [...new Set(p.logs.map((l) => weekKey(l.date)))].sort();
+  let best = 0, run = 0, prev = null;
+  for (const w of weeks) { run = prev && daysBetween(prev, w) === 7 ? run + 1 : 1; best = Math.max(best, run); prev = w; }
+  return best;
+}
+
+function lifetimeVolume(p) { return p.logs.reduce((v, l) => v + l.entries.reduce((a, e) => a + e.sets.reduce((b, x) => b + x.w * x.r, 0), 0), 0); }
+const totalSets = (p) => p.logs.reduce((n, l) => n + l.entries.reduce((a, e) => a + e.sets.length, 0), 0);
+
+function playerLevel(p) {
+  const xp = p.logs.length * 100 + totalSets(p) * 4 + countPRs(p) * 60 + bestWeekStreak(p) * 40;
+  let level = 1;
+  while (xpForLevel(level + 1) <= xp) level++;
+  const rank = [...RANKS].reverse().find(([l]) => level >= l);
+  const from = xpForLevel(level), to = xpForLevel(level + 1);
+  return { xp, level, rank: rank[1], color: rank[2], into: xp - from, need: to - from, nextRank: RANKS.find(([l]) => l > level) };
+}
+
+// "You've lifted about 3 elephants."
+function volumeFun(p, vol) {
+  const lb = p.units === 'kg' ? vol * 2.2046 : vol;
+  const things = [['golden retrievers', 65], ['grand pianos', 1000], ['cars', 4000], ['elephants', 13000], ['school buses', 25000], ['blue whales', 300000]];
+  const pick = [...things].reverse().find(([, w]) => lb >= w * 2) || things[0];
+  const n = lb / pick[1];
+  return n < 1 ? '' : `≈ ${n >= 10 ? Math.round(n) : n.toFixed(1)} ${pick[0]}`;
+}
+const compact = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1000)}k` : Math.round(n).toLocaleString());
+
+function big3(p) {
+  const dl = bestE1rm(p, 'Deadlift') ? 'Deadlift' : 'Romanian Deadlift';
+  const lifts = ['Barbell Bench Press', 'Back Squat', dl];
+  const vals = lifts.map((n) => knownMax(p, n));
+  return { total: vals.reduce((a, b) => a + b, 0), parts: lifts.map((n, i) => [n, vals[i]]), complete: vals.every((v) => v > 0) };
+}
+
+function trophies(p) {
+  const names = [...new Set(p.logs.flatMap((l) => l.entries.map((e) => e.name)))].filter((n) => !isBodyweight(n));
+  return names.map((name) => {
+    const h = history(p, name);
+    let best = { v: 0 };
+    for (const sess of h) for (const x of sess.sets) { const v = e1rm(x.w, x.r); if (v > best.v) best = { v, w: x.w, r: x.r, date: sess.date }; }
+    const first = Math.max(...h[0].sets.map((x) => e1rm(x.w, x.r)));
+    return { name, ...best, gain: best.v - first, sessions: h.length };
+  }).filter((t) => t.v > 0).sort((a, b) => b.v - a.v);
+}
+
+function weeksWithLogs(p) {
+  const byWeek = {};
+  for (const l of p.logs) (byWeek[weekKey(l.date)] = byWeek[weekKey(l.date)] || []).push(l);
+  return byWeek;
+}
+
+function badges(p) {
+  const n = p.logs.length, prs = countPRs(p), streak = bestWeekStreak(p), vol = lifetimeVolume(p);
+  const unit = p.units === 'kg' ? 1 / 2.2046 : 1;
+  const b3 = big3(p);
+  const weeks = weeksWithLogs(p);
+  const bestWeek = Math.max(0, ...Object.values(weeks).map((w) => w.length));
+  const fullScan = Object.entries(weeks).some(([wk]) => {
+    const { muscles } = scanRange(p, wk, addDays(wk, 6));
+    const goals = weeklyGoals(p);
+    return Object.values(muscles).every((m) => m.hits >= goals[m.id]);
+  });
+  const logs = sortedLogs(p);
+  const comeback = logs.some((l, i) => i > 0 && daysBetween(logs[i - 1].date, l.date) >= 14);
+  const prog = (v, goal) => ({ done: v >= goal, progress: Math.min(1, v / goal), label: `${Math.min(Math.round(v), goal).toLocaleString()}/${goal.toLocaleString()}` });
+  return [
+    { icon: '🎬', title: 'First rep', desc: 'Log your first workout', ...prog(n, 1) },
+    { icon: '🔟', title: 'Double digits', desc: '10 workouts', ...prog(n, 10) },
+    { icon: '💯', title: 'Centurion', desc: '100 workouts', ...prog(n, 100) },
+    { icon: '🔥', title: 'On fire', desc: '4-week streak', ...prog(streak, 4) },
+    { icon: '☄️', title: 'Unstoppable', desc: '12-week streak', ...prog(streak, 12) },
+    { icon: '🏆', title: 'First PR', desc: 'Beat a personal best', ...prog(prs, 1) },
+    { icon: '👑', title: 'PR machine', desc: '25 PRs', ...prog(prs, 25) },
+    { icon: '✅', title: 'Perfect week', desc: `All ${trainingDays(p)} workouts in a week`, ...prog(bestWeek, trainingDays(p)) },
+    { icon: '🧬', title: 'Full scan', desc: 'Every muscle fully trained in one week', done: fullScan, progress: fullScan ? 1 : 0, label: fullScan ? 'Done' : 'Not yet' },
+    { icon: '🏗️', title: 'Heavy lifter', desc: `Lift ${compact(100000 * unit)} ${p.units} total`, ...prog(vol, Math.round(100000 * unit)) },
+    { icon: '🏋️', title: `${p.units === 'kg' ? '450 kg' : '1000-lb'} club`, desc: 'Bench + squat + deadlift', ...prog(b3.total, p.units === 'kg' ? 450 : 1000) },
+    { icon: '🔁', title: 'Comeback', desc: 'Return after 2+ weeks off', done: comeback, progress: comeback ? 1 : 0, label: comeback ? 'Done' : '—' },
+  ];
+}
+
+function heatGrid(p) {
+  const start = addDays(weekKey(dateStr()), -7 * 11);
+  const sets = {};
+  for (const l of p.logs) if (l.date >= start) sets[l.date] = (sets[l.date] || 0) + l.entries.reduce((n, e) => n + e.sets.length, 0);
+  const lvl = (n) => (!n ? 0 : n <= 10 ? 1 : n <= 18 ? 2 : n <= 25 ? 3 : 4);
+  const today = dateStr();
+  let cells = '';
+  for (let d = 0; d < 7; d++) {
+    cells += `<span class="hl">${d % 2 === 0 ? 'MTWTFSS'[d] : ''}</span>`;
+    for (let w = 0; w < 12; w++) {
+      const date = addDays(start, w * 7 + d);
+      cells += `<span class="hc h${lvl(sets[date])} ${date === today ? 'now' : ''} ${date > today ? 'future' : ''}" title="${prettyDate(date)}${sets[date] ? `: ${sets[date]} sets` : ''}"></span>`;
+    }
+  }
+  return `<div class="heat">${cells}</div>`;
+}
+
+/* ---------- avatars: goofy gym characters (or your own photo) ---------- */
+
+// [name, body colour, shape, eyes, mouth, extra]
+const CHARS = [
+  ['Swole', '#3dff8f', 'round', 'big', 'grin', 'headband'],
+  ['Chalk', '#e8efea', 'square', 'dot', 'flat', 'mustache'],
+  ['Pump', '#ff7a59', 'round', 'angry', 'teeth', 'mohawk'],
+  ['Noodle', '#ffd166', 'tall', 'sleepy', 'o', 'beanie'],
+  ['Tank', '#64b5f6', 'square', 'shades', 'smile', 'cap'],
+  ['Rep', '#b39ddb', 'round', 'wink', 'tongue', 'antenna'],
+  ['Beast', '#f2777a', 'square', 'angry', 'teeth', 'horns'],
+  ['Zen', '#81c784', 'round', 'sleepy', 'smile', 'none'],
+  ['Spot', '#4dd0e1', 'tall', 'big', 'o', 'sweat'],
+  ['Flex', '#ffb74d', 'round', 'shades', 'grin', 'crown'],
+  ['Bulk', '#a1887f', 'square', 'dot', 'grin', 'headband'],
+  ['Shred', '#e57373', 'tall', 'wink', 'smile', 'mohawk'],
+];
+
+function charSvg(i) {
+  const [, color, shape, eyes, mouth, extra] = CHARS[i % CHARS.length];
+  const dark = '#06110b';
+  const body = shape === 'square'
+    ? `<rect x="18" y="24" width="64" height="62" rx="18" fill="${color}"/>`
+    : shape === 'tall'
+      ? `<rect x="24" y="16" width="52" height="72" rx="26" fill="${color}"/>`
+      : `<circle cx="50" cy="55" r="33" fill="${color}"/>`;
+  const ey = shape === 'tall' ? 46 : 50;
+  const eyesSvg = {
+    dot: `<circle cx="39" cy="${ey}" r="4" fill="${dark}"/><circle cx="61" cy="${ey}" r="4" fill="${dark}"/>`,
+    big: `<circle cx="38" cy="${ey}" r="9" fill="#fff"/><circle cx="62" cy="${ey}" r="9" fill="#fff"/><circle cx="40" cy="${ey + 1}" r="4.5" fill="${dark}"/><circle cx="60" cy="${ey + 1}" r="4.5" fill="${dark}"/>`,
+    sleepy: `<path d="M31 ${ey} q7 5 14 0 M55 ${ey} q7 5 14 0" stroke="${dark}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`,
+    angry: `<circle cx="39" cy="${ey + 2}" r="4.5" fill="${dark}"/><circle cx="61" cy="${ey + 2}" r="4.5" fill="${dark}"/><path d="M30 ${ey - 8} l14 5 M70 ${ey - 8} l-14 5" stroke="${dark}" stroke-width="3.5" stroke-linecap="round"/>`,
+    shades: `<rect x="27" y="${ey - 6}" width="20" height="11" rx="4" fill="${dark}"/><rect x="53" y="${ey - 6}" width="20" height="11" rx="4" fill="${dark}"/><path d="M47 ${ey - 1} h6" stroke="${dark}" stroke-width="3"/>`,
+    wink: `<circle cx="39" cy="${ey}" r="4.5" fill="${dark}"/><path d="M55 ${ey} h12" stroke="${dark}" stroke-width="3.5" stroke-linecap="round"/>`,
+  }[eyes];
+  const my = shape === 'tall' ? 66 : 69;
+  const mouthSvg = {
+    smile: `<path d="M40 ${my} q10 9 20 0" stroke="${dark}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`,
+    grin: `<path d="M36 ${my - 2} q14 16 28 0 z" fill="${dark}"/><path d="M40 ${my} q10 5 20 0" fill="#ff8fa3"/>`,
+    o: `<ellipse cx="50" cy="${my}" rx="5" ry="6" fill="${dark}"/>`,
+    teeth: `<rect x="37" y="${my - 5}" width="26" height="10" rx="3" fill="#fff" stroke="${dark}" stroke-width="2.5"/><path d="M45.5 ${my - 5} v10 M54.5 ${my - 5} v10" stroke="${dark}" stroke-width="2"/>`,
+    flat: `<path d="M40 ${my} h20" stroke="${dark}" stroke-width="3.5" stroke-linecap="round"/>`,
+    tongue: `<path d="M38 ${my - 2} q12 12 24 0 z" fill="${dark}"/><path d="M48 ${my + 2} q4 9 8 0" fill="#ff6b81"/>`,
+  }[mouth];
+  const top = shape === 'tall' ? 16 : shape === 'square' ? 24 : 22;
+  const extraSvg = {
+    headband: `<rect x="${shape === 'tall' ? 24 : 18}" y="${top + 8}" width="${shape === 'tall' ? 52 : 64}" height="8" fill="#f2777a"/><path d="M${shape === 'tall' ? 76 : 82} ${top + 12} l9 -4 l-2 10 z" fill="#f2777a"/>`,
+    mustache: `<path d="M36 ${my - 7} q7 -6 14 0 q7 -6 14 0 q-7 6 -14 2 q-7 4 -14 -2z" fill="#5d4037"/>`,
+    mohawk: `<path d="M42 ${top + 2} l4 -16 l4 12 l4 -14 l4 16 z" fill="#ff2e63"/>`,
+    beanie: `<path d="M${shape === 'tall' ? 22 : 20} ${top + 14} q28 -32 58 0 z" fill="#3949ab"/><circle cx="50" cy="${top - 8}" r="5" fill="#fff"/><rect x="${shape === 'tall' ? 22 : 20}" y="${top + 10}" width="${shape === 'tall' ? 56 : 60}" height="7" rx="3" fill="#5c6bc0"/>`,
+    cap: `<path d="M20 ${top + 14} q30 -34 60 0 z" fill="#263238"/><rect x="50" y="${top + 9}" width="38" height="6" rx="3" fill="#263238"/>`,
+    antenna: `<path d="M50 ${top} v-14" stroke="${dark}" stroke-width="3"/><circle cx="50" cy="${top - 16}" r="5" fill="#3dff8f"/>`,
+    horns: `<path d="M26 ${top + 8} l-6 -16 l14 10z M74 ${top + 8} l6 -16 l-14 10z" fill="#fff3e0"/>`,
+    sweat: `<path d="M76 ${ey - 14} q5 8 0 12 q-5 -4 0 -12z" fill="#81d4fa"/>`,
+    crown: `<path d="M34 ${top + 4} l4 -16 l8 10 l4 -14 l4 14 l8 -10 l4 16 z" fill="#ffd54f" stroke="#c49000" stroke-width="1.5"/>`,
+    none: '',
+  }[extra];
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#0f1a14"/>${body}${extraSvg}${eyesSvg}${mouthSvg}</svg>`;
+}
+
+const defaultChar = (p) => [...p.id].reduce((n, c) => n + c.charCodeAt(0), 0) % CHARS.length;
+function avatarHtml(p, cls = '') {
+  const a = p.avatar || { type: 'char', id: defaultChar(p) };
+  return `<span class="av ${cls}">${a.type === 'photo' ? `<img src="${a.data}" alt="">` : charSvg(a.id)}</span>`;
+}
+
+// Shrink an uploaded photo to a small square so it fits in browser storage.
+function loadPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const size = 256;
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const s = Math.min(img.width, img.height);
+      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+    img.src = url;
+  });
+}
+
 /* ---------- profile ---------- */
 
 function viewProfile(p) {
@@ -2028,22 +2218,70 @@ function viewProfile(p) {
   const inch = b.heightCm ? Math.round(b.heightCm / 2.54 - ft * 12) : '';
   const age = b.birthYear ? new Date().getFullYear() - b.birthYear : null;
   const goalW = num(b.goalWeight);
-  const since = parseDate(p.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+
+  const lv = playerLevel(p);
+  const vol = lifetimeVolume(p);
+  const tro = trophies(p);
+  const bdg = badges(p).sort((x, y) => (y.done - x.done) || (y.progress - x.progress));
+  const unlocked = bdg.filter((x) => x.done).length;
+  const b3 = big3(p);
+  const latestPR = sortedLogs(p).reverse().find((l) => l.prs && l.prs.length);
+  const cur = weekStreak(p), best = bestWeekStreak(p);
+  const weeks = weeksWithLogs(p);
+  const bestWeek = Math.max(0, ...Object.values(weeks).map((w) => w.length));
 
   return `
-  <section class="profile-head">
-    <div class="avatar">${esc(initials(p.name))}</div>
-    <div>
-      <h1>${esc(p.name)}</h1>
-      <p class="small muted" style="margin:0">${esc(GOALS[b.goal].label)} · ${esc(SPLITS[p.split].label)} · ${trainingDays(p)} days/week</p>
-      <p class="tiny muted" style="margin:0">Training with LiftScan since ${since}</p>
-    </div>
+  <section class="player" style="--rank:${lv.color}">
+    <button class="player-av" data-action="avatar-pick" aria-label="Change profile picture">${avatarHtml(p)}<span class="av-edit">✎</span></button>
+    <h1>${esc(p.name)}</h1>
+    <div class="rank-chip">Lv ${lv.level} · ${lv.rank}</div>
+    <p class="small muted" style="margin:6px 0 10px">${esc(GOALS[b.goal].label)} · ${esc(SPLITS[p.split].label)} · ${trainingDays(p)} days/week</p>
+    <div class="xp"><i style="--w:${Math.round((lv.into / lv.need) * 100)}%"></i></div>
+    <p class="tiny muted" style="margin:6px 0 0">${lv.into.toLocaleString()} / ${lv.need.toLocaleString()} XP to level ${lv.level + 1}${lv.nextRank ? ` · ${lv.nextRank[1]} at level ${lv.nextRank[0]}` : ''}</p>
   </section>
 
-  <section class="stats">
-    <div class="stat"><b>${p.logs.length}</b><span>Workouts</span></div>
-    <div class="stat"><b>${weekStreak(p)}</b><span>Week streak</span></div>
-    <div class="stat"><b>${countPRs(p)}</b><span>PRs</span></div>
+  ${ui.avatarPick ? `
+  <section class="panel avatar-pick">
+    <div class="row between"><h2>Pick your look</h2><button class="icon-btn" data-action="avatar-pick" aria-label="Close">✕</button></div>
+    <div class="av-grid">
+      ${CHARS.map(([name], k) => `<button class="${p.avatar && p.avatar.type === 'char' && p.avatar.id === k || !p.avatar && defaultChar(p) === k ? 'on' : ''}" data-action="avatar-char" data-id="${k}">${charSvg(k)}<span>${name}</span></button>`).join('')}
+    </div>
+    <label class="btn block" style="margin-top:12px;cursor:pointer">📷 Use my own photo<input type="file" accept="image/*" data-field="avatarFile" hidden></label>
+  </section>` : ''}
+
+  <section class="hi-stats">
+    <div class="hi"><span class="hi-ico">🔥</span><b>${cur}</b><span>week streak</span><small>Best: ${best} week${best === 1 ? '' : 's'}</small></div>
+    <div class="hi"><span class="hi-ico">🏋️</span><b>${p.logs.length}</b><span>workouts</span><small>Best week: ${bestWeek}</small></div>
+    <div class="hi"><span class="hi-ico">🏆</span><b>${countPRs(p)}</b><span>PRs</span><small>${tro.length} lifts tracked</small></div>
+    <div class="hi"><span class="hi-ico">⚖️</span><b>${compact(vol)}</b><span>${p.units} lifted</span><small>${volumeFun(p, vol) || 'Every rep counts'}</small></div>
+  </section>
+
+  <section class="panel">
+    <div class="row between"><h2>🏆 Trophy case</h2>${b3.complete ? `<span class="tiny muted">Big 3: <b class="good">${Math.round(b3.total)} ${p.units}</b></span>` : ''}</div>
+    ${latestPR ? `<div class="spotlight"><span class="eyebrow">Latest PR · ${shortDate(latestPR.date)}</span><b>${esc(latestPR.prs[0])}</b></div>` : ''}
+    ${tro.length ? `<div class="trophies">${tro.slice(0, 8).map((t, k) => `
+      <div class="trophy ${k === 0 ? 'gold' : k === 1 ? 'silver' : k === 2 ? 'bronze' : ''}">
+        <span class="medal">${k === 0 ? '🥇' : k === 1 ? '🥈' : k === 2 ? '🥉' : '🏅'}</span>
+        <span class="t-name">${esc(t.name)}</span>
+        <b>${Math.round(t.v)}</b><span class="tiny muted">est. max (${p.units})</span>
+        <span class="t-set">${fmtW(t.w, p)} × ${t.r}</span>
+        ${t.gain > 0.5 ? `<span class="t-gain">▲ ${Math.round(t.gain)} ${p.units}</span>` : `<span class="tiny muted">${t.sessions} session${t.sessions === 1 ? '' : 's'}</span>`}
+      </div>`).join('')}</div>` : '<p class="small muted">Finish a workout and your best lifts show up here.</p>'}
+  </section>
+
+  <section class="panel">
+    <div class="row between"><h2>🎖️ Badges</h2><span class="tiny muted">${unlocked} of ${bdg.length} unlocked</span></div>
+    <div class="badges">${bdg.map((x) => `
+      <div class="badge ${x.done ? 'got' : ''}" title="${esc(x.desc)}">
+        <span class="b-ico">${x.icon}</span><b>${esc(x.title)}</b><small>${esc(x.desc)}</small>
+        ${x.done ? '' : `<i style="--w:${Math.round(x.progress * 100)}%"></i><small class="b-prog">${esc(x.label)}</small>`}
+      </div>`).join('')}</div>
+  </section>
+
+  <section class="panel">
+    <div class="row between"><h2>Consistency</h2><span class="tiny muted">Last 12 weeks</span></div>
+    ${heatGrid(p)}
+    <div class="row between tiny muted" style="margin-top:8px"><span>Less</span><span class="heat-key"><i class="hc h1"></i><i class="hc h2"></i><i class="hc h3"></i><i class="hc h4"></i></span><span>More</span></div>
   </section>
 
   <section class="panel">
@@ -2065,8 +2303,7 @@ function viewProfile(p) {
     </ul></details>` : ''}
   </section>
 
-  <section class="panel stack">
-    <h2>About you</h2>
+  <details class="panel fold"><summary>About you</summary><div class="stack fold-body">
     <div><label class="field"><span>Main goal</span></label>
       <div class="seg wrap">${Object.entries(GOALS).map(([k, g]) => `<button class="${b.goal === k ? 'on' : ''}" data-action="goal" data-val="${k}">${g.label}</button>`).join('')}</div></div>
     <div class="grid2">
@@ -2077,42 +2314,38 @@ function viewProfile(p) {
         : `<label class="field"><span>Height (cm)</span><input type="number" inputmode="numeric" min="100" max="250" value="${esc(b.heightCm ? Math.round(b.heightCm) : '')}" data-body="heightCm"></label>`}
       <label class="field"><span>Goal weight (${p.units})</span><input type="number" inputmode="decimal" step="0.1" value="${esc(b.goalWeight)}" data-body="goalWeight" placeholder="Optional"></label>
     </div>
-  </section>
+  </div></details>
 
-  <section class="panel stack">
-    <h2>${icon('spark')} AI coach</h2>
-    <p class="small muted" style="margin:0">Every 2 weeks the coach swaps the exercises around your main lifts. By default that's the built-in coach, which runs on your device and costs nothing. Add your own Anthropic API key and Claude plans each block instead, looking at your goal, what you've trained and what you've missed (a few cents per block).</p>
+  <details class="panel fold"><summary>${icon('spark')} AI coach</summary><div class="stack fold-body">
+    <p class="small muted" style="margin:0">By default the built-in coach picks your weights and swaps exercises every 2 weeks, on your device, for free. Add your own Anthropic API key and Claude plans each next workout and each block instead, within the same safety limits (a few cents a workout).</p>
     ${state.aiKey ? `
       <div class="row between"><span class="small">Key saved on this device <span class="muted">(…${esc(state.aiKey.slice(-4))})</span></span>
         <label class="switch"><input type="checkbox" data-field="aiOn" ${state.aiOn !== false ? 'checked' : ''}><span>Use AI coach</span></label></div>
       <button class="btn sm ghost danger" data-action="ai-forget">Remove key</button>`
     : `<form class="row" data-form="ai-key"><input type="password" name="key" placeholder="sk-ant-…" autocomplete="off" aria-label="Anthropic API key"><button class="btn primary" type="submit">Save</button></form>`}
     <p class="tiny muted" style="margin:0">The key is stored only in this browser and is sent only to Anthropic. It's never included in backups. Anyone who uses this device can use it.</p>
-  </section>
+  </div></details>
 
-  <section class="panel stack">
-    <h2>Settings</h2>
+  <details class="panel fold"><summary>Settings</summary><div class="stack fold-body">
     <div><label class="field"><span>Units</span></label>
       <div class="seg">${['lb', 'kg'].map((u) => `<button class="${p.units === u ? 'on' : ''}" data-action="units" data-val="${u}">${u === 'lb' ? 'Pounds' : 'Kilograms'}</button>`).join('')}</div>
       <p class="tiny muted" style="margin-top:6px">Switching converts all your logged weights.</p></div>
     <label class="field"><span>Rest timer (seconds, main lifts get 60 more)</span><input type="number" min="15" max="600" step="15" value="${p.restSec}" data-field="restSec"></label>
-  </section>
+  </div></details>
 
-  <section class="panel stack">
-    <h2>Profiles on this device</h2>
+  <details class="panel fold"><summary>Profiles on this device</summary><div class="stack fold-body">
     <p class="small muted" style="margin:0">Train with friends? Each person gets their own profile, plan and history.</p>
     ${others.length ? `<div class="chips">${others.map((o) => `<button class="chip" data-action="switch" data-id="${o.id}">Switch to ${esc(o.name)}</button>`).join('')}</div>` : ''}
     <button class="btn block" data-action="add-profile">+ Add a profile</button>
-  </section>
+  </div></details>
 
-  <section class="panel stack">
-    <h2>Backup & move devices</h2>
+  <details class="panel fold"><summary>Backup & move devices</summary><div class="stack fold-body">
     <p class="small muted" style="margin:0">Your data lives in this browser only. Export a backup file to keep it safe or move it to another phone.</p>
     <div class="grid2">
       <button class="btn" data-action="export">Export backup</button>
       <label class="btn" style="cursor:pointer">Import backup<input type="file" accept="application/json,.json" data-field="import" hidden></label>
     </div>
-  </section>
+  </div></details>
 
   <button class="btn ghost danger block" data-action="rm-profile">Delete ${esc(p.name)}'s profile</button>`;
 }
@@ -2226,6 +2459,8 @@ document.addEventListener('click', (ev) => {
       startSession(p, d.type); window.scrollTo(0, 0); break;
     case 'wview': ui.wview = d.v; ui.swap = null; window.scrollTo(0, 0); break;
     case 'orbit-day': ui.orbitDay = d.date; break;
+    case 'avatar-pick': ui.avatarPick = !ui.avatarPick; break;
+    case 'avatar-char': p.avatar = { type: 'char', id: +d.id }; ui.avatarPick = false; save(); toast(`You're ${CHARS[+d.id][0]} now`); break;
     case 'skip-recovery': p.skipRecovery = weekKey(dateStr()); save(); toast('Recovery week skipped. Back to normal weights'); break;
     case 'start-on':
       if (p.session) { toast('Finish or discard your current workout first'); break; }
@@ -2454,6 +2689,14 @@ document.addEventListener('change', (ev) => {
     case 'restSec': p.restSec = clamp(Math.round(num(el.value) || 120), 15, 600); break;
     case 'aiOn': state.aiOn = el.checked; break;
     case 'import': importBackup(el.files[0]); return;
+    case 'avatarFile':
+      if (!el.files[0]) return;
+      loadPhoto(el.files[0]).then((data) => {
+        p.avatar = { type: 'photo', data };
+        ui.avatarPick = false;
+        save(); render(); toast('Looking good');
+      }).catch(() => toast("Couldn't read that picture"));
+      return;
     default: return;
   }
   save(); render();

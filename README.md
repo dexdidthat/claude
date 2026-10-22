@@ -18,7 +18,13 @@ A mobile-friendly workout tracker with a 3D body scan, a coach that refreshes yo
   - With the AI coach on, Claude plans the next workout in the background after you finish, always clamped to these safe limits.
 - **Workouts tab**: your week as an **orbit** of seven days around today's workout: done days light up (🏆 for PRs), skipped days are flagged, rest days are dashed and today pulses. Tap any day to see what you did, what's planned, log a missed day, or get rest-day tips. The coach block, plan editing, starting strength and the live workout all live here too.
 - **Fits each person's week**: rest one day or four, the plan adapts. Weekly sets per muscle are kept in a sensible range (fewer training days means more sets per session), recovery weeks come round more often the fewer rest days you take (every 5 weeks at 6+ days, 6 at 4–5, 8 at 3 or fewer), and the AI coach sees your schedule and how recently each muscle was trained.
-- **Profile + body-weight tracking**: weigh-ins, a trend chart with an optional goal line, a 7-day average, 30-day change and a weekly rate judged against your goal (build muscle, get stronger, lose fat, maintain).
+- **Profile that shows off your progress**:
+  - Your picture: upload a photo (shrunk to a tiny square on the device) or pick one of 12 goofy built-in characters.
+  - Level and rank (Rookie → Iron → Bronze → Silver → Gold → Platinum → Diamond → Legend) from XP earned by workouts, sets, PRs and streaks.
+  - Current and best week streak, total workouts, PRs, and total weight lifted with a fun comparison ("≈ 2 blue whales").
+  - Trophy case of your best lifts (estimated max, best set, how much it's gone up) with your latest PR in the spotlight, plus your big-3 total.
+  - 12 badges with progress bars for the locked ones, and a 12-week consistency heat grid.
+  - Body-weight tracking: weigh-ins, a trend chart with an optional goal line, a 7-day average, 30-day change and a weekly rate judged against your goal. Settings live in tidy collapsible sections.
 - **Progress**: estimated 1-rep max chart per lift, top lifts and full history.
 - **Multiple profiles** on one device, lb or kg, and JSON backup/import (the API key is never included in backups).
 
