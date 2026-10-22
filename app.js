@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '14';
+const BUILD = '15';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const BLOCK_DAYS = 14; // the coach rotates accessory exercises every 2 weeks
@@ -481,7 +481,8 @@ async function cloudInit() {
     cloud.uid = uid;
     const snap = await db.collection(`data/users/${uid}`).get();
     const docs = {};
-    for (const d of snap.docs) if (d.exists) docs[d.id] = d.data();
+    // the account hands back read-only objects: copy them so the app can edit its state
+    for (const d of snap.docs) if (d.exists) docs[d.id] = JSON.parse(JSON.stringify(d.data()));
     if (docs.diag && Array.isArray(docs.diag.log)) diagLog.push(...docs.diag.log.slice(-20));
     delete docs.diag; // not part of the app's data
     for (const [id, body] of Object.entries(docs)) cloud.last[id] = JSON.stringify(body);
