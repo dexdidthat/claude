@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '17';
+const BUILD = '18';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const BLOCK_DAYS = 14; // the coach rotates accessory exercises every 2 weeks
@@ -1243,9 +1243,8 @@ function viewSheet(p, scan) {
   <div class="sheet-backdrop" data-action="sheet-close"></div>
   <section class="sheet ${ui.sheetEnter ? 'enter' : ''}" role="dialog" aria-modal="true" aria-label="Muscle coverage">
     <div class="sheet-grab" aria-hidden="true"></div>
-    <div class="row between">
-      <div><span class="eyebrow">Muscle coverage</span><div class="tiny muted">Goals set by your ${esc(SPLITS[p.split].short)} split · ${scan.days} days a week</div></div>
-      <button class="icon-btn" data-action="sheet-close" aria-label="Close">✕</button>
+    <div>
+      <span class="eyebrow">Muscle coverage</span><div class="tiny muted">Goals set by your ${esc(SPLITS[p.split].short)} split · ${scan.days} days a week · swipe down to close</div>
     </div>
     ${m ? muscleDetail(p, m) : ''}
     ${REGIONS.map((r) => `
@@ -1279,6 +1278,50 @@ function closeSheet() {
   ui.muscle = null;
   renderSheet();
 }
+
+// Swipe the muscle sheet down to close it. A drag only starts when the sheet
+// is scrolled to the top, so scrolling the list still works.
+(function sheetSwipe() {
+  const host = $('#sheet');
+  let drag = null;
+  host.addEventListener('touchstart', (ev) => {
+    const sheet = ev.target.closest('.sheet');
+    if (!sheet || ev.touches.length !== 1) return;
+    drag = { sheet, y0: ev.touches[0].clientY, t0: Date.now(), dy: 0, on: false, top: sheet.scrollTop <= 0 };
+  }, { passive: true });
+  host.addEventListener('touchmove', (ev) => {
+    if (!drag) return;
+    const dy = ev.touches[0].clientY - drag.y0;
+    if (!drag.on) {
+      if (!drag.top || dy < 8) { if (dy < -4 || !drag.top) drag = null; return; }
+      drag.on = true;
+      drag.sheet.style.transition = 'none';
+    }
+    ev.preventDefault(); // the sheet follows the finger instead of the page scrolling
+    drag.dy = Math.max(0, dy);
+    drag.sheet.style.transform = `translate(-50%, ${drag.dy}px)`;
+    const bd = host.querySelector('.sheet-backdrop');
+    if (bd) bd.style.opacity = String(Math.max(0, 1 - drag.dy / 300));
+  }, { passive: false });
+  const end = () => {
+    if (!drag) return;
+    const { sheet, dy, t0, on } = drag;
+    drag = null;
+    if (!on) return;
+    const fast = dy / Math.max(1, Date.now() - t0) > 0.35;
+    sheet.style.transition = 'transform .22s ease';
+    if (dy > 90 || (fast && dy > 30)) {
+      sheet.style.transform = 'translate(-50%, 100%)';
+      setTimeout(closeSheet, 200);
+    } else {
+      sheet.style.transform = '';
+      const bd = host.querySelector('.sheet-backdrop');
+      if (bd) bd.style.opacity = '';
+    }
+  };
+  host.addEventListener('touchend', end);
+  host.addEventListener('touchcancel', end);
+})();
 
 function viewScan(p) {
   const scan = weekScan(p);
