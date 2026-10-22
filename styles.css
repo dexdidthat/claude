@@ -824,3 +824,8 @@ details.fold > summary .ico { width: 16px; height: 16px; color: var(--accent); }
   .stat b { font-size: 19px; }
   .grid2 { grid-template-columns: 1fr; }
 }
+
+/* cardio */
+.hi.wide { grid-column: 1 / -1; }
+.cardio .cardio-kinds { margin-top: 10px; }
+.cardio .preview { margin: 6px 0 4px; }

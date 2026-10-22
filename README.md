@@ -26,6 +26,7 @@ A mobile-friendly workout tracker with a 3D body scan, a coach that refreshes yo
   - Trophy case of your best lifts (estimated max, best set, how much it's gone up) with your latest PR in the spotlight, plus your big-3 total.
   - 12 badges with progress bars for the locked ones, and a 12-week consistency heat grid.
   - Body-weight tracking: weigh-ins, a trend chart with an optional goal line, a 7-day average, 30-day change and a weekly rate judged against your goal. Settings live in tidy collapsible sections.
+- **Cardio, any day**: a tap-only cardio log on the Workouts screen and inside a live workout. Pick the type (incline walk, run, bike, stairs, elliptical, rower), tap the minutes and log it. It remembers your usual so daily cardio is one tap, works on rest days, and tracks a day streak and weekly minutes on your profile. It's kept separate from lifting, so it never changes your weights.
 - **History & charts** (in Workouts): estimated 1-rep max chart per lift, top lifts and full history.
 - **Arnold 💪**: a tab reserved for what's coming next.
 - **Multiple profiles** on one device, lb or kg, and JSON backup/import (the API key is never included in backups).

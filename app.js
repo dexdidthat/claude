@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '15';
+const BUILD = '16';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const BLOCK_DAYS = 14; // the coach rotates accessory exercises every 2 weeks
@@ -568,6 +568,7 @@ function migrate(p) {
   p.rotationHistory = p.rotationHistory || {};
   p.exerciseNotes = p.exerciseNotes || {};
   p.baselines = p.baselines || {};
+  p.cardio = p.cardio || [];
   p.block = p.block || null;
   delete p.food;
   ensureTemplates(p);
@@ -683,7 +684,9 @@ function suggest(p, ex) {
       note: st.source === 'body weight'
         ? 'A safe guess from your body weight and experience. After set 1, tell me if it felt light or heavy and I’ll fix the rest.'
         : st.source
-          ? `Worked out from your ${st.source} with a couple of reps left in the tank. After set 1, tell me if it felt light or heavy.`
+          ? keyOf(st.source) === keyOf(ex.name)
+            ? 'From your best on this lift, with a couple of reps left in the tank. After set 1, tell me if it felt light or heavy.'
+            : `A safe first guess for this exercise, scaled from your ${st.source.toLowerCase()} strength. After set 1, tell me if it felt light or heavy and I’ll fix the rest.`
           : 'A light, safe starting weight. After set 1, tell me if it felt light or heavy and I’ll fix the rest.',
     };
   }
@@ -1343,11 +1346,57 @@ function summaryCard(p) {
       </div>
       ${s.prevVolume ? `<p class="small" style="margin:0 0 8px">${s.volume >= s.prevVolume ? '📈' : '📉'} ${Math.abs(Math.round(((s.volume - s.prevVolume) / s.prevVolume) * 100))}% ${s.volume >= s.prevVolume ? 'more' : 'less'} volume than your last ${esc(dayLabel(s.type))}.</p>` : ''}
       ${s.muscles && s.muscles.length ? `<div class="chips" style="margin:6px 0 10px">${s.muscles.map((m) => `<span class="chip on">${esc(MUSCLES[m].label)}</span>`).join('')}</div>` : ''}
+      ${s.cardio && s.cardio.length ? `<p class="small" style="margin:0 0 8px">${s.cardio.join(' · ')}</p>` : ''}
       ${s.prs.length ? `<div class="advice increase"><strong>🏆 New PR${s.prs.length > 1 ? 's' : ''}!</strong>${s.prs.map(esc).join('<br>')}</div>` : ''}
       ${s.next && s.next.length ? `<div class="advice"><strong>Next time</strong>${s.next.slice(0, 6).join('<br>')}</div>` : ''}
       ${ui.aiPlanning ? `<p class="tiny muted">${icon('spark')} AI coach is planning your next workout…</p>` : ''}
       <button class="btn block" data-action="dismiss-summary">Done</button>
     </section>`;
+}
+
+/* ---------- cardio: logged by taps, any day, kept apart from lifting ---------- */
+
+const CARDIO = { walk: ['🚶', 'Incline walk'], run: ['🏃', 'Run'], bike: ['🚴', 'Bike'], stairs: ['🪜', 'Stairs'], elliptical: ['⭕', 'Elliptical'], row: ['🚣', 'Rower'], other: ['❤️', 'Other'] };
+const CARDIO_MIN = [10, 15, 20, 30, 45, 60];
+const cardioOn = (p, date) => p.cardio.filter((c) => c.date === date);
+const cardioLabel = (c) => `${CARDIO[c.kind][0]} ${c.min} min ${CARDIO[c.kind][1].toLowerCase()}`;
+
+function cardioWeekMin(p) {
+  const start = dateStr(weekStart());
+  return p.cardio.filter((c) => c.date >= start).reduce((m, c) => m + c.min, 0);
+}
+
+// Days in a row with cardio, counting today only once it's logged.
+function cardioStreak(p) {
+  const days = new Set(p.cardio.map((c) => c.date));
+  let d = days.has(dateStr()) ? dateStr() : addDays(dateStr(), -1);
+  let n = 0;
+  while (days.has(d)) { n++; d = addDays(d, -1); }
+  return n;
+}
+
+function bestCardioStreak(p) {
+  const days = [...new Set(p.cardio.map((c) => c.date))].sort();
+  let best = 0, run = 0;
+  days.forEach((d, i) => { run = i && addDays(days[i - 1], 1) === d ? run + 1 : 1; best = Math.max(best, run); });
+  return best;
+}
+
+function cardioPanel(p, date) {
+  const list = cardioOn(p, date);
+  const last = p.cardio[p.cardio.length - 1];
+  const kind = ui.cardioKind || (last && CARDIO[last.kind] ? last.kind : 'walk');
+  const min = ui.cardioMin || (last ? last.min : 20);
+  const streak = cardioStreak(p);
+  const when = date === dateStr() ? 'today' : `on ${DAYS[parseDate(date).getDay()]}`;
+  return `
+  <section class="panel cardio">
+    <div class="row between"><h2>❤️ Cardio ${when}</h2><span class="tiny muted">${streak ? `🔥 ${streak} day${streak === 1 ? '' : 's'} · ` : ''}${cardioWeekMin(p)} min this week</span></div>
+    ${list.length ? `<ul class="preview">${list.map((c) => `<li><span>${cardioLabel(c)}</span><button class="link tiny" data-action="cardio-del" data-id="${c.id}" aria-label="Remove ${esc(CARDIO[c.kind][1])}">Remove</button></li>`).join('')}</ul>` : ''}
+    <div class="chips cardio-kinds">${Object.entries(CARDIO).map(([k, [em, label]]) => `<button type="button" class="chip ${k === kind ? 'on' : ''}" data-action="cardio-kind" data-val="${k}">${em} ${label}</button>`).join('')}</div>
+    <div class="seg" style="margin:10px 0">${CARDIO_MIN.map((m) => `<button type="button" class="${m === min ? 'on' : ''}" data-action="cardio-min" data-val="${m}">${m}</button>`).join('')}</div>
+    <button class="btn block" data-action="cardio-add" data-date="${date}" data-kind="${kind}" data-min="${min}">${list.length ? 'Add' : 'Log'} ${min} min ${esc(CARDIO[kind][1].toLowerCase())}</button>
+  </section>`;
 }
 
 // Home just points to today's workout; starting it happens in Workouts.
@@ -1671,6 +1720,8 @@ function viewSession(p) {
 
   ${s.entries.map((e, ei) => entryCard(p, e, ei, s.open === ei || s.open === -1)).join('')}
 
+  ${cardioPanel(p, s.date)}
+
   <section class="panel">
     <form novalidate class="stack" data-form="add-entry">
       <label class="field"><span>Add an exercise to today</span>
@@ -1730,7 +1781,7 @@ function finishSession(p, force = false) {
     if (g.weight > top) next.push(`${e.name}: ${fmtW(top, p)} → <b>${fmtW(g.weight, p)}</b>`);
     else if (g.action === 'build' && g.weight === top) next.push(`${e.name}: same weight, ${g.reps.join('/')} reps`);
   }
-  ui.summary = s.editing ? null : { type: s.type, prs, sets: allSets.length, volume, prevVolume, duration, muscles: Object.keys(muscles), next };
+  ui.summary = s.editing ? null : { type: s.type, prs, sets: allSets.length, volume, prevVolume, duration, muscles: Object.keys(muscles), next, cardio: cardioOn(p, s.date).map(cardioLabel) };
   if (s.editing) toast('Workout updated');
   p.session = null;
   stopRest();
@@ -1929,6 +1980,7 @@ function viewWorkouts(p) {
     <button class="btn primary block" data-action="wview" data-v="baseline">Set my starting strength</button>
   </section>` : ''}
   ${viewOrbit(p)}
+  ${cardioPanel(p, ui.orbitDay && ui.orbitDay <= dateStr() && ui.orbitDay >= dateStr(weekStart()) ? ui.orbitDay : dateStr())}
   ${coachCard(p)}
   <button class="btn block" data-action="wview" data-v="progress" style="margin-bottom:10px">📈 History & charts</button>
   <div class="grid2">
@@ -2489,8 +2541,9 @@ function viewProfile(p) {
   <section class="hi-stats">
     <div class="hi"><span class="hi-ico">🔥</span><b>${cur}</b><span>week streak</span><small>Best: ${best} week${best === 1 ? '' : 's'}</small></div>
     <div class="hi"><span class="hi-ico">🏋️</span><b>${p.logs.length}</b><span>workouts</span><small>Best week: ${bestWeek}</small></div>
-    <div class="hi"><span class="hi-ico">🏆</span><b>${countPRs(p)}</b><span>PRs</span><small>${tro.length} lifts tracked</small></div>
+    <div class="hi"><span class="hi-ico">🏆</span><b>${countPRs(p)}</b><span>PRs</span><small>${tro.length} lift${tro.length === 1 ? '' : 's'} tracked</small></div>
     <div class="hi"><span class="hi-ico">⚖️</span><b>${compact(vol)}</b><span>${p.units} lifted</span><small>${volumeFun(p, vol) || 'Every rep counts'}</small></div>
+    <div class="hi wide"><span class="hi-ico">❤️</span><b>${cardioStreak(p)}</b><span>day cardio streak</span><small>Best: ${bestCardioStreak(p)} day${bestCardioStreak(p) === 1 ? '' : 's'} · ${cardioWeekMin(p)} min this week</small></div>
   </section>
 
   <section class="panel">
@@ -2814,6 +2867,16 @@ document.addEventListener('click', (ev) => {
       if (!Object.keys(p.baselines).length && !p.baselineDone && !p.logs.length && !ui.skippedBaseline) { ui.pendingStart = d.type; ui.draft = {}; ui.wview = 'baseline'; window.scrollTo(0, 0); break; }
       ui.wview = '';
       startSession(p, d.type); window.scrollTo(0, 0); break;
+    case 'cardio-kind': ui.cardioKind = d.val; break;
+    case 'cardio-min': ui.cardioMin = +d.val; break;
+    case 'cardio-add': {
+      const c = { id: uid(), date: d.date, kind: d.kind, min: +d.min };
+      p.cardio = p.cardio.concat(c).slice(-500); // over a year of daily cardio
+      save(); render();
+      toast(`Logged ${cardioLabel(c)}`);
+      return;
+    }
+    case 'cardio-del': p.cardio = p.cardio.filter((c) => c.id !== d.id); toast('Cardio removed'); break;
     case 'wview': if (d.v === 'baseline') ui.draft = {}; ui.wview = d.v; ui.swap = null; window.scrollTo(0, 0); break;
     case 'orbit-day': ui.orbitDay = d.date; break;
     case 'set-rest':
