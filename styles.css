@@ -570,6 +570,9 @@ body.sheet-open { overflow: hidden; }
 .advice .eyebrow { margin-bottom: 4px; }
 .link.back { display: inline-block; margin: 4px 0 6px; font-size: 14px; }
 .base-lift h3 { font-size: 15px; }
+.base-lift .bl-guess { display: none; margin: 6px 0 0; }
+.base-lift.unsure .bl-guess { display: block; }
+.base-lift.unsure .bl-known { display: none; }
 .base-lift .seg button { padding: 8px 4px; }
 
 .feel { margin-top: 12px; padding: 12px; border-radius: 14px; background: rgba(61, 255, 143, .05); border: 1px solid var(--border); }

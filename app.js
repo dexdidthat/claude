@@ -465,6 +465,24 @@ function workingWeight(sets) {
 const plateStep = (p, name) => (p.units === 'kg' ? (equipmentOf(name) === 'db' ? 2 : 2.5) : 5);
 const floorTo = (x, step) => Math.floor(x / step + 1e-9) * step;
 
+// When someone doesn't know a lift, estimate its max from body weight and
+// experience, on the low side; the first set's "too light / heavy" fixes it.
+const BW_RATIOS = { 'Barbell Bench Press': 0.6, 'Overhead Press': 0.4, 'Barbell Row': 0.55, 'Back Squat': 0.8, 'Romanian Deadlift': 0.85 };
+const EXPERIENCE = {
+  new: { label: 'New to lifting', f: 0.65, reps: 2 },
+  some: { label: 'Some experience', f: 0.85, reps: 5 },
+  exp: { label: 'Experienced', f: 1.05, reps: 9 },
+};
+const experienceOf = (p) => EXPERIENCE[p.body.experience] || EXPERIENCE.some;
+function bodyWeight(p) { const st = weightStats(p); return st ? st.last.w : 0; }
+function maxInfo(p, name) {
+  const real = knownMax(p, name);
+  if (real) return { max: real };
+  const bw = bodyWeight(p);
+  if (BW_RATIOS[name] && bw) return { max: bw * BW_RATIOS[name] * experienceOf(p).f, estimated: true };
+  return { max: 0 };
+}
+
 // Best known max for a lift: logged history first, then the starting bests.
 function knownMax(p, name) {
   const logged = bestE1rm(p, name);
@@ -479,12 +497,15 @@ function estimateStart(p, ex, reps) {
   const eq = equipmentOf(ex.name);
   const step = plateStep(p, ex.name);
   const est = ESTIMATES[libFor(ex.name) ? libFor(ex.name).name : ex.name];
+  const bar = p.units === 'kg' ? 20 : 45;
+  const floor = (w) => (eq === 'barbell' ? Math.max(bar, w) : w); // never below an empty bar
   if (est && est[1]) {
-    const max = knownMax(p, est[1]) * est[2];
-    if (max > 0) return { weight: Math.max(step, floorTo((max / (1 + reps / 30)) * 0.88, step)), source: est[1] };
+    const info = maxInfo(p, est[1]);
+    const max = info.max * est[2];
+    if (max > 0) return { weight: floor(Math.max(step, floorTo((max / (1 + reps / 30)) * 0.88, step))), source: info.estimated ? 'body weight' : est[1], estimated: !!info.estimated };
   }
   const d = DEFAULT_START[eq] || DEFAULT_START.machine;
-  return { weight: d[p.units === 'kg' ? 1 : 0], source: null };
+  return { weight: d[p.units === 'kg' ? 1 : 0], source: null, estimated: true };
 }
 
 // Many hard or failed exercises in the last week means it's time to back off.
@@ -505,19 +526,29 @@ function suggest(p, ex) {
   if (!h.length) {
     if (bw) {
       const b = p.baselines && p.baselines[keyOf(ex.name)];
-      const r = b ? clamp(Math.round(b.r * 0.75), 1, ex.repMax + 5) : ex.repMin;
+      const pull = /pull-up|chin-up/i.test(ex.name);
+      if (b && b.r === 0 && pull) {
+        return {
+          action: 'swap', weight: 0, reps: repsFor(1), title: 'Swap for Lat Pulldown?',
+          note: "You said you can't do one yet. Tap ⇄ and pick Lat Pulldown to build up to it, or try 1 slow rep a set (jump up, lower yourself down).",
+        };
+      }
+      const best = b ? b.r : experienceOf(p).reps;
+      const r = clamp(Math.round(best * 0.75), 1, ex.repMax + 5);
       return {
         action: 'start', weight: 0, reps: repsFor(r), calibrate: true, title: `Bodyweight × ${r}`,
-        note: b ? `About 75% of your best (${b.r} reps), so every set stays clean.` : `Start with ${r} clean reps a set and I'll adjust from there.`,
+        note: b ? `About 75% of your best (${b.r} reps), so every set stays clean.` : `A safe guess for your experience. Do ${r} clean reps a set and I'll adjust from there.`,
       };
     }
     const st = estimateStart(p, ex, mid);
     return {
-      action: 'start', weight: st.weight, reps: repsFor(mid), calibrate: true,
+      action: 'start', weight: st.weight, reps: repsFor(mid), calibrate: true, estimated: st.estimated,
       title: `Start at ${fmtW(st.weight, p)}`,
-      note: st.source
-        ? `Worked out from your ${st.source} with a couple of reps left in the tank. After set 1, tell me if it felt light or heavy.`
-        : 'A light, safe starting weight. After set 1, tell me if it felt light or heavy and I’ll fix the rest.',
+      note: st.source === 'body weight'
+        ? 'A safe guess from your body weight and experience. After set 1, tell me if it felt light or heavy and I’ll fix the rest.'
+        : st.source
+          ? `Worked out from your ${st.source} with a couple of reps left in the tank. After set 1, tell me if it felt light or heavy.`
+          : 'A light, safe starting weight. After set 1, tell me if it felt light or heavy and I’ll fix the rest.',
     };
   }
 
@@ -1302,6 +1333,7 @@ function makeEntry(p, ex, ai = null) {
     sets: Array.from({ length: ex.sets }, (_, i) => ({ w: s.weight ?? '', r: '', target: s.reps[i], done: false })),
     feel: null,
     calibrate: !!s.calibrate,
+    estimated: !!s.estimated,
   };
 }
 
@@ -1749,7 +1781,7 @@ function viewWorkouts(p) {
   if (ui.wview === 'baseline') return viewBaseline(p);
   if (ui.wview === 'edit') return `<button class="link back" data-action="wview" data-v="">‹ Workouts</button>${viewPlan(p)}`;
   if (ui.wview === 'progress') return `<button class="link back" data-action="wview" data-v="">‹ Workouts</button>${viewProgress(p)}`;
-  const needBase = !Object.keys(p.baselines).length && !p.logs.length;
+  const needBase = !Object.keys(p.baselines).length && !p.baselineDone && !p.logs.length;
   return `
   <h1>Workouts</h1>
   ${ui.summary ? summaryCard(p) : ''}
@@ -1757,7 +1789,7 @@ function viewWorkouts(p) {
   <section class="panel hero">
     <span class="eyebrow">${icon('spark')} 1-minute setup</span>
     <h2 class="big">Tell me your bests</h2>
-    <p class="small muted">Enter what you can lift on a few key exercises, once. From then on every weight is picked for you and you just tap ✓ or ✗.</p>
+    <p class="small muted">Tell me what you know (or just your body weight). From then on every weight is picked for you and you just tap ✓ or ✗.</p>
     <button class="btn primary block" data-action="wview" data-v="baseline">Set my starting strength</button>
   </section>` : ''}
   ${viewOrbit(p)}
@@ -1774,33 +1806,42 @@ function viewWorkouts(p) {
 function viewBaseline(p) {
   const repOpts = [1, 3, 5, 8, 10, 12];
   const pull = p.baselines['pull-up'];
-  const st = weightStats(p);
+  const bw = bodyWeight(p);
+  const exp = p.body.experience || 'some';
   return `
   <button class="link back" data-action="wview" data-v="">‹ Workouts</button>
   <h1>Starting strength</h1>
-  <p class="small muted">Your best recent set on each lift: the most weight you can do for a given number of clean reps. Not sure or never done it? Leave it blank and you'll start light and calibrate with a tap.</p>
+  <p class="small muted">Only fill in what you actually know. Anything marked <b>Not sure</b> is estimated from your body weight and experience, on the safe side, and your first set fixes it.</p>
   <form class="stack" data-form="baseline">
+    <section class="panel base-lift">
+      <h3>About you</h3>
+      <div class="row" style="margin-top:10px">
+        <input type="number" inputmode="decimal" step="0.1" name="bw" value="${bw || ''}" placeholder="Body weight (${p.units})" aria-label="Body weight">
+        <span class="muted small">${p.units}</span>
+      </div>
+      <div class="seg wrap" data-seg="exp" style="margin-top:10px">${Object.entries(EXPERIENCE).map(([k, x]) => `<button type="button" class="${exp === k ? 'on' : ''}" data-val="${k}">${x.label}</button>`).join('')}</div>
+    </section>
     ${BASE_LIFTS.map((name, i) => {
       const b = p.baselines[keyOf(name)];
       return `
-      <section class="panel base-lift">
-        <div class="row between"><h3>${esc(name)}</h3>${b ? `<span class="tiny muted">est. max ${Math.round(e1rm(b.w, b.r))} ${p.units}</span>` : ''}</div>
-        <div class="row" style="margin-top:10px">
-          <input type="number" inputmode="decimal" min="0" step="any" name="w${i}" value="${b ? b.w : ''}" placeholder="Weight (${p.units})" aria-label="${esc(name)} weight">
-          <span class="muted">for</span>
+      <section class="panel base-lift ${b ? '' : 'unsure'}" data-lift="${i}">
+        <div class="row between"><h3>${esc(name)}</h3>
+          <button type="button" class="chip sm ${b ? '' : 'on'}" data-unsure="${i}" aria-pressed="${!b}">Not sure</button></div>
+        <p class="tiny muted bl-guess">We'll estimate this one. Tap <b>Not sure</b> to enter your own.</p>
+        <div class="bl-known">
+          <div class="row" style="margin-top:10px">
+            <input type="number" inputmode="decimal" min="0" step="any" name="w${i}" value="${b ? b.w : ''}" placeholder="Weight (${p.units})" aria-label="${esc(name)} weight">
+            <span class="muted small">for</span>
+          </div>
+          <div class="seg" data-seg="r${i}" style="margin-top:8px">${repOpts.map((r) => `<button type="button" class="${(b ? b.r : 5) === r ? 'on' : ''}" data-val="${r}">${r}</button>`).join('')}</div>
+          <p class="tiny muted" style="margin:6px 0 0">reps, your best recent set</p>
         </div>
-        <div class="seg" data-seg="r${i}" style="margin-top:8px">${repOpts.map((r) => `<button type="button" class="${(b ? b.r : 5) === r ? 'on' : ''}" data-val="${r}">${r}</button>`).join('')}</div>
-        <p class="tiny muted" style="margin:6px 0 0">reps</p>
       </section>`;
     }).join('')}
     <section class="panel base-lift">
       <h3>Pull-ups</h3>
-      <p class="tiny muted" style="margin:2px 0 8px">Most strict reps in one go (0 if you can't do one yet)</p>
-      <div class="seg wrap" data-seg="pull">${[0, 1, 3, 5, 8, 10, 12, 15, 20].map((r) => `<button type="button" class="${(pull ? pull.r : 5) === r ? 'on' : ''}" data-val="${r}">${r}</button>`).join('')}</div>
-    </section>
-    <section class="panel base-lift">
-      <h3>Body weight <span class="tiny muted">(optional)</span></h3>
-      <input type="number" inputmode="decimal" step="0.1" name="bw" value="${st ? st.last.w : ''}" placeholder="${p.units}" style="margin-top:8px" aria-label="Body weight">
+      <p class="tiny muted" style="margin:2px 0 8px">Most strict reps in one go</p>
+      <div class="seg wrap" data-seg="pull">${['?', 0, 1, 3, 5, 8, 10, 12, 15, 20].map((r) => `<button type="button" class="${(pull ? pull.r : '?') === r ? 'on' : ''}" data-val="${r}">${r === '?' ? 'Not sure' : r === 0 ? "Can't yet" : r}</button>`).join('')}</div>
     </section>
     <button class="btn primary block" type="submit">Save and ${ui.pendingStart ? 'start my workout' : 'continue'}</button>
     ${ui.pendingStart ? `<button type="button" class="btn ghost block" data-action="skip-baseline">Skip, start light</button>` : ''}
@@ -2584,6 +2625,16 @@ function changeSplit(p, split) {
 }
 
 document.addEventListener('click', (ev) => {
+  // starting strength: "Not sure" toggles in place so typed values survive
+  const unsure = ev.target.closest('[data-unsure]');
+  if (unsure) {
+    const on = !unsure.classList.contains('on');
+    unsure.classList.toggle('on', on);
+    unsure.setAttribute('aria-pressed', on);
+    unsure.closest('.base-lift').classList.toggle('unsure', on);
+    if (!on) unsure.closest('.base-lift').querySelector('input')?.focus();
+    return;
+  }
   // sign-up day picker: update in place so the rest of the form keeps what was typed
   const ob = ev.target.closest('[data-obday], [data-obpreset]');
   if (ob) {
@@ -2614,7 +2665,7 @@ document.addEventListener('click', (ev) => {
     case 'start':
       ui.tab = 'plan';
       if (p.session) { toast('Finish or discard your current workout first'); break; }
-      if (!Object.keys(p.baselines).length && !p.logs.length && !ui.skippedBaseline) { ui.pendingStart = d.type; ui.wview = 'baseline'; window.scrollTo(0, 0); break; }
+      if (!Object.keys(p.baselines).length && !p.baselineDone && !p.logs.length && !ui.skippedBaseline) { ui.pendingStart = d.type; ui.wview = 'baseline'; window.scrollTo(0, 0); break; }
       ui.wview = '';
       startSession(p, d.type); window.scrollTo(0, 0); break;
     case 'wview': ui.wview = d.v; ui.swap = null; window.scrollTo(0, 0); break;
@@ -2679,10 +2730,12 @@ document.addEventListener('click', (ev) => {
       if (d.val !== 'right') {
         for (const x of e.sets) if (!x.done) {
           const cur = num(x.w) || 0;
-          // up: about 8%, at most two plate steps; down: about 12%, at least one step
+          // known lifts: up ~8% (max two plate steps), down ~12%.
+          // estimated lifts are only a guess, so they can move further: up ~20% (max four steps), down ~15%.
+          const up = e.estimated ? [0.2, 4] : [0.08, 2];
           x.w = d.val === 'light'
-            ? cur + clamp(floorTo(cur * 0.08, step), step, step * 2)
-            : Math.max(step, Math.min(cur - step, floorTo(cur * 0.88, step)));
+            ? cur + clamp(floorTo(cur * up[0], step), step, step * up[1])
+            : Math.max(step, Math.min(cur - step, floorTo(cur * (e.estimated ? 0.85 : 0.88), step)));
         }
         toast(d.val === 'light' ? 'Bumped the rest of your sets up' : 'Lightened the rest of your sets');
       }
@@ -2908,14 +2961,19 @@ document.addEventListener('submit', (ev) => {
     }
     case 'baseline': {
       BASE_LIFTS.forEach((name, i) => {
+        const unsure = form.querySelector(`[data-unsure="${i}"]`).classList.contains('on');
         const w = num(form.elements[`w${i}`].value);
         const r = +pick(`r${i}`);
-        if (w && w > 0) p.baselines[keyOf(name)] = { w, r, date: dateStr() };
+        if (!unsure && w && w > 0) p.baselines[keyOf(name)] = { w, r, date: dateStr() };
         else delete p.baselines[keyOf(name)];
       });
-      const pr = +pick('pull');
-      p.baselines['pull-up'] = { w: 0, r: pr, date: dateStr() };
-      p.baselines['chin-up'] = { w: 0, r: pr, date: dateStr() };
+      p.body.experience = pick('exp');
+      const pr = pick('pull');
+      for (const k of ['pull-up', 'chin-up']) {
+        if (pr === '?') delete p.baselines[k];
+        else p.baselines[k] = { w: 0, r: +pr, date: dateStr() };
+      }
+      p.baselineDone = true;
       const bw = num(form.elements.bw.value);
       if (bw && bw >= 40 && bw <= 900) p.weights = p.weights.filter((x) => x.date !== dateStr()).concat({ date: dateStr(), w: bw });
       ui.wview = '';
