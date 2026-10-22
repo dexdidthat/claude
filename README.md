@@ -1,4 +1,4 @@
-# LiftScan
+# Muscle Man
 
 A mobile-friendly workout tracker with a 3D body scan, a coach that refreshes your exercises every 2 weeks, and progression that tells you when to go for a new max.
 

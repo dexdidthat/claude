@@ -1,7 +1,7 @@
 'use strict';
 
 /* =========================================================================
-   LiftScan: everything runs in the browser and saves to localStorage.
+   Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
 const STORE_KEY = 'ppl-tracker-v1';
@@ -990,7 +990,7 @@ function render() {
 function viewOnboarding() {
   return `
   <div class="onboard">
-    <span class="eyebrow">LiftScan</span>
+    <span class="eyebrow">Muscle Man</span>
     <h1>Train smarter, not just harder.</h1>
     <p class="muted">Log your workouts, watch your body light up as you train it, and get told exactly when it's time to go heavier. Your exercises refresh every 2 weeks so training never gets stale.</p>
     <form class="stack" data-form="onboard">
@@ -2459,7 +2459,7 @@ function showBackup() {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const url = URL.createObjectURL(new Blob([JSON.stringify(safe, null, 2)], { type: 'application/json' }));
-      Object.assign(document.createElement('a'), { href: url, download: `liftscan-backup-${dateStr()}.json` }).click();
+      Object.assign(document.createElement('a'), { href: url, download: `muscle-man-backup-${dateStr()}.json` }).click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
   });
@@ -2897,7 +2897,7 @@ function importText(text) {
       save(); render();
       toast(`Imported ${added} profile${added > 1 ? 's' : ''}`);
     } catch (e) {
-      toast("That doesn't look like a LiftScan backup");
+      toast("That doesn't look like a Muscle Man backup");
     }
   }
 }
