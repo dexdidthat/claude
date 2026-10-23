@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '30';
+const BUILD = '31';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Show unexpected errors instead of failing silently, so a stuck button says
@@ -1475,8 +1475,9 @@ function summaryCard(p) {
   const s = ui.summary;
   return `
     <section class="panel hero">
-      <span class="tag">${esc(dayLabel(s.type))} done</span>
-      <h2 class="big">Nice work 💪</h2>
+      <span class="tag">${s.practice ? 'Practice run' : `${esc(dayLabel(s.type))} done`}</span>
+      <h2 class="big">${s.practice ? 'That’s how it works' : 'Nice work 💪'}</h2>
+      ${s.practice ? '<p class="small muted" style="margin:4px 0 0">Nothing was saved: no workout, no PRs, and your next weights are unchanged.</p>' : ''}
       <div class="stats inner" style="margin:10px 0">
         <div class="stat"><b>${s.duration ? Math.max(1, Math.round(s.duration / 60)) : '—'}</b><span>Min</span></div>
         <div class="stat"><b>${s.sets}</b><span>Sets</span></div>
@@ -1485,7 +1486,7 @@ function summaryCard(p) {
       ${s.prevVolume ? `<p class="small" style="margin:0 0 8px">${s.volume >= s.prevVolume ? '📈' : '📉'} ${Math.abs(Math.round(((s.volume - s.prevVolume) / s.prevVolume) * 100))}% ${s.volume >= s.prevVolume ? 'more' : 'less'} volume than your last ${esc(dayLabel(s.type))}.</p>` : ''}
       ${s.muscles && s.muscles.length ? `<div class="chips" style="margin:6px 0 10px">${s.muscles.map((m) => `<span class="chip on">${esc(MUSCLES[m].label)}</span>`).join('')}</div>` : ''}
       ${s.cardio && s.cardio.length ? `<p class="small" style="margin:0 0 8px">${s.cardio.join(' · ')}</p>` : ''}
-      ${s.prs.length ? `<div class="advice increase"><strong>🏆 New PR${s.prs.length > 1 ? 's' : ''}!</strong>${s.prs.map(esc).join('<br>')}</div>` : ''}
+      ${s.prs.length && !s.practice ? `<div class="advice increase"><strong>🏆 New PR${s.prs.length > 1 ? 's' : ''}!</strong>${s.prs.map(esc).join('<br>')}</div>` : ''}
       ${s.next && s.next.length ? `<div class="advice"><strong>Next time</strong>${s.next.slice(0, 6).join('<br>')}</div>` : ''}
       ${ui.aiPlanning ? `<p class="tiny muted">${icon('spark')} AI coach is planning your next workout…</p>` : ''}
       <button class="btn block" data-action="dismiss-summary">Done</button>
@@ -1581,19 +1582,23 @@ function homeAction(p, t) {
     ? `<p class="small muted home-note">✓ Cardio done: ${cardio.map(cardioLabel).join(', ')}</p>`
     : `<button class="btn ${primary ? 'primary xl' : ''} block" data-action="cardio-add" data-date="${dateStr()}" data-kind="${last.kind}" data-min="${last.min}">Log ${cardioLabel(last)}</button>`);
   if (t.state === 'live') {
-    return ctaCard('In progress', label, `${setsDone(p.session)} of ${setsTotal(p.session)} sets done`,
-      '<button class="btn primary xl block" data-action="tab" data-tab="plan">Resume workout</button>');
+    const practice = p.session.practice;
+    return ctaCard(practice ? 'Practice run' : 'In progress', label, `${setsDone(p.session)} of ${setsTotal(p.session)} sets done`,
+      `<button class="btn primary xl block" data-action="tab" data-tab="plan">${practice ? 'Back to practice' : 'Resume workout'}</button>
+      ${practice ? '<div class="quiet-links"><button class="link" data-action="end-practice">End practice</button></div>' : ''}`);
   }
   if (t.state === 'train') {
     return ctaCard('Today', label, `${p.templates[t.type].length} exercises · ~${estMinutes(p, t.type)} min`,
-      `<button class="btn primary xl block" data-action="start" data-type="${t.type}">Start ${label}</button>`);
+      `<button class="btn primary xl block" data-action="start" data-type="${t.type}">Start ${label}</button>
+      <div class="quiet-links"><button class="link" data-action="practice" data-type="${t.type}">Practice run (nothing saves)</button></div>`);
   }
   const next = nextTrainingDay(p);
   if (t.state === 'done') {
-    return ctaCard('✓ Done', `${label} finished`, next ? `Next: ${esc(next)}` : 'Nice work today.', cardioBit(false), 'done');
+    return ctaCard('✓ Done', `${label} finished`, next ? `Next: ${esc(next)}` : 'Nice work today.',
+      `${cardioBit(false)}<div class="quiet-links"><button class="link" data-action="practice" data-type="${nextType(p)}">Practice run (nothing saves)</button></div>`, 'done');
   }
   return ctaCard('Rest day', 'Recover', next ? `Next: ${esc(next)}` : 'Enjoy the day off.',
-    `${cardioBit(true)}<div class="quiet-links"><button class="link" data-action="start" data-type="${t.type}">Train anyway: ${label}</button></div>`);
+    `${cardioBit(true)}<div class="quiet-links"><button class="link" data-action="start" data-type="${t.type}">Train anyway: ${label}</button><button class="link" data-action="practice" data-type="${t.type}">Practice run</button></div>`);
 }
 
 function ctaCard(tag, title, sub, actions, cls = '') {
@@ -1864,9 +1869,10 @@ function viewSession(p) {
   const cats = [...new Set(LIBRARY.map((l) => l.cat))];
   const used = new Set(s.entries.map((e) => keyOf(e.name)));
   return `
+  ${s.practice ? `<div class="practice-banner"><span><b>Practice run</b> · nothing will be saved</span><button class="link" data-action="end-practice">End</button></div>` : ''}
   <div class="session-bar">
     <div>
-      <span class="eyebrow">${s.editing ? 'Editing' : 'Live'} · ${esc(dayLabel(s.type))}</span>
+      <span class="eyebrow">${s.editing ? 'Editing' : s.practice ? 'Practice' : 'Live'} · ${esc(dayLabel(s.type))}</span>
       <div class="session-meta"><b id="sessionClock">${s.editing ? prettyDate(s.date) : elapsed(s)}</b><span class="tiny muted">${done}/${total} sets</span></div>
     </div>
     <button class="btn primary sm" data-action="finish-session">${s.editing ? 'Save' : 'Finish'}</button>
@@ -1875,7 +1881,7 @@ function viewSession(p) {
 
   ${s.entries.map((e, ei) => entryCard(p, e, ei, s.open === ei || s.open === -1)).join('')}
 
-  ${cardioPanel(p, s.date)}
+  ${s.practice ? '' : cardioPanel(p, s.date)}
 
   <section class="panel">
     <form novalidate class="stack" data-form="add-entry">
@@ -1889,11 +1895,28 @@ function viewSession(p) {
     </form>
   </section>
 
+  ${s.practice ? `<section class="panel"><button class="btn ghost block" data-action="end-practice">End practice run</button></section>` : `
   <section class="panel stack">
     <label class="field"><span>Workout date</span><input type="date" value="${s.date}" max="${dateStr()}" data-field="sessionDate"></label>
     <p class="tiny muted" style="margin:0">Forgot to log a workout? Change the date and fill it in.</p>
     <button class="btn ghost danger block" data-action="cancel-session">${s.editing ? 'Cancel editing' : 'Discard workout'}</button>
-  </section>`;
+  </section>`}`;
+}
+
+// A practice run goes all the way to the summary, then throws everything away:
+// no workout logged, no PRs, nothing that changes the next weights.
+function finishPractice(p, entries, prs) {
+  const s = p.session;
+  const allSets = entries.flatMap((e) => e.sets);
+  const volume = entries.filter((e) => !isAssisted(e.name)).flatMap((e) => e.sets).reduce((v, x) => v + x.w * x.r, 0);
+  const muscles = {};
+  for (const e of entries) for (const [m, w] of Object.entries(musclesFor(e.name))) if (w >= 1) muscles[m] = true;
+  ui.summary = { practice: true, type: s.type, prs, sets: allSets.length, volume, prevVolume: 0, duration: Math.round((Date.now() - s.startedAt) / 1000), muscles: Object.keys(muscles), next: [] };
+  p.session = null;
+  stopRest();
+  keepAwake(false);
+  save();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function finishSession(p, force = false) {
@@ -1917,6 +1940,7 @@ function finishSession(p, force = false) {
     entries.push({ exId: e.exId, name: e.name, sets, ...(e.feel ? { feel: e.feel } : {}), ...(e.pain ? { pain: true } : {}) });
   }
   if (!entries.length) { toast('Log at least one set first'); return; }
+  if (s.practice) return finishPractice(p, entries, prs);
   const duration = s.editing ? (p.logs.find((l) => l.id === s.id) || {}).duration : Math.round((Date.now() - s.startedAt) / 1000);
   const log = { id: s.id, date: s.date, type: s.type, entries, prs, ...(duration ? { duration } : {}) };
   const prevSame = sortedLogs(p).filter((l) => l.type === s.type && l.id !== s.id && l.date <= s.date).slice(-1)[0];
@@ -2820,7 +2844,7 @@ function markDone(p, ei, si, reps) {
   const set = e.sets[si];
   set.done = true;
   set.r = reps;
-  if (isPR(e, set)) toast(`🏆 New PR on ${e.name}!`);
+  if (isPR(e, set)) toast(s.practice ? `That would be a PR on ${e.name} (practice, not saved)` : `🏆 New PR on ${e.name}!`);
   // 3+ reps short: take one weight step off the rest of this exercise so the remaining sets stay clean
   if (!isBodyweight(e.name) && reps <= set.target - 3 && e.sets.some((x) => !x.done)) {
     const step = plateStep(p, e.name);
@@ -3023,6 +3047,19 @@ document.addEventListener('click', (ev) => {
       if (!Object.keys(p.baselines).length && !p.baselineDone && !p.logs.length && !ui.skippedBaseline) { ui.pendingStart = d.type; ui.draft = {}; ui.wview = 'baseline'; window.scrollTo(0, 0); break; }
       ui.wview = '';
       startSession(p, d.type); window.scrollTo(0, 0); break;
+    case 'practice':
+      if (p.session) { toast('Finish or discard your current workout first'); break; }
+      ui.tab = 'plan'; ui.sheet = false; ui.muscle = null; ui.entryMenu = null; ui.wview = '';
+      startSession(p, d.type);
+      p.session.practice = true;
+      save(); window.scrollTo(0, 0);
+      toast('Practice run: try anything, nothing will be saved');
+      break;
+    case 'end-practice':
+      p.session = null; ui.finishing = false; stopRest(); keepAwake(false); save();
+      ui.tab = 'today';
+      toast('Practice over. Nothing was saved');
+      break;
     case 'cardio-edit': ui.cardioEdit = true; break;
     case 'cardio-kind': ui.cardioKind = d.val; break;
     case 'cardio-min': ui.cardioMin = +d.val; break;
@@ -3135,6 +3172,7 @@ document.addEventListener('click', (ev) => {
       save(); toast(`Swapped in ${d.name} for today`); break;
     }
     case 'note-entry': {
+      if (p.session.practice) { ui.entryMenu = null; toast('Notes are off in a practice run'); break; }
       const e = p.session.entries[d.ei];
       const k = keyOf(e.name);
       ask({ title: `Note for ${e.name}`, body: 'Seat height, grip, anything. It shows every time you do this exercise.', input: p.exerciseNotes[k] || '', max: 140, ok: 'Save note' })

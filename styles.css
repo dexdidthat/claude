@@ -853,3 +853,6 @@ details.fold > summary .ico { width: 16px; height: 16px; color: var(--accent); }
 .coach.fold > summary::-webkit-details-marker { display: none; }
 .coach-line { display: block; margin-top: 4px; font-size: 16px; }
 .coach.fold[open] > summary { margin-bottom: 10px; }
+
+.practice-banner { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; padding: 10px 14px; border-radius: 14px; background: rgba(245, 183, 84, .14); border: 1px solid rgba(245, 183, 84, .45); color: var(--warn); font-size: 14px; }
+.practice-banner .link { color: var(--warn); font-weight: 700; }
