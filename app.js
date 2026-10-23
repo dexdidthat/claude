@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '27';
+const BUILD = '29';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Show unexpected errors instead of failing silently, so a stuck button says
@@ -737,7 +737,7 @@ function suggestAssisted(p, ex) {
   const note = (r.note || '').replace('Add weight', 'Take some help off').replace('Drop about 10%', 'Add a little help');
   const a = toAssist(r.weight);
   if (a === 0) {
-    return { ...r, weight: 0, action: 'graduate', title: 'Ready for strict pull-ups', note: "You're barely using any help now. Tap ⇄ and switch to Pull-Up: strict sets are the next stage." };
+    return { ...r, weight: 0, action: 'graduate', title: 'Ready for strict pull-ups', note: "You're barely using any help now. Tap ⋯ → Swap and pick Pull-Up: strict sets are the next stage." };
   }
   return { ...r, weight: a, note };
 }
@@ -756,7 +756,7 @@ function suggestCore(p, ex, h, W) {
       if (b && b.r === 0 && pull) {
         return {
           action: 'swap', weight: 0, reps: repsFor(1), title: 'Swap for Lat Pulldown?',
-          note: "You said you can't do one yet. Tap ⇄ and pick Lat Pulldown to build up to it, or try 1 slow rep a set (jump up, lower yourself down).",
+          note: "You said you can't do one yet. Tap ⋯ → Swap and pick Lat Pulldown to build up to it, or try 1 slow rep a set (jump up, lower yourself down).",
         };
       }
       const best = b ? b.r : experienceOf(p).reps;
@@ -796,7 +796,7 @@ function suggestCore(p, ex, h, W) {
     const w = bw ? 0 : floorTo(top * (pains >= 2 ? 0.7 : 0.8), step);
     const r = repsFor(Math.max(ex.repMin, Math.min(ex.repMax, minReps)));
     return pains >= 2
-      ? { action: 'swap', weight: w, reps: r, title: 'Swap this or go very light', note: 'This hurt in 2 of your last 3 sessions. Tap ⇄ to swap it, or keep it very light. If the pain keeps coming back, get it checked by a physio or doctor.' }
+      ? { action: 'swap', weight: w, reps: r, title: 'Swap this or go very light', note: 'This hurt in 2 of your last 3 sessions. Tap ⋯ → Swap to change it, or keep it very light. If the pain keeps coming back, get it checked by a physio or doctor.' }
       : { action: 'caution', weight: w, reps: r, title: bw ? 'Easy reps only' : `Go lighter: ${W(w)}`, note: 'It hurt last time. Lighter, slow and controlled today. Stop the moment it hurts again.' };
   }
   if (gap > 14 && !bw) {
@@ -1252,7 +1252,7 @@ function trendVerdict(p, st) {
 function render() {
   const p = P();
   $('#tabbar').hidden = !p;
-  $('#profileChip').hidden = !p;
+  $('#profileChip').hidden = true; // the Profile tab already does this
   if (!p) { $('#app').innerHTML = viewOnboarding(); renderSheet(); return; }
   if (!ui.planDay || !rotation(p).includes(ui.planDay)) ui.planDay = rotation(p)[0];
   ensureBlock(p);
@@ -1326,6 +1326,27 @@ function muscleDetail(p, m) {
       ${!types.length ? ' None of your workout days train this. Add an exercise in Workouts.' : ''}</p>`;
 }
 
+// In the muscle sheet: what today's workout does for this muscle, and the button to begin.
+function todayForMuscle(p, m) {
+  const t = todayInfo(p);
+  if (!['train', 'live'].includes(t.state) || !t.muscles.includes(m.id)) return '';
+  // the exercises that mainly work it (helpers only if nothing works it directly)
+  const all = t.state === 'live' ? p.session.entries : p.templates[t.type];
+  const main = all.filter((x) => (musclesFor(x.name)[m.id] || 0) >= 1);
+  const pick = main.length ? main : all.filter((x) => (musclesFor(x.name)[m.id] || 0) >= 0.5);
+  const list = t.state === 'live'
+    ? pick.map((e) => `<li><span>${esc(e.name)}</span><span class="muted">${e.sets.filter((x) => x.done).length}/${e.sets.length} sets</span></li>`)
+    : pick.map((ex) => { const g = suggest(p, ex); return `<li><span>${esc(ex.name)}</span><span class="muted">${ex.sets} × ${g.weight ? wText(ex.name, g.weight, p) + ' × ' : ''}${g.reps[0]}</span></li>`; });
+  return `
+    <div class="today-muscle">
+      <span class="eyebrow">Today for your ${esc(m.label.toLowerCase())}</span>
+      <ul class="preview">${list.join('')}</ul>
+      ${t.state === 'live'
+        ? '<button class="btn primary xl block" data-action="tab" data-tab="plan">Resume workout</button>'
+        : `<button class="btn primary xl block" data-action="start" data-type="${t.type}">Start ${esc(dayLabel(t.type))}</button>`}
+    </div>`;
+}
+
 function viewSheet(p, scan) {
   const m = ui.muscle && scan.muscles[ui.muscle];
   return `
@@ -1335,7 +1356,7 @@ function viewSheet(p, scan) {
     <div>
       <span class="eyebrow">Muscle coverage</span><div class="tiny muted">Goals set by your ${esc(SPLITS[p.split].short)} split · ${scan.days} days a week · swipe down to close</div>
     </div>
-    ${m ? muscleDetail(p, m) : ''}
+    ${m ? todayForMuscle(p, m) + muscleDetail(p, m) : ''}
     ${REGIONS.map((r) => `
       <div class="cov-region">${r}</div>
       <div class="coverage">${Object.values(scan.muscles).filter((x) => x.region === r).map((x) => `
@@ -1412,20 +1433,23 @@ function closeSheet() {
   host.addEventListener('touchcancel', end);
 })();
 
-function viewScan(p) {
+function viewScan(p, t = todayInfo(p)) {
   const scan = weekScan(p);
   const fmt = (d) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const focused = t.muscles.length > 0;
   return `
-  <section class="scan">
+  <section class="scan ${focused ? 'focused' : ''}">
     <div class="scan-head">
-      <div><span class="eyebrow">Weekly body scan</span><div class="scan-range">${fmt(scan.start)} – ${fmt(scan.end)}</div></div>
-      <div class="scan-count"><b>${scan.workouts}</b><span>/ ${scan.days}</span><small>workouts</small></div>
+      ${focused
+        ? `<div><span class="eyebrow">${t.state === 'done' ? 'Trained today' : 'Today’s focus'}</span><div class="scan-range">${esc((DAY_INFO[t.type] || {}).focus || dayLabel(t.type))}</div></div>`
+        : `<div><span class="eyebrow">Weekly body scan</span><div class="scan-range">${fmt(scan.start)} – ${fmt(scan.end)}</div></div>
+           <div class="scan-count"><b>${scan.workouts}</b><span>/ ${scan.days}</span><small>workouts</small></div>`}
     </div>
     <div class="scan-stage-wrap">
       <div class="scan-stage" id="bodyMount"><p class="scan-fallback">Loading scan…</p></div>
-      <p class="scan-hint tiny">Tap the ring for muscle progress</p>
+      <p class="scan-hint tiny">${focused ? (t.state === 'done' ? 'Tap a muscle for this week’s progress' : 'Tap a glowing muscle to see today’s exercises') : 'Tap the ring for muscle progress'}</p>
     </div>
-    <div class="scan-legend"><span><i class="swatch hit"></i>Trained</span><span><i class="swatch part"></i>Needs more</span><span><i class="swatch"></i>Not hit</span></div>
+    ${focused ? '' : '<div class="scan-legend"><span><i class="swatch hit"></i>Trained</span><span><i class="swatch part"></i>Needs more</span><span><i class="swatch"></i>Not hit</span></div>'}
   </section>`;
 }
 
@@ -1437,7 +1461,7 @@ function mountScan() {
     if (id) openSheet(id);
     else if (where.platform) { if (ui.sheet) closeSheet(); else openSheet(); }
     else if (ui.sheet) closeSheet();
-  });
+  }, { focus: todayInfo(p).muscles });
 }
 window.addEventListener('body3d-ready', mountScan);
 
@@ -1506,45 +1530,81 @@ function cardioPanel(p, date) {
   <section class="panel cardio">
     <div class="row between"><h2>Cardio ${when}</h2><span class="tiny muted">${streak ? `${streak}-day streak · ` : ''}${cardioWeekMin(p)} min this week</span></div>
     ${list.length ? `<ul class="preview">${list.map((c) => `<li><span>${cardioLabel(c)}</span><button class="link tiny" data-action="cardio-del" data-id="${c.id}" aria-label="Remove ${esc(CARDIO[c.kind][1])}">Remove</button></li>`).join('')}</ul>` : ''}
-    <div class="chips cardio-kinds">${Object.entries(CARDIO).map(([k, [, label]]) => `<button type="button" class="chip ${k === kind ? 'on' : ''}" data-action="cardio-kind" data-val="${k}">${label}</button>`).join('')}</div>
-    <div class="seg" style="margin:10px 0">${CARDIO_MIN.map((m) => `<button type="button" class="${m === min ? 'on' : ''}" data-action="cardio-min" data-val="${m}">${m}</button>`).join('')}</div>
+    ${ui.cardioEdit ? `<div class="chips cardio-kinds">${Object.entries(CARDIO).map(([k, [, label]]) => `<button type="button" class="chip ${k === kind ? 'on' : ''}" data-action="cardio-kind" data-val="${k}">${label}</button>`).join('')}</div>
+    <div class="seg" style="margin:10px 0">${CARDIO_MIN.map((m) => `<button type="button" class="${m === min ? 'on' : ''}" data-action="cardio-min" data-val="${m}">${m}</button>`).join('')}</div>` : ''}
     <button class="btn block" data-action="cardio-add" data-date="${date}" data-kind="${kind}" data-min="${min}">${list.length ? 'Add' : 'Log'} ${min} min ${esc(CARDIO[kind][1].toLowerCase())}</button>
+    ${ui.cardioEdit ? '' : '<div class="quiet-links"><button class="link" data-action="cardio-edit">Change type or time</button></div>'}
   </section>`;
 }
 
-// Home just points to today's workout; starting it happens in Workouts.
-function homeToday(p) {
-  const today = weekPlan(p)[0];
-  let tag, title, sub;
-  if (p.session) {
-    tag = 'In progress'; title = dayLabel(p.session.type); sub = `${setsDone(p.session)}/${setsTotal(p.session)} sets done · tap to resume`;
-  } else if (today.done) {
-    tag = 'Done today'; title = dayLabel(today.type); sub = `Next up: ${dayLabel(nextType(p))}`;
-  } else if (today.type) {
-    tag = 'Today'; title = dayLabel(today.type); sub = `${p.templates[today.type].length} exercises · ~${estMinutes(p, today.type)} min`;
-  } else {
-    tag = 'Rest day'; title = 'Recover'; sub = `Next up: ${dayLabel(nextType(p))}`;
-  }
-  return `
-  <button class="today-strip ${p.session ? 'live' : ''}" data-action="tab" data-tab="plan">
-    <span class="tag">${tag}</span>
-    <span class="ts-main"><b>${esc(title)}</b><small>${esc(sub)}</small></span>
-    <span class="ts-go">${p.session ? 'Resume' : 'Workouts'} ›</span>
-  </button>`;
-}
-
+// Home is where a workout starts: the body zooms in on what today trains,
+// with one button underneath. Rest days show the week and a one-tap cardio log.
 function viewToday(p) {
-  const goals = goForIt(p);
-  const st = weightStats(p);
-  const b = blockInfo(p);
-
+  const t = todayInfo(p);
   return `
   <div class="hello"><h1>${greeting()}, ${esc(p.name.split(' ')[0])}</h1></div>
-  ${homeToday(p)}
-  ${viewScan(p)}
+  ${viewScan(p, t)}
+  ${homeAction(p, t)}
+  ${weekStrip(p)}`;
+}
 
+// What today is about: a workout to start, one under way, one done, or rest.
+function todayInfo(p) {
+  const s = p.session && !p.session.editing ? p.session : null;
+  const done = sortedLogs(p).filter((l) => l.date === dateStr()).slice(-1)[0];
+  if (s) return { state: 'live', type: s.type, muscles: dayMuscles(s.entries.map((e) => e.name)) };
+  if (done) return { state: 'done', type: done.type, muscles: dayMuscles(done.entries.map((e) => e.name)) };
+  const today = weekPlan(p)[0];
+  if (today.type) return { state: 'train', type: today.type, muscles: dayMuscles(p.templates[today.type].map((e) => e.name)) };
+  return { state: 'rest', type: nextType(p), muscles: [] };
+}
+
+// The muscles a list of exercises works directly (helpers left out).
+function dayMuscles(names) {
+  const out = new Set();
+  for (const n of names) for (const [m, w] of Object.entries(musclesFor(n))) if (w >= 1 && m !== 'forearms') out.add(m);
+  return [...out];
+}
+
+function nextTrainingDay(p) {
+  const d = weekPlan(p).slice(1).find((x) => x.type);
+  if (!d) return '';
+  return `${dayLabel(d.type)} ${addDays(dateStr(), 1) === d.date ? 'tomorrow' : `on ${DAYS[d.dow]}`}`;
+}
+
+function homeAction(p, t) {
+  const label = esc(dayLabel(t.type));
+  const cardio = cardioOn(p, dateStr());
+  const last = p.cardio[p.cardio.length - 1] || { kind: 'walk', min: 20 };
+  const cardioBit = (primary) => (cardio.length
+    ? `<p class="small muted home-note">✓ Cardio done: ${cardio.map(cardioLabel).join(', ')}</p>`
+    : `<button class="btn ${primary ? 'primary xl' : ''} block" data-action="cardio-add" data-date="${dateStr()}" data-kind="${last.kind}" data-min="${last.min}">Log ${cardioLabel(last)}</button>`);
+  if (t.state === 'live') {
+    return ctaCard('In progress', label, `${setsDone(p.session)} of ${setsTotal(p.session)} sets done`,
+      '<button class="btn primary xl block" data-action="tab" data-tab="plan">Resume workout</button>');
+  }
+  if (t.state === 'train') {
+    return ctaCard('Today', label, `${p.templates[t.type].length} exercises · ~${estMinutes(p, t.type)} min`,
+      `<button class="btn primary xl block" data-action="start" data-type="${t.type}">Start ${label}</button>`);
+  }
+  const next = nextTrainingDay(p);
+  if (t.state === 'done') {
+    return ctaCard('✓ Done', `${label} finished`, next ? `Next: ${esc(next)}` : 'Nice work today.', cardioBit(false), 'done');
+  }
+  return ctaCard('Rest day', 'Recover', next ? `Next: ${esc(next)}` : 'Enjoy the day off.',
+    `${cardioBit(true)}<div class="quiet-links"><button class="link" data-action="start" data-type="${t.type}">Train anyway: ${label}</button></div>`);
+}
+
+function ctaCard(tag, title, sub, actions, cls = '') {
+  return `<section class="home-cta ${cls}">
+    <div class="hc-row"><div><span class="eyebrow">${tag}</span><h2>${title}</h2></div><span class="small muted">${sub}</span></div>
+    ${actions}</section>`;
+}
+
+function weekStrip(p) {
+  return `
   <section class="panel">
-    <div class="row between"><h2>Your week</h2><button class="link" data-action="tab" data-tab="plan">Block ${b.n} · week ${b.week} of 2</button></div>
+    <h2 style="margin-bottom:10px">This week</h2>
     <div class="week">
       ${weekDays(p).map((d) => {
         const cardio = cardioOn(p, d.date).length > 0;
@@ -1553,42 +1613,7 @@ function viewToday(p) {
         <b>${DAYS[d.dow]}</b><span>${label}</span>${d.state === 'done' ? '<i class="check">✓</i>' : '<i class="dot"></i>'}${cardio ? '<i class="cardio-dot" title="Cardio logged">❤</i>' : ''}</div>`;
       }).join('')}
     </div>
-  </section>
-
-  <section class="panel">
-    <h2>🎯 Go for it this week</h2>
-    ${goals.length ? `<ul class="goal-list">${goals.map((g) => `
-      <li><span>${esc(g.name)}<br><span class="tiny muted">${esc(dayLabel(g.type))} · ${esc(g.why)}</span></span>
-      <span class="target">${wText(g.name, g.weight, p)}</span></li>`).join('')}</ul>`
-    : `<p class="muted small">No weight jumps due yet. Log a few workouts and I'll tell you when it's time to go heavier.</p>`}
-  </section>
-
-  <section class="panel weigh">
-    <div><span class="eyebrow">Body weight</span>
-      <div class="weigh-now">${st ? `<b>${+st.last.w.toFixed(1)}</b> ${p.units}` : '<b>—</b>'}
-      ${st && st.change30 !== null ? `<span class="delta ${st.change30 > 0 ? 'up' : st.change30 < 0 ? 'down' : ''}">${st.change30 > 0 ? '+' : ''}${st.change30.toFixed(1)} this month</span>` : ''}</div>
-      <p class="tiny muted" style="margin:0">${st ? `Last weigh-in ${st.last.date === dateStr() ? 'today' : shortDate(st.last.date)}` : 'Track your weight to see your trend'}</p>
-    </div>
-    <form novalidate class="weigh-form" data-form="weigh">
-      <input type="text" inputmode="decimal" autocomplete="off" name="w" placeholder="${st ? +st.last.w.toFixed(1) : p.units === 'lb' ? '180' : '80'}" aria-label="Today's weight in ${p.units}">
-      <button class="btn primary" type="submit">Log</button>
-    </form>
-  </section>
-
-  ${statsCard(p)}`;
-}
-
-function goForIt(p) {
-  const out = [];
-  for (const t of rotation(p)) {
-    for (const ex of p.templates[t]) {
-      const s = suggest(p, ex);
-      if (s.action === 'increase' || s.action === 'push') {
-        out.push({ type: t, name: ex.name, weight: s.weight, why: s.action === 'push' ? 'Been at the same weight a while' : 'Hit the top of your rep range' });
-      }
-    }
-  }
-  return out;
+  </section>`;
 }
 
 function weekKey(s) { const d = parseDate(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dateStr(d); }
@@ -1606,16 +1631,6 @@ function streakLine(p) {
   return p.logs.some((l) => weekKey(l.date) === weekKey(dateStr())) ? 'Finish this week to start your streak' : 'Train this week to start a streak';
 }
 const countPRs = (p) => p.logs.reduce((n, l) => n + (l.prs ? l.prs.length : 0), 0);
-
-function statsCard(p) {
-  if (!p.logs.length) return '';
-  return `
-  <section class="stats">
-    <div class="stat"><b>${weekStreak(p)}</b><span>Week streak</span></div>
-    <div class="stat"><b>${p.logs.length}</b><span>Workouts</span></div>
-    <div class="stat"><b>${countPRs(p)}</b><span>PRs</span></div>
-  </section>`;
-}
 
 /* ---------- active workout ---------- */
 
@@ -1780,12 +1795,13 @@ function entryCard(p, e, ei, open) {
       <div><h3>${esc(e.name)} ${e.role === 'main' ? '<span class="pill">Main lift</span>' : ''}</h3>
         <span class="small muted">${e.sets.length} sets · ${e.repMin}–${e.repMax} reps · rest ${Math.round(restFor(p, e) / 60 * 10) / 10} min</span>
         ${e.planNote ? `<span class="tiny plan-note">${icon('spark')} ${esc(e.planNote)}</span>` : ''}</div>
-      <div class="ex-tools">
-        ${e.group !== 'custom' ? `<button class="icon-btn" data-action="swap-entry" data-ei="${ei}" title="Swap for today" aria-label="Swap ${esc(e.name)} for today">⇄</button>` : ''}
-        <button class="icon-btn" data-action="note-entry" data-ei="${ei}" title="Note" aria-label="Note for ${esc(e.name)}">📝</button>
-        <button class="icon-btn" data-action="rm-entry" data-ei="${ei}" title="Remove from today" aria-label="Remove ${esc(e.name)} from today">✕</button>
-      </div>
+      <button class="icon-btn more ${ui.entryMenu === ei ? 'on' : ''}" data-action="entry-menu" data-ei="${ei}" aria-label="More for ${esc(e.name)}" aria-expanded="${ui.entryMenu === ei}">⋯</button>
     </div>
+    ${ui.entryMenu === ei ? `<div class="chips entry-menu">
+      ${e.group !== 'custom' ? `<button class="chip" data-action="swap-entry" data-ei="${ei}">Swap for today</button>` : ''}
+      <button class="chip" data-action="note-entry" data-ei="${ei}">${note ? 'Edit note' : 'Add note'}</button>
+      <button class="chip warn" data-action="rm-entry" data-ei="${ei}">Remove</button>
+    </div>` : ''}
     ${swaps.length ? `<div class="advice"><strong>Machine taken? Swap for today</strong><div class="chips" style="margin-top:8px">${swaps.map((l) => `<button class="chip" data-action="do-swap-entry" data-ei="${ei}" data-name="${esc(l.name)}">${esc(l.name)}</button>`).join('')}</div><p class="tiny muted" style="margin:8px 0 0">Your plan stays the same. Change it for good in Edit plan.</p></div>` : ''}
     ${e.advice ? `<div class="advice ${e.advice.action}">${e.advice.source === 'ai' ? `<span class="eyebrow">${icon('spark')} AI coach</span>` : ''}<strong>${esc(e.advice.title)}</strong>${esc(e.advice.note)}</div>` : ''}
     ${note ? `<p class="ex-note small">📝 ${esc(note)}</p>` : ''}
@@ -2042,7 +2058,6 @@ function viewOrbit(p) {
     <div class="orbit-stats">
       <span>🔥 ${streakLine(p)}</span>
       <span>${trainingDays(p)} training · ${7 - trainingDays(p)} rest</span>
-      <button class="link" data-action="wview" data-v="edit">Change days</button>
     </div>
     ${isRecoveryWeek(p) ? `<div class="advice recovery"><strong>Recovery week</strong>Every ${recoveryEvery(p)} weeks at ${trainingDays(p)} days a week, weights drop about 10% so your body catches up. <button class="link" data-action="skip-recovery">Skip it this time</button></div>` : ''}
   </section>
@@ -2084,7 +2099,6 @@ function orbitDetail(p, d) {
   }
   const type = d.type;
   const ai = freshAI(p, type);
-  const isNext = type === nextType(p);
   return `
     <section class="panel hero">
       <div class="row between"><span class="tag">${d.today ? 'Today' : DAYS[d.dow]}</span><span class="tiny muted">~${estMinutes(p, type)} min</span></div>
@@ -2092,10 +2106,11 @@ function orbitDetail(p, d) {
       <p class="muted small">${esc(DAY_INFO[type].focus)}</p>
       ${ai && ai.note ? `<div class="advice ai"><span class="eyebrow">${icon('spark')} AI coach</span>${esc(ai.note)}</div>` : ''}
       <ul class="preview">${p.templates[type].map((ex) => { const g = suggest(p, ex); return `<li><span>${esc(ex.name)}${ex.role === 'main' ? ' <span class="pill">Main</span>' : ''}</span><span class="muted">${ex.sets} × ${g.weight ? wText(ex.name, g.weight, p) + ' × ' : ''}${g.reps[0]}</span></li>`; }).join('')}</ul>
-      <button class="btn primary block" data-action="start" data-type="${type}">${d.today || isNext ? `Start ${esc(dayLabel(type))}` : `Do ${esc(dayLabel(type))} today`}</button>
-      <button class="btn ghost block" data-action="set-rest" data-dow="${d.dow}" style="margin-top:6px">Make ${DAYS[d.dow]}days a rest day</button>
-      ${d.today && rotation(p).length > 1 ? `<div class="row wrap small muted" style="margin-top:10px">Doing something else?
-        ${rotation(p).filter((t) => t !== type).map((t) => `<button class="chip" data-action="start" data-type="${t}">${esc(dayLabel(t))}</button>`).join('')}</div>` : ''}
+      ${d.today ? `<p class="tiny muted" style="margin:0 0 4px">Start it from the Home screen.</p>` : ''}
+      <div class="quiet-links left">
+        <button class="link" data-action="set-rest" data-dow="${d.dow}">Make ${DAYS[d.dow]}days a rest day</button>
+        ${d.today && rotation(p).length > 1 ? rotation(p).filter((t) => t !== type).map((t) => `<button class="link" data-action="start" data-type="${t}">Do ${esc(dayLabel(t))} instead</button>`).join('') : ''}
+      </div>
     </section>`;
 }
 
@@ -2120,11 +2135,11 @@ function viewWorkouts(p) {
   ${viewOrbit(p)}
   ${cardioPanel(p, ui.orbitDay && ui.orbitDay <= dateStr() && ui.orbitDay >= dateStr(weekStart()) ? ui.orbitDay : dateStr())}
   ${coachCard(p)}
-  <button class="btn block" data-action="wview" data-v="progress" style="margin-bottom:10px">📈 History & charts</button>
-  <div class="grid2">
-    <button class="btn" data-action="wview" data-v="edit">Edit plan</button>
-    <button class="btn" data-action="wview" data-v="baseline">Starting strength</button>
-  </div>`;
+  <nav class="quiet-links" aria-label="More">
+    <button class="link" data-action="wview" data-v="progress">History</button>
+    <button class="link" data-action="wview" data-v="edit">Edit plan</button>
+    <button class="link" data-action="wview" data-v="baseline">Starting strength</button>
+  </nav>`;
 }
 
 // One-time setup: the person's current bests on a few key lifts. Everything
@@ -2280,12 +2295,12 @@ async function aiPlanNext(p) {
 function coachCard(p) {
   const b = blockInfo(p);
   return `
-  <section class="panel coach ${ui.coachBusy ? 'busy' : ''}">
-    <div class="row between">
-      <span class="eyebrow">${icon('spark')} ${b.source === 'ai' ? 'AI coach' : 'Coach'} · Block ${b.n}</span>
-      <span class="tiny muted">Week ${b.week} of 2</span>
-    </div>
-    <h2 class="big">${ui.coachBusy ? 'Planning your next block…' : esc(b.focus)}</h2>
+  <details class="panel coach fold ${ui.coachBusy ? 'busy' : ''}" data-fold="coach" ${ui.folds.coach ? 'open' : ''}>
+    <summary>
+      <span><span class="eyebrow">${icon('spark')} ${b.source === 'ai' ? 'AI coach' : 'Coach'} · Block ${b.n} · week ${b.week} of 2</span>
+      <b class="coach-line">${ui.coachBusy ? 'Planning your next block…' : esc(b.focus)}</b></span>
+      <span class="tiny muted">New exercises ${shortDate(b.next)}</span>
+    </summary>
     <p class="small muted">${esc(b.note)}</p>
     <div class="block-bar"><i style="--w:${Math.round(((BLOCK_DAYS - b.daysLeft) / BLOCK_DAYS) * 100)}%"></i></div>
     <p class="tiny muted">Main lifts stay the same so you keep adding weight. The exercises around them change on <b>${shortDate(b.next)}</b>${b.daysLeft ? ` (${b.daysLeft} day${b.daysLeft === 1 ? '' : 's'})` : ''}. Lock any you want to keep.</p>
@@ -2296,7 +2311,7 @@ function coachCard(p) {
       <button class="btn sm" data-action="rotate-now" ${ui.coachBusy || p.session ? 'disabled' : ''}>${icon('shuffle')} New block now</button>
       ${state.aiKey ? '' : `<button class="link small" data-action="tab" data-tab="profile">Turn on the AI coach</button>`}
     </div>
-  </section>`;
+  </details>`;
 }
 
 function viewPlan(p) {
@@ -3008,16 +3023,18 @@ document.addEventListener('click', (ev) => {
       if (d.tab === 'plan' && ui.tab === 'plan' && !p.session) ui.wview = ''; // tapping Workouts again goes back to its main screen
       ui.tab = d.tab; ui.swap = null; ui.sheet = false; ui.muscle = null; window.scrollTo(0, 0); break;
     case 'start':
-      ui.tab = 'plan';
+      ui.tab = 'plan'; ui.sheet = false; ui.muscle = null; ui.entryMenu = null;
       if (p.session) { toast('Finish or discard your current workout first'); break; }
       if (!Object.keys(p.baselines).length && !p.baselineDone && !p.logs.length && !ui.skippedBaseline) { ui.pendingStart = d.type; ui.draft = {}; ui.wview = 'baseline'; window.scrollTo(0, 0); break; }
       ui.wview = '';
       startSession(p, d.type); window.scrollTo(0, 0); break;
+    case 'cardio-edit': ui.cardioEdit = true; break;
     case 'cardio-kind': ui.cardioKind = d.val; break;
     case 'cardio-min': ui.cardioMin = +d.val; break;
     case 'cardio-add': {
       const c = { id: uid(), date: d.date, kind: d.kind, min: +d.min };
       p.cardio = p.cardio.concat(c).slice(-500); // over a year of daily cardio
+      ui.cardioEdit = false;
       save(); render();
       toast(`Logged ${cardioLabel(c)}`);
       return;
@@ -3110,7 +3127,8 @@ document.addEventListener('click', (ev) => {
       save(); break;
     }
     case 'open-entry': p.session.open = p.session.open === +d.ei ? null : +d.ei; ui.swapEntry = null; save(); break;
-    case 'swap-entry': ui.swapEntry = ui.swapEntry === +d.ei ? null : +d.ei; break;
+    case 'entry-menu': ui.entryMenu = ui.entryMenu === +d.ei ? null : +d.ei; ui.swapEntry = null; break;
+    case 'swap-entry': ui.swapEntry = ui.swapEntry === +d.ei ? null : +d.ei; ui.entryMenu = null; break;
     case 'do-swap-entry': {
       const s = p.session;
       const old = s.entries[d.ei];

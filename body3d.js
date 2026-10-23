@@ -3,8 +3,10 @@
    tools/build-body.mjs) in a T-pose that slowly spins forever. Every muscle
    is part of the one continuous surface: grey when you haven't trained it
    this week, Matrix green when you have (brighter the more you've hit it).
-   Exposes window.Body3D.mount(el, muscles, selectedId, onPick). onPick gets
+   Exposes window.Body3D.mount(el, muscles, selectedId, onPick, opts). onPick gets
    a muscle id, or null plus { platform: true } when the floor ring is tapped.
+   opts.focus lists today's muscles: the camera moves in on them, turns the
+   body to the side they're on, and they glow while everything else dims.
    ========================================================================= */
 
 import * as THREE from './vendor/three.module.min.js';
@@ -29,8 +31,13 @@ let resizeObs = null;
 let muscleData = {};
 let selected = null;
 let pickCb = null;
+let muscleBox = null;          // per muscle: [minX, minY, minZ, maxX, maxY, maxZ] in body space
+let focusIds = [];
+let focus = null;              // computed framing for focusIds
+const cam = { y: 1.0, look: 0.9, dist: 4, goalY: 1.0, goalLook: 0.9, goalDist: 4, ready: false };
+const ARM_MUSCLES = ['biceps', 'triceps', 'forearms'];
 
-const spin = { angle: 0.4, vel: 0, drag: null };
+const spin = { angle: 0.4, vel: 0, drag: null, lastTouch: -10 };
 
 /* ---------- body shader ---------- */
 
@@ -40,6 +47,8 @@ const bodyVertex = `
   attribute float aGroove;
   uniform float uCov[${SLOTS}];
   uniform float uSel;
+  uniform float uFocus[${SLOTS}];
+  varying float vFocus;
   varying vec3 vN;
   varying vec3 vView;
   varying float vY;
@@ -50,8 +59,10 @@ const bodyVertex = `
   void main() {
     int id = int(aMuscle + 0.5);
     float c = 0.0;
-    for (int i = 0; i < ${SLOTS}; i++) { if (i == id) c = uCov[i]; }
+    float f = 0.0;
+    for (int i = 0; i < ${SLOTS}; i++) { if (i == id) { c = uCov[i]; f = uFocus[i]; } }
     vCov = c;
+    vFocus = f;
     vSel = (id > 0 && abs(aMuscle - uSel) < 0.5) ? 1.0 : 0.0;
     vMask = aMask;
     vGroove = aGroove;
@@ -67,6 +78,8 @@ const bodyFragment = `
   uniform float uScan;
   uniform float uTime;
   uniform float uPulse;
+  uniform float uFocusOn;
+  varying float vFocus;
   varying vec3 vN;
   varying vec3 vView;
   varying float vY;
@@ -93,6 +106,16 @@ const bodyFragment = `
     col += green * vMask * vCov * (0.18 + 0.3 * flow); // trained muscles glow
     col += muscle * vMask * vSel * uPulse;             // tapped muscle pulses
 
+    // today's muscles: bright, finely striated and breathing; the rest steps back
+    if (uFocusOn > 0.5) {
+      float on = vFocus * vMask;
+      vec3 hot = vec3(0.24, 1.0, 0.56);
+      float fibres = 0.5 + 0.5 * sin(vY * 220.0 + vN.x * 6.0);
+      float breathe = 0.55 + 0.45 * sin(uTime * 2.4);
+      col = mix(col * 0.42, hot * (0.35 + light * 0.75) * (0.85 + 0.15 * fibres), on);
+      col += hot * on * (0.12 + 0.22 * breathe) + hot * on * rim * 0.6;
+    }
+
     float band = smoothstep(0.05, 0.0, abs(vY - uScan));
     float lines = step(0.93, fract(vY * 90.0)) * 0.12;
     col += vec3(0.17, 0.85, 0.47) * (rim * 0.28 + band * 0.25 + lines * rim * 0.5);
@@ -104,6 +127,8 @@ function makeBodyMat() {
     uniforms: {
       uCov: { value: new Array(SLOTS).fill(0) },
       uSel: { value: -1 },
+      uFocus: { value: new Array(SLOTS).fill(0) },
+      uFocusOn: { value: 0 },
       uScan: { value: 0 },
       uTime: { value: 0 },
       uPulse: { value: 0 },
@@ -158,6 +183,9 @@ async function loadBody() {
   body.position.set(...bmin);
   muscleTags = attr;
   ringProfile = bodyProfile(pos, bmin, bmax);
+  muscleBox = muscleBoxes(pos, attr, bmin, bmax);
+  focus = framing();
+  aimCamera();
   figure.add(body);
   paint();
 }
@@ -183,6 +211,45 @@ function bodyProfile(pos, bmin, bmax) {
     out[b] = Math.max(0.08, (n ? sum / n : 0.08) + 0.05);
   }
   return out;
+}
+
+// Where each muscle sits, so the camera can frame whatever is trained today.
+function muscleBoxes(pos, attr, bmin, bmax) {
+  const size = [bmax[0] - bmin[0], bmax[1] - bmin[1], bmax[2] - bmin[2]];
+  const out = {};
+  for (let v = 0; v < pos.length / 3; v++) {
+    const m = attr[v * 4];
+    if (!m || attr[v * 4 + 1] < 70) continue;
+    const id = MUSCLE_IDS[m - 1];
+    const b = out[id] || (out[id] = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9, 0, 0]);
+    for (let k = 0; k < 3; k++) {
+      const c = bmin[k] + (pos[v * 3 + k] / 65535) * size[k];
+      b[k] = Math.min(b[k], c); b[k + 3] = Math.max(b[k + 3], c);
+    }
+    b[6] += bmin[2] + (pos[v * 3 + 2] / 65535) * size[2]; b[7]++; // for the average depth
+  }
+  return out;
+}
+
+// Camera height, distance and which way the body faces for today's muscles.
+function framing() {
+  const ids = focusIds.filter((id) => muscleBox && muscleBox[id]);
+  if (!ids.length) return null;
+  let y0 = 1e9, y1 = -1e9, core = 0.16, arm = 0, z = 0, n = 0;
+  for (const id of ids) {
+    const b = muscleBox[id];
+    y0 = Math.min(y0, b[1]); y1 = Math.max(y1, b[4]);
+    const half = Math.max(Math.abs(b[0]), Math.abs(b[3]));
+    if (ARM_MUSCLES.includes(id)) arm = Math.max(arm, half); else core = Math.max(core, half);
+    z += b[6] / b[7]; n++;
+  }
+  const depth = z / n; // in front of the body (+z) or behind it
+  return {
+    y0, y1,
+    halfH: (y1 - y0) / 2 + 0.08,
+    halfW: Math.max(core + 0.05, arm * 0.82), // arms run off the edge a little rather than shrinking everything
+    angle: depth > 0.012 ? 0 : depth < -0.012 ? Math.PI : null, // null: front and back, keep turning
+  };
 }
 
 function ringRadiusAt(y) {
@@ -378,6 +445,9 @@ function paint() {
     cov[i + 1] = Math.max(0, Math.min(1, c || 0));
   });
   bodyMat.uniforms.uSel.value = selected ? MUSCLE_IDS.indexOf(selected) + 1 : -1;
+  const f = bodyMat.uniforms.uFocus.value;
+  MUSCLE_IDS.forEach((id, i) => { f[i + 1] = focusIds.includes(id) ? 1 : 0; });
+  bodyMat.uniforms.uFocusOn.value = focusIds.length ? 1 : 0;
 }
 
 /* ---------- render loop ---------- */
@@ -388,14 +458,30 @@ function frame(now) {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
 
-  // always turning; a drag or flick just adds to it
+  // always turning; a drag or flick just adds to it. With a focus on one side
+  // it sways around that side instead, and drifts back after you let go.
   if (!spin.drag) {
-    spin.angle += (SPIN_SPEED + spin.vel) * dt;
-    spin.vel *= Math.pow(0.05, dt);
-  }
+    if (focus && focus.angle !== null && t - spin.lastTouch > 2.5) {
+      const goal = focus.angle + Math.sin(t * 0.35) * 0.55;
+      const turns = Math.round((spin.angle - goal) / (2 * Math.PI));
+      spin.angle += (goal + turns * 2 * Math.PI - spin.angle) * Math.min(1, dt * 1.2);
+      spin.vel = 0;
+    } else {
+      spin.angle += ((focus ? SPIN_SPEED * 0.6 : SPIN_SPEED) + spin.vel) * dt;
+      spin.vel *= Math.pow(0.05, dt);
+    }
+  } else spin.lastTouch = t;
   figure.rotation.y = spin.angle;
 
-  const scanY = (Math.sin(t * 0.8) * 0.5 + 0.5) * HEIGHT * 0.98 + 0.02;
+  // glide the camera to its framing instead of jumping
+  const k = cam.ready ? Math.min(1, dt * 2.2) : 1;
+  cam.y += (cam.goalY - cam.y) * k; cam.look += (cam.goalLook - cam.look) * k; cam.dist += (cam.goalDist - cam.dist) * k;
+  cam.ready = true;
+  camera.position.set(0, cam.y, cam.dist);
+  camera.lookAt(0, cam.look, 0);
+
+  const lo = focus ? Math.max(0.02, focus.y0 - 0.05) : 0.02, hi = focus ? Math.min(HEIGHT, focus.y1 + 0.05) : HEIGHT;
+  const scanY = lo + (Math.sin(t * 0.8) * 0.5 + 0.5) * (hi - lo);
   const u = bodyMat.uniforms;
   u.uScan.value = scanY;
   u.uTime.value = t;
@@ -429,15 +515,25 @@ function resize() {
   renderer.setSize(w, h, false);
   rain.resize(w, h);
   camera.aspect = w / h;
-  // fit the whole T-pose (about 1.95 wide, 1.95 tall) whatever the screen shape
-  const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const dist = Math.max(1.95 / 2 / tan, 1.95 / 2 / (tan * camera.aspect));
-  camera.position.set(0, 1.0, dist);
-  camera.lookAt(0, 0.9, 0);
   camera.updateProjectionMatrix();
+  aimCamera();
 }
 
-function mount(el, data, selectedId, onPick) {
+function aimCamera() {
+  const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  if (focus) {
+    // close in on today's muscles
+    const mid = (focus.y0 + focus.y1) / 2;
+    const dist = Math.max(focus.halfH / tan, focus.halfW / (tan * camera.aspect), 1.1);
+    Object.assign(cam, { goalY: mid + 0.04, goalLook: mid, goalDist: dist + 0.25 });
+  } else {
+    // fit the whole T-pose (about 1.95 wide, 1.95 tall) whatever the screen shape
+    const dist = Math.max(1.95 / 2 / tan, 1.95 / 2 / (tan * camera.aspect));
+    Object.assign(cam, { goalY: 1.0, goalLook: 0.9, goalDist: dist });
+  }
+}
+
+function mount(el, data, selectedId, onPick, opts = {}) {
   try {
     if (!renderer) init();
   } catch (e) {
@@ -447,11 +543,14 @@ function mount(el, data, selectedId, onPick) {
   muscleData = data || {};
   pickCb = onPick;
   selected = selectedId || null;
+  const next = (opts.focus || []).slice().sort();
+  if (next.join() !== focusIds.join()) { focusIds = next; focus = framing(); }
   paint();
   el.replaceChildren(wrap);
   if (resizeObs) resizeObs.disconnect();
   resizeObs = new ResizeObserver(resize);
   resizeObs.observe(el);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, focus ? 3 : 2)); // sharper when close up
   resize();
   if (!raf) { clock.getDelta(); raf = requestAnimationFrame(frame); }
 }
