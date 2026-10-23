@@ -108,12 +108,14 @@ const bodyFragment = `
 
     // today's muscles: bright, finely striated and breathing; the rest steps back
     if (uFocusOn > 0.5) {
-      float on = vFocus * vMask;
+      float on = smoothstep(0.12, 0.88, vFocus * vMask); // soft but clean edge where the muscle ends
       vec3 hot = vec3(0.24, 1.0, 0.56);
-      float fibres = 0.5 + 0.5 * sin(vY * 220.0 + vN.x * 6.0);
+      float fibres = 0.5 + 0.5 * sin(vY * 900.0 + vN.x * 8.0); // fine grain, not stripes
       float breathe = 0.55 + 0.45 * sin(uTime * 2.4);
-      col = mix(col * 0.42, hot * (0.35 + light * 0.75) * (0.85 + 0.15 * fibres), on);
-      col += hot * on * (0.12 + 0.22 * breathe) + hot * on * rim * 0.6;
+      vec3 lit = hot * (0.12 + light * 0.95) * (0.97 + 0.03 * fibres); // keeps the muscle's shape readable
+      lit *= 1.0 - vGroove * 0.55;                                    // lines between muscles stay visible
+      col = mix(col * 0.42, lit, on);
+      col += hot * on * (0.05 + 0.1 * breathe) + hot * on * rim * 0.55;
     }
 
     float band = smoothstep(0.05, 0.0, abs(vY - uScan));
@@ -144,13 +146,28 @@ async function fetchBody() {
   try {
     const res = await fetch(new URL('./assets/body.bin', import.meta.url));
     if (res.ok) return await res.arrayBuffer();
-  } catch (e) { /* fall through to the text copy */ }
+  } catch (e) { /* fall through to the text copies */ }
+  // the detailed mesh, gzipped then base64'd, unpacked by the browser
+  if (typeof DecompressionStream === 'function') {
+    try {
+      const res = await fetch(new URL('./assets/body.gz.txt', import.meta.url));
+      if (res.ok) {
+        const zipped = fromBase64(await res.text());
+        const stream = new Blob([zipped]).stream().pipeThrough(new DecompressionStream('gzip'));
+        return await new Response(stream).arrayBuffer();
+      }
+    } catch (e) { /* fall back to the plain copy */ }
+  }
   const res = await fetch(new URL('./assets/body.txt', import.meta.url));
   if (!res.ok) throw new Error(`body mesh ${res.status}`);
-  const bin = atob((await res.text()).trim());
+  return fromBase64(await res.text()).buffer;
+}
+
+function fromBase64(text) {
+  const bin = atob(text.trim());
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out.buffer;
+  return out;
 }
 
 async function loadBody() {

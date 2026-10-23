@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '29';
+const BUILD = '30';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Show unexpected errors instead of failing silently, so a stuck button says
@@ -1259,7 +1259,8 @@ function render() {
   $('#profileChip').innerHTML = avatarHtml(p);
   $('#profileChip').setAttribute('aria-label', `${p.name}'s profile`);
   document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
-  const views = { today: viewToday, plan: viewWorkouts, arnold: viewArnold, profile: viewProfile };
+  const views = { today: viewToday, plan: viewWorkouts, profile: viewProfile };
+  if (!views[ui.tab]) ui.tab = 'today';
   $('#app').innerHTML = views[ui.tab](p);
   if (ui.tab === 'today') mountScan();
   renderSheet();
@@ -2451,12 +2452,6 @@ function chart(points, label, goal = null) {
     ${points.map((p) => `<circle class="pt" cx="${x(p)}" cy="${y(p.v)}" r="${points.length > 40 ? 2.5 : 4}"><title>${prettyDate(p.date)}: ${+p.v.toFixed(1)}</title></circle>`).join('')}
     ${points.map((p, i) => (i % labelEvery === 0 || i === points.length - 1) ? `<text x="${x(p)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle'}">${shortDate(p.date)}</text>` : '').join('')}
   </svg>`;
-}
-
-/* ---------- Arnold (coming later) ---------- */
-
-function viewArnold() {
-  return `<h1>Arnold <span aria-hidden="true">💪</span></h1>`;
 }
 
 /* ---------- profile stats: levels, streaks, trophies, badges ---------- */

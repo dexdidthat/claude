@@ -223,7 +223,7 @@ const sdf = field([{ prim: { c: [0, 0.9, 0], bound: 10, d: baseSdf }, k: 0 }, ..
 
 /* ---------- surface nets ---------- */
 
-const H = 0.0062;
+const H = Number(process.env.BODY_H) || 0.004; // grid spacing in metres: smaller is smoother up close and a bigger file
 const min = [-0.98, -0.01, -0.21];
 const max = [0.98, 1.79, 0.23];
 const nx = Math.ceil((max[0] - min[0]) / H) + 1;
