@@ -27,10 +27,55 @@ contract costs between 1c and 99c and pays $1 if the Celtics win.
 Orders are immediate-or-cancel limit orders at the price it saw, so it
 never pays more than it calculated or leaves orders sitting on the book.
 
-**Why no parlays:** every leg of a parlay carries its own margin, so parlay
-odds are worse than the legs bet separately. They pay more when they hit
-only because they hit far less often. Straight bets with a real edge are
-the efficient choice.
+## Parlays
+
+On `moderate` (1 a week) and `aggressive` (2 a week) the bot also builds a
+small 2-leg parlay. It only uses legs that already beat their own price,
+from different games, and picks the likeliest pair that still hits at
+least 30% of the time (about a 3x payout). It also works out the most a
+parlay is worth paying, which is the fair price minus a 3c edge after fees.
+The parlay stakes half of a typical single bet.
+
+Kalshi sells parlays ("combos") through a quote-request system, not the
+normal order book. That flow couldn't be tested here, so in live mode
+the bot **suggests** the parlay with its maximum price and you place it in
+the Kalshi app, only if the quote is at or under that price. Paper mode
+records it as if it filled at the maximum price, which flatters paper
+results slightly. Placing parlays automatically is the next step once it's
+verified on the demo site.
+
+Parlays don't improve the edge. They concentrate it: if both legs are
+underpriced the parlay is too, but it loses about 70% of the time. They're
+kept small for that reason.
+
+## Crowd picks (Reddit)
+
+The bot reads the daily NBA pick threads on r/sportsbook and r/sportsbetting
+(configurable) through Reddit's official API. It turns comments like
+"Celtics ML" or "Knicks +6" into picks, weights each by upvotes, and adds
+up what share of each game's support goes to each side. Totals, "fade X"
+comments and plain matchup mentions are ignored.
+
+**Proven bettors count more.** Every pick is saved to `crowd-picks.json`
+and graded against final scores. A poster who wins more often than the
+odds said they would earns up to 3x weight. One who wins less drops to
+0.25x. Self-reported records are ignored, because only tracked ones count.
+
+**The crowd never overrides the price.** A bet still has to clear the
+price check. Crowd support only reorders bets that already qualify and
+changes their stake by up to 25%, still within the per-bet cap. A strongly
+backed team can jump ahead of a slightly better price, but not ahead of a
+much better one.
+
+**Follow or fade?** Public bettors have historically lost more than they
+win, and some bettors profit by betting against them. `mode = "auto"`
+follows the crowd until 50 of its picks are graded. After that it follows
+if the crowd has beaten the odds and bets against it if not. Run
+`python -m hoops_bot crowd` to see today's consensus and the best tracked
+posters.
+
+Facebook groups aren't supported. They need a logged-in account, Meta
+doesn't allow scraping them, and there's no API for group posts.
 
 ## Risk levels
 
@@ -76,19 +121,21 @@ cp config.example.toml config.toml
 ```
 
 1. **Odds key:** sign up free at https://the-odds-api.com and put the key in `config.toml`.
-2. **Paper trade first** (no Kalshi account needed; market data is public):
+2. **Reddit (optional):** create a free "script" app at
+   https://www.reddit.com/prefs/apps and put its id and secret under `[crowd]`.
+3. **Paper trade first** (no Kalshi account needed; market data is public):
    ```bash
    python -m hoops_bot scan          # what it would buy right now
    python -m hoops_bot run           # one pass, records paper bets to ledger-paper.json
    python -m hoops_bot status
    ```
-3. **Kalshi demo (fake money):** make an account at https://demo.kalshi.co,
+4. **Kalshi demo (fake money):** make an account at https://demo.kalshi.co,
    create an API key under Account → API Keys, and save the private key as
    `~/kalshi.pem`. Set `key_id`, keep `environment = "demo"`, set `allow_live = true`, then:
    ```bash
    python -m hoops_bot run --live
    ```
-4. **Real money:** create a key on kalshi.com, fund the account, set
+5. **Real money:** create a key on kalshi.com, fund the account, set
    `environment = "prod"` with the new key, and leave it running:
    ```bash
    python -m hoops_bot loop --live --every-hours 4
@@ -105,4 +152,7 @@ python -m unittest discover -s tests -t .
 
 The tests cover de-vigging, the fee schedule, Kelly sizing, every filter
 and limit, request signing (checked against a real RSA key), the order
-body, and that paper mode never sends an order.
+body, and that paper mode never sends an order. They also cover reading
+picks from comments, grading posters, follow/fade switching, the crowd's
+limits on ranking and stakes, parlay building and caps, and that a Reddit
+outage doesn't stop the bot.

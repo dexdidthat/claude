@@ -13,12 +13,25 @@ api_key = ""                        # or env ODDS_API_KEY (free at the-odds-api.
 allow_live = false     # must be true before --live does anything
 paper_bankroll = 200   # pretend bankroll for paper mode
 
+[crowd]
+# Reddit pick threads, through Reddit's official API. Create a free "script"
+# app at https://www.reddit.com/prefs/apps and copy its id and secret here
+# (or env REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET). Leave blank to skip.
+reddit_client_id = ""
+reddit_client_secret = ""
+subreddits = ["sportsbook", "sportsbetting"]
+# follow | fade | auto | off. auto follows the crowd until 50 of its picks
+# are graded, then follows or fades depending on whether it beat the odds.
+mode = "auto"
+
 [strategy]
 # conservative | moderate | aggressive (see README: "Risk levels").
 # Compare them with: python -m hoops_bot sweep
 risk = "moderate"
 
 # Any setting below overrides the risk level. Uncomment to tune.
+# parlays_per_week = 1    # moderate: 1, aggressive: 2, conservative: 0
+# parlay_min_prob = 0.30  # 2-leg parlays that hit at least 30% of the time
 # min_prob = 0.40        # only back teams with at least this fair chance to win
 # max_price = 0.82       # never pay more than this per $1 contract
 # min_edge = 0.025       # fair probability must beat price + fee by this much

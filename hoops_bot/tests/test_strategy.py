@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from datetime import timedelta
 
+from hoops_bot import crowd as crowd_mod
 from hoops_bot import kalshi, odds, strategy
 from hoops_bot.bot import run_once
 from hoops_bot.ledger import Ledger
@@ -184,3 +185,121 @@ class RiskProfileTest(unittest.TestCase):
         stake = {r: strategy.candidates(cs, games, 500, strategy.Settings.from_dict({"risk": r}), NOW)[0].stake
                  for r in ("conservative", "moderate")}
         self.assertGreater(stake["moderate"], stake["conservative"])
+
+
+class CrowdRankingTest(unittest.TestCase):
+    def setUp(self):
+        self.s = strategy.Settings.from_dict({"risk": "moderate"})
+        self.games = odds.parse_games([BOS_NYK, LAL_GSW])
+        # Both clear the price check; Boston has the bigger edge.
+        self.cs = contracts(kalshi_market("BOSNYK", "BOS", 55), kalshi_market("LALGSW", "LAL", 50))
+
+    def order(self, crowd, direction):
+        return [p.team for p in strategy.candidates(self.cs, self.games, 500, self.s, NOW,
+                                                    crowd=crowd, crowd_dir=direction)]
+
+    def test_without_crowd_bigger_edge_first(self):
+        self.assertEqual(self.order(None, 0)[0], "Boston Celtics")
+
+    def test_crowd_can_reorder_close_calls(self):
+        # Edges of 4.3c (Boston) and 5.1c (Lakers): Lakers first on price alone.
+        self.cs = contracts(kalshi_market("BOSNYK", "BOS", 58), kalshi_market("LALGSW", "LAL", 48))
+        self.assertEqual(self.order(None, 0)[0], "Los Angeles Lakers")
+        crowd = {"Boston Celtics": (0.95, 30), "Los Angeles Lakers": (0.10, 30)}
+        self.assertEqual(self.order(crowd, 1)[0], "Boston Celtics")
+        self.assertEqual(self.order(crowd, -1)[0], "Los Angeles Lakers")
+
+    def test_crowd_cannot_overturn_a_much_bigger_edge(self):
+        crowd = {"Los Angeles Lakers": (1.0, 30), "Boston Celtics": (0.0, 30)}
+        self.assertEqual(self.order(crowd, 1)[0], "Boston Celtics")
+
+    def test_crowd_never_lets_a_bad_price_through(self):
+        cs = contracts(kalshi_market("BOSNYK", "BOS", 70))  # overpriced
+        picks = strategy.candidates(cs, self.games, 500, self.s, NOW,
+                                    crowd={"Boston Celtics": (1.0, 100)}, crowd_dir=1)
+        self.assertEqual(picks, [])
+
+    def test_crowd_nudges_stake_but_cap_holds(self):
+        base = strategy.candidates(self.cs, self.games, 500, self.s, NOW)
+        backed = strategy.candidates(self.cs, self.games, 500, self.s, NOW,
+                                     crowd={"Boston Celtics": (1.0, 50)}, crowd_dir=1)
+        b0 = next(p for p in base if p.team == "Boston Celtics")
+        b1 = next(p for p in backed if p.team == "Boston Celtics")
+        self.assertGreaterEqual(b1.stake, b0.stake)
+        self.assertLessEqual(b1.stake, 500 * self.s.max_stake_pct + 1)
+
+    def test_few_backers_barely_matter(self):
+        self.assertAlmostEqual(strategy.crowd_signal(1.0, 1, 1), 0.1)
+        self.assertEqual(strategy.crowd_signal(None, 0, 1), 0.0)
+
+
+class ParlayTest(unittest.TestCase):
+    def setUp(self):
+        self.s = strategy.Settings.from_dict({"risk": "moderate"})
+        self.games = odds.parse_games([BOS_NYK, LAL_GSW])
+        self.ledger = Ledger(os.path.join(tempfile.mkdtemp(), "l.json"))
+
+    def parlay(self, *markets):
+        return strategy.choose_parlay(contracts(*markets), self.games, 500, 500, self.ledger, self.s, NOW)
+
+    def test_two_qualifying_legs_from_different_games(self):
+        p = self.parlay(kalshi_market("BOSNYK", "BOS", 55), kalshi_market("LALGSW", "LAL", 50))
+        self.assertEqual({l.team for l in p.legs}, {"Boston Celtics", "Los Angeles Lakers"})
+        self.assertAlmostEqual(p.fair_prob, p.legs[0].fair_prob * p.legs[1].fair_prob)
+        self.assertGreaterEqual(strategy.edge(p.fair_prob, p.max_price), self.s.parlay_min_edge)
+        self.assertLess(p.stake, sum(l.stake for l in p.legs))
+
+    def test_needs_two_games_that_each_qualify(self):
+        self.assertIsNone(self.parlay(kalshi_market("BOSNYK", "BOS", 55), kalshi_market("LALGSW", "LAL", 60)))
+        self.assertIsNone(self.parlay(kalshi_market("BOSNYK", "BOS", 55), kalshi_market("BOSNYK", "NYK", 25)))
+
+    def test_too_unlikely_parlay_is_skipped(self):
+        self.s.parlay_min_prob = 0.50
+        self.assertIsNone(self.parlay(kalshi_market("BOSNYK", "BOS", 55), kalshi_market("LALGSW", "LAL", 50)))
+
+    def test_weekly_parlay_cap(self):
+        legs = (kalshi_market("BOSNYK", "BOS", 55), kalshi_market("LALGSW", "LAL", 50))
+        self.ledger.record_parlay(self.parlay(*legs), placed=True, live=False, now=NOW)
+        self.assertIsNone(self.parlay(*legs))
+
+    def test_conservative_makes_no_parlays(self):
+        self.s = strategy.Settings.from_dict({"risk": "conservative"})
+        self.assertIsNone(self.parlay(kalshi_market("BOSNYK", "BOS", 55), kalshi_market("LALGSW", "LAL", 50)))
+
+    def test_max_price(self):
+        self.assertEqual(strategy.parlay_max_price(0.40, 0.03), 0.35)
+        self.assertIsNone(strategy.parlay_max_price(0.02, 0.03))
+
+
+class RunWithCrowdAndParlayTest(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.mkdtemp()
+        self.path = os.path.join(d, "ledger.json")
+        self.tracker = crowd_mod.CrowdTracker(os.path.join(d, "crowd.json"))
+        self.k = FakeKalshi([kalshi_market("BOSNYK", "BOS", 55), kalshi_market("LALGSW", "LAL", 50)], balance=500)
+        self.games = lambda: odds.parse_games([BOS_NYK, LAL_GSW])
+
+    def run_bot(self, live, source):
+        return run_once(self.k, self.games, Ledger(self.path), strategy.Settings.from_dict({"risk": "moderate"}),
+                        live=live, paper_bankroll=500, log=lambda *_: None, now=NOW,
+                        crowd_source=source, tracker=self.tracker, fetch_scores=lambda: [])
+
+    def test_live_parlay_is_suggested_not_ordered(self):
+        self.run_bot(True, lambda now: [crowd_mod.Comment("a", "Lakers -3", 10)])
+        ledger = Ledger(self.path)
+        self.assertEqual(len(self.k.orders), 2)  # the two singles only
+        self.assertEqual(len(ledger.data["parlays"]), 1)
+        self.assertFalse(ledger.data["parlays"][0]["placed"])
+        self.assertEqual(len(self.tracker.data["picks"]), 1)
+
+    def test_paper_parlay_counts_against_bankroll(self):
+        self.run_bot(False, None)
+        ledger = Ledger(self.path)
+        self.assertTrue(ledger.data["parlays"][0]["placed"])
+        self.assertAlmostEqual(ledger.staked(), sum(b["cost"] for b in ledger.data["bets"])
+                               + ledger.data["parlays"][0]["cost"])
+
+    def test_broken_reddit_does_not_stop_betting(self):
+        def boom(now):
+            raise RuntimeError("reddit down")
+        self.assertEqual(len(self.run_bot(True, boom)), 2)

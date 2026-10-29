@@ -13,6 +13,7 @@ from statistics import median
 from .http import request_json
 
 ODDS_URL = "https://api.the-odds-api.com/v4/sports/basketball_nba/odds"
+SCORES_URL = "https://api.the-odds-api.com/v4/sports/basketball_nba/scores"
 
 # Books whose lines move fastest on information; trusted over the rest.
 SHARP_BOOKS = {"pinnacle", "circasports", "betonlineag", "lowvig", "betfair_ex_eu", "betfair_ex_uk"}
@@ -79,3 +80,8 @@ def fetch_games(api_key, regions="us,us2,eu"):
         "oddsFormat": "decimal",
     })
     return parse_games(events)
+
+
+def fetch_scores(api_key, days_from=3):
+    """Finished games from the last few days, for grading crowd picks."""
+    return request_json("GET", SCORES_URL, params={"apiKey": api_key, "daysFrom": days_from})

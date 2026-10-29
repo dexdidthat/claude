@@ -1,5 +1,6 @@
 config.toml
 ledger*.json
+crowd-picks*.json
 *.pem
 *.key
 __pycache__/
