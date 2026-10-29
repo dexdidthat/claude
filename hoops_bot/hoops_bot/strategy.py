@@ -31,8 +31,25 @@ class Settings:
 
     @classmethod
     def from_dict(cls, d):
-        known = {k: v for k, v in d.items() if k in cls.__dataclass_fields__}
-        return cls(**known)
+        """`risk = "moderate"` picks a profile; any other key overrides it."""
+        values = dict(PROFILES[d.get("risk", "conservative")])
+        values.update({k: v for k, v in d.items() if k in cls.__dataclass_fields__})
+        return cls(**values)
+
+
+# Each step bets more often and bigger. None of them changes the edge per bet;
+# they trade a steadier bankroll for a bigger average week.
+PROFILES = {
+    "conservative": {},
+    "moderate": {
+        "min_edge": 0.025, "kelly_fraction": 0.40, "max_stake_pct": 0.08,
+        "max_bets_per_week": 5, "min_prob": 0.40, "max_price": 0.82, "hours_ahead": 36.0,
+    },
+    "aggressive": {
+        "min_edge": 0.02, "kelly_fraction": 0.60, "max_stake_pct": 0.12, "max_stake": 150.0,
+        "max_bets_per_week": 8, "min_prob": 0.38, "max_price": 0.85, "hours_ahead": 48.0,
+    },
+}
 
 
 @dataclass

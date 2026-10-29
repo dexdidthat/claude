@@ -32,20 +32,40 @@ odds are worse than the legs bet separately. They pay more when they hit
 only because they hit far less often. Straight bets with a real edge are
 the efficient choice.
 
-## Expectations
+## Risk levels
 
-`python -m hoops_bot simulate` runs 20,000 simulated months:
+Set `risk` in `config.toml`. The example config uses `moderate`.
 
-```
-if the real edge is           worst 10%    median   best 10%  chance of loss
-+3c (strategy works)             190.56    201.41     212.55             42%
-0 (no real edge)                 188.79    200.02     211.65             50%
-```
+| | conservative | moderate | aggressive |
+|---|---|---|---|
+| Edge needed after fees | 3c | 2.5c | 2c |
+| Share of the Kelly stake | 25% | 40% | 60% |
+| Most on one game | 5% | 8% | 12% |
+| Bets per week, at most | 3 | 5 | 8 |
+| Teams it will back | 45%+ to win, up to 80c | 40%+, up to 82c | 38%+, up to 85c |
 
-Even when the strategy works, a month is mostly noise. Its edge only
-shows over hundreds of bets. Kalshi prices are usually close to the
-sportsbook consensus, so expect few qualifying bets. That is the filter
-doing its job. Only fund it with money you can lose.
+No level makes a single bet better. They change how much is bet and how
+often, so the average week grows along with the swings. Assuming half the
+edge the bot sees is real (`python -m hoops_bot sweep`), over 4 weeks:
+
+| Bankroll | Level | Avg profit/week | Bad month (worst 10%) | Good month (best 10%) | Down 25%+ |
+|---|---|---|---|---|---|
+| $500 | conservative | +$2 | -$48 | +$64 | 0% |
+| $500 | moderate | +$5 | -$85 | +$129 | 3% |
+| $500 | aggressive | +$10 | -$141 | +$247 | 13% |
+| $1,000 | moderate | +$8 | -$147 | +$211 | 2% |
+| $2,500 | aggressive | +$35 | -$560 | +$868 | 8% |
+
+About 42-44% of months lose money at every level. If the bot has no real
+edge, every level averages about $0 a week and aggressive ends a month down
+25% or more one time in five.
+
+Aggressive also assumes it finds 8 good bets a week. In practice Kalshi
+prices sit close to the sportsbooks, so there may be far fewer, and the
+real numbers come out lower. Paper trade a couple of weeks and check
+`status` to see how many bets really qualify.
+
+Try your own numbers: `python -m hoops_bot simulate --bankroll 500 --deposit 50 --risk moderate`.
 
 ## Setup
 

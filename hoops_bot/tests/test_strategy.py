@@ -151,3 +151,36 @@ class RunOnceTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RiskProfileTest(unittest.TestCase):
+    def test_default_is_conservative(self):
+        self.assertEqual(strategy.Settings.from_dict({}), strategy.Settings())
+
+    def test_profile_then_overrides(self):
+        s = strategy.Settings.from_dict({"risk": "moderate", "max_stake": 20})
+        self.assertEqual(s.kelly_fraction, 0.40)
+        self.assertEqual(s.max_stake, 20)
+
+    def test_each_level_bets_more(self):
+        levels = [strategy.Settings.from_dict({"risk": r}) for r in ("conservative", "moderate", "aggressive")]
+        for lo, hi in zip(levels, levels[1:]):
+            self.assertGreater(hi.kelly_fraction, lo.kelly_fraction)
+            self.assertGreater(hi.max_stake_pct, lo.max_stake_pct)
+            self.assertGreater(hi.max_bets_per_week, lo.max_bets_per_week)
+            self.assertLess(hi.min_edge, lo.min_edge)
+
+    def test_every_level_keeps_the_safety_rails(self):
+        for r in strategy.PROFILES:
+            s = strategy.Settings.from_dict({"risk": r})
+            self.assertGreater(s.min_edge, 0)
+            self.assertLessEqual(s.kelly_fraction, 1.0)
+            self.assertLessEqual(s.max_stake_pct, 0.15)
+            self.assertGreaterEqual(s.fallback_min_edge, 0)
+
+    def test_moderate_stakes_more_on_the_same_game(self):
+        games = odds.parse_games([BOS_NYK])
+        cs = contracts(kalshi_market("BOSNYK", "BOS", 55))
+        stake = {r: strategy.candidates(cs, games, 500, strategy.Settings.from_dict({"risk": r}), NOW)[0].stake
+                 for r in ("conservative", "moderate")}
+        self.assertGreater(stake["moderate"], stake["conservative"])

@@ -14,17 +14,22 @@ allow_live = false     # must be true before --live does anything
 paper_bankroll = 200   # pretend bankroll for paper mode
 
 [strategy]
-min_prob = 0.45        # only back teams with at least this fair chance to win
-max_price = 0.80       # never pay more than 80c (every win pays at least +25%)
-min_edge = 0.03        # fair probability must beat price + fee by 3 cents
-min_books = 3
-kelly_fraction = 0.25
-max_stake_pct = 0.05   # at most 5% of the bankroll on one game
-max_stake = 50
-min_stake = 1
-max_bets_per_week = 3
-min_bets_per_week = 1
-fallback_weekday = 5   # 0 = Monday ... 5 = Saturday
-fallback_min_edge = 0.0
-hours_ahead = 30
-stop_loss_pct = 0.40
+# conservative | moderate | aggressive (see README: "Risk levels").
+# Compare them with: python -m hoops_bot sweep
+risk = "moderate"
+
+# Any setting below overrides the risk level. Uncomment to tune.
+# min_prob = 0.40        # only back teams with at least this fair chance to win
+# max_price = 0.82       # never pay more than this per $1 contract
+# min_edge = 0.025       # fair probability must beat price + fee by this much
+# min_books = 3
+# kelly_fraction = 0.40
+# max_stake_pct = 0.08   # most of the bankroll on one game
+# max_stake = 50
+# min_stake = 1
+# max_bets_per_week = 5
+# min_bets_per_week = 1
+# fallback_weekday = 5   # 0 = Monday ... 5 = Saturday
+# fallback_min_edge = 0.0
+# hours_ahead = 36
+# stop_loss_pct = 0.40

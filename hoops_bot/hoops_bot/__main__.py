@@ -11,7 +11,7 @@ from . import odds, strategy
 from .bot import run_once
 from .kalshi import DEMO_URL, PROD_URL, KalshiClient
 from .ledger import Ledger
-from .simulate import simulate
+from .simulate import simulate, sweep
 
 
 def load_config(path):
@@ -49,14 +49,24 @@ def main(argv=None):
     sub.add_parser("status", help="show the bets placed so far")
     sim = sub.add_parser("simulate", help="what a month could look like")
     sim.add_argument("--bankroll", type=float, default=200)
+    sim.add_argument("--weeks", type=int, default=4)
+    sim.add_argument("--deposit", type=float, default=0, help="added every week")
+    sim.add_argument("--risk", choices=list(strategy.PROFILES), help="override the config's risk level")
+    sub.add_parser("sweep", help="compare risk levels at several bankroll sizes")
     args = ap.parse_args(argv)
 
     cfg = load_config(args.config)
-    settings = strategy.Settings.from_dict(cfg.get("strategy", {}))
+    strat = dict(cfg.get("strategy", {}))
+    if getattr(args, "risk", None):
+        strat = {"risk": args.risk}
+    settings = strategy.Settings.from_dict(strat)
     paper_bankroll = cfg.get("run", {}).get("paper_bankroll", 200.0)
 
     if args.cmd == "simulate":
-        simulate(settings, args.bankroll)
+        simulate(settings, args.bankroll, args.weeks, args.deposit)
+        return 0
+    if args.cmd == "sweep":
+        sweep()
         return 0
 
     live = getattr(args, "live", False)
