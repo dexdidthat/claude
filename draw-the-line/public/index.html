@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Draw the Line</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1 class="logo">Draw <span>the</span> Line</h1>
+    <div id="roomBadge" class="room-badge" hidden></div>
+  </header>
+
+  <main>
+    <!-- Home -->
+    <section id="home" class="screen card narrow">
+      <p class="lead">Everyone sees the start of a real chart. Draw where you think the line goes, then see everyone's guess next to the real answer.</p>
+      <label class="field">Your name
+        <input id="nameInput" maxlength="16" autocomplete="nickname" placeholder="e.g. Sam">
+      </label>
+      <button id="createBtn" class="btn primary big">Create a room</button>
+      <div class="or"><span>or join one</span></div>
+      <div class="join-row">
+        <input id="codeInput" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off">
+        <button id="joinBtn" class="btn">Join</button>
+      </div>
+      <p id="homeError" class="error" hidden></p>
+    </section>
+
+    <!-- Lobby -->
+    <section id="lobby" class="screen card narrow" hidden>
+      <p class="muted">Share this code or link with your friends:</p>
+      <div class="share">
+        <div id="lobbyCode" class="big-code"></div>
+        <button id="copyLink" class="btn small">Copy link</button>
+      </div>
+      <h2>Players</h2>
+      <ul id="lobbyPlayers" class="player-list"></ul>
+      <div id="hostSettings" class="settings">
+        <label>Rounds
+          <select id="roundsSelect"></select>
+        </label>
+        <label>Time to draw
+          <select id="secondsSelect">
+            <option value="30">30 seconds</option>
+            <option value="45" selected>45 seconds</option>
+            <option value="60">60 seconds</option>
+            <option value="90">90 seconds</option>
+          </select>
+        </label>
+        <button id="startBtn" class="btn primary big">Start game</button>
+      </div>
+      <p id="waitHost" class="muted center" hidden>Waiting for the host to start…</p>
+    </section>
+
+    <!-- Game -->
+    <section id="game" class="screen" hidden>
+      <div class="game-grid">
+        <div class="card chart-card">
+          <div class="round-head">
+            <span id="roundLabel" class="pill"></span>
+            <span id="timer" class="timer"></span>
+          </div>
+          <h2 id="chartTitle"></h2>
+          <p id="chartQuestion" class="question"></p>
+          <p id="chartUnit" class="muted small"></p>
+          <div class="chart-wrap">
+            <svg id="chart" viewBox="0 0 800 460" preserveAspectRatio="xMidYMid meet" role="img"></svg>
+            <div id="drawHint" class="draw-hint">Draw the rest of the line ✏️</div>
+          </div>
+          <p id="chartSource" class="muted small"></p>
+          <div class="actions">
+            <button id="clearBtn" class="btn">Clear</button>
+            <button id="submitBtn" class="btn primary" disabled>Lock in my line</button>
+            <button id="nextBtn" class="btn primary" hidden>Next chart →</button>
+            <button id="skipBtn" class="btn small ghost" hidden>Reveal now</button>
+          </div>
+          <p id="gameMsg" class="muted center"></p>
+        </div>
+        <aside class="card side">
+          <h2 id="sideTitle">Players</h2>
+          <ol id="scoreList" class="score-list"></ol>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Final -->
+    <section id="final" class="screen card narrow" hidden>
+      <h2 class="center">Final scores</h2>
+      <ol id="podium" class="podium"></ol>
+      <div class="actions center">
+        <button id="againBtn" class="btn primary big">Play again</button>
+        <button id="lobbyBtn" class="btn">Back to lobby</button>
+      </div>
+      <p id="finalWait" class="muted center" hidden>The host can start another game.</p>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="/client.js"></script>
+</body>
+</html>
