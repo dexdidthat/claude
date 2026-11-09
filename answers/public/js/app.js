@@ -1,0 +1,276 @@
+// Core of the Answers client: connection, screens, lobby, intros, standings and podium.
+// Each mini-game lives in its own file and registers itself in A.modes.
+window.A = (() => {
+  const $ = id => document.getElementById(id);
+  const A = { $, modes: {}, state: null, clockOffset: 0 };
+
+  A.session = JSON.parse(sessionStorage.getItem('answers') || 'null'); // { code, playerId }
+  let source = null;
+
+  // ---------- helpers ----------
+  A.api = async (action, body = {}) => {
+    const res = await fetch('/api/' + action, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: A.session && A.session.code, playerId: A.session && A.session.playerId, ...body }),
+    });
+    const data = await res.json().catch(() => ({ error: 'Something went wrong.' }));
+    if (!res.ok || data.error) {
+      const err = new Error(data.error || 'Something went wrong.');
+      err.data = data;
+      throw err;
+    }
+    return data;
+  };
+
+  A.toast = msg => {
+    const t = $('toast');
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(A.toast.t);
+    A.toast.t = setTimeout(() => { t.hidden = true; }, 2600);
+  };
+
+  A.escape = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  A.myId = () => A.session && A.session.playerId;
+  A.me = () => A.state && A.state.players.find(p => p.id === A.myId());
+  A.isHost = () => A.state && A.state.hostId === A.myId();
+  A.serverNow = () => Date.now() + A.clockOffset;
+  A.cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+  // ---------- theme ----------
+  A.setTheme = theme => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('answers-theme', theme);
+    const icon = theme === 'dark' ? '☀️' : '🌙';
+    $('themeBtn').textContent = icon;
+    $('splashTheme').textContent = icon;
+    document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#0f1020' : '#f5f3ff';
+    A.render();
+  };
+  A.toggleTheme = () => A.setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+
+  // ---------- connection ----------
+  A.save = s => {
+    A.session = s;
+    if (s) sessionStorage.setItem('answers', JSON.stringify(s));
+    else sessionStorage.removeItem('answers');
+  };
+
+  A.connect = () => {
+    if (source) source.close();
+    source = new EventSource(`/api/events?code=${A.session.code}&playerId=${A.session.playerId}`);
+    source.onmessage = e => {
+      const prev = A.state;
+      A.state = JSON.parse(e.data);
+      A.clockOffset = A.state.serverNow - Date.now();
+      if (location.pathname !== '/' + A.state.code) history.replaceState(null, '', '/' + A.state.code);
+      A.render(prev);
+    };
+    source.onerror = () => {
+      if (source.readyState === EventSource.CLOSED) {
+        A.save(null);
+        A.state = null;
+        A.showScreen('home');
+        A.homeError('That room has closed. Host a new game!');
+      }
+    };
+  };
+
+  // ---------- screens ----------
+  const SCREENS = ['splash', 'home', 'lobby', 'intro', 'game', 'standings', 'final'];
+  A.showScreen = name => {
+    for (const s of SCREENS) $(s).hidden = s !== name;
+    $('topBar').hidden = name === 'splash';
+    $('roomBadge').hidden = !A.state || name === 'home';
+    if (A.state) $('roomBadge').textContent = 'Room ' + A.state.code;
+    document.body.dataset.screen = name;
+  };
+
+  A.homeError = msg => {
+    $('homeError').textContent = msg || '';
+    $('homeError').hidden = !msg;
+  };
+
+  A.render = prev => {
+    const s = A.state;
+    if (!s) return;
+    switch (s.phase) {
+      case 'lobby': renderLobby(); break;
+      case 'intro': renderIntro(); break;
+      case 'playing':
+      case 'reveal': renderGame(prev); break;
+      case 'standings': renderStandings(prev); break;
+      case 'final': renderFinal(prev); break;
+    }
+    renderHostBar();
+  };
+
+  function chip(p) {
+    return `<li class="${p.connected ? '' : 'away'}"><span class="dot" style="background:${p.color}"></span>${A.escape(p.name)}${p.id === A.myId() ? ' <em>(you)</em>' : ''}${p.id === A.state.hostId ? ' 👑' : ''}</li>`;
+  }
+
+  function renderLobby() {
+    const s = A.state;
+    A.showScreen('lobby');
+    $('lobbyCode').textContent = s.code;
+    $('lineupList').innerHTML = s.lineup.map(g => `<li>${A.escape(g.name)}</li>`).join('');
+    const present = s.players.filter(p => p.connected);
+    $('playerCount').textContent = `(${present.length})`;
+    $('lobbyPlayers').innerHTML = present.map(chip).join('');
+    $('startBtn').hidden = !A.isHost();
+    $('waitHost').hidden = A.isHost();
+  }
+
+  function renderIntro() {
+    const r = A.state.round;
+    A.showScreen('intro');
+    $('introNumber').textContent = `Game ${r.number} of ${r.of}`;
+    $('introName').textContent = r.name;
+    $('introHow').textContent = r.howTo;
+    document.getElementById('intro').dataset.mode = r.mode;
+    tick();
+  }
+
+  function renderGame(prev) {
+    const s = A.state, r = s.round;
+    A.showScreen('game');
+    for (const id of Object.keys(A.modes)) $('mode-' + id).hidden = id !== r.mode;
+    $('roundLabel').textContent = `Game ${r.number} of ${r.of} · ${r.name}`;
+    const revealed = s.phase === 'reveal';
+    $('timer').hidden = revealed;
+    document.querySelector('.timebar').style.visibility = revealed ? 'hidden' : 'visible';
+
+    const mode = A.modes[r.mode];
+    let msg = '';
+    const mine = A.me();
+    if (!revealed && mine && !mine.playing) msg = "You joined mid-game. You'll play from the next one.";
+    else if (!revealed && mine && mine.done) {
+      const waiting = s.players.filter(p => p.playing && p.connected && !p.done).length;
+      msg = waiting ? `Waiting for ${waiting} more ${waiting === 1 ? 'player' : 'players'}…` : 'Everyone is in!';
+    } else if (revealed && !A.isHost()) msg = 'Waiting for the host…';
+    $('gameMsg').textContent = msg;
+
+    renderSide(mode);
+    mode.render(prev);
+    tick();
+  }
+
+  function renderSide(mode) {
+    const s = A.state, list = $('scoreList');
+    const revealed = s.phase === 'reveal';
+    $('sideTitle').textContent = revealed ? 'This game' : 'Players';
+    let players = s.players.filter(p => p.playing || p.connected);
+    const pts = s.round.points || {};
+    if (revealed) players = players.slice().sort((a, b) => (pts[b.id] ?? -1) - (pts[a.id] ?? -1));
+    else players = players.slice().sort((a, b) => b.total - a.total);
+    list.innerHTML = players.map(p => {
+      let extra;
+      if (revealed) extra = p.id in pts ? `<b>+${pts[p.id]}</b><small>${p.total} total</small>` : `<small>${p.total} total</small>`;
+      else if (!p.playing) extra = '<small>next game</small>';
+      else if (p.done) extra = '✅';
+      else if (!p.connected) extra = '<small>away</small>';
+      else extra = (mode.sideStatus && mode.sideStatus(p)) || '…';
+      return `<li class="${p.connected ? '' : 'away'}"><span class="dot" style="background:${p.color}"></span>
+        <span class="pname">${A.escape(p.name)}${p.id === A.myId() ? ' <em>(you)</em>' : ''}</span>
+        <span class="pextra">${extra}</span></li>`;
+    }).join('');
+  }
+
+  function ranked() {
+    return A.state.players.filter(p => p.total > 0 || p.connected).sort((a, b) => b.total - a.total);
+  }
+
+  function renderStandings(prev) {
+    const s = A.state, r = s.round;
+    const fresh = !prev || prev.phase !== 'standings';
+    A.showScreen('standings');
+    $('standingsSub').textContent = `After game ${r.number} of ${r.of}. Next up: ${s.lineup[r.number].name}`;
+    const list = ranked();
+    const before = list.slice().sort((a, b) => b.prevTotal - a.prevTotal).map(p => p.id);
+    const max = Math.max(1, ...list.map(p => p.total));
+    $('standingsList').innerHTML = list.map((p, i) => {
+      const moved = before.indexOf(p.id) - i;
+      const arrow = moved > 0 ? `<span class="up">▲${moved}</span>` : moved < 0 ? `<span class="down">▼${-moved}</span>` : '';
+      const gain = p.total - p.prevTotal;
+      return `<li style="--c:${p.color}">
+        <span class="rank">${i + 1}</span>
+        <div class="bar-wrap">
+          <div class="bar-label"><b>${A.escape(p.name)}</b>${p.id === A.myId() ? ' <em>(you)</em>' : ''} ${arrow}</div>
+          <div class="bar"><div class="fill" data-from="${(p.prevTotal / max) * 100}" data-to="${(p.total / max) * 100}"></div></div>
+        </div>
+        <span class="total">${p.total}${gain ? `<small>+${gain}</small>` : ''}</span>
+      </li>`;
+    }).join('');
+    const fills = [...document.querySelectorAll('#standingsList .fill')];
+    fills.forEach(f => { f.style.width = (fresh ? f.dataset.from : f.dataset.to) + '%'; });
+    if (fresh) requestAnimationFrame(() => requestAnimationFrame(() => fills.forEach(f => { f.style.width = f.dataset.to + '%'; })));
+  }
+
+  function renderFinal(prev) {
+    A.showScreen('final');
+    const list = ranked();
+    const order = [1, 0, 2]; // 2nd, 1st, 3rd
+    $('podium').innerHTML = order.map(i => {
+      const p = list[i];
+      if (!p) return '<div class="step empty"></div>';
+      return `<div class="step place-${i + 1}" style="--c:${p.color}">
+        <div class="who"><span class="dot big" style="background:${p.color}"></span><b>${A.escape(p.name)}</b><span>${p.total}</span></div>
+        <div class="block">${['🥇', '🥈', '🥉'][i]}</div>
+      </div>`;
+    }).join('');
+    $('finalRest').innerHTML = list.slice(3).map((p, i) =>
+      `<li style="--c:${p.color}"><span class="rank">${i + 4}</span><div class="bar-wrap"><div class="bar-label"><b>${A.escape(p.name)}</b></div></div><span class="total">${p.total}</span></li>`).join('');
+    $('againBtn').hidden = !A.isHost();
+    $('lobbyBtn').hidden = !A.isHost();
+    $('finalWait').hidden = A.isHost();
+    if (!prev || prev.phase !== 'final') confetti();
+  }
+
+  function confetti() {
+    const colors = A.state.players.map(p => p.color);
+    for (let i = 0; i < 80; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = Math.random() * 100 + 'vw';
+      c.style.background = colors[i % colors.length] || '#ffb627';
+      c.style.animationDelay = Math.random() * 1.2 + 's';
+      c.style.animationDuration = 2.5 + Math.random() * 2 + 's';
+      c.style.setProperty('--spin', (Math.random() * 720 - 360) + 'deg');
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 5500);
+    }
+  }
+
+  function renderHostBar() {
+    const s = A.state;
+    const labels = {
+      intro: 'Skip intro', playing: 'Reveal now',
+      reveal: s.round && s.round.number >= s.round.of ? 'Final results 🏆' : 'Show standings →',
+      standings: 'Next game →',
+    };
+    const label = labels[s.phase];
+    $('hostBar').hidden = !A.isHost() || !label;
+    $('hostNext').textContent = label || '';
+    $('hostNext').classList.toggle('ghost', s.phase === 'playing' || s.phase === 'intro');
+  }
+
+  // ---------- clock ----------
+  function tick() {
+    const s = A.state;
+    if (!s || !s.round) return;
+    const left = Math.max(0, s.round.deadline - A.serverNow());
+    if (s.phase === 'intro') {
+      $('introCount').textContent = Math.ceil(left / 1000) || 'Go!';
+    } else if (s.phase === 'playing') {
+      const secs = Math.ceil(left / 1000);
+      $('timer').textContent = '⏱ ' + secs + 's';
+      $('timer').classList.toggle('urgent', secs <= 10);
+      $('timeFill').style.width = Math.min(100, (left / (s.round.seconds * 1000)) * 100) + '%';
+      const mode = A.modes[s.round.mode];
+      if (mode.tick) mode.tick(left);
+    }
+  }
+  setInterval(tick, 200);
+
+  return A;
+})();

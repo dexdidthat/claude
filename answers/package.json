@@ -1,0 +1,11 @@
+{
+  "name": "answers",
+  "version": "1.0.0",
+  "description": "A live party game show: every game runs the same lineup of interactive mini-games.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}
