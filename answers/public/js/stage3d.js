@@ -397,6 +397,45 @@ props.slice = (() => {
   };
   return g;
 })();
+props.tune = (() => {
+  const g = new THREE.Group();
+  const record = new THREE.Group();
+  const disc = outlined(new THREE.CylinderGeometry(2.2, 2.2, 0.12, 64), 0x221f33, 0.02);
+  const label = outlined(new THREE.CylinderGeometry(0.75, 0.75, 0.14, 48), 0xb88cff, 0.02);
+  record.add(disc, label);
+  for (const r of [1.1, 1.45, 1.8]) {
+    const groove = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 6, 96), new THREE.MeshBasicMaterial({ color: 0x4a4566 }));
+    groove.rotation.x = Math.PI / 2;
+    groove.position.y = 0.065;
+    record.add(groove);
+  }
+  record.rotation.x = 1.05;
+  g.add(record);
+  // Floating music notes
+  const notes = new THREE.Group();
+  for (let i = 0; i < 6; i++) {
+    const n = new THREE.Group();
+    const head = outlined(SMALL_SPHERE, BRAND[i % BRAND.length], 0.12);
+    head.scale.set(0.26, 0.2, 0.2);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.75, 8), flatInk);
+    stem.position.set(0.22, 0.36, 0);
+    n.add(head, stem);
+    n.userData.a = (i / 6) * Math.PI * 2;
+    notes.add(n);
+  }
+  g.add(notes);
+  g.userData.tick = t => {
+    record.rotation.z = 0;
+    record.rotation.y = t * 1.8;
+    g.position.y = Math.sin(t * 1.4) * 0.12;
+    notes.children.forEach((n, i) => {
+      const a = n.userData.a + t * 0.6;
+      n.position.set(Math.cos(a) * 3.1, Math.sin(t * 1.8 + i) * 0.9 + 0.6, Math.sin(a) * 1.2);
+      n.rotation.z = Math.sin(t * 3 + i) * 0.4;
+    });
+  };
+  return g;
+})();
 Object.values(props).forEach(p => { p.visible = false; groups.intro.add(p); });
 
 // ---------- confetti ----------

@@ -167,6 +167,41 @@
           </div>
           <div id="sliceResults" class="results" hidden></div>
         </div>
+
+        <!-- Earworm -->
+        <div id="mode-tune" class="mode" hidden>
+          <div id="tuneStage" class="tune-stage">
+            <div class="tune-top">
+              <span id="tuneCount" class="tune-count"></span>
+              <div id="tuneDots" class="waves songs"></div>
+            </div>
+            <div class="tune-main">
+              <div class="turntable">
+                <div id="tuneVinyl" class="vinyl slow"><div class="vinyl-label">♪</div></div>
+                <div id="tuneArtWrap" class="art-wrap"><img id="tuneArt" alt=""></div>
+              </div>
+              <div class="tune-side">
+                <span id="tuneCat" class="tune-cat"></span>
+                <h2 id="tunePrompt" class="tune-prompt"></h2>
+                <canvas id="tuneViz" class="tune-viz"></canvas>
+                <div id="tuneAnswer" class="tune-answer" hidden>
+                  <span class="hand">It was…</span>
+                  <b id="tuneAnswerName"></b>
+                  <span id="tuneAnswerSong" class="hand"></span>
+                </div>
+                <form id="tuneForm" class="tune-form" autocomplete="off" hidden>
+                  <input id="tuneInput" maxlength="60" spellcheck="false" placeholder="Type your guess and hit Enter…">
+                  <button class="btn primary" type="submit">Guess</button>
+                </form>
+                <p id="tuneGot" class="tune-got" hidden></p>
+                <p id="tuneMsg" class="tune-msg"></p>
+                <div id="tuneFeed" class="tune-feed"></div>
+              </div>
+            </div>
+            <button id="tuneSound" class="btn primary sound-btn" hidden>🔊 Click to turn on the sound</button>
+          </div>
+          <div id="tuneResults" class="results" hidden></div>
+        </div>
       </div>
 
       <div id="playerTray" class="tray"></div>
@@ -203,6 +238,7 @@
   <script src="/js/shared/pineapple.js"></script>
   <script src="/js/niche.js"></script>
   <script src="/js/slice.js"></script>
+  <script src="/js/tune.js"></script>
   <script src="/js/boot.js"></script>
   <script type="module" src="/js/stage3d.js"></script>
 </body>

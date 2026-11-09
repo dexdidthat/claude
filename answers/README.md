@@ -1,6 +1,6 @@
 # Answers
 
-A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of four mini-games: Draw the Line, Odd One Out, Niche and Pineapple. The content changes every time.
+A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of five mini-games: Draw the Line, Odd One Out, Niche, Pineapple and Earworm. The content changes every time.
 
 ## Run it
 
@@ -67,6 +67,20 @@ Three directions for the opening screen are at `/prototypes/` while the server i
 
 They use Google Fonts, so they need an internet connection to look right.
 
+### Game 5: Earworm
+
+A song starts playing for everyone at the same moment, and you type who it belongs to as fast as you can:
+
+- **WWE entrance themes:** "Whose entrance theme is this?" (Big Show, The Undertaker, Stone Cold, John Cena and more)
+- **Pop hits:** "Who sings this?" (The Weeknd, Taylor Swift, Beyoncé, Michael Jackson and more)
+- **TV themes:** "What show is this theme from?" (Friends, Fresh Prince, SpongeBob, Stranger Things and more)
+
+Each show plays 5 songs, mixed across categories, for up to 20 seconds each. A correct guess scores up to 150 points (faster scores more), and the first correct player gets a +50 bonus. Nicknames, full names and small typos count ("big show", "Paul Wight", "the undertaker", "jon cena"). Wrong guesses just say "Nope" and you can keep trying. When everyone has it, or time runs out, the record flips to the album art and the answer. The host's button skips the current song.
+
+**Where the music comes from:** each song is a free 30-second preview from Apple's iTunes catalog, the same previews music stores play. The server finds the song, downloads the preview and streams it to players from its own address, so no title, link or video ever shows on screen. Apple allows about 20 searches a minute, so the server keeps spare songs in reserve, skips any that won't load, and remembers lookups in `.song-cache.json` (not committed).
+
+The server needs to reach `itunes.apple.com`, `audio-ssl.itunes.apple.com` and the album-art host `is*-ssl.mzstatic.com`. Normal hosting allows that. Behind a corporate proxy, start Node with `NODE_USE_ENV_PROXY=1`. Songs are listed in `songs.js`: add one with its category, the answer, a search term and a bit of text that must appear in the right recording's artist or title.
+
 ## Look and feel
 
 The site uses the **Sticker Party** style: cream dotted paper, thick ink outlines with hard shadows, and colorful hand-made stickers. Bold text, titles and buttons use **Lilita One**, and all other text uses the handwritten **Patrick Hand**. Both load from Google Fonts.
@@ -93,6 +107,11 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 - **Charts** for Draw the Line live in `datasets.js`. The built-in values are rounded from the listed public sources. Check them before relying on them for anything other than a game.
 - **Mini-games**: each one is an entry in `MODES` in `server.js` (setup, what players see, what they send, scoring) plus a file in `public/js/` that registers in `A.modes`. The order of the show is `LINEUP` in `server.js`.
 
+## Settings for testing
+
+- `ANSWERS_LINEUP=tune` (or any comma-separated list of `drawline,oddone,niche,slice,tune`) runs only those games.
+- `ANSWERS_DEBUG=1` puts Earworm answers into the live data so automated tests can type them. Never use it for a real game.
+
 ## Files
 
 - `server.js`: rooms, the show's flow, timers, mini-game rules and scoring, using Server-Sent Events for live updates
@@ -102,6 +121,8 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 - `public/js/drawline.js`, `public/js/oddone.js`, `public/js/niche.js`, `public/js/slice.js`: the mini-games
 - `public/js/shared/pineapple.js`: pineapple shapes and cut maths, used by both the browser and the server
 - `niche-prompts.js`: prompts and answer lists for Niche
+- `songs.js`, `itunes.js`: Earworm's songs, and finding and streaming their previews
+- `public/js/tune.js`: Earworm's screen, audio and visualizer
 - `public/prototypes/`: title screen prototypes
 - `public/js/boot.js`: title screen, menu and buttons
 - `public/js/stage3d.js`: the 3D characters and scenes (lobby, intros, standings, podium)

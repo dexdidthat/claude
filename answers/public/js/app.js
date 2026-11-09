@@ -267,7 +267,7 @@ window.A = (() => {
   function renderHostBar() {
     const s = A.state;
     const labels = {
-      intro: 'Skip intro', playing: 'Reveal now',
+      intro: 'Skip intro', playing: s.round && s.round.mode === 'tune' ? 'Skip song ⏭' : 'Reveal now',
       reveal: s.round && s.round.number >= s.round.of ? 'Final results 🏆' : 'Show standings →',
       standings: 'Next game →',
     };

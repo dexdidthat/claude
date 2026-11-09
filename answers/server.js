@@ -7,6 +7,8 @@ const crypto = require('crypto');
 const DATASETS = require('./datasets');
 const PROMPTS = require('./niche-prompts');
 const Pineapple = require('./public/js/shared/pineapple');
+const SONGS = require('./songs');
+const itunes = require('./itunes');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, 'public');
@@ -213,6 +215,148 @@ MODES.slice = {
   },
 };
 
+// ---- Earworm: name the song's singer, wrestler or show ----
+
+const TUNE = { count: 5, listen: 20, answer: 5, leadIn: 1200 };
+
+MODES.tune = {
+  name: 'Earworm',
+  howTo: 'A song starts playing. Type who it belongs to (the wrestler, the singer or the show) as fast as you can. First correct answer gets a bonus!',
+  seconds: TUNE.listen,
+  setup(room, round) {
+    // A mix of categories, with a few spares in case a song won't load.
+    const fresh = SONGS.map((song, i) => ({ song, i })).filter(x => !room.usedSongs.has(x.i));
+    const pool = fresh.length >= TUNE.count + 3 ? fresh : SONGS.map((song, i) => ({ song, i }));
+    if (pool !== fresh) room.usedSongs.clear();
+    const byCat = {};
+    for (const x of shuffle(pool)) (byCat[x.song.category] = byCat[x.song.category] || []).push(x);
+    const cats = shuffle(Object.keys(byCat));
+    const candidates = [];
+    for (let k = 0; candidates.length < TUNE.count + 4 && k < pool.length; k++) {
+      const list = byCat[cats[k % cats.length]];
+      if (list && list.length) candidates.push(list.shift());
+    }
+    round.songs = [];
+    round.solves = [];
+    round.current = -1;
+    round.stage = 'loading';
+    round.lastGuess = new Map();
+    round.ready = (async () => {
+      for (const x of candidates) {
+        if (round.songs.length >= TUNE.count) break;
+        const info = await itunes.find(x.song);
+        if (!info) continue;
+        try { await itunes.clip(info.previewUrl); } catch { continue; }
+        room.usedSongs.add(x.i);
+        round.songs.push({ ...x.song, info });
+        round.solves.push(new Map());
+      }
+    })();
+  },
+  begin(room, round, ctx) {
+    round.ctx = ctx;
+    round.deadline = Date.now() + 60000;
+    const go = () => {
+      if (room.round !== round || room.phase !== 'playing') return;
+      if (!round.songs.length) {
+        round.error = "Couldn't load any music right now. Skipping this game.";
+        ctx.broadcast(room);
+        ctx.setTimer(room, 4000, () => ctx.reveal(room));
+        return;
+      }
+      startSong(room, round, 0);
+    };
+    round.ready.then(go, go);
+  },
+  publicData(round, revealed) {
+    return {
+      count: round.songs.length || TUNE.count,
+      listen: TUNE.listen,
+      current: round.current,
+      stage: round.stage,
+      songStart: round.songStart || 0,
+      error: round.error || null,
+      songs: round.songs.map((s, i) => {
+        const known = revealed || i < round.current || (i === round.current && round.stage === 'answer');
+        return {
+          prompt: s.prompt,
+          category: s.category,
+          ...(known ? { answer: s.answer, track: s.info.track, artist: s.info.artist, artwork: s.info.artwork } : {}),
+          solved: [...(round.solves[i] || [])].map(([id, v]) => ({ id, ...v })),
+          ...(process.env.ANSWERS_DEBUG ? { debugAnswer: s.answer } : {}), // automated tests only
+        };
+      }),
+    };
+  },
+  act(round, player, body, room) {
+    if (round.stage !== 'listen' || body.song !== round.current) return { error: 'Too late for that one!' };
+    const solves = round.solves[round.current];
+    if (solves.has(player.id)) return { error: 'You already got it.' };
+    const now = Date.now();
+    if (now - (round.lastGuess.get(player.id) || 0) < 500) return { ok: false, wrong: true, slow: true };
+    round.lastGuess.set(player.id, now);
+    const song = round.songs[round.current];
+    if (!tuneMatch(song, body.guess)) return { ok: false, wrong: true };
+    const time = Math.max(0, (now - round.songStart) / 1000);
+    const first = solves.size === 0;
+    const points = Math.round(150 * (1 - 0.5 * Math.min(time, TUNE.listen) / TUNE.listen)) + (first ? 50 : 0);
+    solves.set(player.id, { time: Math.round(time * 10) / 10, points, first });
+    // Everyone still here got it: move on.
+    const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !solves.has(id); });
+    if (!waiting.length) { const i = round.current; round.ctx.setTimer(room, 1500, () => endSong(room, round, i)); }
+    return { ok: true, points, first, answer: song.answer };
+  },
+  // The host's button skips just the current song.
+  skip(room, round) {
+    if (round.stage === 'listen') endSong(room, round, round.current);
+    else if (round.stage === 'answer') {
+      const i = round.current;
+      if (i + 1 < round.songs.length) startSong(room, round, i + 1); else round.ctx.reveal(room);
+    }
+  },
+  score(round) {
+    for (const id of round.players) {
+      let total = 0;
+      for (const m of round.solves) if (m.has(id)) total += m.get(id).points;
+      round.points.set(id, total);
+    }
+  },
+};
+
+function startSong(room, round, i) {
+  round.current = i;
+  round.stage = 'listen';
+  round.songStart = Date.now() + TUNE.leadIn; // a moment for everyone's audio to start together
+  round.deadline = round.songStart + TUNE.listen * 1000;
+  round.ctx.setTimer(room, TUNE.leadIn + TUNE.listen * 1000, () => endSong(room, round, i));
+  round.ctx.broadcast(room);
+}
+
+function endSong(room, round, i) {
+  if (room.round !== round || round.current !== i || round.stage !== 'listen') return;
+  round.stage = 'answer';
+  round.deadline = Date.now() + TUNE.answer * 1000;
+  round.ctx.broadcast(room);
+  round.ctx.setTimer(room, TUNE.answer * 1000, () => {
+    if (i + 1 < round.songs.length) startSong(room, round, i + 1);
+    else round.ctx.reveal(room);
+  });
+}
+
+function tuneMatch(song, guess) {
+  const g = normalize(guess).slice(0, 60);
+  if (!g) return false;
+  const answers = [song.answer, ...song.aliases].map(normalize).filter(Boolean);
+  for (const a of answers) {
+    if (g === a) return true;
+    // "it's the big show" still counts
+    if (a.length >= 4 && (' ' + g + ' ').includes(' ' + a + ' ')) return true;
+    const allowed = a.length >= 9 ? 2 : a.length >= 5 ? 1 : 0;
+    if (allowed && Math.abs(a.length - g.length) <= allowed && typoDistance(g, a) <= allowed) return true;
+  }
+  return false;
+}
+
 // ---- Niche answer matching and scoring ----
 
 function normalize(s) {
@@ -301,7 +445,9 @@ function shuffle(arr) {
 }
 
 // The show always runs in this order.
-const LINEUP = ['drawline', 'oddone', 'niche', 'slice'];
+const LINEUP = process.env.ANSWERS_LINEUP
+  ? process.env.ANSWERS_LINEUP.split(',').filter(id => MODES[id]) // for testing one game at a time
+  : ['drawline', 'oddone', 'niche', 'slice', 'tune'];
 
 // Average distance from the real line as a share of the chart's height.
 // Off by 5% on average → 875 points, off by 40% or more → 0.
@@ -403,8 +549,14 @@ function beginPlay(room) {
   r.startedAt = Date.now();
   r.deadline = r.startedAt + seconds * 1000;
   room.phase = 'playing';
-  // A little grace so answers sent right at the buzzer still count.
-  setTimer(room, seconds * 1000 + 1500, () => reveal(room));
+  if (MODES[r.mode].begin) {
+    // This game runs its own clock.
+    clearTimeout(room.timer);
+    MODES[r.mode].begin(room, r, { broadcast, reveal, setTimer });
+  } else {
+    // A little grace so answers sent right at the buzzer still count.
+    setTimer(room, seconds * 1000 + 1500, () => reveal(room));
+  }
   broadcast(room);
 }
 
@@ -495,7 +647,7 @@ const actions = {
     const code = newCode();
     const room = {
       code, phase: 'lobby', hostId: null, players: new Map(), streams: new Set(),
-      round: null, timer: null, touched: Date.now(), usedCharts: new Set(), usedPrompts: new Set(),
+      round: null, timer: null, touched: Date.now(), usedCharts: new Set(), usedPrompts: new Set(), usedSongs: new Set(),
     };
     rooms.set(code, room);
     const playerId = addPlayer(room, body.name);
@@ -527,7 +679,7 @@ const actions = {
     const r = room.round;
     if (room.phase !== 'playing') return { error: 'Time is up.' };
     if (!r.players.includes(player.id)) return { error: 'You join in from the next game.' };
-    const result = MODES[r.mode].act(r, player, body);
+    const result = MODES[r.mode].act(r, player, body, room);
     if (!result.error) {
       broadcast(room);
       maybeRevealEarly(room);
@@ -540,6 +692,7 @@ const actions = {
     if (error) return { error };
     const r = room.round;
     if (room.phase === 'intro') { beginPlay(room); return { ok: true }; }
+    if (room.phase === 'playing' && MODES[r.mode].skip) { MODES[r.mode].skip(room, r); return { ok: true }; }
     if (room.phase === 'playing') { reveal(room); return { ok: true }; }
     if (room.phase === 'reveal') {
       room.phase = r.number >= LINEUP.length ? 'final' : 'standings';
@@ -560,6 +713,29 @@ const actions = {
     return { ok: true };
   },
 };
+
+// Streams an Earworm song to players without revealing what it is.
+async function serveAudio(req, res, url) {
+  const room = rooms.get(String(url.searchParams.get('code') || '').toUpperCase());
+  const r = room && room.round;
+  const n = Number(url.searchParams.get('n'));
+  if (!r || r.mode !== 'tune' || String(r.number) !== url.searchParams.get('r') || !r.songs || !r.songs[n]) {
+    return send(res, 404, { error: 'No such song.' });
+  }
+  let buf;
+  try { buf = await itunes.clip(r.songs[n].info.previewUrl); } catch { return send(res, 502, { error: 'Could not load the song.' }); }
+  const headers = { 'Content-Type': 'audio/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=600' };
+  const range = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+  if (range) {
+    const start = range[1] ? Number(range[1]) : 0;
+    const end = range[2] ? Math.min(Number(range[2]), buf.length - 1) : buf.length - 1;
+    if (start >= buf.length || start > end) { res.writeHead(416, { 'Content-Range': `bytes */${buf.length}` }); return res.end(); }
+    res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${buf.length}`, 'Content-Length': end - start + 1 });
+    return res.end(buf.subarray(start, end + 1));
+  }
+  res.writeHead(200, { ...headers, 'Content-Length': buf.length });
+  res.end(buf);
+}
 
 function openStream(req, res, url) {
   const room = rooms.get(String(url.searchParams.get('code') || '').toUpperCase());
@@ -590,6 +766,7 @@ function openStream(req, res, url) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (req.method === 'GET' && url.pathname === '/api/events') return openStream(req, res, url);
+  if (req.method === 'GET' && url.pathname === '/api/audio') return serveAudio(req, res, url);
   if (req.method === 'POST' && url.pathname.startsWith('/api/')) {
     const action = actions[url.pathname.slice(5)];
     if (!action) return send(res, 404, { error: 'Unknown action' });
@@ -619,4 +796,4 @@ if (require.main === module) {
   server.listen(PORT, () => console.log(`Answers is running at http://localhost:${PORT}`));
 }
 
-module.exports = { server, drawlineScore, MODES, LINEUP, matchAnswer };
+module.exports = { server, drawlineScore, MODES, LINEUP, matchAnswer, tuneMatch };
