@@ -87,9 +87,10 @@ const flat3 = (shape, depth = 0.05) => {
 function at(obj, x, y, z, s) { obj.position.set(x, y, z); if (s != null) (Array.isArray(s) ? obj.scale.set(...s) : obj.scale.setScalar(s)); return obj; }
 const sph = (color, k = 0.12) => outlined(SMALL_SPHERE, color, k);
 
+const EX = 0.3, EY = 0.17; // eye spacing and height, shared with glasses
 function makeEyes(kind) {
   const g = new THREE.Group();
-  const ex = 0.34, ey = 0.18;
+  const ex = EX, ey = EY;
   const bigEye = (x, y, r, px = 0.05, py = 0.02, pr = 0.12) => {
     const z = surf(x, y);
     g.add(at(sph(0xffffff, 0.12), x, y, z - 0.06, r));
@@ -104,7 +105,7 @@ function makeEyes(kind) {
   for (const s of [-1, 1]) {
     const x = s * ex;
     switch (kind) {
-      case 'big': bigEye(x, ey, 0.25); break;
+      case 'big': bigEye(x, ey, 0.22); break;
       case 'dots': case 'angry': g.add(at(new THREE.Mesh(SMALL_SPHERE, flatInk), x, ey, surf(x, ey) + 0.01, [0.11, 0.14, 0.07])); break;
       case 'happy': arc(x, ey - 0.03, true); break;
       case 'sleepy': {
@@ -112,10 +113,10 @@ function makeEyes(kind) {
         g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, 0.03), flatInk), x, ey + 0.1, surf(x, ey + 0.1) + 0.01));
         break;
       }
-      case 'wink': if (s < 0) bigEye(x, ey, 0.25); else arc(x, ey - 0.03, true); break;
-      case 'googly': bigEye(x, ey + 0.02, 0.3, s < 0 ? -0.08 : 0.1, s < 0 ? 0.1 : -0.08, 0.1); break;
+      case 'wink': if (s < 0) bigEye(x, ey, 0.22); else arc(x, ey - 0.03, true); break;
+      case 'googly': bigEye(x, ey + 0.02, 0.25, s < 0 ? -0.06 : 0.08, s < 0 ? 0.08 : -0.06, 0.09); break;
       case 'hearts': {
-        const h = new THREE.Mesh(flat3(heartShape(0.17)), toon(0xff3b5c));
+        const h = outlined(flat3(heartShape(0.16)), 0xff3b5c, 0.1);
         g.add(at(h, x, ey, surf(x, ey) + 0.02));
         break;
       }
@@ -132,9 +133,9 @@ function makeEyes(kind) {
     }
   }
   if (kind === 'cyclops') {
-    bigEye(0, ey + 0.04, 0.38, 0.04, 0, 0.17);
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.05), flatInk);
-    g.add(at(brow, 0, ey + 0.5, surf(0, ey + 0.5) + 0.02));
+    bigEye(0, ey + 0.04, 0.34, 0.04, 0, 0.15);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, 0.05), flatInk);
+    g.add(at(brow, 0, ey + 0.46, surf(0, ey + 0.46) + 0.03));
   }
   return g;
 }
@@ -157,7 +158,8 @@ function makeMouth(kind) {
     g.add(at(m, 0, -0.12, 0.985));
     g.add(at(new THREE.Mesh(new THREE.CircleGeometry(0.11, 16, Math.PI, Math.PI), new THREE.MeshBasicMaterial({ color: 0xff6b8a, side: THREE.DoubleSide })), 0, -0.27, 0.975));
   } else if (kind === 'open') {
-    g.add(at(new THREE.Mesh(SMALL_SPHERE, toon(0x5a1a2a)), 0, -0.26, 0.95, [0.14, 0.17, 0.06]));
+    g.add(at(outlined(SMALL_SPHERE, 0x3a1020, 0.1), 0, -0.26, surf(0, -0.26) - 0.02, [0.13, 0.15, 0.05]));
+    g.add(at(new THREE.Mesh(SMALL_SPHERE, toon(0xff6b8a)), 0, -0.33, surf(0, -0.33) + 0.0, [0.08, 0.05, 0.03]));
   } else if (kind === 'shocked') {
     g.add(at(new THREE.Mesh(SMALL_SPHERE, toon(0x3a1020)), 0, -0.28, 0.95, [0.1, 0.12, 0.05]));
     g.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.035, 8, 24), flatInk), 0, -0.28, 0.965));
@@ -200,48 +202,53 @@ function makeTeeth(kind, mouth) {
 
 function makeFace(kind) {
   const g = new THREE.Group();
-  const ex = 0.34, ey = 0.18;
-  const ring = (x, r, color, tube = 0.03) => g.add(at(new THREE.Mesh(new THREE.TorusGeometry(r, tube, 8, 32), color === 'ink' ? flatInk : toon(color)), x, ey, surf(x, ey) + 0.1));
+  const ex = EX, ey = EY, front = s2 => surf(s2 * ex, ey) + 0.2; // just in front of the eyeballs
+  const ring = (x, r, mat, tube = 0.03) => g.add(at(new THREE.Mesh(new THREE.TorusGeometry(r, tube, 10, 40), mat), x, ey, front(1)));
   if (kind === 'specs') {
-    ring(-ex, 0.21, 'ink'); ring(ex, 0.21, 'ink');
-    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.03, 0.03), flatInk), 0, ey + 0.04, 1.06));
+    ring(-ex, 0.19, flatInk); ring(ex, 0.19, flatInk);
+    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.03), flatInk), 0, ey + 0.03, front(1) - 0.02));
   }
   if (kind === 'shades') {
-    const lens = new THREE.MeshToonMaterial({ color: 0x15151c, gradientMap: gradient });
-    for (const s of [-1, 1]) {
-      const l = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.05), lens);
-      l.rotation.y = s * 0.3;
-      g.add(at(l, s * ex, ey, surf(s * ex, ey) + 0.07));
-      g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.02), new THREE.MeshBasicMaterial({ color: 0xffffff })), s * ex - 0.08, ey + 0.05, surf(s * ex, ey) + 0.1));
+    // Rounded dark lenses with a shine, joined by a bridge
+    const lens = new THREE.MeshToonMaterial({ color: 0x17161f, gradientMap: gradient });
+    for (const sd of [-1, 1]) {
+      const l = new THREE.Group();
+      const o = new THREE.Mesh(SMALL_SPHERE, inkMat); o.scale.setScalar(1.08);
+      l.add(o, new THREE.Mesh(SMALL_SPHERE, lens));
+      g.add(at(l, sd * ex, ey + 0.01, front(1) - 0.02, [0.27, 0.21, 0.04])); // wide enough to cover even googly eyes
+      const shine = new THREE.Mesh(new THREE.CircleGeometry(1, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }));
+      g.add(at(shine, sd * ex - 0.1, ey + 0.08, front(1) + 0.025, [0.05, 0.03, 1]));
     }
-    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.04), lens), 0, ey + 0.05, 1.06));
+    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.035, 0.03), flatInk), 0, ey + 0.05, front(1) - 0.02));
   }
   if (kind === 'starglasses') {
-    for (const s of [-1, 1]) {
-      const sh = starShape(0.3, 0.15);
-      sh.holes.push(new THREE.Path(starShape(0.22, 0.1).getPoints().reverse()));
-      g.add(at(new THREE.Mesh(flat3(sh, 0.04), toon(0xff5d8f)), s * ex, ey, surf(s * ex, ey) + 0.1));
+    for (const sd of [-1, 1]) {
+      const sh = starShape(0.29, 0.15);
+      sh.holes.push(new THREE.Path(starShape(0.21, 0.105).getPoints().reverse()));
+      g.add(at(outlined(flat3(sh, 0.03), 0xff5d8f, 0.06), sd * ex, ey, front(1)));
     }
+    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.03), toon(0xff5d8f)), 0, ey + 0.02, front(1)));
   }
   if (kind === 'monocle') {
-    ring(ex, 0.22, 0xffc93a, 0.035);
-    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.6, 6), toon(0xffc93a));
-    chain.rotation.z = 0.5;
-    g.add(at(chain, ex + 0.25, ey - 0.4, 0.85));
+    ring(ex, 0.21, toon(0xffc93a), 0.035);
   }
   if (kind === 'eyepatch') {
-    const patch = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 24), flatInk);
-    patch.rotation.x = Math.PI / 2;
-    g.add(at(patch, -ex, ey, surf(-ex, ey) + 0.06));
-    const strap = new THREE.Mesh(new THREE.TorusGeometry(1.01, 0.025, 6, 48), flatInk);
-    strap.rotation.x = Math.PI / 2; strap.rotation.y = 0.35;
-    g.add(at(strap, 0, ey + 0.05, 0));
+    // Patch over one eye, strap running up over the forehead to the other side
+    const patch = outlined(SMALL_SPHERE, 0x17161f, 0.08);
+    g.add(at(patch, -ex, ey, front(1) - 0.08, [0.2, 0.17, 0.04]));
+    // Strap follows the head from the patch round to the temple
+    const pts = [];
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16, x = -ex - t * 0.62, y = ey + t * 0.42;
+      pts.push(new THREE.Vector3(x, y, surf(x, y) + 0.02));
+    }
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.024, 6), flatInk));
   }
   if (kind === 'mustache') {
-    for (const s of [-1, 1]) {
+    for (const sd of [-1, 1]) {
       const m = outlined(SMALL_SPHERE, 0x4a2c16, 0.1);
-      m.rotation.z = s * -0.35;
-      g.add(at(m, s * 0.14, -0.04, surf(s * 0.14, -0.04) + 0.03, [0.16, 0.06, 0.05]));
+      m.rotation.z = sd * -0.35;
+      g.add(at(m, sd * 0.13, -0.05, surf(sd * 0.13, -0.05) + 0.02, [0.15, 0.055, 0.045]));
     }
   }
   return g;
@@ -402,8 +409,8 @@ function makeBlob(color, lookIn) {
   for (const s of [-1, 1]) {
     const cheek = new THREE.Mesh(SMALL_SPHERE, new THREE.MeshBasicMaterial({ color: 0xff8fb1, transparent: true, opacity: big ? 0.9 : 0.7 }));
     cheek.scale.set(big ? 0.22 : 0.15, big ? 0.13 : 0.09, 0.04);
-    cheek.position.set(s * 0.58, -0.08, 0.8);
-    cheek.lookAt(s * 1.2, -0.1, 2);
+    cheek.position.set(s * 0.6, -0.14, 0.77);
+    cheek.lookAt(s * 1.3, -0.2, 2);
     face.add(cheek);
   }
   face.add(makeFace(look.face));
@@ -1070,8 +1077,8 @@ const shot = (() => {
   c2.lookAt(0, 1.25, 0);
   // A close-up of the face, for picking eyes, mouths and teeth
   const c3 = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-  c3.position.set(0.25, 1.35, 3.6);
-  c3.lookAt(0, 1.08, 0);
+  c3.position.set(0, 1.25, 4.3);
+  c3.lookAt(0, 1.1, 0);
   const cache = new Map();
   return (id, color, look, framing) => {
     const key = id + color + JSON.stringify(look || {}) + (framing || '');
