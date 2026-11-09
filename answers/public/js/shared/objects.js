@@ -75,66 +75,72 @@
   const deg = d => d * Math.PI / 180;
 
   // ---------- styles ----------
+  // Realistic base colours; draw-objects.js paints each material's texture and lighting.
   const ST = {
-    pineapple: { fill: '#ffd75a', fill2: '#df8a1c', pattern: 'diamond', pc: 'rgba(130,70,10,.55)' },
-    leaf: { fill: '#6fd16a', fill2: '#2f8f45', pattern: 'vein', pc: 'rgba(20,80,30,.4)' },
-    darkleaf: { fill: '#3fae5a', fill2: '#1f6b35', pattern: 'vein', pc: 'rgba(10,50,20,.4)' },
-    stem: { fill: '#a8783f', fill2: '#6b4a22', pattern: 'grain', pc: 'rgba(60,35,10,.35)' },
-    pumpkin: { fill: '#ffa24a', fill2: '#e0611b', pattern: 'ribs', pc: 'rgba(150,60,10,.45)' },
-    carrot: { fill: '#ff9b3d', fill2: '#e86a12', pattern: 'rings', pc: 'rgba(150,70,10,.35)' },
-    apple: { fill: '#ff5b5b', fill2: '#c7202f', pattern: 'speckle', pc: 'rgba(255,230,180,.55)' },
-    pear: { fill: '#d6e86b', fill2: '#a3b93a', pattern: 'speckle', pc: 'rgba(120,110,40,.4)' },
-    strawberry: { fill: '#ff4d5e', fill2: '#d01e3a', pattern: 'seeds', pc: '#ffe28a' },
-    eggplant: { fill: '#8a4fd1', fill2: '#4b1f80', pattern: 'shine', pc: 'rgba(255,255,255,.25)' },
-    banana: { fill: '#ffe066', fill2: '#f2b927', pattern: 'none' },
-    tip: { fill: '#6b4a22', fill2: '#3f2a12', pattern: 'none' },
-    broccoli: { fill: '#4cbf5e', fill2: '#2d7f3a', pattern: 'florets', pc: 'rgba(15,70,25,.45)' },
-    stalk: { fill: '#b8e08a', fill2: '#7fb556', pattern: 'rings', pc: 'rgba(60,100,30,.3)' },
-    mushcap: { fill: '#ff5b5b', fill2: '#c42a2a', pattern: 'spots', pc: '#fff7ea' },
-    mushstem: { fill: '#fff4dc', fill2: '#e3d2ad', pattern: 'none' },
-    cone: { fill: '#f2c27a', fill2: '#cf8f3c', pattern: 'diamond', pc: 'rgba(130,80,20,.5)' },
-    wood: { fill: '#d39b5a', fill2: '#a06a2e', pattern: 'grain', pc: 'rgba(90,50,15,.35)' },
-    steel: { fill: '#dfe6ef', fill2: '#8d99a8', pattern: 'shine', pc: 'rgba(255,255,255,.7)' },
-    darksteel: { fill: '#9aa6b5', fill2: '#4e5a69', pattern: 'shine', pc: 'rgba(255,255,255,.45)' },
-    gold: { fill: '#ffe07a', fill2: '#d49a1c', pattern: 'shine', pc: 'rgba(255,255,255,.7)' },
-    rubber: { fill: '#3b3a48', fill2: '#1d1c26', pattern: 'rings', pc: 'rgba(255,255,255,.12)' },
-    strings: { fill: '#f5f1e3', fill2: '#d9d2bb', pattern: 'net', pc: 'rgba(120,110,80,.6)', see: true },
-    guitar: { fill: '#e8a25a', fill2: '#a85b23', pattern: 'grain', pc: 'rgba(110,50,10,.25)' },
-    candy: { fill: '#ff7ab8', fill2: '#ff3d8a', pattern: 'swirl', pc: '#ffffff' },
-    stick: { fill: '#ffffff', fill2: '#e8e2d5', pattern: 'none' },
-    meat: { fill: '#d98a4a', fill2: '#9c5221', pattern: 'speckle', pc: 'rgba(255,220,170,.35)' },
-    bone: { fill: '#fff7e3', fill2: '#e8d9b0', pattern: 'none' },
-    wrapper: { fill: '#7fd6f2', fill2: '#3aa3c9', pattern: 'ribs', pc: 'rgba(255,255,255,.55)' },
-    frosting: { fill: '#ffd1e6', fill2: '#ff99c4', pattern: 'swirl', pc: 'rgba(255,255,255,.6)' },
-    cherry: { fill: '#ff3b4e', fill2: '#b3142a', pattern: 'shine', pc: 'rgba(255,255,255,.5)' },
-    glass: { fill: 'rgba(170,230,200,.55)', fill2: 'rgba(90,170,140,.6)', pattern: 'shine', pc: 'rgba(255,255,255,.6)', see: true },
-    wine: { fill: '#9b1d4a', fill2: '#5c0f2c', pattern: 'none' },
-    honey: { fill: '#ffc233', fill2: '#e08e0b', pattern: 'shine', pc: 'rgba(255,255,255,.35)' },
-    cork: { fill: '#d9a86c', fill2: '#a8743a', pattern: 'speckle', pc: 'rgba(90,50,15,.35)' },
-    lid: { fill: '#ff5d8f', fill2: '#c92f61', pattern: 'ribs', pc: 'rgba(255,255,255,.35)' },
-    rind: { fill: '#3fae5a', fill2: '#1f6b35', pattern: 'none' },
-    melon: { fill: '#ff5f6d', fill2: '#e8344a', pattern: 'seeds', pc: '#1d1a2e' },
-    cheese: { fill: '#ffd966', fill2: '#f2b52a', pattern: 'none' },
-    hole: { hole: true },
-    corn: { fill: '#ffd84d', fill2: '#f0b12a', pattern: 'kernels', pc: 'rgba(170,110,10,.5)' },
-    husk: { fill: '#c9e58a', fill2: '#86b04a', pattern: 'vein', pc: 'rgba(60,90,20,.35)' },
-    leekwhite: { fill: '#fbfbef', fill2: '#d9e6c0', pattern: 'rings', pc: 'rgba(120,140,90,.25)' },
-    root: { fill: '#f2e3c4', fill2: '#cdb88f', pattern: 'none' },
-    radish: { fill: '#ff5f9e', fill2: '#d42a6b', pattern: 'shine', pc: 'rgba(255,255,255,.35)' },
-    pin: { fill: '#ffffff', fill2: '#e3e0d8', pattern: 'pinstripe', pc: '#ff3b4e' },
-    marble: { fill: '#3b3a48', fill2: '#1d1c26', pattern: 'speckle', pc: 'rgba(255,255,255,.25)' },
-    rocket: { fill: '#f4f7fb', fill2: '#c9d3df', pattern: 'shine', pc: 'rgba(255,255,255,.7)' },
-    fin: { fill: '#ff5d8f', fill2: '#c92f61', pattern: 'none' },
-    nose: { fill: '#4d7cff', fill2: '#2a4fc4', pattern: 'shine', pc: 'rgba(255,255,255,.4)' },
-    brush: { fill: '#4d7cff', fill2: '#2a4fc4', pattern: 'shine', pc: 'rgba(255,255,255,.4)' },
-    bristle: { fill: '#ffffff', fill2: '#bfe9f5', pattern: 'ribs', pc: 'rgba(60,140,200,.5)' },
-    avoflesh: { fill: '#d9f08a', fill2: '#8fc24a', pattern: 'none' },
-    avoskin: { fill: '#3d6b2e', fill2: '#24401b', pattern: 'none' },
-    pit: { fill: '#a8642c', fill2: '#6b3a14', pattern: 'shine', pc: 'rgba(255,255,255,.25)' },
-    bulb: { fill: 'rgba(255,250,210,.6)', fill2: 'rgba(255,230,140,.6)', pattern: 'shine', pc: 'rgba(255,255,255,.8)', see: true },
-    mug: { fill: '#4d7cff', fill2: '#2a4fc4', pattern: 'shine', pc: 'rgba(255,255,255,.35)' },
-    coffee: { fill: '#6b4226', fill2: '#3f2412', pattern: 'none' },
+    pineapple: { fill: '#e6b04c', fill2: '#b07322' },
+    leaf: { fill: '#6aa84f', fill2: '#2e6b2c' },
+    darkleaf: { fill: '#4f8f3a', fill2: '#24521f' },
+    stem: { fill: '#8a6a3f', fill2: '#5a4426' },
+    pumpkin: { fill: '#f08a2a', fill2: '#c2540e' },
+    carrot: { fill: '#f07a1a', fill2: '#c9560a' },
+    apple: { fill: '#c92a2a', fill2: '#7e0f18' },
+    pear: { fill: '#c8d35c', fill2: '#97a43a' },
+    strawberry: { fill: '#e0283c', fill2: '#a3102a' },
+    eggplant: { fill: '#4d2263', fill2: '#24092f' },
+    banana: { fill: '#f6d74a', fill2: '#dcae26' },
+    tip: { fill: '#5a4020', fill2: '#3a2810' },
+    broccoli: { fill: '#3f7f3a', fill2: '#244f1f' },
+    stalk: { fill: '#a2c86e', fill2: '#6f9a45' },
+    mushcap: { fill: '#cc2f28', fill2: '#8a1712' },
+    mushstem: { fill: '#f0e8d6', fill2: '#cdbf9f' },
+    cone: { fill: '#dcaa62', fill2: '#ab7330' },
+    wood: { fill: '#b9874c', fill2: '#83542a' },
+    steel: { fill: '#d5dbe2', fill2: '#8a95a2' },
+    darksteel: { fill: '#7f8996', fill2: '#454c56' },
+    gold: { fill: '#ecc65c', fill2: '#b07e22' },
+    rubber: { fill: '#2e2e35', fill2: '#141418' },
+    strings: { fill: 'rgba(240,234,214,.25)', see: true },
+    guitar: { fill: '#cd8c47', fill2: '#8c4f1b' },
+    candy: { fill: '#ff6fae', fill2: '#d93a7d' },
+    stick: { fill: '#f7f4ec', fill2: '#ddd6c6' },
+    meat: { fill: '#c0702f', fill2: '#7a3a12' },
+    bone: { fill: '#f3e9d3', fill2: '#d6c6a0' },
+    wrapper: { fill: '#8fcde3', fill2: '#4e9fbd' },
+    frosting: { fill: '#f8cfdd', fill2: '#e79ab8' },
+    cherry: { fill: '#b8121c', fill2: '#650810' },
+    glass: { fill: 'rgba(190,230,210,.28)', fill2: 'rgba(120,180,150,.35)', see: true },
+    wine: { fill: '#5e1026', fill2: '#2a0611' },
+    honey: { fill: '#eaa51a', fill2: '#b46f06' },
+    cork: { fill: '#c69c6d', fill2: '#987046' },
+    lid: { fill: '#d6a944', fill2: '#946c1c' },
+    rind: { fill: '#2f6b2a', fill2: '#1b4318' },
+    melon: { fill: '#e8434f', fill2: '#c22a38' },
+    cheese: { fill: '#f3d168', fill2: '#ddb03c' },
+    hole: { hole: 'through' },
+    crater: { hole: 'crater' },
+    glowhole: { hole: 'glow' },
+    corn: { fill: '#f2c94c', fill2: '#d6a128' },
+    husk: { fill: '#c9d990', fill2: '#91a659' },
+    leekwhite: { fill: '#eef2dc', fill2: '#c3d19f' },
+    root: { fill: '#e6d9bc', fill2: '#c9b893' },
+    radish: { fill: '#d8245b', fill2: '#951140' },
+    pin: { fill: '#f6f3ec', fill2: '#d8d3c6' },
+    marble: { fill: '#34333a', fill2: '#18171c' },
+    rocket: { fill: '#e7ebf0', fill2: '#a7b1bd' },
+    fin: { fill: '#c9302a', fill2: '#821812' },
+    nose: { fill: '#2f5fd1', fill2: '#1a3a8a' },
+    brush: { fill: '#2f72db', fill2: '#1b469e' },
+    bristle: { fill: '#f6f9fb', fill2: '#cfe3ec' },
+    avoflesh: { fill: '#dde27e', fill2: '#97bd48' },
+    avoskin: { fill: '#2f4a1f', fill2: '#18280f' },
+    pit: { fill: '#7c4b24', fill2: '#46260f' },
+    bulb: { fill: 'rgba(255,252,236,.32)', see: true },
+    screw: { fill: '#c9cfd6', fill2: '#7d8794' },
+    mug: { fill: '#f4f1ea', fill2: '#cfc9bd' },
+    coffee: { fill: '#4a2c16', fill2: '#24130a' },
+    icecream: { fill: '#f7d6df', fill2: '#e2a9b9' },
   };
+  for (const k in ST) ST[k].m = k; // material name, used by the painter
 
   // ---------- the objects ----------
   // Each returns { name, emoji, grams, parts: [[polygon, density, style], ...] } in local units.
@@ -160,13 +166,13 @@
     const parts = [P(body, 0.9, ST.pumpkin)];
     // Carved face: holes weigh nothing
     const ex = R * 0.35, ey = -ry * 0.15, es = R * 0.16;
-    parts.push(P([[-ex - es, ey + es * 0.6], [-ex + es, ey + es * 0.6], [-ex + (r() - 0.5) * 10, ey - es]], -0.9, ST.hole));
-    parts.push(P([[ex - es, ey + es * 0.6], [ex + es, ey + es * 0.6], [ex + (r() - 0.5) * 10, ey - es]], -0.9, ST.hole));
+    parts.push(P([[-ex - es, ey + es * 0.6], [-ex + es, ey + es * 0.6], [-ex + (r() - 0.5) * 10, ey - es]], -0.9, ST.glowhole));
+    parts.push(P([[ex - es, ey + es * 0.6], [ex + es, ey + es * 0.6], [ex + (r() - 0.5) * 10, ey - es]], -0.9, ST.glowhole));
     const mw = R * (0.5 + r() * 0.2), my = ry * 0.35;
     const mouth = [];
     for (let i = 0; i <= 8; i++) { const x = -mw + (2 * mw * i) / 8; mouth.push([x, my - (i % 2 ? 14 : 0) - 10 * Math.cos((x / mw) * Math.PI / 2)]); }
     for (let i = 8; i >= 0; i--) { const x = -mw + (2 * mw * i) / 8; mouth.push([x, my + 26 * Math.cos((x / mw) * Math.PI / 2)]); }
-    parts.push(P(mouth, -0.9, ST.hole));
+    parts.push(P(mouth, -0.9, ST.glowhole));
     const sl = 55 + r() * 35, sb = (r() - 0.5) * 50;
     parts.unshift(P(tube(t => [sb * t * t, -ry + 10 - sl * t], t => 13 - 3 * t, 16), 0.8, ST.stem));
     return { name: 'Jack-o\'-lantern', emoji: '🎃', grams: 3500, parts };
@@ -242,7 +248,7 @@
   };
   T.icecream = r => {
     const parts = [P([[-75, 0], [75, 0], [0, 250 + r() * 30]], 0.3, ST.cone)];
-    const flavors = [{ fill: '#ffb3c7', fill2: '#ff7aa2', pattern: 'none' }, { fill: '#b8f2d6', fill2: '#6fd6a8', pattern: 'none' }, { fill: '#8a5a3c', fill2: '#5a3520', pattern: 'none' }, { fill: '#fff4cc', fill2: '#f0d98a', pattern: 'none' }];
+    const flavors = [{ m: 'icecream', fill: '#f4c2cf', fill2: '#dd94a8' }, { m: 'icecream', fill: '#cdebd5', fill2: '#97cba5' }, { m: 'icecream', fill: '#7a4a2e', fill2: '#4f2c18' }, { m: 'icecream', fill: '#f8edd0', fill2: '#e3cf98' }];
     const n = 1 + Math.floor(r() * 3);
     let y = -10, x = 0;
     for (let i = 0; i < n; i++) {
@@ -323,7 +329,7 @@
     const R = 100 + r() * 25, L = 260 + r() * 60;
     return { name: 'Lollipop', emoji: '🍭', grams: 60, parts: [
       P(rect(-8, R * 0.8, 16, L), 0.25, ST.stick),
-      P(ellipse(0, 0, R, R, 56), 1.5, { ...ST.candy, fill: ['#ff7ab8', '#7ab8ff', '#8affc1', '#ffd36b'][Math.floor(r() * 4)] }),
+      P(ellipse(0, 0, R, R, 56), 1.5, { ...ST.candy, fill: ['#ff6fae', '#5aa0ff', '#5fe0a0', '#ffc94a'][Math.floor(r() * 4)] }),
     ] };
   };
   T.drumstick = r => {
@@ -378,7 +384,7 @@
     const n = 4 + Math.floor(r() * 4);
     for (let i = 0; i < n; i++) {
       const rr = 14 + r() * 26, x = -w / 2 + 60 + r() * (w - 100), y = h / 2 - 20 - r() * (h * 0.45);
-      parts.push(P(ellipse(x, y, rr, rr * (0.8 + r() * 0.3), 24), -1.1, ST.hole));
+      parts.push(P(ellipse(x, y, rr, rr * (0.8 + r() * 0.3), 24), -1.1, ST.crater));
     }
     return { name: 'Swiss cheese', emoji: '🧀', grams: 400, parts };
   };
@@ -461,7 +467,7 @@
     return { name: 'Light bulb', emoji: '💡', grams: 60, parts: [
       P(ellipse(0, -60, R, R, 56, t => (Math.sin(t) > 0.7 ? 0.95 : 1)), 0.06, ST.bulb),
       P(lathe(-60 + R * 0.75, 110, t => R * 0.55 - 20 * t, 16), 0.06, ST.bulb),
-      P(rrect(-48, 105, 96, 90, 10), 4, { ...ST.steel, pattern: 'rings', pc: 'rgba(80,90,105,.5)' }),
+      P(rrect(-48, 105, 96, 90, 10), 4, ST.screw),
       P(lathe(195, 225, t => 30 * (1 - t) + 10, 8), 4, ST.darksteel),
     ] };
   };

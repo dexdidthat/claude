@@ -201,10 +201,7 @@ MODES.slice = {
     if (Math.hypot(line[2] - line[0], line[3] - line[1]) < 20) return { error: 'Swipe further.' };
     const obj = SplitObjects.make(round.seed, i);
     const c = SplitObjects.cut(obj, ...line);
-    const entry = {
-      line, small: c.small, diff: c.diff, points: SplitObjects.points(c.diff, this.max[i]),
-      grams: [Math.round(c.leftGrams), Math.round(c.rightGrams)],
-    };
+    const entry = { line, small: c.small, diff: c.diff, points: SplitObjects.points(c.diff, this.max[i]) };
     list.push(entry);
     round.cuts.set(player.id, list);
     if (list.length >= SplitObjects.CUTS) round.done.add(player.id);

@@ -57,12 +57,13 @@ The reveal groups everyone's answers, flags the "only one!" picks and shows a fe
 
 Cut each object into two halves that **weigh** the same, then watch them land on a balance scale.
 
-- **Weight, not size:** every object is made of parts with their own density. A pineapple's leaves are light and its body is heavy, a hammer's steel head outweighs the whole wooden handle, a pumpkin's carved face holes and Swiss cheese holes weigh nothing, and a wine bottle or honey jar is part full. The fair cut is usually slanted and off-center.
+- **Weight, not size:** every object is made of parts that weigh different amounts. A pineapple's leaves are light and its body is heavy, a hammer's steel head outweighs the whole wooden handle, a pumpkin's carved face and Swiss cheese's holes weigh nothing, and a wine bottle or honey jar is only part full. The fair cut is usually slanted and off-center.
 - **Lots of objects:** 37 kinds (fruit and veg, tools, sports gear, food, a trophy, a rocket and more). Each appearance is randomly varied in size, proportions, number of leaves or scoops, fill level, tilt and mirroring, so no two are the same. Every player gets the same three objects in a round, all different kinds. See them all at `/prototypes/objects.html`.
-- **The weigh-in:** swipe anywhere across the cutting mat. The halves come apart, a balance scale rises, each half flies into a pan, and the beam tips and wobbles toward the heavier side. Each pan shows its weight in grams and percentage, with a verdict from "Perfect balance!" to "Way off!".
-- **Scoring:** a 50/50 split by weight gets full points, 45/55 gets 70%, 40/60 gets 40%, and a third or worse gets 0. The server weighs every cut itself from the swipe, using the same shapes the browser draws, so scores can't be faked. The results show everyone's cut lines across each object.
+- **Realistic look:** objects are painted with real materials (pineapple scales, wood grain, brushed steel, glossy fruit skin, see-through glass, a candle glowing in the jack-o'-lantern) and lit from one direction with soft shadows, while the text stays in the cartoon fonts. Each object is painted once and reused, so the detail doesn't slow anything down.
+- **The weigh-in:** swipe anywhere across the cutting mat. The halves come apart, a brass balance scale rises, each half drops into a pan, and the beam tips and wobbles toward the heavier side. Each pan shows a simple percentage ("54% heavier", "46% lighter"), with a verdict from "Perfect balance!" to "Way off!".
+- **Scoring:** a 50/50 split gets full points, 45/55 gets 70%, 40/60 gets 40%, and a third or worse gets 0. The server works out every cut itself from the swipe, using the same shapes the browser draws, so scores can't be faked. The results show everyone's cut lines across each object.
 
-Objects live in `public/js/shared/objects.js`. Each one is a short function that builds its parts (polygons with a density) from a few shape helpers, and the drawing is in `public/js/shared/draw-objects.js`.
+Objects live in `public/js/shared/objects.js`. Each one is a short function that builds its parts (shapes with a density and a material) from a few shape helpers. The painting of materials, the mat and the scale is in `public/js/shared/draw-objects.js`.
 
 ### Game 5: Earworm
 

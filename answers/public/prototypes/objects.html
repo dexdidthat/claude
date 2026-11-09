@@ -27,7 +27,7 @@
     const ctx = c.getContext('2d');
     DrawObjects.mat(ctx, 900, 600);
     DrawObjects.drawObject(ctx, o);
-    fig.append(c, `${o.emoji} ${o.name} · ${o.grams} g`);
+    fig.append(c, `${o.emoji} ${o.name}`);
     document.getElementById('grid').append(fig);
   }
 </script>

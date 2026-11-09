@@ -131,15 +131,16 @@
       ctx.scale(k2, k2);
       ctx.translate(-px, -py);
       ctx.translate(ox, oy);
-      D.drawHalf(ctx, obj, a.line, h.side, { holeColor: fade > 0.5 ? '#fff3df' : '#2f7f5d' });
+      D.drawHalf(ctx, obj, a.line, h.side);
       ctx.restore();
 
       if (k === sides.length - 1) D.pans(ctx, shown);
       if (t > 1500) {
         const o = ease((t - 1500) / 300);
         ctx.globalAlpha = o;
-        label(ctx, pan.x, pan.y + 78, `${Math.round(h.grams)} g`, 34);
-        label(ctx, pan.x, pan.y + 112, `${(h.share * 100).toFixed(1)}%`, 24, '#ffd23f');
+        const other = sides[1 - k].share;
+        label(ctx, pan.x, pan.y + 82, `${Math.round(h.share * 100)}%`, 40);
+        label(ctx, pan.x, pan.y + 118, Math.abs(h.share - other) < 0.02 ? 'even!' : h.share > other ? 'heavier' : 'lighter', 26, h.share > other ? '#ffd23f' : '#ffffff', 'Patrick Hand');
         ctx.globalAlpha = 1;
       }
     });
@@ -211,12 +212,12 @@
     const title = s.index >= CUTS ? 'All weighed!' : `Split the ${obj.name.toLowerCase()} ${obj.emoji}`;
     if ($('sliceTitle').textContent !== title) {
       $('sliceTitle').textContent = title;
-      $('sliceSub').textContent = s.index >= CUTS ? '' : `It weighs ${obj.grams} g. Make both halves weigh the same: heavy parts count more than light ones.`;
+      $('sliceSub').textContent = s.index >= CUTS ? '' : 'Cut it so both halves weigh the same. Heavy parts count more than light ones!';
     }
     const html = Array.from({ length: CUTS }, (_, k) => {
       const r = s.results[k];
       const cls = r ? (r.diff < 0.04 ? 'ok' : 'meh') : k === s.index ? 'now' : '';
-      return `<span class="${cls}" title="${r ? (r.small * 100).toFixed(1) + '% / ' + (100 - r.small * 100).toFixed(1) + '%' : ''}">${r ? Math.round(r.small * 100) + '%' : s.objects[k].emoji}</span>`;
+      return `<span class="${cls}">${r ? Math.round(r.small * 100) + '%' : s.objects[k].emoji}</span>`;
     }).join('');
     if ($('sliceCuts').innerHTML !== html) $('sliceCuts').innerHTML = html;
   }
@@ -272,13 +273,13 @@
     });
     const objs = Array.from({ length: CUTS }, (_, i) => O.make(r.data.seed, i));
     $('sliceResults').innerHTML = `<div class="slice-boards compare-row">${objs.map((o, i) => `
-      <div class="slice-board"><canvas data-i="${i}"></canvas><div class="muted small center">${o.emoji} ${A.escape(o.name)} · ${o.grams} g</div></div>`).join('')}</div>
+      <div class="slice-board"><canvas data-i="${i}"></canvas><div class="muted small center">${o.emoji} ${A.escape(o.name)}</div></div>`).join('')}</div>
       ${A.resultCards(players.slice().sort((a, b) => (r.points[b.id] || 0) - (r.points[a.id] || 0)), r.points, p =>
         Array.from({ length: CUTS }, (_, i) => {
           const c = (cuts[p.id] || [])[i];
           if (!c) return '<span class="muted">—</span>';
-          const pct = (c.small * 100).toFixed(1);
-          return `<span class="${best[i] === p.id ? 'best' : ''}" title="${pct}% / ${(100 - c.small * 100).toFixed(1)}%">${pct}%${best[i] === p.id ? '⚖️' : ''}</span>`;
+          const pct = Math.round(c.small * 100);
+          return `<span class="${best[i] === p.id ? 'best' : ''}">${pct}/${100 - pct}${best[i] === p.id ? ' ⚖️' : ''}</span>`;
         }))}`;
     $('sliceResults').querySelectorAll('canvas').forEach(cv => {
       const i = Number(cv.dataset.i), o = objs[i];
