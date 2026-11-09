@@ -96,12 +96,12 @@ The site uses the **Sticker Party** style: cream dotted paper, thick ink outline
 
 ### 3D characters you design yourself
 
-Every player is a 3D blob character, drawn with Three.js (`public/vendor/`, MIT license) in a toon style with ink outlines to match the stickers.
+Every player is a **Noodle**: a tall rubber-hose cartoon character with noodle arms, white gloves and skinny legs, drawn with Three.js (`public/vendor/`, MIT license) in a toon style with ink outlines to match the stickers.
 
 **Make it yours:** while everyone waits in the lobby, a panel on the left lets each player customise their blob. Every option button shows a picture of *your* blob wearing it, with face options shown close up:
 
 - 🎨 **Color**: 12 colours, one per player (taken colours are greyed out)
-- 🫧 **Shape**: round, tall, squishy, bean
+- 🫧 **Build**: round (regular), tall (lanky), squishy (short and stocky), bean (curvy)
 - 👀 **Eyes**: big, dots, happy, sleepy, angry, wink, googly, cyclops, hearts, stars
 - 👄 **Mouth**: smile, grin, open, shocked, smirk, tongue out, meh
 - 🦷 **Teeth**: none, buck teeth, gap tooth, braces, gold tooth, fangs, snaggle tooth
@@ -109,7 +109,7 @@ Every player is a 3D blob character, drawn with Three.js (`public/vendor/`, MIT 
 - 🕶️ **Face**: specs, shades, star glasses, monocle, eyepatch, mustache, big blush
 - 👟 **Shoes**: bare feet, sneakers, boots
 
-There's also a 🎲 "Surprise me" button. Changes show up on the 3D stage for everyone instantly, and your blob does a little hop each time. Your blob gets a pink ring on the stage and the camera leans toward it. Your look and colour are saved in your browser and come with you to the next game. They appear everywhere: the player tray, the race track, standings and the podium. The server only accepts real options (`public/js/shared/looks.js` lists them all).
+There's also a 🎲 "Surprise me" button. Changes show up on the 3D stage for everyone instantly, and your Noodle does a little hop each time. Noodles sway, wave now and then, and throw both arms up when they jump or win. Your Noodle gets a pink ring on the stage and the camera leans toward it. Your look and colour are saved in your browser and come with you to the next game. They appear everywhere: the player tray, the race track, standings and the podium. The server only accepts real options (`public/js/shared/looks.js` lists them all).
 
 **Other 3D scenes:**
 

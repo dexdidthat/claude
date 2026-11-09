@@ -460,6 +460,169 @@ function animateBlob(b, t) {
   u.shadow.scale.y *= 0.8;
 }
 
+// ---------- Noodles: the players' characters ----------
+// A tall rubber-hose body with noodle arms and white gloves; the head wears the same faces and hats.
+const NOODLE_SCALE = 0.78;
+const NOODLE_BUILD = {
+  round: { r: 0.36, len: 0.7, leg: 1.05, head: [0.62, 0.62, 0.62] },
+  tall: { r: 0.31, len: 1.0, leg: 1.32, head: [0.57, 0.62, 0.57] },
+  squish: { r: 0.47, len: 0.38, leg: 0.72, head: [0.72, 0.66, 0.68] },
+  bean: { r: 0.42, len: 0.55, leg: 0.95, head: [0.68, 0.58, 0.64], lean: 0.12 },
+};
+
+// A bendy tube with an outline (a thicker tube drawn inside-out). set(points) re-bends it.
+function hose(points, r, color) {
+  const g = new THREE.Group();
+  const mk = (pts, rad) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 20, rad, 10);
+  const inner = new THREE.Mesh(mk(points, r), toon(color));
+  const outer = new THREE.Mesh(mk(points, r * 1.45), inkMat);
+  g.add(outer, inner);
+  g.userData.set = pts => {
+    inner.geometry.dispose(); outer.geometry.dispose();
+    inner.geometry = mk(pts, r); outer.geometry = mk(pts, r * 1.45);
+  };
+  return g;
+}
+
+function glove() {
+  const g = new THREE.Group();
+  g.add(sph(0xffffff, 0.12));
+  g.add(at(sph(0xffffff, 0.16), 0.6, 0.45, 0.25, 0.42)); // thumb
+  const cuff = outlined(new THREE.CylinderGeometry(0.62, 0.7, 0.35, 16), 0xffffff, 0.1);
+  g.add(at(cuff, -0.1, -0.85, 0));
+  return g;
+}
+
+function noodleFeet(kind, color) {
+  const g = new THREE.Group();
+  for (const s of [-1, 1]) {
+    const x = s * 0.22;
+    if (kind === 'sneakers') {
+      g.add(at(sph(0xffffff, 0.12), x, 0.12, 0.12, [0.2, 0.13, 0.3]));
+      g.add(at(outlined(new THREE.BoxGeometry(0.42, 0.06, 0.62), 0xff3b4e, 0.06), x, 0.03, 0.12));
+      g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 0.2), flatInk), x, 0.25, 0.16));
+    } else if (kind === 'boots') {
+      g.add(at(sph(0x7a4a24, 0.12), x, 0.12, 0.12, [0.2, 0.13, 0.3]));
+      g.add(at(outlined(new THREE.CylinderGeometry(0.15, 0.17, 0.32, 16), 0x7a4a24, 0.08), x, 0.3, 0.02));
+    } else {
+      g.add(at(sph(new THREE.Color(color).multiplyScalar(0.72).getHex(), 0.12), x, 0.1, 0.1, [0.19, 0.11, 0.28]));
+    }
+  }
+  return g;
+}
+
+function makeNoodle(color, lookIn) {
+  const look = typeof lookIn === 'object' && lookIn ? Looks.clean(lookIn, 'x') : Looks.random(String(lookIn));
+  const B = NOODLE_BUILD[look.shape] || NOODLE_BUILD.round;
+  const col = new THREE.Color(color).getHex();
+  const limb = new THREE.Color(color).multiplyScalar(0.88).getHex();
+
+  const root = new THREE.Group();
+  const char = new THREE.Group(); // everything that hops and squashes
+  char.scale.setScalar(NOODLE_SCALE);
+  root.add(char);
+  const body = new THREE.Group();
+  char.add(body);
+
+  // Legs and feet
+  const hipY = B.leg + 0.14;
+  for (const s of [-1, 1]) body.add(hose([[s * 0.19, hipY + 0.1, 0], [s * 0.23, hipY * 0.55, 0.04], [s * 0.22, 0.2, 0.06]], 0.075, limb));
+  body.add(noodleFeet(look.shoes, color));
+
+  // Torso (a capsule), leaning a little for the bean build
+  const torsoH = B.len + B.r * 2, torsoY = hipY - 0.08 + torsoH / 2, top = hipY - 0.08 + torsoH;
+  const torso = outlined(new THREE.CapsuleGeometry(B.r, B.len, 8, 20), col, 0.045);
+  torso.rotation.z = B.lean || 0;
+  body.add(at(torso, 0, torsoY, 0));
+
+  // Neck and head; the face and hat live on the head, in the same units as before
+  body.add(at(outlined(new THREE.CylinderGeometry(0.085, 0.1, 0.26, 12), limb, 0.12), 0, top + 0.05, 0));
+  const head = new THREE.Group();
+  const headY = top + 0.1 + B.head[1] * 0.95;
+  head.position.set((B.lean || 0) * -0.6, headY, 0);
+  head.scale.set(...B.head);
+  body.add(head);
+  head.add(outlined(SPHERE, col, 0.05));
+  const face = new THREE.Group();
+  head.add(face);
+  const eyes = makeEyes(look.eyes);
+  face.add(eyes, makeMouth(look.mouth), makeTeeth(look.teeth, look.mouth));
+  const big = look.face === 'blush';
+  for (const s of [-1, 1]) {
+    const cheek = new THREE.Mesh(SMALL_SPHERE, new THREE.MeshBasicMaterial({ color: 0xff8fb1, transparent: true, opacity: big ? 0.9 : 0.7 }));
+    cheek.scale.set(big ? 0.22 : 0.15, big ? 0.13 : 0.09, 0.04);
+    cheek.position.set(s * 0.6, -0.14, 0.77);
+    cheek.lookAt(s * 1.3, -0.2, 2);
+    face.add(cheek);
+  }
+  face.add(makeFace(look.face));
+  const hat = makeHat(look.hat === 'headphones' ? 'none' : look.hat);
+  hat.position.y = 0.96;
+  head.add(hat);
+  if (look.hat === 'headphones') {
+    head.add(at(new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.08, 10, 40, Math.PI), toon(0x2b2b33)), 0, 0.05, 0));
+    for (const s of [-1, 1]) {
+      const cup = outlined(new THREE.CylinderGeometry(0.28, 0.28, 0.22, 24), 0xff5d8f, 0.08);
+      cup.rotation.z = Math.PI / 2;
+      head.add(at(cup, s * 1.03, 0.05, 0));
+    }
+  }
+
+  // Noodle arms with white gloves
+  const sh = [B.r * 0.85, top - B.r * 0.9];
+  const arms = [-1, 1].map(s => hose([[s * sh[0], sh[1], 0], [s * 0.7, sh[1] - 0.4, 0.1], [s * 0.75, sh[1] - 0.85, 0.15]], 0.068, col));
+  arms.forEach(a => body.add(a));
+  const hands = [-1, 1].map(s => { const h = glove(); h.scale.set(0.17 * s, 0.17, 0.17); body.add(h); return h; });
+
+  // Arm pose: up = 0 hanging, 1 overhead. Waves now and then; both arms up while jumping.
+  const pose = (t, phase, cheer) => {
+    [-1, 1].forEach((s, i) => {
+      const waving = s > 0 && ((t * 0.22 + phase * 0.1) % 1) < 0.3;
+      let up = cheer ? 1 : waving ? 0.85 : 0.08 + 0.06 * Math.sin(t * 1.8 + phase + i);
+      const wig = waving && !cheer ? Math.sin(t * 9) * 0.18 : 0;
+      const ex = s * (0.68 + up * 0.12 + wig), ey = sh[1] - 0.85 + up * 1.75, ez = 0.15 + up * 0.08;
+      const mx = s * (0.72 + up * 0.25), my = sh[1] - 0.35 + up * 0.6 + Math.sin(t * 3.5 + i + phase) * 0.05;
+      arms[i].userData.set([[s * sh[0], sh[1], 0], [mx, my, 0.12], [ex, ey, ez]]);
+      hands[i].position.set(ex, ey + 0.02, ez + 0.02);
+      hands[i].rotation.z = s * (up > 0.5 ? 0 : 0.3);
+    });
+  };
+  pose(2, 0, false); // arms resting (not mid-wave) for still pictures
+
+  const shadow = new THREE.Mesh(SHADOW_GEO, shadowMat);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.scale.set(0.55, 0.42, 1);
+  shadow.position.y = 0.01;
+  root.add(shadow);
+
+  root.userData = {
+    kind: 'noodle', body: char, eyes, look, shadow, hat, pose,
+    headY: headY * NOODLE_SCALE, height: (headY + B.head[1] + 0.3) * NOODLE_SCALE,
+    phase: Math.random() * 10, hopAt: -10, spinAt: -10, blinkAt: 2 + Math.random() * 4,
+  };
+  return root;
+}
+
+function animateNoodle(b, t) {
+  const u = b.userData;
+  let y = Math.abs(Math.sin(t * 2.2 + u.phase)) * 0.03, sq = 1;
+  const h = (t - u.hopAt) / 0.6;
+  const jumping = h >= 0 && h < 1.2;
+  if (h >= 0 && h < 1) { y += Math.sin(h * Math.PI) * 1.0; sq = 1 + Math.sin(h * Math.PI) * 0.06; }
+  else if (h >= 1 && h < 1.3) { sq = 1 - Math.sin((h - 1) / 0.3 * Math.PI) * 0.1; }
+  u.body.position.y = y;
+  u.body.scale.set(NOODLE_SCALE / Math.sqrt(sq), NOODLE_SCALE * sq, NOODLE_SCALE / Math.sqrt(sq));
+  u.body.rotation.z = Math.sin(t * 1.6 + u.phase) * 0.035;
+  const s = (t - u.spinAt) / 0.7;
+  u.body.rotation.y = s >= 0 && s < 1 ? ease(s) * Math.PI * 2 : 0;
+  u.pose(t, u.phase, jumping);
+  if (t > u.blinkAt) { u.blinkAt = t + 2.5 + Math.random() * 3.5; u.blinkEnd = t + 0.12; }
+  u.eyes.scale.y = t < (u.blinkEnd || 0) ? 0.15 : 1;
+  if (u.hat && u.hat.userData.spin) u.hat.userData.spin.rotation.y = t * 9;
+  if (u.hat && u.hat.userData.float) u.hat.userData.float.position.y = 0.45 + Math.sin(t * 2.2) * 0.06;
+  u.shadow.scale.set(0.55 * (1 - y * 0.25), 0.42 * (1 - y * 0.25), 1);
+}
+
 // ---------- renderer and scene ----------
 const canvas = document.getElementById('stage3d');
 let renderer;
@@ -821,7 +984,7 @@ function actorFor(p) {
   if (!a || a.lookKey !== lookKey) {
     // New player, or they changed their look: rebuild the model, keep their spot and label.
     const old = a;
-    const blob = makeBlob(p.color, p.look || p.id);
+    const blob = makeNoodle(p.color, p.look || p.id);
     blob.userData.id = p.id;
     let label = old && old.label;
     if (!label) { label = document.createElement('div'); label.className = 's3-label'; labelsEl.appendChild(label); }
@@ -867,7 +1030,7 @@ function placeLobby(players) {
     a.x = (k - (count - 1) / 2) * spread * 0.9 + 1.3;
     a.z = row ? -1.8 : 1.2 - Math.abs(a.x - 1.3) * 0.12;
     a.y = 0;
-    a.scale = 0.95;
+    a.scale = 0.85;
     a.labelText = `<b>${A.escape(p.name)}</b>${p.id === A.state.hostId ? '<span>👑 host</span>' : p.id === A.myId() ? '<span>you</span>' : ''}`;
     a.placed = true;
     groups.lobby.add(a.blob);
@@ -942,7 +1105,7 @@ function sync(state, prev) {
     // Lean the camera a little toward your own blob, and mark it with a ring on the stage.
     const mine = actors.get(A.myId());
     const mx = mine ? mine.x : 0;
-    setCamera(mx * 0.25, 3.4, 13.5, mx * 0.45, 1.1, 0, changed);
+    setCamera(mx * 0.25, 2.6, 15.5, mx * 0.45, 1.25, 0, changed);
     if (mine) {
       youRing.visible = true;
       youRing.userData.actor = mine;
@@ -1028,11 +1191,11 @@ function loop() {
     // Look toward the mouse
     b.rotation.y += ((pointer.x * 0.7 - a.x * 0.04) - b.rotation.y) * 0.08;
     if (mode === 'final' && a.rank === 0 && (t - b.userData.hopAt) > 1.1) b.userData.hopAt = t;
-    animateBlob(b, t);
+    (b.userData.kind === 'noodle' ? animateNoodle : animateBlob)(b, t);
 
     if (a.labelText) {
       v.set(a.x, y + (mode === 'standings' || mode === 'final' ? -0.15 : -0.2), a.z + 1.1).project(camera);
-      if (mode === 'standings' || mode === 'final') v.set(a.x, y + 2.75 * a.scale, a.z).project(camera);
+      if (mode === 'standings' || mode === 'final') v.set(a.x, y + (b.userData.height || 2.75) * a.scale + 0.15, a.z).project(camera);
       const x = (v.x + 1) / 2 * window.innerWidth, yy = (1 - v.y) / 2 * window.innerHeight;
       a.label.style.display = 'block';
       a.label.style.transform = `translate(${x}px, ${yy}px) translate(-50%, ${mode === 'lobby' ? '0' : '-100%'})`;
@@ -1073,21 +1236,28 @@ const shot = (() => {
   l.position.set(4, 9, 7);
   s2.add(l);
   const c2 = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-  c2.position.set(0.45, 1.5, 5.3);
-  c2.lookAt(0, 1.25, 0);
+  c2.position.set(0.35, 1.55, 6.6);
+  c2.lookAt(0, 1.4, 0);
   // A close-up of the face, for picking eyes, mouths and teeth
   const c3 = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
   c3.position.set(0, 1.25, 4.3);
   c3.lookAt(0, 1.1, 0);
+  const c4 = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
   const cache = new Map();
   return (id, color, look, framing) => {
     const key = id + color + JSON.stringify(look || {}) + (framing || '');
     if (cache.has(key)) return cache.get(key);
     if (cache.size > 400) cache.clear();
-    const b = makeBlob(color, look || id);
+    const b = makeNoodle(color, look || id);
+    // Face close-ups aim at this character's head (taller builds have higher heads)
+    c3.position.set(0, b.userData.headY + 0.1, 2.75);
+    c3.lookAt(0, b.userData.headY - 0.02, 0);
+    // Head-and-shoulders, for the small avatars in the tray and on cards
+    c4.position.set(0.4, b.userData.headY + 0.05, 4.2);
+    c4.lookAt(0, b.userData.headY - 0.35, 0);
     b.rotation.y = -0.15;
     s2.add(b);
-    r2.render(s2, framing === 'face' ? c3 : c2);
+    r2.render(s2, framing === 'face' ? c3 : framing === 'bust' ? c4 : c2);
     const url = r2.domElement.toDataURL('image/png');
     s2.remove(b);
     cache.set(key, url);
@@ -1096,7 +1266,7 @@ const shot = (() => {
 })();
 
 A.stage3d = { sync };
-A.avatarURL = p => (shot ? shot(p.id, p.color, p.look) : null);
+A.avatarURL = p => (shot ? shot(p.id, p.color, p.look, 'bust') : null);
 // Pictures of a look for the customise panel's option buttons.
 A.lookURL = (color, look, framing) => (shot ? shot('opt', color, look, framing) : null);
 document.body.classList.add('has3d');
