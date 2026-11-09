@@ -35,6 +35,21 @@ window.A = (() => {
   A.me = () => A.state && A.state.players.find(p => p.id === A.myId());
   A.isHost = () => A.state && A.state.hostId === A.myId();
   A.serverNow = () => Date.now() + A.clockOffset;
+  // A player's 3D blob as a picture (falls back to a colored dot without 3D).
+  A.avatar = (p, cls = '') => {
+    const url = A.avatarURL && A.avatarURL(p);
+    return url
+      ? `<img class="av ${cls}" src="${url}" alt="" style="--c:${p.color}">`
+      : `<span class="av av-dot ${cls}" style="background:${p.color}"></span>`;
+  };
+  // Results as a row of player cards: avatar, name, a few result chips, points.
+  A.resultCards = (players, points, cells) => `<div class="result-cards">${players.map((p, i) => `
+    <div class="rcard ${i === 0 && points[p.id] > 0 ? 'first' : ''}" style="--i:${i}">
+      ${A.avatar(p)}
+      <div class="rname">${A.escape(p.name)}${p.id === A.myId() ? ' <em>(you)</em>' : ''}</div>
+      <div class="rcells">${cells(p).join('')}</div>
+      <div class="rpts">+${points[p.id] || 0}</div>
+    </div>`).join('')}</div>`;
   A.cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
   // ---------- theme ----------
@@ -83,6 +98,7 @@ window.A = (() => {
     $('topBar').hidden = name === 'splash';
     $('roomBadge').hidden = !A.state;
     if (A.state) $('roomBadge').textContent = 'Room ' + A.state.code;
+    if (document.body.dataset.screen !== name) window.scrollTo(0, 0);
     document.body.dataset.screen = name;
   };
 
@@ -103,6 +119,7 @@ window.A = (() => {
       case 'final': renderFinal(prev); break;
     }
     renderHostBar();
+    if (A.stage3d) A.stage3d.sync(s, prev);
   };
 
   function chip(p) {
@@ -115,7 +132,7 @@ window.A = (() => {
     $('lobbyCode').textContent = s.code;
     $('lineupList').innerHTML = s.lineup.map(g => `<li>${A.escape(g.name)}</li>`).join('');
     const present = s.players.filter(p => p.connected);
-    $('playerCount').textContent = `(${present.length})`;
+    $('playerCount').textContent = `${present.length} ${present.length === 1 ? 'player' : 'players'}`;
     $('lobbyPlayers').innerHTML = present.map(chip).join('');
     $('startBtn').hidden = !A.isHost();
     $('waitHost').hidden = A.isHost();
@@ -135,10 +152,12 @@ window.A = (() => {
     const s = A.state, r = s.round;
     A.showScreen('game');
     for (const id of Object.keys(A.modes)) $('mode-' + id).hidden = id !== r.mode;
-    $('roundLabel').textContent = `Game ${r.number} of ${r.of} · ${r.name}`;
+    $('roundNum').textContent = `${r.number}/${r.of}`;
+    $('roundLabel').textContent = r.name;
     const revealed = s.phase === 'reveal';
-    $('timer').hidden = revealed;
-    document.querySelector('.timebar').style.visibility = revealed ? 'hidden' : 'visible';
+    $('hudTimer').hidden = revealed;
+    $('game').dataset.mode = r.mode;
+    $('game').classList.toggle('revealed', revealed);
 
     const mode = A.modes[r.mode];
     let msg = '';
@@ -150,30 +169,34 @@ window.A = (() => {
     } else if (revealed && !A.isHost()) msg = 'Waiting for the host…';
     $('gameMsg').textContent = msg;
 
-    renderSide(mode);
+    renderTray(mode, prev);
     mode.render(prev);
     tick();
   }
 
-  function renderSide(mode) {
-    const s = A.state, list = $('scoreList');
+  // The row of player avatars along the bottom of the game screen.
+  function renderTray(mode, prev) {
+    const s = A.state;
     const revealed = s.phase === 'reveal';
-    $('sideTitle').textContent = revealed ? 'This game' : 'Players';
-    let players = s.players.filter(p => p.playing || p.connected);
     const pts = s.round.points || {};
+    let players = s.players.filter(p => p.playing || p.connected);
     if (revealed) players = players.slice().sort((a, b) => (pts[b.id] ?? -1) - (pts[a.id] ?? -1));
-    else players = players.slice().sort((a, b) => b.total - a.total);
-    list.innerHTML = players.map(p => {
-      let extra;
-      if (revealed) extra = p.id in pts ? `<b>+${pts[p.id]}</b><small>${p.total} total</small>` : `<small>${p.total} total</small>`;
-      else if (!p.playing) extra = '<small>next game</small>';
-      else if (p.done) extra = '✅';
-      else if (!p.connected) extra = '<small>away</small>';
-      else extra = (mode.sideStatus && mode.sideStatus(p)) || '…';
-      return `<li class="${p.connected ? '' : 'away'}"><span class="dot" style="background:${p.color}"></span>
-        <span class="pname">${A.escape(p.name)}${p.id === A.myId() ? ' <em>(you)</em>' : ''}</span>
-        <span class="pextra">${extra}</span></li>`;
+    const html = players.map((p, i) => {
+      let bubble = '', cls = '';
+      if (revealed) {
+        if (p.id in pts) { bubble = `+${pts[p.id]}`; cls = i === 0 && pts[p.id] > 0 ? 'leader' : 'score'; }
+      } else if (!p.playing) bubble = 'next game';
+      else if (p.done) { bubble = '✓ done'; cls = 'done'; }
+      else if (!p.connected) bubble = 'away';
+      else { bubble = (mode.sideStatus && mode.sideStatus(p)) || 'thinking…'; cls = 'busy'; }
+      return `<div class="token ${p.connected ? '' : 'away'} ${p.id === A.myId() ? 'me' : ''} ${cls}" style="--c:${p.color}; --i:${i}">
+        <div class="bubble">${bubble}</div>
+        ${A.avatar(p)}
+        <div class="tname">${A.escape(p.name)}</div>
+        <div class="ttotal">${p.total}</div>
+      </div>`;
     }).join('');
+    if ($('playerTray').innerHTML !== html) $('playerTray').innerHTML = html;
   }
 
   function ranked() {
@@ -184,7 +207,7 @@ window.A = (() => {
     const s = A.state, r = s.round;
     const fresh = !prev || prev.phase !== 'standings';
     A.showScreen('standings');
-    $('standingsSub').textContent = `After game ${r.number} of ${r.of}. Next up: ${s.lineup[r.number].name}`;
+    $('standingsSub').textContent = `After game ${r.number} of ${r.of} · next up: ${s.lineup[r.number].name}`;
     const list = ranked();
     const before = list.slice().sort((a, b) => b.prevTotal - a.prevTotal).map(p => p.id);
     const max = Math.max(1, ...list.map(p => p.total));
@@ -223,7 +246,7 @@ window.A = (() => {
     $('againBtn').hidden = !A.isHost();
     $('lobbyBtn').hidden = !A.isHost();
     $('finalWait').hidden = A.isHost();
-    if (!prev || prev.phase !== 'final') confetti();
+    if ((!prev || prev.phase !== 'final') && !A.stage3d) confetti();
   }
 
   function confetti() {
@@ -263,9 +286,10 @@ window.A = (() => {
       $('introCount').textContent = Math.ceil(left / 1000) || 'Go!';
     } else if (s.phase === 'playing') {
       const secs = Math.ceil(left / 1000);
-      $('timer').textContent = '⏱ ' + secs + 's';
-      $('timer').classList.toggle('urgent', secs <= 10);
-      $('timeFill').style.width = Math.min(100, (left / (s.round.seconds * 1000)) * 100) + '%';
+      $('timer').textContent = secs;
+      $('hudTimer').classList.toggle('urgent', secs <= 10);
+      const frac = Math.min(1, left / (s.round.seconds * 1000));
+      $('timeRing').style.strokeDashoffset = (2 * Math.PI * 42 * (1 - frac)).toFixed(1);
       const mode = A.modes[s.round.mode];
       if (mode.tick) mode.tick(left);
     }

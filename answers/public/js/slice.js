@@ -164,8 +164,8 @@
   }
 
   function fit(canvas, maxW) {
-    const w = Math.min(maxW || canvas.parentElement.clientWidth, canvas.parentElement.clientWidth);
-    const maxH = maxW ? Infinity : Math.max(300, window.innerHeight - 340);
+    const w = maxW || Math.max(280, canvas.parentElement.clientWidth - 12);
+    const maxH = maxW ? Infinity : Math.max(260, canvas.parentElement.clientHeight - 12);
     const sc = Math.min(w / FW, maxH / FH);
     const dpr = window.devicePixelRatio || 1;
     const cw = Math.round(FW * sc), ch = Math.round(FH * sc);
@@ -314,21 +314,15 @@
       return id;
     });
     const box = $('sliceResults');
-    box.innerHTML = `<div class="slice-boards">${Array.from({ length: CUTS }, (_, i) => `
+    box.innerHTML = `<div class="slice-boards compare-row">${Array.from({ length: CUTS }, (_, i) => `
       <div class="slice-board"><canvas data-i="${i}"></canvas><div class="muted small center">Pineapple ${i + 1}</div></div>`).join('')}</div>
-      <table class="odd-table">
-        <thead><tr><th>Player</th>${Array.from({ length: CUTS }, (_, i) => `<th>Pineapple ${i + 1}</th>`).join('')}<th>Points</th></tr></thead>
-        <tbody>${players.slice().sort((a, b) => (r.points[b.id] || 0) - (r.points[a.id] || 0)).map(p => `<tr>
-          <td><span class="dot" style="background:${p.color}"></span>${A.escape(p.name)}</td>
-          ${Array.from({ length: CUTS }, (_, i) => {
-            const c = (cuts[p.id] || [])[i];
-            if (!c) return '<td class="muted">—</td>';
-            const a = (c.small * 100).toFixed(1), b = (100 - c.small * 100).toFixed(1);
-            return `<td class="${best[i] === p.id ? 'best' : ''}">${a} / ${b}${best[i] === p.id ? ' 🔪' : ''}</td>`;
-          }).join('')}
-          <td><b>+${r.points[p.id] || 0}</b></td></tr>`).join('')}
-        </tbody>
-      </table>`;
+      ${A.resultCards(players.slice().sort((a, b) => (r.points[b.id] || 0) - (r.points[a.id] || 0)), r.points, p =>
+        Array.from({ length: CUTS }, (_, i) => {
+          const c = (cuts[p.id] || [])[i];
+          if (!c) return '<span class="muted">—</span>';
+          const pct = (c.small * 100).toFixed(1);
+          return `<span class="${best[i] === p.id ? 'best' : ''}" title="${pct}% / ${(100 - c.small * 100).toFixed(1)}%">${pct}%${best[i] === p.id ? '🔪' : ''}</span>`;
+        }))}`;
     box.querySelectorAll('canvas').forEach(cv => {
       const i = Number(cv.dataset.i);
       const f = P.make(r.data.seed, i);

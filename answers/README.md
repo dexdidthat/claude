@@ -69,7 +69,22 @@ They use Google Fonts, so they need an internet connection to look right.
 
 ## Look and feel
 
-The site uses the **Sticker Party** style: cream dotted paper, thick ink outlines with hard shadows, and colorful hand-made stickers. Bold text, titles and buttons use **Lilita One**, and all other text uses the handwritten **Patrick Hand**. Both load from Google Fonts. The front page is the title screen and the host/join form in one.
+The site uses the **Sticker Party** style: cream dotted paper, thick ink outlines with hard shadows, and colorful hand-made stickers. Bold text, titles and buttons use **Lilita One**, and all other text uses the handwritten **Patrick Hand**. Both load from Google Fonts.
+
+### 3D
+
+Every player is a 3D blob character in their own color. Their eyes, mouth and hat (party hat, bow, antenna, leaf or horns) come from their player ID, so everyone looks different. They're drawn with Three.js (`public/vendor/`, MIT license) in a toon style with ink outlines to match the stickers:
+
+- **Lobby:** everyone stands on a round stage with chasing lights. New players drop in, everyone bobs, blinks and follows your mouse, and clicking a character makes it jump and spin.
+- **Game intros:** a 3D prop for each game: a pencil drawing a chart, a crowd of blobs with one odd one, a spinning gem and sparkles, and a pineapple getting chopped.
+- **Standings:** 3D columns grow from each player's old score to their new one, with the player standing on top.
+- **Final:** a 1-2-3 podium with the winner bouncing and 3D confetti.
+
+If a browser can't do 3D, those screens fall back to the flat versions.
+
+### Full-screen games
+
+During play there are no boxes. Each game fills the screen under a small floating heads-up display (the game name and a countdown ring), and a tray along the bottom shows every player's avatar with a speech bubble: what they're doing, ✓ when they're done, and their points at the reveal. Niche prompts are taped-up sticky notes, Odd One Out's field takes the shape of your window, and results show as player cards instead of tables.
 
 It opens in the light style, and the sun/moon button switches to a dark version that remembers your choice. The other two title screen ideas are still at `/prototypes/`.
 
@@ -89,3 +104,4 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 - `niche-prompts.js`: prompts and answer lists for Niche
 - `public/prototypes/`: title screen prototypes
 - `public/js/boot.js`: title screen, menu and buttons
+- `public/js/stage3d.js`: the 3D characters and scenes (lobby, intros, standings, podium)

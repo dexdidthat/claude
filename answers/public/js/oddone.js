@@ -2,7 +2,8 @@
 // Everyone gets the same crowds (from a shared seed) and plays 3 waves at their own pace.
 (() => {
   const { $ } = A;
-  const FW = 960, FH = 560; // field size in game units
+  const FH = 560; // field height in game units
+  let FW = 960;   // field width: set per round to match the screen's shape
   const PAUSE_MS = 1400; // matches the server's pause between waves
   const FREEZE_MS = 1500;
 
@@ -49,7 +50,7 @@
       const lanes = 8, rad = 21;
       for (let lane = 0; lane < lanes; lane++) {
         const dir = lane % 2 ? -1 : 1, speed = 38 + r() * 34;
-        const count = 15 + Math.floor(r() * 5);
+        const count = Math.round((15 + Math.floor(r() * 5)) * FW / 960);
         for (let i = 0; i < count; i++) {
           blobs.push({ kind: 'lane', x: r() * (FW + 2 * rad), y: (lane + 0.5) * FH / lanes + (r() - 0.5) * 22,
             r: rad, vx: dir * speed * (0.85 + r() * 0.3), phase: r() * 6.28 });
@@ -57,7 +58,7 @@
       }
     } else if (w === 1) {
       // The Swarm: everyone wandering in their own direction, off one edge and back on the other.
-      const count = 175, rad = 20;
+      const count = Math.round(175 * FW / 960), rad = 20;
       for (let i = 0; i < count; i++) {
         const ang = r() * Math.PI * 2, speed = 28 + r() * 52;
         blobs.push({ kind: 'swarm', x: r() * FW, y: r() * FH, r: rad, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed,
@@ -65,7 +66,7 @@
       }
     } else {
       // The Whirlpool: rings orbiting the middle, in and out of the edges, breathing in and out.
-      const count = 215, rad = 19, maxR = Math.hypot(FW, FH) / 2 + 30;
+      const count = Math.round(215 * FW / 960), rad = 19, maxR = Math.hypot(FW, FH) / 2 + 30;
       for (let i = 0; i < count; i++) {
         const ring = 30 + Math.sqrt(r()) * maxR;
         const dir = Math.floor(ring / 70) % 2 ? -1 : 1;
@@ -210,6 +211,11 @@
     if (g && g.key === key) return;
     const done = (r.data.progress && r.data.progress[A.myId()]) || 0;
     const startedAt = r.deadline - r.seconds * 1000 - A.clockOffset; // local clock
+    // Shape the field like the space on screen, so the crowd fills it.
+    const wrapEl = $('oddCanvas').parentElement;
+    const ww = wrapEl.clientWidth || 960, wh = wrapEl.clientHeight || 560;
+    const aspect = ww < 560 ? wh / ww : ww / wh;
+    FW = Math.round(FH * Math.min(2.4, Math.max(1.25, aspect || 1.7)));
     g = {
       key, waveDefs: r.data.waves,
       waves: [0, 1, 2].map(w => makeWave(r.data.seed, w)),
@@ -233,9 +239,10 @@
   function fit() {
     const canvas = $('oddCanvas');
     // Size from the game card, not the frame (the frame hugs the canvas).
-    const w = $('mode-oddone').clientWidth - 6;
+    const wrapEl = canvas.parentElement;
+    const w = Math.max(280, wrapEl.clientWidth - 12);
     const rot = w < 560;
-    const maxH = Math.max(320, window.innerHeight - 390);
+    const maxH = Math.max(280, wrapEl.clientHeight - 12);
     const sw = rot ? FH : FW, sh = rot ? FW : FH;
     const s = Math.min(w / sw, maxH / sh);
     const dpr = window.devicePixelRatio || 1;
@@ -432,23 +439,16 @@
       return id;
     });
     box.innerHTML = `
-      <div class="odd-compare">${waves.map((W, i) => `
+      <div class="odd-compare compare-row">${waves.map((W, i) => `
         <div class="cmp"><div class="cmp-title">${WAVE_INFO[i][0]}</div><div class="cmp-pics" data-w="${i}"></div>
         <div class="muted small">${W.blobs.length} in the crowd · different ${W.diff === 'extra' ? 'detail' : W.diff}</div></div>`).join('')}
       </div>
-      <table class="odd-table">
-        <thead><tr><th>Player</th>${WAVE_INFO.map(w => `<th>${w[0]}</th>`).join('')}<th>Points</th></tr></thead>
-        <tbody>${players.map(p => `<tr>
-          <td><span class="dot" style="background:${p.color}"></span>${A.escape(p.name)}</td>
-          ${[0, 1, 2].map(w => {
-            const res = (progress[p.id] || [])[w];
-            if (!res) return '<td class="muted">—</td>';
-            if (!res.found) return '<td class="miss">✗</td>';
-            return `<td class="${best[w] === p.id ? 'best' : ''}">${res.time.toFixed(1)}s${best[w] === p.id ? ' ⚡' : ''}</td>`;
-          }).join('')}
-          <td><b>+${r.points[p.id] || 0}</b></td></tr>`).join('')}
-        </tbody>
-      </table>`;
+      ${A.resultCards(players, r.points, p => [0, 1, 2].map(w => {
+        const res = (progress[p.id] || [])[w];
+        if (!res) return '<span class="muted">—</span>';
+        if (!res.found) return '<span class="miss">✗</span>';
+        return `<span class="${best[w] === p.id ? 'best' : ''}">${res.time.toFixed(1)}s${best[w] === p.id ? '⚡' : ''}</span>`;
+      }))}`;
     box.querySelectorAll('.cmp-pics').forEach(el => {
       const W = waves[Number(el.dataset.w)];
       el.append(thumb(W.decoy, W.color, 24));

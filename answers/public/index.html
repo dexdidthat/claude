@@ -61,126 +61,134 @@
     </div>
   </section>
 
+  <!-- 3D stage behind the lobby, intros, standings and podium -->
+  <canvas id="stage3d"></canvas>
+  <div id="stageLabels"></div>
+
   <main>
     <!-- Lobby -->
-    <section id="lobby" class="screen narrow" hidden>
-      <div class="card">
-        <p class="muted center">Join at this site with code</p>
+    <section id="lobby" class="screen scene-screen" hidden>
+      <div class="code-sticker s3-ui">
+        <span class="hand">Join at this site with code</span>
         <div id="lobbyCode" class="big-code"></div>
-        <div class="center"><button id="copyLink" class="btn small">Copy invite link</button></div>
+        <button id="copyLink" class="btn small">Copy invite link</button>
       </div>
-      <div class="card">
-        <h2>Tonight's lineup</h2>
+      <aside class="lineup-note s3-ui">
+        <div class="tape"></div>
+        <h3>Tonight's lineup</h3>
         <ol id="lineupList" class="lineup"></ol>
-      </div>
-      <div class="card">
-        <h2>Players <span id="playerCount" class="muted"></span></h2>
-        <ul id="lobbyPlayers" class="chips"></ul>
-        <button id="startBtn" class="btn primary big">Start the show</button>
-        <p id="waitHost" class="muted center" hidden>Waiting for the host to start…</p>
+      </aside>
+      <ul id="lobbyPlayers" class="chips fallback2d"></ul>
+      <div class="scene-bottom s3-ui">
+        <p class="hand lobby-hint"><b id="playerCount"></b> on stage · click someone to make them jump!</p>
+        <button id="startBtn" class="btn primary huge">Start the show</button>
+        <p id="waitHost" class="hand waiting" hidden>Waiting for the host to start the show…</p>
       </div>
     </section>
 
     <!-- Round intro -->
-    <section id="intro" class="screen intro" hidden>
+    <section id="intro" class="screen scene-screen intro" hidden>
       <div id="introNumber" class="intro-number"></div>
       <h2 id="introName" class="intro-name"></h2>
+      <div class="intro-gap"></div>
       <p id="introHow" class="intro-how"></p>
       <div id="introCount" class="intro-count"></div>
     </section>
 
-    <!-- Playing / reveal -->
-    <section id="game" class="screen" hidden>
-      <div class="round-bar">
-        <span id="roundLabel" class="pill"></span>
-        <span id="timer" class="timer"></span>
+    <!-- Playing / reveal: full screen -->
+    <section id="game" class="screen game-screen" hidden>
+      <div class="hud">
+        <div class="hud-title"><span id="roundNum" class="hud-num"></span><b id="roundLabel"></b></div>
+        <p id="gameMsg" class="hud-msg"></p>
+        <div id="hudTimer" class="hud-timer">
+          <svg viewBox="0 0 100 100"><circle class="ring-bg" cx="50" cy="50" r="42"/><circle id="timeRing" class="ring" cx="50" cy="50" r="42"/></svg>
+          <span id="timer"></span>
+        </div>
       </div>
-      <div class="timebar"><div id="timeFill"></div></div>
-      <div class="game-grid">
-        <div class="card stage">
-          <!-- Draw the Line -->
-          <div id="mode-drawline" class="mode" hidden>
+
+      <div class="playfield">
+        <!-- Draw the Line -->
+        <div id="mode-drawline" class="mode" hidden>
+          <div class="dl-head">
             <h2 id="chartTitle"></h2>
             <p id="chartQuestion" class="question"></p>
-            <p id="chartUnit" class="muted small"></p>
-            <div class="chart-wrap">
-              <svg id="chart" viewBox="0 0 800 460" role="img"></svg>
-              <div id="drawHint" class="draw-hint">Draw the rest of the line ✏️</div>
-            </div>
-            <p id="chartSource" class="muted small"></p>
+            <p id="chartUnit" class="unit"></p>
+          </div>
+          <div class="chart-wrap">
+            <svg id="chart" role="img"></svg>
+            <div id="drawHint" class="draw-hint">Draw the rest of the line ✏️</div>
+          </div>
+          <div class="dl-foot">
+            <p id="chartSource" class="source"></p>
             <div class="actions">
               <button id="clearBtn" class="btn">Clear</button>
               <button id="submitBtn" class="btn primary" disabled>Lock in my line</button>
             </div>
           </div>
-
-          <!-- Odd One Out -->
-          <div id="mode-oddone" class="mode" hidden>
-            <div id="oddHud" class="odd-head">
-              <div id="oddWanted" class="wanted"></div>
-              <div class="odd-right">
-                <span id="oddClock" class="wave-clock"></span>
-                <div id="oddWaves" class="waves"></div>
-              </div>
-            </div>
-            <div class="odd-wrap">
-              <canvas id="oddCanvas"></canvas>
-              <div id="oddOverlay" class="odd-overlay" hidden></div>
-            </div>
-            <div id="oddResults" class="odd-results" hidden></div>
-          </div>
-
- <!-- Niche -->
-          <div id="mode-niche" class="mode" hidden>
-            <div id="nicheIntro" class="mode-head">
-              <h2>Be the only one</h2>
-              <p class="muted">Obscure answers are worth more, and anything someone else also says gets split between you.</p>
-            </div>
-            <div id="nichePrompts" class="niche-grid"></div>
-            <div id="nicheResults" class="niche-grid results" hidden></div>
-          </div>
-
-          <!-- Pineapple -->
-          <div id="mode-slice" class="mode" hidden>
-            <div id="sliceStage">
-              <div class="odd-head">
-                <div class="mode-head">
-                  <h2>Cut it exactly in half</h2>
-                  <p class="muted small">One swipe per pineapple. Only the fruit counts, not the leaves.</p>
-                </div>
-                <div id="sliceCuts" class="waves cuts"></div>
-              </div>
-              <div class="slice-wrap"><canvas id="sliceCanvas"></canvas></div>
-            </div>
-            <div id="sliceResults" hidden></div>
-          </div>
-
-          <p id="gameMsg" class="muted center msg"></p>
         </div>
-        <aside class="card side">
-          <h2 id="sideTitle">Players</h2>
-          <ol id="scoreList" class="score-list"></ol>
-        </aside>
+
+        <!-- Odd One Out -->
+        <div id="mode-oddone" class="mode" hidden>
+          <div id="oddHud" class="odd-head">
+            <div id="oddWanted" class="wanted"></div>
+            <div class="odd-right">
+              <span id="oddClock" class="wave-clock"></span>
+              <div id="oddWaves" class="waves"></div>
+            </div>
+          </div>
+          <div class="odd-wrap">
+            <canvas id="oddCanvas"></canvas>
+            <div id="oddOverlay" class="odd-overlay" hidden></div>
+          </div>
+          <div id="oddResults" class="results" hidden></div>
+        </div>
+
+        <!-- Niche -->
+        <div id="mode-niche" class="mode" hidden>
+          <div id="nicheIntro" class="mode-head center">
+            <h2>Be the only one</h2>
+            <p>Obscure answers are worth more, and anything someone else also says gets split between you.</p>
+          </div>
+          <div id="nichePrompts" class="niche-grid"></div>
+          <div id="nicheResults" class="niche-grid results" hidden></div>
+        </div>
+
+        <!-- Pineapple -->
+        <div id="mode-slice" class="mode" hidden>
+          <div id="sliceStage" class="slice-stage">
+            <div class="odd-head">
+              <div class="mode-head">
+                <h2>Cut it exactly in half</h2>
+                <p>One swipe per pineapple. Only the fruit counts, not the leaves.</p>
+              </div>
+              <div id="sliceCuts" class="waves cuts"></div>
+            </div>
+            <div class="slice-wrap"><canvas id="sliceCanvas"></canvas></div>
+          </div>
+          <div id="sliceResults" class="results" hidden></div>
+        </div>
       </div>
+
+      <div id="playerTray" class="tray"></div>
     </section>
 
     <!-- Standings between games -->
-    <section id="standings" class="screen narrow" hidden>
-      <h2 class="center screen-title">Standings</h2>
-      <p id="standingsSub" class="muted center"></p>
-      <ol id="standingsList" class="standings"></ol>
+    <section id="standings" class="screen scene-screen" hidden>
+      <h2 class="screen-title">Standings</h2>
+      <p id="standingsSub" class="scene-sub hand"></p>
+      <ol id="standingsList" class="standings fallback2d"></ol>
     </section>
 
     <!-- Final -->
-    <section id="final" class="screen" hidden>
-      <h2 class="center screen-title">And the winner is…</h2>
-      <div id="podium" class="podium"></div>
-      <ol id="finalRest" class="standings narrow"></ol>
-      <div class="actions center">
-        <button id="againBtn" class="btn primary big">Play again</button>
+    <section id="final" class="screen scene-screen" hidden>
+      <h2 class="screen-title">And the winner is…</h2>
+      <div id="podium" class="podium fallback2d"></div>
+      <ol id="finalRest" class="standings fallback2d"></ol>
+      <div class="scene-bottom s3-ui">
+        <button id="againBtn" class="btn primary huge">Play again</button>
         <button id="lobbyBtn" class="btn">Back to lobby</button>
+        <p id="finalWait" class="hand waiting" hidden>The host can start another show.</p>
       </div>
-      <p id="finalWait" class="muted center" hidden>The host can start another show.</p>
     </section>
 
     <div id="hostBar" class="host-bar" hidden>
@@ -196,5 +204,6 @@
   <script src="/js/niche.js"></script>
   <script src="/js/slice.js"></script>
   <script src="/js/boot.js"></script>
+  <script type="module" src="/js/stage3d.js"></script>
 </body>
 </html>

@@ -87,9 +87,10 @@
   function drawChart() {
     const svg = $('chart');
     const r = A.state.round, c = chart();
+    // Fill whatever room the screen gives the chart.
     W = Math.max(300, Math.round(svg.parentElement.clientWidth || 800));
-    H = Math.round(Math.min(480, Math.max(300, W * 0.58)));
-    M = compact() ? { l: 50, r: 64, t: 20, b: 40 } : { l: 70, r: 104, t: 24, b: 46 };
+    H = Math.max(260, Math.round(svg.parentElement.clientHeight || W * 0.5));
+    M = compact() ? { l: 50, r: 64, t: 16, b: 34 } : { l: 74, r: 120, t: 18, b: 40 };
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     const { sx, sy } = scales(c);
     svg.innerHTML = '';
