@@ -2,17 +2,10 @@
 (() => {
   const { $ } = A;
 
-  A.setTheme(document.documentElement.dataset.theme || 'dark');
+  A.setTheme(document.documentElement.dataset.theme || 'light');
   $('themeBtn').onclick = A.toggleTheme;
   $('splashTheme').onclick = e => { e.stopPropagation(); A.toggleTheme(); };
 
-  // Title screen → menu
-  const toMenu = () => {
-    A.showScreen('home');
-    if (!$('nameInput').value) $('nameInput').focus();
-  };
-  $('splashStart').onclick = toMenu;
-  $('splash').addEventListener('click', e => { if (e.target === $('splash') || e.target.closest('.splash-inner')) toMenu(); });
   $('logoBtn').onclick = () => { if (!A.state) A.showScreen('splash'); };
 
   // Menu
@@ -44,9 +37,11 @@
       A.connect();
     } catch (err) { A.homeError(err.message); }
   };
-  $('joinBtn').onclick = join;
-  $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
-  nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') ($('codeInput').value.length === 4 ? join : $('createBtn').onclick)(); });
+  // Enter (or Join) joins when there's a code, otherwise it hosts.
+  $('homeForm').addEventListener('submit', e => {
+    e.preventDefault();
+    if ($('codeInput').value.trim()) join(); else $('createBtn').onclick();
+  });
   $('codeInput').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
 
   // Lobby and host controls

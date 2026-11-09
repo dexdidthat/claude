@@ -11,7 +11,7 @@ cd answers
 npm start
 ```
 
-Open http://localhost:3000, tap the title screen, type your name and press **Host a game**. Friends join with the code or the invite link. Set `PORT` to use another port.
+Open http://localhost:3000, type your name and press **Host**. Friends type their name and the room code and press **Join**. Set `PORT` to use another port.
 
 It's designed for a computer browser first, and it works on phones too.
 
@@ -67,9 +67,11 @@ Three directions for the opening screen are at `/prototypes/` while the server i
 
 They use Google Fonts, so they need an internet connection to look right.
 
-## Light and dark
+## Look and feel
 
-The site starts in dark mode. The sun/moon button switches themes and remembers your choice.
+The site uses the **Sticker Party** style: cream dotted paper, thick ink outlines with hard shadows, and colorful hand-made stickers. Bold text, titles and buttons use **Lilita One**, and all other text uses the handwritten **Patrick Hand**. Both load from Google Fonts. The front page is the title screen and the host/join form in one.
+
+It opens in the light style, and the sun/moon button switches to a dark version that remembers your choice. The other two title screen ideas are still at `/prototypes/`.
 
 ## Adding to it
 

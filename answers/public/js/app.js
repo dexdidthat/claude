@@ -44,7 +44,7 @@ window.A = (() => {
     const icon = theme === 'dark' ? '☀️' : '🌙';
     $('themeBtn').textContent = icon;
     $('splashTheme').textContent = icon;
-    document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#0f1020' : '#f5f3ff';
+    document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#17142a' : '#fff3df';
     A.render();
   };
   A.toggleTheme = () => A.setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
@@ -70,18 +70,18 @@ window.A = (() => {
       if (source.readyState === EventSource.CLOSED) {
         A.save(null);
         A.state = null;
-        A.showScreen('home');
+        A.showScreen('splash');
         A.homeError('That room has closed. Host a new game!');
       }
     };
   };
 
   // ---------- screens ----------
-  const SCREENS = ['splash', 'home', 'lobby', 'intro', 'game', 'standings', 'final'];
+  const SCREENS = ['splash', 'lobby', 'intro', 'game', 'standings', 'final'];
   A.showScreen = name => {
     for (const s of SCREENS) $(s).hidden = s !== name;
     $('topBar').hidden = name === 'splash';
-    $('roomBadge').hidden = !A.state || name === 'home';
+    $('roomBadge').hidden = !A.state;
     if (A.state) $('roomBadge').textContent = 'Room ' + A.state.code;
     document.body.dataset.screen = name;
   };

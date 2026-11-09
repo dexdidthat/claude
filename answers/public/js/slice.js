@@ -153,7 +153,7 @@
   }
 
   function label(ctx, x, y, text, color) {
-    ctx.font = '800 30px system-ui, sans-serif';
+    ctx.font = '32px "Lilita One", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineWidth = 7;
@@ -201,7 +201,7 @@
       ctx.fillStyle = 'rgba(0,0,0,0.25)';
       ctx.fillRect(0, 0, FW, FH);
       label(ctx, FW / 2, FH / 2 - 14, '🍍 All cut!');
-      ctx.font = '600 18px system-ui, sans-serif';
+      ctx.font = '22px "Patrick Hand", system-ui, sans-serif';
       ctx.fillStyle = '#fff';
       ctx.fillText('Waiting for everyone else…', FW / 2, FH / 2 + 26);
       return;

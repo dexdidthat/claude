@@ -232,7 +232,8 @@
 
   function fit() {
     const canvas = $('oddCanvas');
-    const w = canvas.parentElement.clientWidth;
+    // Size from the game card, not the frame (the frame hugs the canvas).
+    const w = $('mode-oddone').clientWidth - 6;
     const rot = w < 560;
     const maxH = Math.max(320, window.innerHeight - 390);
     const sw = rot ? FH : FW, sh = rot ? FW : FH;
