@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Answers · Character prototypes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #1d1a2e; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 26px 30px 40px; color: var(--ink); font-family: 'Patrick Hand', sans-serif; font-size: 19px;
+    background: radial-gradient(circle, rgba(29,26,46,.09) 1.6px, transparent 1.8px) 0 0 / 26px 26px, #fff3df;
+  }
+  h1 { font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 2.6rem; margin: 0; }
+  h1 + p { margin: 2px 0 22px; color: #6e6880; font-size: 1.25rem; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: #fff; border: 3px solid var(--ink); border-radius: 22px; box-shadow: 6px 6px 0 var(--ink); overflow: hidden; }
+  .card:nth-child(1) { transform: rotate(-.6deg); } .card:nth-child(3) { transform: rotate(.6deg); }
+  canvas { display: block; width: 100%; height: 420px; cursor: grab; background: linear-gradient(180deg, #fff8ec, #ffe9c4); border-bottom: 3px solid var(--ink); }
+  .info { padding: 14px 18px 18px; }
+  .info h2 { font-family: 'Lilita One', sans-serif; font-weight: 400; margin: 0 0 4px; font-size: 1.7rem; }
+  .tag { display: inline-block; font-family: 'Lilita One', sans-serif; background: #ffd23f; border: 2px solid var(--ink); border-radius: 999px; padding: 0 10px; margin-right: 6px; font-size: 1rem; }
+  .info p { margin: 6px 0 0; }
+  .info ul { margin: 6px 0 0; padding-left: 20px; }
+  .hint { text-align: center; color: #6e6880; margin-top: 18px; }
+</style>
+</head>
+<body>
+  <h1>Character prototypes</h1>
+  <p>Three directions to replace the round blobs. Drag to spin each stage, click a character to make it jump. Everyone still gets their own colour, and the customise options carry over.</p>
+  <div class="grid">
+    <div class="card"><canvas id="cNoodle"></canvas><div class="info">
+      <h2><span class="tag">A</span>Noodles</h2>
+      <p>Tall, lanky, rubber-hose cartoon folks: round head, long noodle arms with white gloves, skinny legs and big shoes. Very expressive and silly.</p>
+      <ul><li>Arms wave, flail and celebrate</li><li>Hair tufts, eyebrows and big grins</li></ul>
+    </div></div>
+    <div class="card"><canvas id="cChibi"></canvas><div class="info">
+      <h2><span class="tag">B</span>Chibi Heroes</h2>
+      <p>Chunky fantasy heroes like a mobile strategy game: big head, little armoured body, a cape, boots and a weapon. Shown as a knight, an adventurer and a wizard.</p>
+      <ul><li>Capes flutter, weapons swing</li><li>Helmets, hoods and hats as unlockable looks</li></ul>
+    </div></div>
+    <div class="card"><canvas id="cCritter"></canvas><div class="info">
+      <h2><span class="tag">C</span>Critters</h2>
+      <p>Cuddly animal mascots: a bear, a bunny and a cat with ears, belly patches, little paws, feet and tails.</p>
+      <ul><li>Ears twitch, tails wag</li><li>Pick your animal, then dress it up</li></ul>
+    </div></div>
+  </div>
+  <p class="hint">Tell me which one you like (or mix them) and I'll swap every character in the game for that style.</p>
+
+<script type="module">
+import * as THREE from '../vendor/three.module.min.js';
+
+const INK = 0x1d1a2e;
+const gradient = (() => { const t = new THREE.DataTexture(new Uint8Array([110, 190, 255]), 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+const mats = new Map();
+const toon = c => { if (!mats.has(c)) mats.set(c, new THREE.MeshToonMaterial({ color: c, gradientMap: gradient })); return mats.get(c); };
+const inkBack = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+const inkFlat = new THREE.MeshBasicMaterial({ color: INK });
+const white = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const SPH = new THREE.SphereGeometry(1, 32, 20);
+
+// A centred shape with a cartoon outline (an inflated inside-out copy)
+function part(geo, color, k = 0.06) {
+  const g = new THREE.Group();
+  const o = new THREE.Mesh(geo, inkBack); o.scale.setScalar(1 + k);
+  g.add(o, new THREE.Mesh(geo, toon(color)));
+  return g;
+}
+const ball = (color, k) => part(SPH, color, k);
+function at(o, x, y, z, s) { o.position.set(x, y, z); if (s != null) (Array.isArray(s) ? o.scale.set(...s) : o.scale.setScalar(s)); return o; }
+// A bendy tube with an outline made from a thicker tube
+function hose(points, r, color) {
+  const g = new THREE.Group();
+  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+  const inner = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, r, 10), toon(color));
+  const outer = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, r * 1.4, 10), inkBack);
+  g.add(outer, inner);
+  g.userData.set = pts => {
+    const c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
+    inner.geometry.dispose(); outer.geometry.dispose();
+    inner.geometry = new THREE.TubeGeometry(c, 24, r, 10);
+    outer.geometry = new THREE.TubeGeometry(c, 24, r * 1.4, 10);
+  };
+  return g;
+}
+const dark = c => new THREE.Color(c).multiplyScalar(0.7).getHex();
+
+// A cartoon face on a sphere of radius R centred at the origin, facing +z
+function face(R, opts = {}) {
+  const g = new THREE.Group();
+  const ex = R * (opts.eyeGap || 0.36), ey = R * (opts.eyeY ?? 0.12), er = R * (opts.eyeSize || 0.26);
+  for (const s of [-1, 1]) {
+    const z = Math.sqrt(Math.max(0, R * R - ex * ex - ey * ey));
+    g.add(at(ball(0xffffff, 0.1), s * ex, ey, z - er * 0.35, [er * 0.8, er, er * 0.6]));
+    g.add(at(new THREE.Mesh(SPH, inkFlat), s * ex + R * 0.03, ey - er * 0.05, z + er * 0.18, [er * 0.42, er * 0.5, er * 0.3]));
+    g.add(at(new THREE.Mesh(SPH, white), s * ex - er * 0.08, ey + er * 0.2, z + er * 0.36, er * 0.13));
+    if (opts.brows) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(er * 1.3, R * 0.06, R * 0.05), inkFlat);
+      b.rotation.z = s * (opts.brows === 'angry' ? 0.35 : -0.15);
+      g.add(at(b, s * ex, ey + er * 1.3, z - R * 0.02));
+    }
+  }
+  const my = -R * (opts.mouthY ?? 0.32);
+  const mz = Math.sqrt(R * R - my * my);
+  if (opts.mouth === 'grin') {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(R * 0.3, 24, Math.PI, Math.PI), new THREE.MeshBasicMaterial({ color: 0x3a1020, side: THREE.DoubleSide }));
+    g.add(at(m, 0, my + R * 0.12, mz + 0.01));
+    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(R * 0.36, R * 0.07, 0.01), white), 0, my + R * 0.085, mz + 0.02));
+  } else {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(R * 0.2, R * 0.04, 8, 24, Math.PI), inkFlat);
+    m.rotation.z = Math.PI;
+    g.add(at(m, 0, my + R * 0.12, mz - 0.01));
+  }
+  if (opts.nose) g.add(at(ball(opts.nose, 0.1), 0, -R * 0.05, R * 0.98, [R * 0.12, R * 0.09, R * 0.08]));
+  for (const s of [-1, 1]) {
+    const ch = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({ color: 0xff8fb1, transparent: true, opacity: 0.6 }));
+    g.add(at(ch, s * R * 0.58, -R * 0.15, R * 0.78, [R * 0.15, R * 0.09, R * 0.04]));
+    ch.lookAt(s * R * 2, -R * 0.2, R * 3);
+  }
+  return g;
+}
+const glove = () => { const g = new THREE.Group(); g.add(ball(0xffffff, 0.1)); g.add(at(ball(0xffffff, 0.15), 0.55, 0.45, 0.2, 0.42)); return g; };
+
+// ---------- A: Noodles ----------
+function noodle(color, look) {
+  const root = new THREE.Group();
+  const body = new THREE.Group(); root.add(body);
+  // Legs and big shoes
+  const legs = [-1, 1].map(s => {
+    const leg = hose([[s * 0.2, 1.25, 0], [s * 0.24, 0.7, 0.04], [s * 0.22, 0.18, 0]], 0.075, dark(color));
+    root.add(leg);
+    root.add(at(ball(look.shoe, 0.08), s * 0.24, 0.13, 0.12, [0.22, 0.14, 0.34]));
+    return leg;
+  });
+  // Torso
+  const torso = part(new THREE.CapsuleGeometry(0.36, 0.7, 8, 20), color, 0.05);
+  body.add(at(torso, 0, 1.68, 0));
+  if (look.shirt) body.add(at(part(new THREE.CylinderGeometry(0.39, 0.4, 0.4, 24), look.shirt, 0.04), 0, 1.45, 0));
+  // Neck and head
+  body.add(at(part(new THREE.CylinderGeometry(0.09, 0.1, 0.3, 12), color, 0.12), 0, 2.2, 0));
+  const head = new THREE.Group();
+  head.add(ball(color, 0.04));
+  head.scale.setScalar(0.62);
+  head.add(face(1, { brows: look.brows, mouth: look.mouth }));
+  if (look.hair === 'tuft') for (let i = 0; i < 3; i++) { const c = part(new THREE.ConeGeometry(0.12, 0.45, 8), dark(color), 0.1); c.rotation.z = (i - 1) * 0.5; head.add(at(c, (i - 1) * 0.18, 1.05, 0)); }
+  if (look.hair === 'cap') { head.add(at(part(new THREE.SphereGeometry(1.02, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), 0xff5d8f, 0.03), 0, 0.12, 0)); head.add(at(part(new THREE.CylinderGeometry(0.6, 0.6, 0.06, 24), 0xff5d8f, 0.06), 0, 0.2, 0.75, [1, 1, 1.3])); }
+  if (look.hair === 'bow') { for (const s of [-1, 1]) { const w = part(new THREE.ConeGeometry(0.28, 0.5, 4), 0xffd23f, 0.08); w.rotation.z = s * Math.PI / 2; head.add(at(w, 0.55 + s * 0.24, 0.85, 0.2)); } }
+  body.add(at(head, 0, 2.75, 0));
+  // Noodle arms with white gloves
+  const arms = [-1, 1].map(s => { const a = hose([[s * 0.3, 2.0, 0], [s * 0.7, 1.6, 0.1], [s * 0.75, 1.15, 0.2]], 0.07, color); body.add(a); return a; });
+  const hands = [-1, 1].map(s => { const h = glove(); h.scale.setScalar(0.16); h.scale.x *= s; body.add(h); return h; });
+  root.userData.tick = (t, ph) => {
+    const wave = Math.sin(t * 2.2 + ph);
+    [-1, 1].forEach((s, i) => {
+      const up = s > 0 ? 0.5 + 0.5 * Math.sin(t * 3 + ph) : 0.15 + 0.1 * wave;
+      const end = [s * (0.75 + up * 0.15), 1.15 + up * 1.5, 0.2 + up * 0.1];
+      const mid = [s * (0.75 + up * 0.25), 1.65 + up * 0.5 + Math.sin(t * 4 + i) * 0.08, 0.15];
+      arms[i].userData.set([[s * 0.3, 2.0, 0], mid, end]);
+      hands[i].position.set(...end);
+    });
+    body.rotation.z = Math.sin(t * 1.6 + ph) * 0.05;
+    body.position.y = Math.abs(Math.sin(t * 2.2 + ph)) * 0.06;
+  };
+  return root;
+}
+
+// ---------- B: Chibi Heroes ----------
+function chibi(color, look) {
+  const root = new THREE.Group();
+  const body = new THREE.Group(); root.add(body);
+  // Stubby legs and boots
+  for (const s of [-1, 1]) {
+    body.add(at(part(new THREE.CylinderGeometry(0.15, 0.15, 0.32, 14), 0x4a3a5c, 0.08), s * 0.2, 0.42, 0));
+    body.add(at(ball(0x6b4226, 0.08), s * 0.21, 0.18, 0.08, [0.2, 0.17, 0.3]));
+  }
+  // Cape
+  const capeGeo = new THREE.CylinderGeometry(0.42, 0.72, 0.95, 24, 6, true, Math.PI * 0.62, Math.PI * 0.76);
+  const cape = new THREE.Group();
+  const capeMesh = new THREE.Mesh(capeGeo, new THREE.MeshToonMaterial({ color: dark(color), gradientMap: gradient, side: THREE.DoubleSide }));
+  const capeOut = new THREE.Mesh(capeGeo, inkBack); capeOut.scale.setScalar(1.03);
+  cape.add(capeOut, capeMesh);
+  body.add(at(cape, 0, 0.92, -0.04));
+  // Tunic, armour and belt
+  body.add(at(part(new THREE.CylinderGeometry(0.42, 0.5, 0.62, 24), color, 0.05), 0, 0.88, 0));
+  body.add(at(part(new THREE.SphereGeometry(0.4, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), look.armor, 0.05), 0, 1.0, 0.06, [1, 0.7, 0.85]));
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.05, 8, 32), toon(0x5a3a1a)); belt.rotation.x = Math.PI / 2;
+  body.add(at(belt, 0, 0.66, 0));
+  body.add(at(part(new THREE.BoxGeometry(0.14, 0.12, 0.05), 0xffd23f, 0.12), 0, 0.66, 0.48));
+  // Arms with gauntlets
+  const arms = [-1, 1].map(s => {
+    const arm = new THREE.Group();
+    arm.add(at(part(new THREE.CapsuleGeometry(0.11, 0.3, 6, 12), color, 0.1), 0, -0.2, 0));
+    arm.add(at(ball(look.armor, 0.1), 0, -0.45, 0, 0.15));
+    body.add(at(arm, s * 0.55, 1.08, 0));
+    arm.rotation.z = s * 0.35;
+    return arm;
+  });
+  // Weapon in the right hand
+  const weapon = new THREE.Group();
+  if (look.weapon === 'sword') {
+    weapon.add(at(part(new THREE.BoxGeometry(0.1, 0.9, 0.035), 0xdfe6f0, 0.06), 0, 0.55, 0));
+    weapon.add(at(part(new THREE.BoxGeometry(0.34, 0.07, 0.07), 0xffd23f, 0.1), 0, 0.1, 0));
+    weapon.add(at(part(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 8), 0x5a3a1a, 0.15), 0, -0.03, 0));
+  } else if (look.weapon === 'staff') {
+    weapon.add(at(part(new THREE.CylinderGeometry(0.035, 0.04, 1.5, 8), 0x8a5a2b, 0.12), 0, 0.3, 0));
+    weapon.add(at(part(new THREE.OctahedronGeometry(0.16, 0), 0x6fe0ff, 0.1), 0, 1.15, 0));
+  } else {
+    weapon.add(at(part(new THREE.CylinderGeometry(0.03, 0.035, 0.7, 8), 0x8a5a2b, 0.12), 0, 0.2, 0));
+    const head = part(new THREE.BoxGeometry(0.42, 0.24, 0.06), 0xdfe6f0, 0.06); weapon.add(at(head, 0.12, 0.48, 0));
+  }
+  arms[1].add(at(weapon, 0, -0.45, 0.06));
+  weapon.rotation.z = -0.5;
+  // Big head
+  const head = new THREE.Group();
+  head.add(ball(look.skin, 0.04));
+  head.add(face(1, { brows: 'angry', mouth: look.mouth, eyeSize: 0.24, eyeY: 0.05, mouthY: 0.38 }));
+  for (const s of [-1, 1]) head.add(at(ball(look.skin, 0.1), s * 1.0, 0, 0, [0.16, 0.22, 0.12]));
+  if (look.top === 'helmet') {
+    head.add(at(part(new THREE.SphereGeometry(1.06, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.42), 0xb8c2cf, 0.04), 0, 0.02, 0));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.93, 0.07, 8, 40), toon(0xffd23f)); rim.rotation.x = Math.PI / 2 - 0.15;
+    head.add(at(rim, 0, 0.36, 0.03));
+    for (let i = 0; i < 4; i++) head.add(at(ball(color, 0.1), 0, 1.15 + i * 0.12, -0.25 - i * 0.18, 0.2 - i * 0.025));
+  } else if (look.top === 'hair') {
+    for (let i = 0; i < 7; i++) { const a = -1.2 + i * 0.4; const c = part(new THREE.ConeGeometry(0.22, 0.65, 8), 0x7a4a24, 0.1); c.rotation.z = -a * 0.8; c.rotation.x = -0.4; head.add(at(c, Math.sin(a) * 0.75, 0.75 + Math.cos(a) * 0.15, -0.1)); }
+    head.add(at(part(new THREE.SphereGeometry(1.03, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.35), 0x7a4a24, 0.03), 0, 0.03, -0.05));
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.07, 8, 40), toon(color)); band.rotation.x = Math.PI / 2 - 0.2;
+    head.add(at(band, 0, 0.42, 0));
+  } else if (look.top === 'wizard') {
+    head.add(at(part(new THREE.CylinderGeometry(1.25, 1.25, 0.08, 40), color, 0.04), 0, 0.62, 0));
+    const cone = part(new THREE.ConeGeometry(0.85, 1.6, 32), color, 0.04); cone.rotation.z = 0.2;
+    head.add(at(cone, -0.12, 1.4, 0));
+    head.add(at(part(new THREE.ConeGeometry(0.65, 1.0, 24), 0xf4f1e6, 0.06), 0, -0.85, 0.45, [1, 1, 0.5]));
+    head.children.forEach(c => c.rotation.z += 0); // beard sits under the smile
+  }
+  head.scale.setScalar(0.62);
+  body.add(at(head, 0, 1.72, 0));
+  root.userData.tick = (t, ph) => {
+    body.position.y = Math.abs(Math.sin(t * 2 + ph)) * 0.05;
+    arms[1].rotation.x = -0.6 + Math.sin(t * 2.5 + ph) * 0.5;
+    arms[0].rotation.x = Math.sin(t * 2 + ph) * 0.2;
+    cape.rotation.x = -0.12 - Math.abs(Math.sin(t * 3 + ph)) * 0.12;
+    head.rotation.z = Math.sin(t * 1.4 + ph) * 0.06;
+  };
+  return root;
+}
+
+// ---------- C: Critters ----------
+function critter(color, look) {
+  const root = new THREE.Group();
+  const body = new THREE.Group(); root.add(body);
+  const prof = [];
+  for (let i = 0; i <= 24; i++) { const t = i / 24, a = -Math.PI / 2 + t * Math.PI; prof.push(new THREE.Vector2(Math.cos(a) * (0.78 - 0.18 * t), Math.sin(a) * 0.95 + 0.95)); }
+  body.add(at(part(new THREE.LatheGeometry(prof, 40), color, 0.04), 0, 0.15, 0));
+  body.add(at(ball(look.belly, 0.04), 0, 0.85, 0.5, [0.48, 0.55, 0.28]));
+  for (const s of [-1, 1]) body.add(at(ball(dark(color), 0.08), s * 0.32, 0.15, 0.2, [0.26, 0.16, 0.32]));
+  const arms = [-1, 1].map(s => { const a = new THREE.Group(); a.add(at(ball(color, 0.1), 0, -0.22, 0, [0.14, 0.26, 0.14])); body.add(at(a, s * 0.7, 1.05, 0.1)); a.rotation.z = s * 0.5; return a; });
+  // Head area (top of the body)
+  const head = new THREE.Group();
+  head.add(face(0.62, { mouth: look.mouth, nose: look.nose, eyeSize: 0.3, eyeY: 0.15 }));
+  body.add(at(head, 0, 1.48, 0.12));
+  const ears = [-1, 1].map(s => {
+    const e = new THREE.Group();
+    if (look.animal === 'bunny') { e.add(at(part(new THREE.CapsuleGeometry(0.13, 0.7, 6, 12), color, 0.08), 0, 0.45, 0)); e.add(at(ball(0xffb3c7, 0.05), 0, 0.45, 0.08, [0.07, 0.38, 0.04])); }
+    else if (look.animal === 'cat') { e.add(at(part(new THREE.ConeGeometry(0.22, 0.4, 4), color, 0.08), 0, 0.15, 0)); }
+    else { e.add(at(ball(color, 0.08), 0, 0.05, 0, 0.22)); e.add(at(ball(0xffb3c7, 0.05), 0, 0.05, 0.12, [0.12, 0.12, 0.05])); }
+    body.add(at(e, s * (look.animal === 'bunny' ? 0.22 : 0.42), 1.95, 0));
+    e.rotation.z = -s * (look.animal === 'bunny' ? 0.15 : 0.3);
+    return e;
+  });
+  // Tail
+  let tail;
+  if (look.animal === 'cat') { tail = hose([[0, 0.5, -0.65], [0.3, 0.7, -1.0], [0.25, 1.2, -1.05]], 0.07, color); }
+  else { tail = at(ball(look.animal === 'bunny' ? 0xffffff : color, 0.08), 0, 0.5, -0.72, 0.18); }
+  body.add(tail);
+  if (look.extra === 'scarf') { const sc = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.1, 10, 32), toon(0xff5d8f)); sc.rotation.x = Math.PI / 2; body.add(at(sc, 0, 1.18, 0)); }
+  if (look.extra === 'bowtie') for (const s of [-1, 1]) { const w = part(new THREE.ConeGeometry(0.13, 0.22, 4), 0x4d7cff, 0.1); w.rotation.z = s * Math.PI / 2; body.add(at(w, s * 0.11, 1.15, 0.6)); }
+  root.userData.tick = (t, ph) => {
+    body.position.y = Math.abs(Math.sin(t * 2.4 + ph)) * 0.08;
+    body.scale.y = 1 - Math.abs(Math.sin(t * 2.4 + ph)) * 0.03;
+    arms[1].rotation.z = 0.5 + Math.sin(t * 4 + ph) * 0.5;
+    ears.forEach((e, i) => { e.rotation.x = Math.max(0, Math.sin(t * 3 + i + ph)) * 0.25; });
+    tail.rotation.y = Math.sin(t * 5 + ph) * 0.4;
+  };
+  return root;
+}
+
+// ---------- three little stages ----------
+function stage(canvasId, build, cast) {
+  const canvas = document.getElementById(canvasId);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xffe2c0, 1.7));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(4, 9, 7); scene.add(sun);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+  const world = new THREE.Group(); scene.add(world);
+  const disc = part(new THREE.CylinderGeometry(3.4, 3.6, 0.3, 64), 0xffd23f, 0.02);
+  world.add(at(disc, 0, -0.15, 0));
+  const shadowMat = new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: 0.15, depthWrite: false });
+  const chars = cast.map(([color, look], i) => {
+    const c = build(color, look);
+    c.position.set((i - 1) * 2.05, 0, i === 1 ? 0.5 : -0.1);
+    c.rotation.y = (1 - i) * 0.35;
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(0.6, 32), shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.01;
+    c.add(sh);
+    c.userData.ph = i * 1.7; c.userData.jump = -10;
+    world.add(c);
+    return c;
+  });
+  let spin = 0, drag = null;
+  canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, s: spin, moved: false }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e => { if (drag) { spin = drag.s + (e.clientX - drag.x) * 0.01; if (Math.abs(e.clientX - drag.x) > 4) drag.moved = true; } });
+  canvas.addEventListener('pointerup', e => {
+    if (drag && !drag.moved) {
+      const r = canvas.getBoundingClientRect(), ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), cam);
+      const hit = ray.intersectObjects(chars, true)[0];
+      if (hit) { let o = hit.object; while (o.parent && !chars.includes(o)) o = o.parent; o.userData.jump = performance.now() / 1000; }
+    }
+    drag = null;
+  });
+  function size() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+  }
+  size(); addEventListener('resize', size);
+  (function loop() {
+    requestAnimationFrame(loop);
+    const t = performance.now() / 1000;
+    world.rotation.y = spin + Math.sin(t * 0.3) * 0.15;
+    cam.position.set(0, 2.4, 9.8); cam.lookAt(0, 1.3, 0);
+    for (const c of chars) {
+      c.userData.tick(t, c.userData.ph);
+      const j = (t - c.userData.jump) / 0.7;
+      const inner = c.children[0];
+      if (j >= 0 && j < 1) { c.position.y = Math.sin(j * Math.PI) * 1.2; inner.rotation.y = j * Math.PI * 2; } else { c.position.y = 0; inner.rotation.y = 0; }
+    }
+    renderer.render(scene, cam);
+  })();
+}
+
+stage('cNoodle', noodle, [
+  ['#ff5a5f', { shoe: 0x4d7cff, brows: 'up', mouth: 'grin', hair: 'tuft', shirt: 0xffffff }],
+  ['#2ec4b6', { shoe: 0xff5d8f, brows: 'up', mouth: 'smile', hair: 'cap' }],
+  ['#b56cff', { shoe: 0xffd23f, brows: 'angry', mouth: 'grin', hair: 'bow', shirt: 0xffd23f }],
+]);
+stage('cChibi', chibi, [
+  ['#4d8bff', { skin: 0xf3c9a5, armor: 0xb8c2cf, weapon: 'axe', top: 'hair', mouth: 'grin' }],
+  ['#ff5a5f', { skin: 0xd9a27a, armor: 0xffd23f, weapon: 'sword', top: 'helmet', mouth: 'smile' }],
+  ['#5cd65c', { skin: 0x8d5a3b, armor: 0xb8c2cf, weapon: 'staff', top: 'wizard', mouth: 'smile' }],
+]);
+stage('cCritter', critter, [
+  ['#c98a52', { animal: 'bear', belly: 0xf3dcb8, nose: 0x3a2412, mouth: 'smile', extra: 'scarf' }],
+  ['#f2f0ff', { animal: 'bunny', belly: 0xffffff, nose: 0xff8fb1, mouth: 'grin', extra: 'bowtie' }],
+  ['#ffb627', { animal: 'cat', belly: 0xfff3d6, nose: 0xff8fb1, mouth: 'smile', extra: 'none' }],
+]);
+</script>
+</body>
+</html>
