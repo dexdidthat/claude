@@ -5,6 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const DATASETS = require('./datasets');
+const PROMPTS = require('./niche-prompts');
+const Pineapple = require('./public/js/shared/pineapple');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, 'public');
@@ -72,9 +74,9 @@ const MODES = {
     howTo: 'A crowd of look-alikes, and one of them is different. Tap it as fast as you can. Wrong taps freeze you!',
     // 3 waves, each with its own time limit. Players move through them at their own pace.
     waves: [
-      { limit: 20, max: 330 },
-      { limit: 20, max: 330 },
-      { limit: 20, max: 340 },
+      { limit: 25, max: 330 },
+      { limit: 25, max: 330 },
+      { limit: 25, max: 340 },
     ],
     get seconds() { return this.waves.reduce((s, w) => s + w.limit, 0) + 6; },
     setup(room, round) {
@@ -124,8 +126,182 @@ const MODES = {
   },
 };
 
+MODES.niche = {
+  name: 'Niche',
+  howTo: 'Answer each prompt with something nobody else will think of. Obscure answers score more, and answers you share with other players get split.',
+  seconds: 60,
+  max: [330, 330, 340],
+  setup(room, round) {
+    let choices = PROMPTS.filter(p => !room.usedPrompts.has(p.id));
+    if (choices.length < 3) { room.usedPrompts.clear(); choices = PROMPTS; }
+    const picked = shuffle(choices).slice(0, 3);
+    picked.forEach(p => room.usedPrompts.add(p.id));
+    round.prompts = picked.map(p => p.id);
+    round.answers = new Map(); // playerId → [answer or null] ×3
+  },
+  publicData(round, revealed) {
+    const prompts = round.prompts.map(id => PROMPTS.find(p => p.id === id));
+    const data = {
+      prompts: prompts.map(p => ({ id: p.id, text: p.text, count: p.answers.length })),
+      answered: Object.fromEntries([...round.answers].map(([id, a]) => [id, a.filter(Boolean).length])),
+    };
+    if (revealed) data.results = prompts.map((p, i) => nicheResults(round, p, i, this.max[i]));
+    return data;
+  },
+  act(round, player, body) {
+    const i = Number(body.prompt);
+    if (!(i >= 0 && i < 3)) return { error: 'Unknown prompt.' };
+    const prompt = PROMPTS.find(p => p.id === round.prompts[i]);
+    const answer = matchAnswer(prompt, body.text);
+    if (!answer) return { ok: false, rejected: true };
+    const list = round.answers.get(player.id) || [null, null, null];
+    list[i] = answer;
+    round.answers.set(player.id, list);
+    if (list.every(Boolean)) round.done.add(player.id);
+    return { ok: true, answer };
+  },
+  score(round) {
+    for (const id of round.players) round.points.set(id, 0);
+    round.prompts.forEach((pid, i) => {
+      const prompt = PROMPTS.find(p => p.id === pid);
+      for (const g of nicheResults(round, prompt, i, this.max[i]).groups) {
+        for (const id of g.players) round.points.set(id, (round.points.get(id) || 0) + g.points);
+      }
+    });
+  },
+};
+
+MODES.slice = {
+  name: 'Pineapple',
+  howTo: 'Swipe across the pineapple to cut it exactly in half. The closer to 50/50, the more points. The leaves don\'t count!',
+  seconds: 40,
+  max: [330, 330, 340],
+  setup(room, round) {
+    round.seed = crypto.randomInt(1, 2 ** 31);
+    round.cuts = new Map(); // playerId → [{ line, small, diff }]
+  },
+  publicData(round, revealed) {
+    return {
+      seed: round.seed,
+      max: this.max,
+      cuts: revealed
+        ? Object.fromEntries(round.cuts)
+        : Object.fromEntries([...round.cuts].map(([id, c]) => [id, c.length])),
+    };
+  },
+  act(round, player, body) {
+    const list = round.cuts.get(player.id) || [];
+    const i = list.length;
+    if (i >= Pineapple.CUTS) return { error: 'You already cut them all.' };
+    if (body.cut !== i) return { error: 'Out of sync.', cut: i };
+    const line = Array.isArray(body.line) ? body.line.map(Number) : [];
+    if (line.length !== 4 || line.some(v => !isFinite(v))) return { error: 'Bad cut.' };
+    if (Math.hypot(line[2] - line[0], line[3] - line[1]) < 20) return { error: 'Swipe further.' };
+    const fruit = Pineapple.make(round.seed, i);
+    const c = Pineapple.cut(fruit, ...line);
+    const entry = { line, small: c.small, diff: c.diff, points: Pineapple.points(c.diff, this.max[i]) };
+    list.push(entry);
+    round.cuts.set(player.id, list);
+    if (list.length >= Pineapple.CUTS) round.done.add(player.id);
+    return { ok: true, ...entry };
+  },
+  score(round) {
+    for (const id of round.players) {
+      const list = round.cuts.get(id) || [];
+      round.points.set(id, list.reduce((s, c) => s + c.points, 0));
+    }
+  },
+};
+
+// ---- Niche answer matching and scoring ----
+
+function normalize(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^the /, '');
+}
+
+const promptIndex = new Map();
+function indexFor(prompt) {
+  if (promptIndex.has(prompt.id)) return promptIndex.get(prompt.id);
+  const map = new Map();
+  for (const a of prompt.answers) {
+    map.set(normalize(a), a);
+    if (prompt.nicknames) map.set(normalize(a.split(' ').slice(-1)[0]), a);
+  }
+  for (const [alias, a] of Object.entries(prompt.aliases || {})) map.set(normalize(alias), a);
+  promptIndex.set(prompt.id, map);
+  return map;
+}
+
+function matchAnswer(prompt, text) {
+  const map = indexFor(prompt);
+  const n = normalize(text).slice(0, 60);
+  if (!n) return null;
+  const tries = [n, n.replace(/ies$/, 'y'), n.replace(/es$/, ''), n.replace(/s$/, '')];
+  if (prompt.lastWord) {
+    const words = n.split(' ');
+    for (let k = 1; k < words.length; k++) tries.push(words.slice(k).join(' '));
+  }
+  for (const t of tries) if (map.has(t)) return map.get(t);
+  // Forgive small typos ("new yrok"), as long as only one answer is that close.
+  if (n.length < 5) return null;
+  const allowed = n.length >= 9 ? 2 : 1;
+  let best = null, bestD = Infinity, tie = false;
+  for (const [key, a] of map) {
+    if (Math.abs(key.length - n.length) > allowed) continue;
+    const d = typoDistance(n, key);
+    if (d < bestD) { best = a; bestD = d; tie = false; } else if (d === bestD && a !== best) tie = true;
+  }
+  return bestD <= allowed && !tie ? best : null;
+}
+
+// Edit distance where swapping two neighbouring letters counts as one typo.
+function typoDistance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...new Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+
+// Points for an answer: up to 40% for being valid, plus up to 60% for being obscure,
+// then split between everyone who gave the same answer.
+function nicheResults(round, prompt, i, max) {
+  const byAnswer = new Map();
+  for (const [id, list] of round.answers) {
+    if (!round.players.includes(id) || !list[i]) continue;
+    if (!byAnswer.has(list[i])) byAnswer.set(list[i], []);
+    byAnswer.get(list[i]).push(id);
+  }
+  const n = prompt.answers.length;
+  const groups = [...byAnswer].map(([answer, players]) => {
+    const rank = prompt.answers.indexOf(answer);
+    const obscurity = rank / (n - 1);
+    return { answer, players, obscurity, points: Math.round(max * (0.4 + 0.6 * obscurity) / players.length) };
+  }).sort((a, b) => b.points - a.points);
+  // A few deep cuts nobody thought of, for the reveal.
+  const said = new Set(byAnswer.keys());
+  const deep = prompt.answers.slice(Math.floor(n * 0.6)).filter(a => !said.has(a));
+  const nobody = shuffle(deep).slice(0, 4);
+  return { prompt: prompt.text, groups, nobody, total: n };
+}
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
 // The show always runs in this order.
-const LINEUP = ['drawline', 'oddone'];
+const LINEUP = ['drawline', 'oddone', 'niche', 'slice'];
 
 // Average distance from the real line as a share of the chart's height.
 // Off by 5% on average → 875 points, off by 40% or more → 0.
@@ -287,7 +463,7 @@ function readBody(req) {
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 
 function serveStatic(req, res, pathname) {
-  const file = path.normalize(path.join(PUBLIC, pathname === '/' ? 'index.html' : pathname));
+  const file = path.normalize(path.join(PUBLIC, pathname.endsWith('/') ? pathname + 'index.html' : pathname));
   if (!file.startsWith(PUBLIC)) return send(res, 404, { error: 'Not found' });
   fs.readFile(file, (err, buf) => {
     if (err) {
@@ -319,7 +495,7 @@ const actions = {
     const code = newCode();
     const room = {
       code, phase: 'lobby', hostId: null, players: new Map(), streams: new Set(),
-      round: null, timer: null, touched: Date.now(), usedCharts: new Set(),
+      round: null, timer: null, touched: Date.now(), usedCharts: new Set(), usedPrompts: new Set(),
     };
     rooms.set(code, room);
     const playerId = addPlayer(room, body.name);
@@ -443,4 +619,4 @@ if (require.main === module) {
   server.listen(PORT, () => console.log(`Answers is running at http://localhost:${PORT}`));
 }
 
-module.exports = { server, drawlineScore, MODES, LINEUP };
+module.exports = { server, drawlineScore, MODES, LINEUP, matchAnswer };

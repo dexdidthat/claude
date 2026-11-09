@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Answers · Prototype C: Neon Arcade</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Monoton&family=Press+Start+2P&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --pink: #ff3fa4; --cyan: #3ff5ff; --violet: #8a5cff; --sun1: #ffd34d; --sun2: #ff4f8b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    overflow: hidden; color: #e9e6ff; font-family: 'Space Grotesk', system-ui, sans-serif;
+    background: linear-gradient(180deg, #07021a 0%, #160635 45%, #3a0b4f 62%, #07021a 62.2%);
+  }
+  .stars { position: fixed; inset: 0 0 38% 0; background-image:
+    radial-gradient(1.5px 1.5px at 12% 20%, #fff, transparent), radial-gradient(1px 1px at 30% 40%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 55% 12%, #fff, transparent), radial-gradient(1px 1px at 72% 30%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 88% 18%, #fff, transparent), radial-gradient(1px 1px at 42% 8%, #fff, transparent),
+    radial-gradient(1px 1px at 20% 52%, #fff, transparent), radial-gradient(1px 1px at 80% 50%, #fff, transparent);
+    animation: twinkle 4s ease-in-out infinite; }
+  @keyframes twinkle { 50% { opacity: .5; } }
+  .sun {
+    position: fixed; left: 50%; top: 62%; width: 40vmin; height: 40vmin; transform: translate(-50%, -100%); border-radius: 50%;
+    background: linear-gradient(180deg, var(--sun1), var(--sun2) 75%);
+    -webkit-mask: linear-gradient(180deg, #000 52%, transparent 52% 56%, #000 56% 64%, transparent 64% 69%, #000 69% 76%, transparent 76% 82%, #000 82% 88%, transparent 88% 95%, #000 95%);
+            mask: linear-gradient(180deg, #000 52%, transparent 52% 56%, #000 56% 64%, transparent 64% 69%, #000 69% 76%, transparent 76% 82%, #000 82% 88%, transparent 88% 95%, #000 95%);
+    filter: drop-shadow(0 0 60px rgba(255, 79, 139, .6));
+  }
+  .floor { position: fixed; left: -50%; right: -50%; top: 62%; bottom: -10%; perspective: 340px; overflow: hidden; background: linear-gradient(180deg, #2a0845, #07021a 60%); border-top: 2px solid rgba(255, 63, 164, .9); box-shadow: 0 -6px 30px rgba(255, 63, 164, .6); }
+  .grid {
+    position: absolute; inset: -100% 0 0 0; transform: rotateX(62deg); transform-origin: 50% 100%;
+    background:
+      linear-gradient(90deg, rgba(255, 63, 164, .75) 2px, transparent 2px) 0 0 / 70px 70px,
+      linear-gradient(0deg, rgba(255, 63, 164, .75) 2px, transparent 2px) 0 0 / 70px 70px;
+    animation: run 1.2s linear infinite;
+  }
+  @keyframes run { to { background-position: 0 70px, 0 70px; } }
+  .floor::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #07021a 0%, transparent 30%); }
+  .scan { position: fixed; inset: 0; pointer-events: none; z-index: 9; background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); }
+
+  main { position: relative; z-index: 3; height: 100%; display: flex; flex-direction: column; align-items: center; padding-top: 11vh; }
+  .logo {
+    margin: 0; font-family: 'Monoton', cursive; font-weight: 400; font-size: clamp(60px, 11vw, 160px); letter-spacing: .04em; line-height: 1;
+    color: #ffe4f4;
+    text-shadow: 0 0 6px #fff, 0 0 14px var(--pink), 0 0 30px var(--pink), 0 0 60px var(--pink), 0 0 90px var(--violet);
+    animation: flicker 6s infinite;
+  }
+  @keyframes flicker { 0%, 18%, 22%, 25%, 53%, 57%, 100% { opacity: 1; } 20%, 24%, 55% { opacity: .55; } }
+  .sub {
+    margin-top: 14px; font-family: 'Press Start 2P', monospace; font-size: 13px; letter-spacing: .25em; color: var(--cyan);
+    text-shadow: 0 0 8px var(--cyan); background: rgba(7, 2, 26, .75); padding: 10px 16px; border-radius: 4px;
+  }
+  .console {
+    margin-top: auto; margin-bottom: 9vh; display: flex; flex-direction: column; align-items: center; gap: 18px;
+  }
+  .start {
+    font-family: 'Press Start 2P', monospace; font-size: 18px; padding: 20px 30px; cursor: pointer; color: #07021a; border: 0; border-radius: 6px;
+    background: var(--cyan); box-shadow: 0 0 0 3px #07021a, 0 0 0 6px var(--cyan), 0 0 30px var(--cyan);
+    animation: blink 1.1s steps(1) infinite;
+  }
+  .start:hover { animation: none; background: #fff; }
+  @keyframes blink { 50% { background: #1dd5e0; box-shadow: 0 0 0 3px #07021a, 0 0 0 6px #1dd5e0, 0 0 10px #1dd5e0; } }
+  .coin { display: flex; align-items: center; gap: 12px; font-family: 'Press Start 2P', monospace; font-size: 11px; color: #c9b8ff; }
+  .coin input {
+    width: 150px; padding: 12px; font-family: 'Press Start 2P', monospace; font-size: 16px; text-align: center; letter-spacing: .3em;
+    text-transform: uppercase; color: var(--pink); background: rgba(7, 2, 26, .7); border: 2px solid var(--pink); border-radius: 4px; outline: none;
+    box-shadow: 0 0 14px rgba(255, 63, 164, .5) inset, 0 0 14px rgba(255, 63, 164, .4);
+  }
+  .coin button { font-family: 'Press Start 2P', monospace; font-size: 11px; padding: 13px 14px; border: 2px solid var(--pink); background: transparent; color: var(--pink); cursor: pointer; border-radius: 4px; }
+  .hiscore {
+    position: fixed; top: 22px; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 30px; z-index: 4;
+    font-family: 'Press Start 2P', monospace; font-size: 11px; color: #c9b8ff;
+  }
+  .hiscore b { color: var(--sun1); font-weight: 400; }
+  .lineup { display: flex; gap: 14px; font-family: 'Press Start 2P', monospace; font-size: 9px; color: #e9e6ff; opacity: .85; }
+  .lineup span { padding: 8px 10px; border: 1px solid rgba(63, 245, 255, .5); border-radius: 4px; background: rgba(7, 2, 26, .6); }
+</style>
+</head>
+<body>
+  <div class="stars"></div>
+  <div class="sun"></div>
+  <div class="floor"><div class="grid"></div></div>
+  <div class="hiscore"><span>1UP <b>000000</b></span><span>HI-SCORE <b>3140</b></span><span>CREDITS <b>∞</b></span></div>
+  <main>
+    <h1 class="logo">ANSWERS</h1>
+    <div class="sub">A PARTY GAME SHOW · 2–12 PLAYERS</div>
+    <div class="console">
+      <button class="start" onclick="location.href='/'">PRESS START TO HOST</button>
+      <form class="coin" onsubmit="event.preventDefault(); location.href='/' + this.code.value.toUpperCase()">
+        INSERT CODE <input name="code" maxlength="4" placeholder="____" autocomplete="off"> <button>JOIN</button>
+      </form>
+      <div class="lineup"><span>DRAW THE LINE</span><span>ODD ONE OUT</span><span>NICHE</span><span>PINEAPPLE</span></div>
+    </div>
+  </main>
+  <div class="scan"></div>
+</body>
+</html>

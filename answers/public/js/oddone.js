@@ -1,19 +1,23 @@
-// Mini-game: Odd One Out. A crowd of identical blobs, one of them slightly different.
+// Mini-game: Odd One Out. A big moving crowd of identical blobs, and one of them is slightly different.
 // Everyone gets the same crowds (from a shared seed) and plays 3 waves at their own pace.
 (() => {
   const { $ } = A;
-  const FW = 800, FH = 480; // field size in game units
+  const FW = 960, FH = 560; // field size in game units
   const PAUSE_MS = 1400; // matches the server's pause between waves
   const FREEZE_MS = 1500;
 
   const EYES = ['dots', 'big', 'sleepy', 'angry'];
   const MOUTHS = ['smile', 'open', 'flat', 'grin'];
   const EXTRAS = ['none', 'antenna', 'bow', 'horns', 'leaf', 'freckles'];
-  const COLORS = ['#ffcf3f', '#ff8fb1', '#5ad1c4'];
-  // Which feature differs gets subtler each wave.
-  const DIFF = ['extra', 'eyes', 'mouth'];
+  const COLORS = ['#ffcf3f', '#ff9fbd', '#6fd8cb'];
+  const DIFF = ['extra', 'eyes', 'mouth']; // what differs gets subtler each wave
+  const WAVE_INFO = [
+    ['The Parade', 'One of them has an extra detail'],
+    ['The Swarm', 'One of them has different eyes'],
+    ['The Whirlpool', 'One of them has a different mouth'],
+  ];
 
-  let g = null; // local game state for the current round
+  let g = null; // local state for the current round
 
   // ---------- seeded random ----------
   function rng(seed) {
@@ -27,7 +31,9 @@
     };
   }
   const pick = (r, arr) => arr[Math.floor(r() * arr.length)];
+  const wrap = (v, size, pad) => ((((v + pad) % (size + 2 * pad)) + size + 2 * pad) % (size + 2 * pad)) - pad;
 
+  // ---------- the crowds ----------
   function makeWave(seed, w) {
     const r = rng(seed * 7 + w * 1013 + 1);
     const decoy = { eyes: pick(r, EYES), mouth: pick(r, MOUTHS), extra: pick(r, EXTRAS.slice(1)) };
@@ -39,45 +45,54 @@
 
     const blobs = [];
     if (w === 0) {
-      // Still grid with a gentle bob
-      const cols = 10, rows = 5, rad = 26;
-      for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) {
-        blobs.push({ kind: 'grid', x: (col + 0.5) * FW / cols + (r() - 0.5) * 14, y: (row + 0.5) * FH / rows + (r() - 0.5) * 12, r: rad, phase: r() * 6.28 });
-      }
-    } else if (w === 1) {
-      // Rows sliding in opposite directions
-      const rows = 6, perRow = 11, rad = 24;
-      for (let row = 0; row < rows; row++) {
-        const speed = (45 + r() * 45) * (row % 2 ? -1 : 1);
-        for (let i = 0; i < perRow; i++) {
-          blobs.push({ kind: 'slide', x: i * (FW + 2 * rad) / perRow, y: (row + 0.5) * FH / rows, r: rad, vx: speed });
+      // The Parade: lanes drifting left and right, bunched up and overlapping.
+      const lanes = 8, rad = 21;
+      for (let lane = 0; lane < lanes; lane++) {
+        const dir = lane % 2 ? -1 : 1, speed = 38 + r() * 34;
+        const count = 15 + Math.floor(r() * 5);
+        for (let i = 0; i < count; i++) {
+          blobs.push({ kind: 'lane', x: r() * (FW + 2 * rad), y: (lane + 0.5) * FH / lanes + (r() - 0.5) * 22,
+            r: rad, vx: dir * speed * (0.85 + r() * 0.3), phase: r() * 6.28 });
         }
       }
-    } else {
-      // Bouncing everywhere
-      const count = 64, rad = 23;
+    } else if (w === 1) {
+      // The Swarm: everyone wandering in their own direction, off one edge and back on the other.
+      const count = 175, rad = 20;
       for (let i = 0; i < count; i++) {
-        const ang = r() * Math.PI * 2, speed = 50 + r() * 70;
-        blobs.push({ kind: 'bounce', x: rad + r() * (FW - 2 * rad), y: rad + r() * (FH - 2 * rad), r: rad, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed });
+        const ang = r() * Math.PI * 2, speed = 28 + r() * 52;
+        blobs.push({ kind: 'swarm', x: r() * FW, y: r() * FH, r: rad, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed,
+          phase: r() * 6.28, wob: 6 + r() * 10 });
+      }
+    } else {
+      // The Whirlpool: rings orbiting the middle, in and out of the edges, breathing in and out.
+      const count = 215, rad = 19, maxR = Math.hypot(FW, FH) / 2 + 30;
+      for (let i = 0; i < count; i++) {
+        const ring = 30 + Math.sqrt(r()) * maxR;
+        const dir = Math.floor(ring / 70) % 2 ? -1 : 1;
+        blobs.push({ kind: 'orbit', ring, a0: r() * Math.PI * 2, w: dir * (40 + r() * 45) / ring,
+          r: rad, phase: r() * 6.28, breathe: 10 + r() * 22 });
       }
     }
-    const targetIndex = Math.floor(r() * blobs.length);
+    // Shuffle draw order so the odd one can end up partly under the crowd.
+    for (let i = blobs.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      [blobs[i], blobs[j]] = [blobs[j], blobs[i]];
+    }
+    const targetIndex = Math.floor(blobs.length * (0.35 + r() * 0.5));
     return { color: COLORS[w], decoy, target, blobs, targetIndex, diff: key };
   }
 
-  function reflect(p, lo, hi) {
-    const L = hi - lo;
-    const m = ((p - lo) % (2 * L) + 2 * L) % (2 * L);
-    return lo + (m < L ? m : 2 * L - m);
-  }
-
   function position(b, t) {
-    if (b.kind === 'grid') return [b.x, b.y + Math.sin(t * 2 + b.phase) * 4];
-    if (b.kind === 'slide') {
-      const span = FW + 2 * b.r;
-      return [(((b.x + b.vx * t) % span) + span) % span - b.r, b.y];
+    if (b.kind === 'lane') {
+      return [wrap(b.x + b.vx * t, FW, b.r * 1.8), b.y + Math.sin(t * 2.2 + b.phase) * 5];
     }
-    return [reflect(b.x + b.vx * t, b.r, FW - b.r), reflect(b.y + b.vy * t, b.r, FH - b.r)];
+    if (b.kind === 'swarm') {
+      return [wrap(b.x + b.vx * t + Math.sin(t * 1.3 + b.phase) * b.wob, FW, b.r * 1.8),
+              wrap(b.y + b.vy * t + Math.cos(t * 1.1 + b.phase) * b.wob, FH, b.r * 1.8)];
+    }
+    const ring = b.ring + Math.sin(t * 0.9 + b.phase) * b.breathe;
+    const a = b.a0 + b.w * t;
+    return [FW / 2 + Math.cos(a) * ring, FH / 2 + Math.sin(a) * ring * 0.8];
   }
 
   // ---------- drawing a blob ----------
@@ -174,6 +189,18 @@
     }
   }
 
+  // Each face is drawn once into a small image, then stamped hundreds of times per frame.
+  function sprite(f, color, r, scale) {
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(3.6 * r * scale);
+    c.height = Math.ceil(3.8 * r * scale);
+    const ctx = c.getContext('2d');
+    ctx.scale(scale, scale);
+    drawBlob(ctx, 1.8 * r, 2 * r, r, f, color);
+    return c;
+  }
+  const stamp = (ctx, img, x, y, r) => ctx.drawImage(img, x - 1.8 * r, y - 2 * r, 3.6 * r, 3.8 * r);
+
   // ---------- local round state ----------
   const round = () => A.state.round;
 
@@ -184,12 +211,12 @@
     const done = (r.data.progress && r.data.progress[A.myId()]) || 0;
     const startedAt = r.deadline - r.seconds * 1000 - A.clockOffset; // local clock
     g = {
-      key, seed: r.data.seed, waveDefs: r.data.waves,
+      key, waveDefs: r.data.waves,
       waves: [0, 1, 2].map(w => makeWave(r.data.seed, w)),
       wave: typeof done === 'number' ? done : done.length,
       results: [],
       waveStart: done ? Date.now() : startedAt,
-      frozenUntil: 0, pausedUntil: 0, flash: null, sending: false, raf: null,
+      frozenUntil: 0, flash: null, sending: false, raf: null, sprites: {},
     };
   }
 
@@ -200,14 +227,14 @@
 
   // On narrow (phone) screens the field is turned on its side so the blobs stay big.
   // Same layout for everyone, just transposed: field (x, y) is drawn at screen (y, x).
-  let view = { rot: false, s: 1 };
+  let view = { rot: false, s: 1, dpr: 1 };
   const toScreen = (x, y) => view.rot ? [y, x] : [x, y];
 
   function fit() {
     const canvas = $('oddCanvas');
     const w = canvas.parentElement.clientWidth;
-    const rot = w < 600;
-    const maxH = Math.max(320, window.innerHeight - 230);
+    const rot = w < 560;
+    const maxH = Math.max(320, window.innerHeight - 390);
     const sw = rot ? FH : FW, sh = rot ? FW : FH;
     const s = Math.min(w / sw, maxH / sh);
     const dpr = window.devicePixelRatio || 1;
@@ -218,8 +245,17 @@
       canvas.style.width = cssW + 'px';
       canvas.style.height = cssH + 'px';
     }
-    view = { rot, s };
+    view = { rot, s, dpr };
     return { canvas, scale: s * dpr };
+  }
+
+  function spritesFor(w, scale) {
+    const k = w + ':' + scale.toFixed(3);
+    if (!g.sprites[k]) {
+      const W = g.waves[w], r = W.blobs[0].r;
+      g.sprites[k] = { decoy: sprite(W.decoy, W.color, r, scale), target: sprite(W.target, W.color, r, scale) };
+    }
+    return g.sprites[k];
   }
 
   function frame() {
@@ -232,37 +268,32 @@
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     const now = Date.now();
+    renderWaves();
 
     if (g.wave >= 3) { overlay('🎉 All done!<small>Waiting for everyone else…</small>'); return; }
     const W = g.waves[g.wave];
     const def = g.waveDefs[g.wave];
     const t = Math.max(0, (now - g.waveStart) / 1000);
 
-    if (g.flash) {
-      overlay(g.flash.html, g.flash.cls);
-    } else if (now < g.waveStart) {
-      overlay(`Wave ${g.wave + 1} of 3<small>${['Spot the extra detail', 'Watch the eyes…', 'Look at the mouths!'][g.wave]}</small>`);
-    } else if (now < g.frozenUntil) {
-      overlay('🧊 Frozen!<small>Wrong one</small>', 'bad');
-    } else {
-      overlay(null);
-    }
+    if (g.flash) overlay(g.flash.html, g.flash.cls);
+    else if (now < g.waveStart) overlay(`${WAVE_INFO[g.wave][0]}<small>${WAVE_INFO[g.wave][1]}</small>`, 'intro');
+    else if (now < g.frozenUntil) overlay('🧊 Frozen!<small>Not that one</small>', 'bad');
+    else overlay(null);
 
-    // The odd one is drawn last so it is never hidden under the crowd.
+    const sp = spritesFor(g.wave, scale);
     W.blobs.forEach((b, i) => {
-      if (i === W.targetIndex) return;
       const [x, y] = toScreen(...position(b, t));
-      drawBlob(ctx, x, y, b.r, W.decoy, W.color);
+      stamp(ctx, i === W.targetIndex ? sp.target : sp.decoy, x, y, b.r);
     });
-    const tb = W.blobs[W.targetIndex];
-    drawBlob(ctx, ...toScreen(...position(tb, t)), tb.r, W.target, W.color);
 
-    // Highlight the odd one after a find or a timeout.
+    // Ring the odd one after a find or a timeout.
     if (g.flash && g.flash.at) {
       const [x, y] = toScreen(...g.flash.at);
       ctx.strokeStyle = g.flash.cls === 'good' ? '#2ee59d' : '#ff5a5f';
       ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.arc(x, y, 40, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 36, 0, 7); ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, 46 + (now % 600) / 30, 0, 7); ctx.stroke();
     }
     if (g.miss && now - g.miss.time < 600) {
       const [x, y] = toScreen(...g.miss.at);
@@ -270,12 +301,17 @@
       ctx.beginPath(); ctx.moveTo(x - 14, y - 14); ctx.lineTo(x + 14, y + 14); ctx.moveTo(x + 14, y - 14); ctx.lineTo(x - 14, y + 14); ctx.stroke();
     }
 
+    // Wave timer
+    if (now >= g.waveStart && !g.flash) {
+      const left = Math.max(0, def.limit - t);
+      $('oddClock').textContent = left.toFixed(1) + 's';
+      $('oddClock').classList.toggle('urgent', left < 5);
+    }
+
     // Out of time for this wave
     if (!g.flash && !g.sending && now >= g.waveStart && t >= def.limit) {
-      const [x, y] = position(W.blobs[W.targetIndex], t);
-      finishWave(false, [x, y], t);
+      finishWave(false, position(W.blobs[W.targetIndex], t), t);
     }
-    renderWaves();
     g.raf = requestAnimationFrame(frame);
   }
 
@@ -316,11 +352,24 @@
 
   function renderWaves() {
     if (!g) return;
-    $('oddWaves').innerHTML = [0, 1, 2].map(w => {
+    const html = [0, 1, 2].map(w => {
       const r = g.results[w];
       const cls = r ? (r.found ? 'ok' : 'miss') : w === g.wave ? 'now' : '';
       return `<span class="${cls}">${r ? (r.found ? '✓' : '✗') : w + 1}</span>`;
     }).join('');
+    if ($('oddWaves').innerHTML !== html) $('oddWaves').innerHTML = html;
+    if (g.wave < 3) {
+      const W = g.waves[g.wave];
+      const key = g.wave;
+      if ($('oddWanted').dataset.w !== String(key)) {
+        $('oddWanted').dataset.w = key;
+        $('oddWanted').innerHTML = '';
+        $('oddWanted').append(thumb(W.decoy, W.color, 40));
+        const label = document.createElement('div');
+        label.innerHTML = `<b>${WAVE_INFO[key][0]}</b><span>${W.blobs.length} in the crowd · ${WAVE_INFO[key][1].toLowerCase()}</span>`;
+        $('oddWanted').append(label);
+      }
+    }
   }
 
   // ---------- input ----------
@@ -333,12 +382,11 @@
     const [px, py] = view.rot ? [sy, sx] : [sx, sy]; // back to field units
     const W = g.waves[g.wave];
     const t = (now - g.waveStart) / 1000;
-    // The odd one is on top, so it wins; otherwise the top-most blob. A little generous with touch.
-    const slack = e.pointerType === 'touch' ? 1.25 : 1.05;
+    // Tapping anywhere on the odd one counts, even where another blob overlaps it.
+    const slack = e.pointerType === 'touch' ? 1.2 : 1.0;
     const under = i => {
-      const b = W.blobs[i];
-      const [x, y] = position(b, t);
-      return Math.hypot(px - x, py - y) <= b.r * slack;
+      const [x, y] = position(W.blobs[i], t);
+      return Math.hypot(px - x, py - y) <= W.blobs[i].r * slack;
     };
     let hit = under(W.targetIndex) ? W.targetIndex : -1;
     for (let i = W.blobs.length - 1; i >= 0 && hit < 0; i--) if (under(i)) hit = i;
@@ -348,22 +396,23 @@
     } else {
       g.frozenUntil = now + FREEZE_MS;
       g.miss = { at: [px, py], time: now };
-      const wrap = document.querySelector('.odd-wrap');
-      wrap.classList.remove('shake'); void wrap.offsetWidth; wrap.classList.add('shake');
+      const wrapEl = document.querySelector('.odd-wrap');
+      wrapEl.classList.remove('shake'); void wrapEl.offsetWidth; wrapEl.classList.add('shake');
     }
   });
 
   window.addEventListener('resize', () => { if (g && !g.raf && playing()) frame(); });
 
   // ---------- reveal ----------
-  function thumb(f, color) {
+  function thumb(f, color, r = 20) {
     const c = document.createElement('canvas');
     const dpr = window.devicePixelRatio || 1;
-    c.width = 56 * dpr; c.height = 64 * dpr;
-    c.style.width = '56px'; c.style.height = '64px';
+    const w = r * 2.8, h = r * 3.2;
+    c.width = w * dpr; c.height = h * dpr;
+    c.style.width = w + 'px'; c.style.height = h + 'px';
     const ctx = c.getContext('2d');
     ctx.scale(dpr, dpr);
-    drawBlob(ctx, 28, 38, 20, f, color);
+    drawBlob(ctx, w / 2, h * 0.6, r, f, color);
     return c;
   }
 
@@ -373,7 +422,6 @@
     const waves = [0, 1, 2].map(w => makeWave(r.data.seed, w));
     const progress = r.data.progress || {};
     const players = A.state.players.filter(p => p.playing).sort((a, b) => (r.points[b.id] || 0) - (r.points[a.id] || 0));
-    // Fastest finder per wave
     const best = [0, 1, 2].map(w => {
       let id = null, time = Infinity;
       for (const p of players) {
@@ -384,10 +432,11 @@
     });
     box.innerHTML = `
       <div class="odd-compare">${waves.map((W, i) => `
-        <div class="cmp"><div class="cmp-title">Wave ${i + 1}</div><div class="cmp-pics" data-w="${i}"></div><div class="muted small">different ${W.diff === 'extra' ? 'detail' : W.diff}</div></div>`).join('')}
+        <div class="cmp"><div class="cmp-title">${WAVE_INFO[i][0]}</div><div class="cmp-pics" data-w="${i}"></div>
+        <div class="muted small">${W.blobs.length} in the crowd · different ${W.diff === 'extra' ? 'detail' : W.diff}</div></div>`).join('')}
       </div>
       <table class="odd-table">
-        <thead><tr><th>Player</th><th>Wave 1</th><th>Wave 2</th><th>Wave 3</th><th>Points</th></tr></thead>
+        <thead><tr><th>Player</th>${WAVE_INFO.map(w => `<th>${w[0]}</th>`).join('')}<th>Points</th></tr></thead>
         <tbody>${players.map(p => `<tr>
           <td><span class="dot" style="background:${p.color}"></span>${A.escape(p.name)}</td>
           ${[0, 1, 2].map(w => {
@@ -401,9 +450,9 @@
       </table>`;
     box.querySelectorAll('.cmp-pics').forEach(el => {
       const W = waves[Number(el.dataset.w)];
-      el.append(thumb(W.decoy, W.color));
+      el.append(thumb(W.decoy, W.color, 24));
       const vs = document.createElement('span'); vs.textContent = 'vs'; vs.className = 'muted';
-      el.append(vs, thumb(W.target, W.color));
+      el.append(vs, thumb(W.target, W.color, 24));
     });
   }
 
@@ -411,7 +460,7 @@
     ensureState();
     const revealed = A.state.phase !== 'playing';
     document.querySelector('.odd-wrap').hidden = revealed;
-    $('oddWaves').hidden = revealed;
+    $('oddHud').hidden = revealed;
     $('oddResults').hidden = !revealed;
     if (revealed) { renderResults(); return; }
     if (!A.me() || !A.me().playing) { overlay('👀 Next game is yours<small>You joined mid-game</small>'); return; }
@@ -420,18 +469,18 @@
 
   A.modes.oddone = {
     render,
-    // For automated tests: where the odd one is on screen right now.
-    targetPoint() {
-      if (!g || g.wave >= 3 || Date.now() < g.waveStart) return null;
-      const W = g.waves[g.wave];
-      const [x, y] = toScreen(...position(W.blobs[W.targetIndex], (Date.now() - g.waveStart) / 1000));
-      const rect = $('oddCanvas').getBoundingClientRect();
-      return { x: rect.left + x * view.s, y: rect.top + y * view.s, wave: g.wave };
-    },
     sideStatus: p => {
       const prog = A.state.round.data && A.state.round.data.progress;
       const n = prog && typeof prog[p.id] === 'number' ? prog[p.id] : 0;
       return `<small>wave ${Math.min(3, n + 1)}/3</small>`;
+    },
+    // For automated tests: where the odd one is on screen right now.
+    targetPoint() {
+      if (!g || g.wave >= 3 || Date.now() < g.waveStart || g.flash) return null;
+      const W = g.waves[g.wave];
+      const [x, y] = toScreen(...position(W.blobs[W.targetIndex], (Date.now() - g.waveStart) / 1000));
+      const rect = $('oddCanvas').getBoundingClientRect();
+      return { x: rect.left + x * view.s, y: rect.top + y * view.s, wave: g.wave };
     },
   };
 })();

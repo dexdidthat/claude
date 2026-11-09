@@ -1,6 +1,6 @@
 # Answers
 
-A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of mini-games. The content changes every time.
+A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of four mini-games: Draw the Line, Odd One Out, Niche and Pineapple. The content changes every time.
 
 ## Run it
 
@@ -12,6 +12,8 @@ npm start
 ```
 
 Open http://localhost:3000, tap the title screen, type your name and press **Host a game**. Friends join with the code or the invite link. Set `PORT` to use another port.
+
+It's designed for a computer browser first, and it works on phones too.
 
 Friends on the same Wi-Fi can join at `http://<your computer's local IP>:3000`. To play with people anywhere, deploy the folder to any Node host (Render, Railway, Fly.io and similar). Its start command is `npm start`.
 
@@ -33,13 +35,37 @@ Everyone sees the start of a real chart, like U.S. gas prices since 1995, and dr
 
 ### Game 2: Odd One Out
 
-A crowd of identical, same-color blobs, and one is slightly different. Tap it as fast as you can. There are 3 waves, each with up to 20 seconds:
+A huge crowd of identical, same-color blobs, and one of them is slightly different. Tap it as fast as you can. There are 3 waves, each with up to 25 seconds:
 
-1. A still grid, where one blob has an extra detail (a leaf, bow, antenna or horns)
-2. Rows sliding past in opposite directions, where one blob has different eyes
-3. Everyone bouncing around, where one blob has a different mouth
+1. **The Parade** (about 130 blobs): lanes drifting left and right; the odd one has an extra detail (a leaf, bow, antenna or horns)
+2. **The Swarm** (175 blobs): everyone wandering in their own direction, sliding off one edge and back on the other; the odd one has different eyes
+3. **The Whirlpool** (215 blobs): rings orbiting the middle and in and out of the edges; the odd one has a different mouth
 
-Faster finds score more (about 1000 points for three instant finds). A wrong tap freezes you for 1.5 seconds. Everyone gets the same crowds, and on phones the field is turned on its side so the blobs stay big. The reveal shows each wave's look-alike next to the odd one, plus everyone's times.
+The crowd overlaps, and the odd one can be partly buried under others. Faster finds score more (about 1000 points for three instant finds), and a wrong tap freezes you for 1.5 seconds. Everyone gets the same crowds. The reveal shows each look-alike next to the odd one, plus everyone's times.
+
+### Game 3: Niche
+
+Three prompts like "Name a country in Asia" or "Name a U.S. president", side by side. Answer each with something that fits but nobody else will think of:
+
+- Every valid answer earns 40% of the prompt's points, and the more obscure it is the more it earns, up to 100%.
+- Answers that more than one player gave are split between them.
+- Answers are checked against full lists (all 54 African countries, all 118 elements and so on). Other spellings, plurals, full names ("Abraham Lincoln") and small typos are accepted. Made-up answers are rejected right away so you can try again.
+
+The reveal groups everyone's answers, flags the "only one!" picks and shows a few deep cuts nobody said. Prompts live in `niche-prompts.js`, ordered from most to least obvious.
+
+### Game 4: Pineapple
+
+Swipe across each of 3 lumpy, tilted pineapples to cut it exactly in half (the leaves don't count). The halves slide apart and show their split, like 48.7% / 51.3%. A 50/50 cut gets full points, 45/55 gets 70% and 40/60 gets 40%. The server recalculates every cut from the swipe itself, so scores can't be faked. The reveal shows everyone's cuts across each pineapple in their color.
+
+## Title screen prototypes
+
+Three directions for the opening screen are at `/prototypes/` while the server is running:
+
+- **Showtime** (`/prototypes/showtime.html`): a TV game-show stage with curtains, spotlights, a marquee sign with chasing bulbs and an LED ticker
+- **Sticker Party** (`/prototypes/sticker.html`): bright and bubbly, with chunky hopping letters and cartoon stickers
+- **Neon Arcade** (`/prototypes/arcade.html`): a synthwave sunset, a moving neon grid and "press start"
+
+They use Google Fonts, so they need an internet connection to look right.
 
 ## Light and dark
 
@@ -56,5 +82,8 @@ The site starts in dark mode. The sun/moon button switches themes and remembers 
 - `datasets.js`: charts for Draw the Line
 - `public/index.html`, `public/style.css`: all screens and both themes
 - `public/js/app.js`: connection, lobby, intros, standings and podium
-- `public/js/drawline.js`, `public/js/oddone.js`: the mini-games
+- `public/js/drawline.js`, `public/js/oddone.js`, `public/js/niche.js`, `public/js/slice.js`: the mini-games
+- `public/js/shared/pineapple.js`: pineapple shapes and cut maths, used by both the browser and the server
+- `niche-prompts.js`: prompts and answer lists for Niche
+- `public/prototypes/`: title screen prototypes
 - `public/js/boot.js`: title screen, menu and buttons

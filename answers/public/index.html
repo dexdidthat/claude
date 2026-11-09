@@ -103,15 +103,43 @@
 
           <!-- Odd One Out -->
           <div id="mode-oddone" class="mode" hidden>
-            <div class="odd-head">
-              <h2>Find the odd one out</h2>
-              <div id="oddWaves" class="waves"></div>
+            <div id="oddHud" class="odd-head">
+              <div id="oddWanted" class="wanted"></div>
+              <div class="odd-right">
+                <span id="oddClock" class="wave-clock"></span>
+                <div id="oddWaves" class="waves"></div>
+              </div>
             </div>
             <div class="odd-wrap">
               <canvas id="oddCanvas"></canvas>
               <div id="oddOverlay" class="odd-overlay" hidden></div>
             </div>
             <div id="oddResults" class="odd-results" hidden></div>
+          </div>
+
+ <!-- Niche -->
+          <div id="mode-niche" class="mode" hidden>
+            <div id="nicheIntro" class="mode-head">
+              <h2>Be the only one</h2>
+              <p class="muted">Obscure answers are worth more, and anything someone else also says gets split between you.</p>
+            </div>
+            <div id="nichePrompts" class="niche-grid"></div>
+            <div id="nicheResults" class="niche-grid results" hidden></div>
+          </div>
+
+          <!-- Pineapple -->
+          <div id="mode-slice" class="mode" hidden>
+            <div id="sliceStage">
+              <div class="odd-head">
+                <div class="mode-head">
+                  <h2>Cut it exactly in half</h2>
+                  <p class="muted small">One swipe per pineapple. Only the fruit counts, not the leaves.</p>
+                </div>
+                <div id="sliceCuts" class="waves cuts"></div>
+              </div>
+              <div class="slice-wrap"><canvas id="sliceCanvas"></canvas></div>
+            </div>
+            <div id="sliceResults" hidden></div>
           </div>
 
           <p id="gameMsg" class="muted center msg"></p>
@@ -151,6 +179,9 @@
   <script src="/js/app.js"></script>
   <script src="/js/drawline.js"></script>
   <script src="/js/oddone.js"></script>
+  <script src="/js/shared/pineapple.js"></script>
+  <script src="/js/niche.js"></script>
+  <script src="/js/slice.js"></script>
   <script src="/js/boot.js"></script>
 </body>
 </html>
