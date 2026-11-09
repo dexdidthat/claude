@@ -94,16 +94,31 @@ The server needs to reach `itunes.apple.com`, `audio-ssl.itunes.apple.com` and t
 
 The site uses the **Sticker Party** style: cream dotted paper, thick ink outlines with hard shadows, and colorful hand-made stickers. Bold text, titles and buttons use **Lilita One**, and all other text uses the handwritten **Patrick Hand**. Both load from Google Fonts.
 
-### 3D
+### 3D characters you design yourself
 
-Every player is a 3D blob character in their own color. Their eyes, mouth and hat (party hat, bow, antenna, leaf or horns) come from their player ID, so everyone looks different. They're drawn with Three.js (`public/vendor/`, MIT license) in a toon style with ink outlines to match the stickers:
+Every player is a 3D blob character, drawn with Three.js (`public/vendor/`, MIT license) in a toon style with ink outlines to match the stickers.
 
-- **Lobby:** everyone stands on a round stage with chasing lights. New players drop in, everyone bobs, blinks and follows your mouse, and clicking a character makes it jump and spin.
-- **Game intros:** a 3D prop for each game: a pencil drawing a chart, a crowd of blobs with one odd one, a spinning gem and sparkles, a rocking balance scale, and a spinning record.
+**Make it yours:** while everyone waits in the lobby, a panel on the left lets each player customise their blob. Every option button shows a picture of *your* blob wearing it, with face options shown close up:
+
+- 🎨 **Color**: 12 colours, one per player (taken colours are greyed out)
+- 🫧 **Shape**: round, tall, squishy, bean
+- 👀 **Eyes**: big, dots, happy, sleepy, angry, wink, googly, cyclops, hearts, stars
+- 👄 **Mouth**: smile, grin, open, shocked, smirk, tongue out, meh
+- 🦷 **Teeth**: none, buck teeth, gap tooth, braces, gold tooth, fangs, snaggle tooth
+- 🎩 **Hat**: party hat, cap, crown, top hat, beanie, cowboy, chef, viking, propeller (it spins), headphones, halo (it floats), flower, antenna, bow, horns, leaf
+- 🕶️ **Face**: specs, shades, star glasses, monocle, eyepatch, mustache, big blush
+- 👟 **Shoes**: bare feet, sneakers, boots
+
+There's also a 🎲 "Surprise me" button. Changes show up on the 3D stage for everyone instantly, and your blob does a little hop each time. Your blob gets a pink ring on the stage and the camera leans toward it. Your look and colour are saved in your browser and come with you to the next game. They appear everywhere: the player tray, the race track, standings and the podium. The server only accepts real options (`public/js/shared/looks.js` lists them all).
+
+**Other 3D scenes:**
+
+- **Lobby:** everyone stands on a round stage with chasing lights, bobs, blinks and follows your mouse; click a character to make it jump and spin.
+- **Game intros:** a 3D prop for each game: a pencil drawing a chart, a crowd of blobs with one odd one, a spinning gem, a keyboard with a checkered flag, a rocking balance scale, and a spinning record.
 - **Standings:** 3D columns grow from each player's old score to their new one, with the player standing on top.
 - **Final:** a 1-2-3 podium with the winner bouncing and 3D confetti.
 
-If a browser can't do 3D, those screens fall back to the flat versions.
+If a browser can't do 3D, those screens fall back to flat versions.
 
 ### Full-screen games
 
@@ -137,3 +152,4 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 - `public/prototypes/`: title screen prototypes
 - `public/js/boot.js`: title screen, menu and buttons
 - `public/js/stage3d.js`: the 3D characters and scenes (lobby, intros, standings, podium)
+- `public/js/customize.js`, `public/js/shared/looks.js`: the lobby's "Make it yours" panel and the list of every character option

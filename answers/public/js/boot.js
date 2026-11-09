@@ -21,7 +21,7 @@
   $('createBtn').onclick = async () => {
     const name = getName(); if (!name) return;
     try {
-      A.save(await A.api('create', { name }));
+      A.save(await A.api('create', { name, ...A.savedLook() }));
       A.homeError('');
       A.connect();
     } catch (err) { A.homeError(err.message); }
@@ -32,7 +32,7 @@
     const code = $('codeInput').value.trim().toUpperCase();
     if (code.length !== 4) return A.homeError('Room codes are 4 letters.');
     try {
-      A.save(await A.api('join', { name, code }));
+      A.save(await A.api('join', { name, code, ...A.savedLook() }));
       A.homeError('');
       A.connect();
     } catch (err) { A.homeError(err.message); }

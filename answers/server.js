@@ -14,7 +14,8 @@ const itunes = require('./itunes');
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, 'public');
 // Bright colors that read on both the dark and the light theme.
-const COLORS = ['#ff5a5f','#2ec4b6','#4d8bff','#ffb627','#b56cff','#ff7ac6','#5cd65c','#ff8c42','#00b4d8','#c9a227','#f15bb5','#8fd3a5'];
+const Looks = require('./public/js/shared/looks');
+const COLORS = Looks.COLORS;
 const MAX_PLAYERS = 12;
 const ROOM_IDLE_MS = 2 * 60 * 60 * 1000;
 const INTRO_MS = 6000;
@@ -555,11 +556,14 @@ function cleanName(name) {
   return String(name || '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Player';
 }
 
-function addPlayer(room, name) {
+function addPlayer(room, name, prefs = {}) {
   const used = new Set([...room.players.values()].map(p => p.color));
-  const color = COLORS.find(c => !used.has(c)) || COLORS[room.players.size % COLORS.length];
+  // Keep the player's favourite colour if nobody has it yet.
+  const color = COLORS.includes(prefs.color) && !used.has(prefs.color) ? prefs.color
+    : COLORS.find(c => !used.has(c)) || COLORS[room.players.size % COLORS.length];
   const id = crypto.randomUUID();
-  room.players.set(id, { id, name: cleanName(name), color, total: 0, prevTotal: 0, connections: 0 });
+  const look = Looks.clean(prefs.look, id);
+  room.players.set(id, { id, name: cleanName(name), color, look, total: 0, prevTotal: 0, connections: 0 });
   return id;
 }
 
@@ -578,7 +582,7 @@ function publicState(room) {
     serverNow: Date.now(),
     lineup: LINEUP.map(id => ({ id, name: MODES[id].name })),
     players: [...room.players.values()].map(p => ({
-      id: p.id, name: p.name, color: p.color, total: p.total, prevTotal: p.prevTotal,
+      id: p.id, name: p.name, color: p.color, look: p.look, total: p.total, prevTotal: p.prevTotal,
       connected: p.connections > 0,
       playing: r ? r.players.includes(p.id) : false,
       done: r ? r.done.has(p.id) : false,
@@ -728,7 +732,7 @@ const actions = {
       round: null, timer: null, touched: Date.now(), usedCharts: new Set(), usedPrompts: new Set(), usedSongs: new Set(), usedPassages: new Set(),
     };
     rooms.set(code, room);
-    const playerId = addPlayer(room, body.name);
+    const playerId = addPlayer(room, body.name, body);
     room.hostId = playerId;
     return { code, playerId };
   },
@@ -737,7 +741,7 @@ const actions = {
     const room = rooms.get(String(body.code || '').toUpperCase());
     if (!room) return { error: 'No room with that code. Check the letters and try again.' };
     if (room.players.size >= MAX_PLAYERS) return { error: 'That room is full.' };
-    const playerId = addPlayer(room, body.name);
+    const playerId = addPlayer(room, body.name, body);
     broadcast(room);
     return { code: room.code, playerId };
   },
@@ -779,6 +783,20 @@ const actions = {
     }
     if (room.phase === 'standings') { startRound(room, r.number + 1); return { ok: true }; }
     return { error: 'Nothing to move on to.' };
+  },
+
+  // Change your character: any time, but mostly while waiting in the lobby.
+  look(body) {
+    const { room, player, error } = getRoomAndPlayer(body);
+    if (error) return { error };
+    if (body.color && body.color !== player.color) {
+      if (!COLORS.includes(body.color)) return { error: 'Unknown colour.' };
+      if ([...room.players.values()].some(p => p.id !== player.id && p.color === body.color)) return { error: 'Someone already has that colour!' };
+      player.color = body.color;
+    }
+    if (body.look) player.look = Looks.clean({ ...player.look, ...body.look }, player.id);
+    broadcast(room);
+    return { ok: true, look: player.look, color: player.color };
   },
 
   lobby(body) {
