@@ -1,0 +1,23 @@
+// Passages for Keyboard Derby. Original, short and silly, plain keyboard characters only.
+module.exports = [
+  "My cat thinks the vacuum is a dragon. Every Sunday she hides under the couch and plans her revenge, but she always falls asleep before the battle begins.",
+  "The pizza arrived forty minutes late, but the driver brought a free garlic bread and a very long story about a goose. Honestly, it was worth the wait.",
+  "Grandma beat everyone at bowling again. She says the secret is a gentle wrist, a calm mind, and never telling anyone what she had for breakfast.",
+  "If you ever see a raccoon wearing sunglasses, do not make eye contact. Just nod politely, hand over your snacks, and walk away slowly.",
+  "We tried to build a treehouse with no plan and one hammer. It now has three doors, no floor, and a window that looks directly at the ground.",
+  "The weather app said sunny, so I left my umbrella at home. The sky took that personally and rained on me for the entire walk to work.",
+  "Our group chat has two hundred unread messages, and every single one of them is about where we should go for dinner. We still have not decided.",
+  "The new coffee machine at work has seventeen buttons. Nobody knows what most of them do, so we all just press the big green one and hope.",
+  "My little brother claims he can run faster than a car. To be fair, he has only ever raced a car that was parked in the driveway.",
+  "The library has a quiet zone, a very quiet zone, and a room where you are not even allowed to think too loudly. I stay in the first one.",
+  "Never trust a recipe that says it only takes ten minutes. It never counts the time you spend looking for the measuring cups and the lid.",
+  "At the zoo today, a penguin stared at me for so long that I started to feel judged. I fixed my hair and walked straight to the gift shop.",
+  "Every time I clean my room, I find exactly one sock, two coins, and a snack I do not remember buying. It is a mystery I have learned to accept.",
+  "The best part of a road trip is not the destination. It is the gas station snacks, the bad singing, and arguing about who controls the music.",
+  "I planted tomatoes in the spring and waited all summer. In the end I got one tomato, and a squirrel took a bite out of it before I could.",
+  "The dog next door barks at every leaf, every bird, and every cloud that looks a little suspicious. He takes his job very seriously.",
+  "Learning to skateboard is easy. You just need balance, patience, good shoes, and the ability to pretend you meant to fall over like that.",
+  "We played board games until midnight. Somebody flipped the table, somebody cried, and somebody won. We already planned the rematch.",
+  "My phone says I spent four hours watching videos of people fixing old shoes. I do not own any old shoes, but now I really want some.",
+  "The ice cream truck came down our street playing a song so slowly that every kid in the neighborhood had time to find money and chase it.",
+];

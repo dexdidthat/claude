@@ -57,6 +57,7 @@
       <div class="game-chip"><i style="background:#ffd23f">✏️</i>Draw the Line</div>
       <div class="game-chip"><i style="background:#ff9fbd">👀</i>Odd One Out</div>
       <div class="game-chip"><i style="background:#2ec4b6">💎</i>Niche</div>
+      <div class="game-chip"><i style="background:#ff8c42">⌨️</i>Keyboard Derby</div>
       <div class="game-chip"><i style="background:#b88cff">🎵</i>Earworm</div>
       <div class="game-chip"><i style="background:#ffb627">⚖️</i>Fair Split</div>
     </div>
@@ -169,6 +170,27 @@
           <div id="sliceResults" class="results" hidden></div>
         </div>
 
+        <!-- Keyboard Derby -->
+        <div id="mode-typerace" class="mode" hidden>
+          <div id="raceStage" class="race-stage">
+            <div id="raceTrack" class="race-track"></div>
+            <div class="race-board">
+              <div class="race-stats">
+                <div><b id="racePlace">1st</b><span>place</span></div>
+                <div><b id="raceWpm">0</b><span>wpm</span></div>
+                <div><b id="raceAcc">100%</b><span>accuracy</span></div>
+              </div>
+              <p id="racePassage" class="race-passage"></p>
+              <div id="raceTypeBox" class="race-typebox">
+                <input id="raceInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Type the highlighted word…">
+              </div>
+              <p id="raceDone" class="race-done" hidden></p>
+            </div>
+            <div id="raceCount" class="race-count" hidden></div>
+          </div>
+          <div id="raceResults" class="results" hidden></div>
+        </div>
+
         <!-- Earworm -->
         <div id="mode-tune" class="mode" hidden>
           <div id="tuneStage" class="tune-stage">
@@ -241,6 +263,7 @@
   <script src="/js/niche.js"></script>
   <script src="/js/slice.js"></script>
   <script src="/js/tune.js"></script>
+  <script src="/js/typerace.js"></script>
   <script src="/js/boot.js"></script>
   <script type="module" src="/js/stage3d.js"></script>
 </body>

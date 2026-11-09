@@ -8,6 +8,7 @@ const DATASETS = require('./datasets');
 const PROMPTS = require('./niche-prompts');
 const SplitObjects = require('./public/js/shared/objects');
 const SONGS = require('./songs');
+const PASSAGES = require('./passages');
 const itunes = require('./itunes');
 
 const PORT = process.env.PORT || 3000;
@@ -211,6 +212,83 @@ MODES.slice = {
     for (const id of round.players) {
       const list = round.cuts.get(id) || [];
       round.points.set(id, list.reduce((s, c) => s + c.points, 0));
+    }
+  },
+};
+
+// ---- Keyboard Derby: a typing race ----
+
+const RACE = { countdown: 3600, limit: 90 };
+
+MODES.typerace = {
+  name: 'Keyboard Derby',
+  howTo: 'Everyone types the same passage. Your blob races down the track as you type: first across the finish line wins the most points!',
+  seconds: RACE.limit,
+  setup(room, round) {
+    let choices = PASSAGES.map((text, i) => i).filter(i => !room.usedPassages.has(i));
+    if (!choices.length) { room.usedPassages.clear(); choices = PASSAGES.map((_, i) => i); }
+    const i = choices[crypto.randomInt(choices.length)];
+    room.usedPassages.add(i);
+    round.passage = PASSAGES[i];
+    round.racers = new Map(); // playerId → { pos, errors, at, finishTime, place, wpm }
+    round.finishers = 0;
+  },
+  begin(room, round, ctx) {
+    round.ctx = ctx;
+    round.raceStart = Date.now() + RACE.countdown;
+    round.deadline = round.raceStart + RACE.limit * 1000;
+    ctx.setTimer(room, RACE.countdown + RACE.limit * 1000 + 800, () => ctx.reveal(room));
+  },
+  publicData(round, revealed) {
+    const now = Date.now(), len = round.passage.length;
+    const progress = {};
+    for (const [id, r] of round.racers) {
+      const secs = Math.max(1, (r.finishTime != null ? r.finishTime * 1000 : r.at - round.raceStart) / 1000); // speed as of their last keystroke
+      progress[id] = {
+        pos: r.pos,
+        wpm: r.wpm != null ? r.wpm : Math.round((r.pos / 5) / (secs / 60)),
+        acc: Math.round(100 * r.pos / Math.max(1, r.pos + r.errors)),
+        place: r.place || null,
+        time: r.finishTime != null ? Math.round(r.finishTime * 10) / 10 : null,
+      };
+    }
+    return { passage: round.passage, length: len, raceStart: round.raceStart || 0, limit: RACE.limit, progress };
+  },
+  act(round, player, body, room) {
+    const now = Date.now();
+    if (!round.raceStart || now < round.raceStart - 300) return { error: 'Wait for GO!' };
+    const len = round.passage.length;
+    const r = round.racers.get(player.id) || { pos: 0, errors: 0, at: round.raceStart };
+    if (r.finishTime != null) return { error: 'You already finished!' };
+    const pos = Math.floor(Number(body.pos));
+    const errors = Math.max(0, Math.floor(Number(body.errors) || 0));
+    if (!(pos >= r.pos && pos <= len)) return { error: 'Out of sync.', pos: r.pos };
+    // Nobody types faster than ~35 characters a second (420 wpm), so ignore impossible jumps.
+    const maxGain = ((now - r.at) / 1000) * 35 + 12;
+    if (pos - r.pos > maxGain) return { error: 'Slow down there, robot.', pos: r.pos };
+    r.pos = pos;
+    r.errors = Math.max(r.errors, errors);
+    r.at = now;
+    if (pos === len) {
+      r.finishTime = (now - round.raceStart) / 1000;
+      r.wpm = Math.round((len / 5) / (r.finishTime / 60));
+      r.place = ++round.finishers;
+      round.done.add(player.id);
+    }
+    round.racers.set(player.id, r);
+    // Everyone still connected has crossed the line: wrap up.
+    const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !round.done.has(id); });
+    if (!waiting.length) round.ctx.setTimer(room, 2500, () => round.ctx.reveal(room));
+    return { ok: true, place: r.place || null, wpm: r.wpm || null };
+  },
+  score(round) {
+    const len = round.passage.length;
+    for (const id of round.players) {
+      const r = round.racers.get(id);
+      let pts = 0;
+      if (r && r.place) pts = Math.max(500, 1000 - 100 * (r.place - 1));
+      else if (r) pts = Math.round(450 * r.pos / len);
+      round.points.set(id, pts);
     }
   },
 };
@@ -447,7 +525,7 @@ function shuffle(arr) {
 // The show always runs in this order.
 const LINEUP = process.env.ANSWERS_LINEUP
   ? process.env.ANSWERS_LINEUP.split(',').filter(id => MODES[id]) // for testing one game at a time
-  : ['drawline', 'oddone', 'niche', 'slice', 'tune'];
+  : ['drawline', 'oddone', 'niche', 'typerace', 'slice', 'tune'];
 
 // Average distance from the real line as a share of the chart's height.
 // Off by 5% on average → 875 points, off by 40% or more → 0.
@@ -647,7 +725,7 @@ const actions = {
     const code = newCode();
     const room = {
       code, phase: 'lobby', hostId: null, players: new Map(), streams: new Set(),
-      round: null, timer: null, touched: Date.now(), usedCharts: new Set(), usedPrompts: new Set(), usedSongs: new Set(),
+      round: null, timer: null, touched: Date.now(), usedCharts: new Set(), usedPrompts: new Set(), usedSongs: new Set(), usedPassages: new Set(),
     };
     rooms.set(code, room);
     const playerId = addPlayer(room, body.name);

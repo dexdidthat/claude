@@ -461,6 +461,46 @@ props.tune = (() => {
   };
   return g;
 })();
+props.typerace = (() => {
+  const g = new THREE.Group();
+  const base = outlined(new THREE.BoxGeometry(6.4, 0.45, 2.6), 0x3b3a48, 0.03);
+  g.add(base);
+  const keys = [];
+  const cols = [0xfff7e3, 0xfff7e3, 0xfff7e3, 0xffd23f, 0xff5d8f, 0x2ec4b6, 0x4d7cff];
+  for (let row = 0; row < 4; row++) {
+    const n = row === 3 ? 1 : 10 - row;
+    for (let i = 0; i < n; i++) {
+      const w = row === 3 ? 3.4 : 0.48;
+      const key = outlined(new THREE.BoxGeometry(w, 0.3, 0.48), row === 3 ? 0xfff7e3 : cols[(i * 7 + row * 3) % cols.length], 0.08);
+      key.position.set(row === 3 ? 0 : (i - (n - 1) / 2) * 0.58 + row * 0.12, 0.38, -0.9 + row * 0.6);
+      key.userData.phase = Math.random() * 10;
+      keys.push(key);
+      g.add(key);
+    }
+  }
+  // A checkered flag waving behind
+  const flagTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d');
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.fillStyle = (i + j) % 2 ? '#1d1a2e' : '#ffffff'; x.fillRect(i * 16, j * 16, 16, 16); }
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
+  })();
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.2, 12, 1), new THREE.MeshBasicMaterial({ map: flagTex, side: THREE.DoubleSide }));
+  flag.position.set(2.9, 1.7, -1.2);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.8, 8), flatInk);
+  pole.position.set(2, 1.1, -1.2);
+  g.add(flag, pole);
+  const fpos = flag.geometry.attributes.position, fx = Array.from({ length: fpos.count }, (_, i) => fpos.getX(i));
+  g.rotation.x = 0.55;
+  g.position.y = -0.4;
+  g.userData.tick = t => {
+    keys.forEach((k, i) => { const p = Math.sin(t * 9 + k.userData.phase * 3); k.position.y = 0.38 - Math.max(0, p - 0.6) * 0.35; });
+    for (let i = 0; i < fpos.count; i++) fpos.setZ(i, Math.sin(fx[i] * 3 + t * 6) * 0.12 * (fx[i] + 0.9));
+    fpos.needsUpdate = true;
+    g.rotation.y = Math.sin(t * 0.6) * 0.35;
+  };
+  return g;
+})();
 Object.values(props).forEach(p => { p.visible = false; groups.intro.add(p); });
 
 // ---------- confetti ----------

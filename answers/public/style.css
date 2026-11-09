@@ -644,4 +644,50 @@ body[data-screen="game"] { padding-bottom: 0; }
 .album em { display: block; font-style: normal; font-size: .95rem; }
 @media (max-width: 820px) { .tune-main { grid-template-columns: 1fr; gap: 16px; } .turntable { max-width: 300px; } }
 
+
+/* ---------- Keyboard Derby ---------- */
+.intro[data-mode="typerace"] .intro-name { color: var(--orange); }
+.race-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; position: relative; }
+.race-track {
+  background: #4b4f5c; border: var(--border); border-radius: 22px; box-shadow: var(--shadow); padding: 10px 70px 10px 14px; position: relative;
+  background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 2px, transparent 2px 60px);
+}
+.race-track::after { /* checkered finish line */
+  content: ''; position: absolute; right: 24px; top: 6px; bottom: 6px; width: 26px; border-radius: 4px; border: 2px solid #1d1a2e;
+  background: conic-gradient(#fff 0 25%, #1d1a2e 0 50%, #fff 0 75%, #1d1a2e 0) 0 0 / 13px 13px;
+}
+.lane { display: flex; align-items: center; gap: 10px; height: 54px; border-bottom: 3px dashed rgba(255,255,255,.35); }
+.lane:last-child { border-bottom: 0; }
+.lane-name { width: 96px; flex: none; font-family: var(--display); color: #fff; font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 2px 2px 0 #1d1a2e; }
+.lane.me .lane-name { color: var(--yellow); }
+.lane-track { flex: 1; position: relative; height: 100%; }
+.racer { position: absolute; top: 50%; margin-top: -26px; display: flex; align-items: center; gap: 4px; transition: left .45s cubic-bezier(.2, .9, .3, 1), transform .45s cubic-bezier(.2, .9, .3, 1); }
+.racer .av { width: 52px; height: 52px; animation: hopToken .5s ease-in-out infinite; animation-delay: calc(var(--i) * -.13s); }
+.lane.finished .racer .av { animation: hopToken 1s ease-in-out infinite; }
+.racer-tag { font-family: var(--display); font-size: .85rem; background: var(--card); color: var(--ink); border: 2px solid var(--outline); border-radius: 999px; padding: 0 8px; white-space: nowrap; }
+.lane.me .racer-tag { background: var(--yellow); color: #1d1a2e; }
+.race-board { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; background: var(--card); border: var(--border); border-radius: 22px; box-shadow: var(--shadow); padding: 18px 26px; }
+.race-stats { display: flex; gap: 14px; }
+.race-stats div { display: flex; align-items: baseline; gap: 6px; background: var(--card2); border: 2px solid var(--outline); border-radius: 14px; padding: 2px 14px; }
+.race-stats b { font-size: 1.7rem; }
+.race-stats span { color: var(--muted); font-size: 1.1rem; }
+.race-passage { margin: 0; font-size: clamp(1.5rem, 2.3vw, 2.2rem); line-height: 1.55; overflow: auto; }
+.race-passage .done { color: var(--good); }
+.race-passage .todo { color: var(--ink); }
+.race-passage .word { text-decoration: underline 3px var(--blue); text-underline-offset: 6px; }
+.race-passage .ok { color: var(--good); }
+.race-passage .bad { background: var(--bad); color: #fff; border-radius: 4px; }
+.race-passage .cursor { display: inline-block; width: 3px; height: 1.1em; margin: 0 -1.5px; vertical-align: -0.15em; background: var(--pink); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.race-typebox input { font-size: 1.9rem; padding: 12px 18px; border-radius: 16px; margin: 0; background: var(--card2); }
+.race-typebox.wrong input { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, var(--card2)); }
+.race-typebox.shake { animation: shake .25s; }
+.race-done { margin: 0; font-size: 1.8rem; }
+.race-done b { font-family: var(--display); font-weight: 400; color: var(--good); }
+.race-count { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); font-family: var(--display); font-size: 8rem; line-height: 1; z-index: 5;
+  color: var(--yellow); -webkit-text-stroke: 5px var(--outline); paint-order: stroke fill; text-shadow: 7px 8px 0 var(--outline); pointer-events: none; }
+.race-count.pop { animation: popIn .45s cubic-bezier(.2, 1.6, .4, 1) both; }
+.race-stage.race-wait .race-passage { filter: blur(7px); opacity: .6; transition: filter .3s; }
+.race-quote { text-align: center; font-size: 1.4rem; max-width: 900px; margin: 4px auto 22px; color: var(--muted); }
+
 [hidden] { display: none !important; }

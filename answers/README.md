@@ -1,6 +1,6 @@
 # Answers
 
-A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of five mini-games: Draw the Line, Odd One Out, Niche, Fair Split and Earworm. The content changes every time.
+A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of six mini-games: Draw the Line, Odd One Out, Niche, Keyboard Derby, Fair Split and Earworm. The content changes every time.
 
 ## Run it
 
@@ -52,6 +52,17 @@ Three prompts like "Name a country in Asia" or "Name a U.S. president", side by 
 - Answers are checked against full lists (all 54 African countries, all 118 elements and so on). Other spellings, plurals, full names ("Abraham Lincoln") and small typos are accepted. Made-up answers are rejected right away so you can try again.
 
 The reveal groups everyone's answers, flags the "only one!" picks and shows a few deep cuts nobody said. Prompts live in `niche-prompts.js`, ordered from most to least obvious.
+
+### Keyboard Derby (typing race)
+
+Everyone types the same short, silly passage at once, and each player's blob races down their own lane toward a checkered finish line.
+
+- A 3-2-1-GO countdown starts everyone together. The passage stays blurred until GO so nobody can read ahead.
+- Type one word at a time: correct letters turn green, a typo turns red and shakes the box, and a word only counts once it's right. Pasting is blocked.
+- Your place, words per minute and accuracy update live. Everyone's lane shows their live WPM, and finishers get a medal.
+- Scoring: 1st place gets 1000, each later finisher gets 100 less (down to 500), and anyone who doesn't finish in 90 seconds gets up to 450 for how far they got. The server ignores impossibly fast progress.
+
+Passages are in `passages.js`: 20 original ones, plain keyboard characters only.
 
 ### Game 4: Fair Split
 
@@ -107,7 +118,7 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 
 ## Settings for testing
 
-- `ANSWERS_LINEUP=tune` (or any comma-separated list of `drawline,oddone,niche,slice,tune`) runs only those games.
+- `ANSWERS_LINEUP=tune` (or any comma-separated list of `drawline,oddone,niche,typerace,slice,tune`) runs only those games.
 - `ANSWERS_DEBUG=1` puts Earworm answers into the live data so automated tests can type them. Never use it for a real game.
 
 ## Files
@@ -122,6 +133,7 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 - `niche-prompts.js`: prompts and answer lists for Niche
 - `songs.js`, `itunes.js`: Earworm's songs, and finding and streaming their previews
 - `public/js/tune.js`: Earworm's screen, audio and visualizer
+- `passages.js`, `public/js/typerace.js`: Keyboard Derby's passages and race screen
 - `public/prototypes/`: title screen prototypes
 - `public/js/boot.js`: title screen, menu and buttons
 - `public/js/stage3d.js`: the 3D characters and scenes (lobby, intros, standings, podium)
