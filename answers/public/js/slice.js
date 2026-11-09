@@ -1,9 +1,11 @@
-// Mini-game: Pineapple. Swipe to cut each pineapple exactly in half.
+// Mini-game: Fair Split. Cut each object into two halves that WEIGH the same,
+// then watch both halves land on a balance scale.
 (() => {
   const { $ } = A;
-  const P = window.Pineapple;
-  const { FW, FH, CUTS } = P;
-  const SPLIT_MS = 1700; // how long the halves stay apart before the next fruit
+  const O = window.SplitObjects, D = window.DrawObjects;
+  const { FW, FH, CUTS } = O;
+  const SCALE = { cx: FW / 2, topY: 215, baseY: FH - 14, beam: 540, hang: 140 };
+  const SHOW_MS = 3900; // how long each weigh-in stays up before the next object
 
   let s = null; // local state for the current round
   const round = () => A.state.round;
@@ -14,7 +16,7 @@
     const done = (round().data.cuts || {})[A.myId()];
     s = {
       key, seed: round().data.seed, max: round().data.max,
-      fruits: Array.from({ length: CUTS }, (_, i) => P.make(round().data.seed, i)),
+      objects: Array.from({ length: CUTS }, (_, i) => O.make(round().data.seed, i)),
       index: typeof done === 'number' ? done : 0,
       results: [], drag: null, anim: null, raf: null, sending: false,
     };
@@ -25,141 +27,19 @@
     return A.state.phase === 'playing' && round().mode === 'slice' && m && m.playing && s && s.index < CUTS && !s.anim && !s.sending;
   };
 
-  // ---------- drawing ----------
-  function board(ctx, w, h) {
-    const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, '#c98d55');
-    grad.addColorStop(1, '#a8703f');
-    ctx.fillStyle = grad;
-    roundRect(ctx, 6, 6, w - 12, h - 12, 28);
-    ctx.fill();
-    // Wood grain
-    ctx.save();
-    roundRect(ctx, 6, 6, w - 12, h - 12, 28);
-    ctx.clip();
-    ctx.strokeStyle = 'rgba(90, 50, 20, 0.13)';
-    ctx.lineWidth = 2;
-    for (let y = 20; y < h; y += 26) {
-      ctx.beginPath();
-      for (let x = 0; x <= w; x += 30) ctx.lineTo(x, y + Math.sin(x / 90 + y / 40) * 6);
-      ctx.stroke();
-    }
-    ctx.restore();
-    ctx.strokeStyle = 'rgba(70, 35, 10, 0.35)';
-    ctx.lineWidth = 4;
-    roundRect(ctx, 6, 6, w - 12, h - 12, 28);
-    ctx.stroke();
-  }
+  // ---------- helpers ----------
+  const ease = t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
+  const lerp = (a, b, t) => a + (b - a) * t;
 
-  function roundRect(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-  }
-
-  function polyPath(ctx, poly) {
-    ctx.beginPath();
-    poly.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-    ctx.closePath();
-  }
-
-  function crown(ctx, f) {
-    const [tx, ty] = f.top, [ux, uy] = f.up;
-    const base = Math.atan2(uy, ux);
-    const leaves = [[-0.9, 0.55], [0.9, 0.55], [-0.6, 0.8], [0.6, 0.8], [-0.3, 1], [0.3, 1], [0, 1.15]];
-    for (const [da, len] of leaves) {
-      const a = base + da;
-      const L = f.a * 0.95 * len;
-      const ex = tx + Math.cos(a) * L, ey = ty + Math.sin(a) * L;
-      const nx = -Math.sin(a), ny = Math.cos(a);
-      const w = f.a * 0.13;
-      const g = ctx.createLinearGradient(tx, ty, ex, ey);
-      g.addColorStop(0, '#2f7d3a');
-      g.addColorStop(1, '#7cc95a');
-      ctx.fillStyle = g;
-      ctx.strokeStyle = '#1f5a28';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(tx + nx * w, ty + ny * w);
-      ctx.quadraticCurveTo(tx + (ex - tx) * 0.5 + nx * w * 1.2, ty + (ey - ty) * 0.5 + ny * w * 1.2, ex, ey);
-      ctx.quadraticCurveTo(tx + (ex - tx) * 0.5 - nx * w * 1.2, ty + (ey - ty) * 0.5 - ny * w * 1.2, tx - nx * w, ty - ny * w);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
-  }
-
-  // The fruit body: golden gradient with the diamond pattern, clipped to `shape`.
-  function body(ctx, f, shape) {
-    ctx.save();
-    polyPath(ctx, shape);
-    ctx.clip();
-    const g = ctx.createRadialGradient(f.cx - f.a * 0.4, f.cy - f.b * 0.4, f.a * 0.1, f.cx, f.cy, f.b * 1.2);
-    g.addColorStop(0, '#ffe07a');
-    g.addColorStop(0.55, '#f2b33a');
-    g.addColorStop(1, '#c9781b');
-    ctx.fillStyle = g;
-    ctx.fillRect(f.cx - f.b * 1.6, f.cy - f.b * 1.6, f.b * 3.2, f.b * 3.2);
-    // Diamond pattern following the fruit's tilt
-    ctx.translate(f.cx, f.cy);
-    ctx.rotate(f.angle);
-    const step = f.a * 0.32, ext = f.b * 1.6;
-    ctx.strokeStyle = 'rgba(140, 80, 10, 0.55)';
-    ctx.lineWidth = 2.2;
-    for (let k = -ext; k <= ext; k += step) {
-      ctx.beginPath(); ctx.moveTo(k - ext, -ext); ctx.lineTo(k + ext, ext); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(k + ext, -ext); ctx.lineTo(k - ext, ext); ctx.stroke();
-    }
-    // Little "eyes" in each diamond
-    ctx.fillStyle = 'rgba(110, 60, 10, 0.7)';
-    for (let i = -ext; i <= ext; i += step) {
-      for (let j = -ext; j <= ext; j += step) {
-        ctx.beginPath(); ctx.ellipse(i + step / 2, j, 2.6, 1.6, 0, 0, 7); ctx.fill();
-      }
-    }
-    ctx.restore();
-  }
-
-  function fruit(ctx, f) {
-    crown(ctx, f);
-    body(ctx, f, f.poly);
-    polyPath(ctx, f.poly);
-    ctx.strokeStyle = '#8a4f0f';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-  }
-
-  // One half, pushed `off` units away from the cut along the normal.
-  function half(ctx, f, poly, nx, ny, off, withCrown) {
-    ctx.save();
-    ctx.translate(nx * off, ny * off);
-    if (withCrown) crown(ctx, f);
-    body(ctx, f, poly);
-    polyPath(ctx, poly);
-    ctx.strokeStyle = '#8a4f0f';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function centroid(poly) {
-    let x = 0, y = 0;
-    for (const p of poly) { x += p[0]; y += p[1]; }
-    return [x / poly.length, y / poly.length];
-  }
-
-  function label(ctx, x, y, text, color) {
-    ctx.font = '32px "Lilita One", system-ui, sans-serif';
+  function label(ctx, x, y, text, size = 32, color = '#fff', font = 'Lilita One') {
+    ctx.font = `${size}px "${font}", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = 'rgba(30, 15, 5, 0.85)';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = size * 0.22;
+    ctx.strokeStyle = '#1d1a2e';
     ctx.strokeText(text, x, y);
-    ctx.fillStyle = color || '#fff';
+    ctx.fillStyle = color;
     ctx.fillText(text, x, y);
   }
 
@@ -178,11 +58,102 @@
     return { sc, dpr };
   }
 
-  // Extend the swipe to a line across the whole board.
+  // Extend the swipe to a line across the whole mat.
   function fullLine([x1, y1, x2, y2]) {
     const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
     const k = 2000 / len;
     return [x1 - dx * k, y1 - dy * k, x2 + dx * k, y2 + dy * k];
+  }
+
+  // Where each half sits: its bounding box, centre and heaviness.
+  function halves(obj, line) {
+    const c = O.cut(obj, ...line);
+    const sides = [1, -1].map(side => {
+      const pts = [];
+      for (const p of obj.parts) if (p.density > 0) pts.push(...O.clip(p.world, ...line, side));
+      if (pts.length < 3) return null;
+      const b = D.bbox(pts);
+      return { side, b, cx: (b.x0 + b.x1) / 2, grams: side === 1 ? c.leftGrams : c.rightGrams, share: side === 1 ? c.leftShare : c.rightShare };
+    }).filter(Boolean);
+    sides.sort((a, b) => a.cx - b.cx); // the one further left goes on the left pan
+    return { c, sides };
+  }
+
+  // ---------- the weigh-in animation ----------
+  function drawWeighIn(ctx, now) {
+    const a = s.anim, obj = s.objects[a.index];
+    const t = now - a.start;
+    const { c, sides } = a.h;
+    const [x1, y1, x2, y2] = a.line;
+    const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+    const nx = -(y2 - y1) / len, ny = (x2 - x1) / len;
+
+    // Fade the mat to paper so the scale stands out
+    const fade = ease((t - 350) / 500);
+    if (fade > 0) { ctx.fillStyle = `rgba(255, 243, 223, ${0.88 * fade})`; D.rr(ctx, 4, 4, FW - 8, FH - 8, 26); ctx.fill(); }
+
+    if (sides.length < 2) {
+      // Missed: the object just sits there
+      D.drawObject(ctx, obj);
+      label(ctx, FW / 2, 60, 'Missed it! +0', 40, '#ff8a8a');
+      return;
+    }
+
+    // Beam tilt: heavier side goes down, with a wobble as it settles
+    const L = sides[0].grams, R = sides[1].grams;
+    const target = Math.max(-0.32, Math.min(0.32, ((R - L) / (L + R)) * 2.2));
+    const tt = Math.max(0, (t - 1100) / 1000);
+    const tilt = t < 1100 ? 0 : target * (1 - Math.exp(-3.2 * tt) * Math.cos(9 * tt));
+    const rise = ease((t - 350) / 650);
+    ctx.save();
+    ctx.translate(0, (1 - rise) * (FH + 100));
+    const pans = D.scale(ctx, SCALE.cx, SCALE.baseY, SCALE.topY, SCALE.beam, tilt, { hang: SCALE.hang });
+    ctx.restore();
+    const lift = (1 - rise) * (FH + 100);
+    const shown = pans.map(p => ({ ...p, y: p.y + lift, ey: p.ey + lift }));
+
+    sides.forEach((h, k) => {
+      const split = 28 * ease(t / 350);
+      const fly = ease((t - 450) / 650);
+      const sc = Math.min(1, 190 / h.b.w, 150 / h.b.h);
+      const dirx = nx * h.side, diry = ny * h.side;
+      // Start: where it was cut, pushed apart. End: sitting in its pan.
+      const sx = split * dirx, sy = split * diry;
+      const pan = shown[k];
+      const panY = pan.y;
+      const ex = pan.x - h.cx, ey = panY + 30 - h.b.y1; // nestled into the dish
+      const ox = lerp(sx, ex, fly), oy = lerp(sy, ey, fly);
+      const k2 = lerp(1, sc, fly);
+      ctx.save();
+      // scale around the half's bottom-centre so it lands neatly in the pan
+      const px = h.cx + ox, py = h.b.y1 + oy;
+      ctx.translate(px, py);
+      ctx.scale(k2, k2);
+      ctx.translate(-px, -py);
+      ctx.translate(ox, oy);
+      D.drawHalf(ctx, obj, a.line, h.side, { holeColor: fade > 0.5 ? '#fff3df' : '#2f7f5d' });
+      ctx.restore();
+
+      if (k === sides.length - 1) D.pans(ctx, shown);
+      if (t > 1500) {
+        const o = ease((t - 1500) / 300);
+        ctx.globalAlpha = o;
+        label(ctx, pan.x, pan.y + 78, `${Math.round(h.grams)} g`, 34);
+        label(ctx, pan.x, pan.y + 112, `${(h.share * 100).toFixed(1)}%`, 24, '#ffd23f');
+        ctx.globalAlpha = 1;
+      }
+    });
+
+    if (t > 1800) {
+      const pts = a.points != null ? a.points : O.points(c.diff, s.max[a.index]);
+      const grade = c.diff < 0.01 ? 'Perfect balance!' : c.diff < 0.04 ? 'So close!' : c.diff < 0.1 ? 'Not bad!' : 'Way off!';
+      ctx.save();
+      const pop = ease((t - 1800) / 300);
+      ctx.translate(FW / 2, 70);
+      ctx.scale(pop, pop);
+      label(ctx, 0, 0, `${grade}  +${pts}`, 42, c.diff < 0.04 ? '#7dffb8' : '#ffd23f');
+      ctx.restore();
+    }
   }
 
   function frame() {
@@ -194,69 +165,58 @@
     const ctx = canvas.getContext('2d');
     ctx.setTransform(sc * dpr, 0, 0, sc * dpr, 0, 0);
     ctx.clearRect(0, 0, FW, FH);
-    board(ctx, FW, FH);
+    D.mat(ctx, FW, FH);
     renderHud();
+    const now = performance.now();
 
     if (s.index >= CUTS && !s.anim) {
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
-      ctx.fillRect(0, 0, FW, FH);
-      label(ctx, FW / 2, FH / 2 - 14, '🍍 All cut!');
-      ctx.font = '22px "Patrick Hand", system-ui, sans-serif';
-      ctx.fillStyle = '#fff';
-      ctx.fillText('Waiting for everyone else…', FW / 2, FH / 2 + 26);
+      ctx.fillStyle = 'rgba(255, 243, 223, 0.85)';
+      D.rr(ctx, 4, 4, FW - 8, FH - 8, 26); ctx.fill();
+      label(ctx, FW / 2, FH / 2 - 20, '⚖️ All weighed!', 48);
+      label(ctx, FW / 2, FH / 2 + 30, 'Waiting for everyone else…', 26, '#fff', 'Patrick Hand');
       return;
     }
 
     if (s.anim) {
-      // The two halves slide apart and show their share.
-      const a = s.anim, f = s.fruits[a.index];
-      const t = Math.min(1, (performance.now() - a.start) / 450);
-      const off = 26 * (1 - Math.pow(1 - t, 3));
-      const [x1, y1, x2, y2] = a.line;
-      const len = Math.hypot(x2 - x1, y2 - y1) || 1;
-      const nx = -(y2 - y1) / len, ny = (x2 - x1) / len; // points to the "left" half
-      const c = P.cut(f, x1, y1, x2, y2);
-      const topSide = (x2 - x1) * (f.top[1] - y1) - (y2 - y1) * (f.top[0] - x1) >= 0;
-      if (c.left.length > 2) half(ctx, f, c.left, nx, ny, off, topSide);
-      if (c.right.length > 2) half(ctx, f, c.right, -nx, -ny, off, !topSide);
-      if (c.left.length < 3 || c.right.length < 3) {
-        label(ctx, FW / 2, 60, 'Missed the fruit!', '#ff8a8a');
-      } else if (t >= 1) {
-        const [lx, ly] = centroid(c.left), [rx, ry] = centroid(c.right);
-        label(ctx, lx + nx * off, ly + ny * off, (c.leftShare * 100).toFixed(1) + '%');
-        label(ctx, rx - nx * off, ry - ny * off, (c.rightShare * 100).toFixed(1) + '%');
-        const pts = a.points != null ? a.points : P.points(c.diff, s.max[a.index]);
-        const grade = c.diff < 0.01 ? 'Perfect!' : c.diff < 0.04 ? 'So close!' : c.diff < 0.1 ? 'Not bad' : 'Oof';
-        label(ctx, FW / 2, 50, `${grade}  +${pts}`, c.diff < 0.04 ? '#7dffb8' : '#fff');
-      }
-      if (performance.now() - a.start > SPLIT_MS && !s.sending) {
-        s.anim = null;
-        s.index = a.index + 1;
-      }
+      drawWeighIn(ctx, now);
+      if (now - s.anim.start > SHOW_MS && !s.sending) { s.anim = null; s.index++; }
     } else {
-      fruit(ctx, s.fruits[s.index]);
-      if (!s.drag && s.index === 0 && !s.results.length) label(ctx, FW / 2, FH - 40, 'Swipe across to cut ✂️');
+      const obj = s.objects[s.index];
+      D.drawObject(ctx, obj);
+      if (!s.drag && s.index === 0 && !s.results.length) label(ctx, FW / 2, FH - 36, 'Swipe across to cut ✂️', 30);
     }
 
-    // The knife trail while swiping
+    // Knife trail while swiping, with the cut line extended across the mat
     if (s.drag && s.drag.pts.length > 1) {
-      const pts = s.drag.pts;
+      const pts = s.drag.pts, a = pts[0], b = pts[pts.length - 1];
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 30) {
+        const [x1, y1, x2, y2] = fullLine([...a, ...b]);
+        ctx.setLineDash([10, 10]);
+        ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
       ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-      ctx.lineWidth = 14;
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 16;
       ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(...pts[0]); ctx.lineTo(...pts[pts.length - 1]); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
     }
     s.raf = requestAnimationFrame(frame);
   }
 
   function renderHud() {
-    const html = Array.from({ length: CUTS }, (_, i) => {
-      const r = s.results[i];
-      const cls = r ? (r.diff < 0.04 ? 'ok' : 'meh') : i === s.index ? 'now' : '';
-      return `<span class="${cls}" title="${r ? (r.small * 100).toFixed(1) + '% / ' + (100 - r.small * 100).toFixed(1) + '%' : ''}">${r ? Math.round(r.small * 100) : '🍍'}</span>`;
+    const i = Math.min(s.index, CUTS - 1);
+    const obj = s.objects[i];
+    const title = s.index >= CUTS ? 'All weighed!' : `Split the ${obj.name.toLowerCase()} ${obj.emoji}`;
+    if ($('sliceTitle').textContent !== title) {
+      $('sliceTitle').textContent = title;
+      $('sliceSub').textContent = s.index >= CUTS ? '' : `It weighs ${obj.grams} g. Make both halves weigh the same: heavy parts count more than light ones.`;
+    }
+    const html = Array.from({ length: CUTS }, (_, k) => {
+      const r = s.results[k];
+      const cls = r ? (r.diff < 0.04 ? 'ok' : 'meh') : k === s.index ? 'now' : '';
+      return `<span class="${cls}" title="${r ? (r.small * 100).toFixed(1) + '% / ' + (100 - r.small * 100).toFixed(1) + '%' : ''}">${r ? Math.round(r.small * 100) + '%' : s.objects[k].emoji}</span>`;
     }).join('');
     if ($('sliceCuts').innerHTML !== html) $('sliceCuts').innerHTML = html;
   }
@@ -266,27 +226,25 @@
     const rect = $('sliceCanvas').getBoundingClientRect();
     return [(e.clientX - rect.left) / rect.width * FW, (e.clientY - rect.top) / rect.height * FH];
   }
-  const canvas = $('sliceCanvas');
-  canvas.addEventListener('pointerdown', e => {
+  // Swipes can start anywhere around the mat, like a real slice that begins off the board.
+  const area = $('mode-slice');
+  area.addEventListener('pointerdown', e => {
     if (!canCut()) return;
     e.preventDefault();
-    canvas.setPointerCapture(e.pointerId);
+    area.setPointerCapture(e.pointerId);
     s.drag = { pts: [toField(e)] };
   });
-  canvas.addEventListener('pointermove', e => {
-    if (!s || !s.drag) return;
-    s.drag.pts.push(toField(e));
-  });
-  const end = async e => {
+  area.addEventListener('pointermove', e => { if (s && s.drag) s.drag.pts.push(toField(e)); });
+  area.addEventListener('pointerup', async () => {
     if (!s || !s.drag) return;
     const pts = s.drag.pts;
     s.drag = null;
     if (!canCut() || pts.length < 2) return;
     const [a, b] = [pts[0], pts[pts.length - 1]];
-    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 60) { A.toast('Swipe all the way across the pineapple'); return; }
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 60) { A.toast('Swipe all the way across'); return; }
     const line = fullLine([...a, ...b]);
     const index = s.index, key = s.key;
-    s.anim = { index, line, start: performance.now(), points: null };
+    s.anim = { index, line, start: performance.now(), points: null, h: halves(s.objects[index], line) };
     s.sending = true;
     try {
       const res = await A.api('act', { cut: index, line });
@@ -299,9 +257,8 @@
     } finally {
       if (s.key === key) s.sending = false;
     }
-  };
-  canvas.addEventListener('pointerup', end);
-  canvas.addEventListener('pointercancel', () => { if (s) s.drag = null; });
+  });
+  area.addEventListener('pointercancel', () => { if (s) s.drag = null; });
 
   // ---------- reveal ----------
   function renderResults() {
@@ -313,33 +270,34 @@
       for (const p of players) { const c = (cuts[p.id] || [])[i]; if (c && c.diff < d) { d = c.diff; id = p.id; } }
       return id;
     });
-    const box = $('sliceResults');
-    box.innerHTML = `<div class="slice-boards compare-row">${Array.from({ length: CUTS }, (_, i) => `
-      <div class="slice-board"><canvas data-i="${i}"></canvas><div class="muted small center">Pineapple ${i + 1}</div></div>`).join('')}</div>
+    const objs = Array.from({ length: CUTS }, (_, i) => O.make(r.data.seed, i));
+    $('sliceResults').innerHTML = `<div class="slice-boards compare-row">${objs.map((o, i) => `
+      <div class="slice-board"><canvas data-i="${i}"></canvas><div class="muted small center">${o.emoji} ${A.escape(o.name)} · ${o.grams} g</div></div>`).join('')}</div>
       ${A.resultCards(players.slice().sort((a, b) => (r.points[b.id] || 0) - (r.points[a.id] || 0)), r.points, p =>
         Array.from({ length: CUTS }, (_, i) => {
           const c = (cuts[p.id] || [])[i];
           if (!c) return '<span class="muted">—</span>';
           const pct = (c.small * 100).toFixed(1);
-          return `<span class="${best[i] === p.id ? 'best' : ''}" title="${pct}% / ${(100 - c.small * 100).toFixed(1)}%">${pct}%${best[i] === p.id ? '🔪' : ''}</span>`;
+          return `<span class="${best[i] === p.id ? 'best' : ''}" title="${pct}% / ${(100 - c.small * 100).toFixed(1)}%">${pct}%${best[i] === p.id ? '⚖️' : ''}</span>`;
         }))}`;
-    box.querySelectorAll('canvas').forEach(cv => {
-      const i = Number(cv.dataset.i);
-      const f = P.make(r.data.seed, i);
+    $('sliceResults').querySelectorAll('canvas').forEach(cv => {
+      const i = Number(cv.dataset.i), o = objs[i];
       const { sc, dpr } = fit(cv, 340);
       const ctx = cv.getContext('2d');
       ctx.setTransform(sc * dpr, 0, 0, sc * dpr, 0, 0);
-      board(ctx, FW, FH);
-      fruit(ctx, f);
-      // Everyone's cut, drawn across the fruit
+      D.mat(ctx, FW, FH);
+      D.drawObject(ctx, o);
+      // Everyone's cut, clipped to the object
       ctx.save();
-      polyPath(ctx, f.poly);
-      ctx.clip();
+      ctx.beginPath();
+      for (const p of o.parts) if (p.density > 0) { p.world.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); }
+      ctx.clip('nonzero');
       for (const p of players) {
         const c = (cuts[p.id] || [])[i];
         if (!c) continue;
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = 7;
+        ctx.strokeStyle = '#1d1a2e'; ctx.lineWidth = 11;
+        ctx.beginPath(); ctx.moveTo(c.line[0], c.line[1]); ctx.lineTo(c.line[2], c.line[3]); ctx.stroke();
+        ctx.strokeStyle = p.color; ctx.lineWidth = 6;
         ctx.beginPath(); ctx.moveTo(c.line[0], c.line[1]); ctx.lineTo(c.line[2], c.line[3]); ctx.stroke();
       }
       ctx.restore();
@@ -363,13 +321,15 @@
       const c = (round().data.cuts || {})[p.id];
       return `<small>${typeof c === 'number' ? c : 0}/${CUTS} cut</small>`;
     },
-    // For automated tests: the current fruit's middle and size, in screen pixels.
+    // For automated tests: the current object and its fair cut through the middle, in screen pixels.
     fruitBox() {
       if (!s || s.index >= CUTS || s.anim) return null;
-      const f = s.fruits[s.index];
+      const o = s.objects[s.index];
       const rect = $('sliceCanvas').getBoundingClientRect();
       const k = rect.width / FW;
-      return { x: rect.left + f.cx * k, y: rect.top + f.cy * k, a: f.a * k, b: f.b * k, angle: f.angle, index: s.index };
+      const pts = o.parts.filter(p => p.density > 0).flatMap(p => p.world);
+      const b = D.bbox(pts);
+      return { x: rect.left + (b.x0 + b.w / 2) * k, y: rect.top + (b.y0 + b.h / 2) * k, w: b.w * k, h: b.h * k, index: s.index, name: o.name };
     },
   };
 })();

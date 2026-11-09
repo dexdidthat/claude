@@ -365,35 +365,60 @@ function pineappleTexture() {
 }
 props.slice = (() => {
   const g = new THREE.Group();
+  // A small 3D pineapple
+  const fruit = new THREE.Group();
   const prof = [];
   for (let i = 0; i <= 24; i++) { const a = -Math.PI / 2 + (i / 24) * Math.PI; prof.push(new THREE.Vector2(Math.cos(a) * 1.25 * (1 - 0.1 * Math.sin(a)), Math.sin(a) * 1.75)); }
   const geo = new THREE.LatheGeometry(prof, 48);
-  const fruit = new THREE.Mesh(geo, new THREE.MeshToonMaterial({ map: pineappleTexture(), gradientMap: gradient }));
+  const body = new THREE.Mesh(geo, new THREE.MeshToonMaterial({ map: pineappleTexture(), gradientMap: gradient }));
   const out = new THREE.Mesh(geo, inkMat);
   out.scale.setScalar(1.04);
-  g.add(out, fruit);
-  const crown = new THREE.Group();
+  fruit.add(out, body);
   for (let i = 0; i < 9; i++) {
     const leaf = outlined(new THREE.ConeGeometry(0.22, 1.5 + (i % 3) * 0.3, 4), i % 2 ? 0x3dbb5a : 0x2f8f45, 0.1);
     const a = (i / 9) * Math.PI * 2;
-    leaf.position.set(Math.cos(a) * 0.25, 0.7, Math.sin(a) * 0.25);
+    leaf.position.set(Math.cos(a) * 0.25, 2.25, Math.sin(a) * 0.25);
     leaf.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
-    crown.add(leaf);
+    fruit.add(leaf);
   }
-  crown.position.y = 1.55;
-  g.add(crown);
-  const knife = new THREE.Group();
-  const blade = outlined(new THREE.BoxGeometry(3.2, 0.7, 0.08), 0xdfe6f0, 0.04);
-  const handle = outlined(new THREE.BoxGeometry(1.3, 0.38, 0.3), 0x8a4f0f, 0.06);
-  handle.position.x = 2.2;
-  knife.add(blade, handle);
-  knife.position.set(0.6, 0, 1.3);
-  g.add(knife);
+  fruit.scale.setScalar(0.5);
+  // The balance scale
+  const base = outlined(new THREE.CylinderGeometry(1.3, 1.5, 0.35, 40), 0xffd23f, 0.04);
+  base.position.y = -2.1;
+  const post = outlined(new THREE.CylinderGeometry(0.16, 0.16, 3.4, 16), 0xff5d8f, 0.08);
+  post.position.y = -0.4;
+  const beam = new THREE.Group();
+  beam.position.y = 1.3;
+  const bar = outlined(new THREE.BoxGeometry(5.6, 0.22, 0.22), 0x4d7cff, 0.06);
+  const cap = outlined(SMALL_SPHERE, 0xffd23f, 0.1);
+  cap.scale.setScalar(0.28);
+  beam.add(bar, cap);
+  const pans = [-1, 1].map(sd => {
+    const pan = new THREE.Group();
+    const dish = outlined(new THREE.CylinderGeometry(1.05, 0.7, 0.22, 32), 0xfff7e3, 0.05);
+    pan.add(dish);
+    for (const k of [-1, 1]) {
+      const str = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.75, 6), flatInk);
+      str.position.set(k * 0.45, 0.85, 0);
+      str.rotation.z = -k * 0.27;
+      pan.add(str);
+    }
+    g.add(pan);
+    return { pan, sd };
+  });
+  pans[0].pan.add(fruit);
+  fruit.position.y = 0.95;
+  const weight = outlined(new THREE.BoxGeometry(1.1, 0.75, 0.75), 0x9aa6b5, 0.06);
+  weight.position.y = 0.5;
+  pans[1].pan.add(weight);
+  g.add(base, post, beam);
   g.userData.tick = t => {
-    g.rotation.y = t * 0.6;
-    const k = (t % 2.2) / 2.2;
-    knife.position.y = 2.6 - ease(Math.min(1, k * 2.2)) * 2.6;
-    knife.rotation.z = -0.15;
+    const tilt = Math.sin(t * 1.6) * 0.18;
+    beam.rotation.z = tilt;
+    for (const { pan, sd } of pans) {
+      pan.position.set(Math.cos(tilt) * sd * 2.7, 1.3 + Math.sin(tilt) * sd * 2.7 - 1.75, 0);
+    }
+    g.rotation.y = Math.sin(t * 0.6) * 0.45;
   };
   return g;
 })();

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fair Split · every object</title>
+<style>
+  body { margin: 0; padding: 20px; background: #fff3df; font-family: system-ui, sans-serif; }
+  h1 { margin: 0 0 6px; } p { margin: 0 0 16px; color: #6e6880; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+  figure { margin: 0; text-align: center; font-weight: 700; }
+  canvas { width: 100%; display: block; }
+</style>
+</head>
+<body>
+<h1>Fair Split: every kind of object</h1>
+<p>Each one also varies in size, proportions, tilt and mirroring every time it shows up. Refresh for new variations.</p>
+<div id="grid" class="grid"></div>
+<script src="/js/shared/objects.js"></script>
+<script src="/js/shared/draw-objects.js"></script>
+<script>
+  const seed = Number(new URLSearchParams(location.search).get('seed')) || Math.floor(Math.random() * 1e6);
+  for (const kind of SplitObjects.KINDS) {
+    const o = SplitObjects.make(seed, 0, kind);
+    const fig = document.createElement('figure');
+    const c = document.createElement('canvas');
+    c.width = 900; c.height = 600;
+    const ctx = c.getContext('2d');
+    DrawObjects.mat(ctx, 900, 600);
+    DrawObjects.drawObject(ctx, o);
+    fig.append(c, `${o.emoji} ${o.name} · ${o.grams} g`);
+    document.getElementById('grid').append(fig);
+  }
+</script>
+</body>
+</html>

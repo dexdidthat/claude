@@ -6,7 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const DATASETS = require('./datasets');
 const PROMPTS = require('./niche-prompts');
-const Pineapple = require('./public/js/shared/pineapple');
+const SplitObjects = require('./public/js/shared/objects');
 const SONGS = require('./songs');
 const itunes = require('./itunes');
 
@@ -174,9 +174,9 @@ MODES.niche = {
 };
 
 MODES.slice = {
-  name: 'Pineapple',
-  howTo: 'Swipe across the pineapple to cut it exactly in half. The closer to 50/50, the more points. The leaves don\'t count!',
-  seconds: 40,
+  name: 'Fair Split',
+  howTo: 'Swipe to cut each object into two halves that WEIGH the same. Heavy parts (a hammer\'s steel head) count more than light ones (a pineapple\'s leaves), so the middle is rarely right. Then watch the scale!',
+  seconds: 55,
   max: [330, 330, 340],
   setup(room, round) {
     round.seed = crypto.randomInt(1, 2 ** 31);
@@ -194,17 +194,20 @@ MODES.slice = {
   act(round, player, body) {
     const list = round.cuts.get(player.id) || [];
     const i = list.length;
-    if (i >= Pineapple.CUTS) return { error: 'You already cut them all.' };
+    if (i >= SplitObjects.CUTS) return { error: 'You already cut them all.' };
     if (body.cut !== i) return { error: 'Out of sync.', cut: i };
     const line = Array.isArray(body.line) ? body.line.map(Number) : [];
     if (line.length !== 4 || line.some(v => !isFinite(v))) return { error: 'Bad cut.' };
     if (Math.hypot(line[2] - line[0], line[3] - line[1]) < 20) return { error: 'Swipe further.' };
-    const fruit = Pineapple.make(round.seed, i);
-    const c = Pineapple.cut(fruit, ...line);
-    const entry = { line, small: c.small, diff: c.diff, points: Pineapple.points(c.diff, this.max[i]) };
+    const obj = SplitObjects.make(round.seed, i);
+    const c = SplitObjects.cut(obj, ...line);
+    const entry = {
+      line, small: c.small, diff: c.diff, points: SplitObjects.points(c.diff, this.max[i]),
+      grams: [Math.round(c.leftGrams), Math.round(c.rightGrams)],
+    };
     list.push(entry);
     round.cuts.set(player.id, list);
-    if (list.length >= Pineapple.CUTS) round.done.add(player.id);
+    if (list.length >= SplitObjects.CUTS) round.done.add(player.id);
     return { ok: true, ...entry };
   },
   score(round) {

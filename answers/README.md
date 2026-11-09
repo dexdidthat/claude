@@ -1,6 +1,6 @@
 # Answers
 
-A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of five mini-games: Draw the Line, Odd One Out, Niche, Pineapple and Earworm. The content changes every time.
+A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of five mini-games: Draw the Line, Odd One Out, Niche, Fair Split and Earworm. The content changes every time.
 
 ## Run it
 
@@ -53,19 +53,16 @@ Three prompts like "Name a country in Asia" or "Name a U.S. president", side by 
 
 The reveal groups everyone's answers, flags the "only one!" picks and shows a few deep cuts nobody said. Prompts live in `niche-prompts.js`, ordered from most to least obvious.
 
-### Game 4: Pineapple
+### Game 4: Fair Split
 
-Swipe across each of 3 lumpy, tilted pineapples to cut it exactly in half (the leaves don't count). The halves slide apart and show their split, like 48.7% / 51.3%. A 50/50 cut gets full points, 45/55 gets 70% and 40/60 gets 40%. The server recalculates every cut from the swipe itself, so scores can't be faked. The reveal shows everyone's cuts across each pineapple in their color.
+Cut each object into two halves that **weigh** the same, then watch them land on a balance scale.
 
-## Title screen prototypes
+- **Weight, not size:** every object is made of parts with their own density. A pineapple's leaves are light and its body is heavy, a hammer's steel head outweighs the whole wooden handle, a pumpkin's carved face holes and Swiss cheese holes weigh nothing, and a wine bottle or honey jar is part full. The fair cut is usually slanted and off-center.
+- **Lots of objects:** 37 kinds (fruit and veg, tools, sports gear, food, a trophy, a rocket and more). Each appearance is randomly varied in size, proportions, number of leaves or scoops, fill level, tilt and mirroring, so no two are the same. Every player gets the same three objects in a round, all different kinds. See them all at `/prototypes/objects.html`.
+- **The weigh-in:** swipe anywhere across the cutting mat. The halves come apart, a balance scale rises, each half flies into a pan, and the beam tips and wobbles toward the heavier side. Each pan shows its weight in grams and percentage, with a verdict from "Perfect balance!" to "Way off!".
+- **Scoring:** a 50/50 split by weight gets full points, 45/55 gets 70%, 40/60 gets 40%, and a third or worse gets 0. The server weighs every cut itself from the swipe, using the same shapes the browser draws, so scores can't be faked. The results show everyone's cut lines across each object.
 
-Three directions for the opening screen are at `/prototypes/` while the server is running:
-
-- **Showtime** (`/prototypes/showtime.html`): a TV game-show stage with curtains, spotlights, a marquee sign with chasing bulbs and an LED ticker
-- **Sticker Party** (`/prototypes/sticker.html`): bright and bubbly, with chunky hopping letters and cartoon stickers
-- **Neon Arcade** (`/prototypes/arcade.html`): a synthwave sunset, a moving neon grid and "press start"
-
-They use Google Fonts, so they need an internet connection to look right.
+Objects live in `public/js/shared/objects.js`. Each one is a short function that builds its parts (polygons with a density) from a few shape helpers, and the drawing is in `public/js/shared/draw-objects.js`.
 
 ### Game 5: Earworm
 
@@ -90,7 +87,7 @@ The site uses the **Sticker Party** style: cream dotted paper, thick ink outline
 Every player is a 3D blob character in their own color. Their eyes, mouth and hat (party hat, bow, antenna, leaf or horns) come from their player ID, so everyone looks different. They're drawn with Three.js (`public/vendor/`, MIT license) in a toon style with ink outlines to match the stickers:
 
 - **Lobby:** everyone stands on a round stage with chasing lights. New players drop in, everyone bobs, blinks and follows your mouse, and clicking a character makes it jump and spin.
-- **Game intros:** a 3D prop for each game: a pencil drawing a chart, a crowd of blobs with one odd one, a spinning gem and sparkles, and a pineapple getting chopped.
+- **Game intros:** a 3D prop for each game: a pencil drawing a chart, a crowd of blobs with one odd one, a spinning gem and sparkles, a rocking balance scale, and a spinning record.
 - **Standings:** 3D columns grow from each player's old score to their new one, with the player standing on top.
 - **Final:** a 1-2-3 podium with the winner bouncing and 3D confetti.
 
@@ -119,7 +116,8 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 - `public/index.html`, `public/style.css`: all screens and both themes
 - `public/js/app.js`: connection, lobby, intros, standings and podium
 - `public/js/drawline.js`, `public/js/oddone.js`, `public/js/niche.js`, `public/js/slice.js`: the mini-games
-- `public/js/shared/pineapple.js`: pineapple shapes and cut maths, used by both the browser and the server
+- `public/js/shared/objects.js`: Fair Split's objects and weighing maths, used by both the browser and the server
+- `public/js/shared/draw-objects.js`: drawing the objects, the cutting mat and the balance scale
 - `niche-prompts.js`: prompts and answer lists for Niche
 - `songs.js`, `itunes.js`: Earworm's songs, and finding and streaming their previews
 - `public/js/tune.js`: Earworm's screen, audio and visualizer
