@@ -874,31 +874,37 @@ props.tune = (() => {
   return g;
 })();
 props.hockey = (() => {
+  // An air hockey table with two mallets batting a puck back and forth
   const g = new THREE.Group();
-  const ice = outlined(new THREE.CylinderGeometry(3, 3, 0.25, 48), 0xe6eef6, 0.03);
-  g.add(ice);
-  const line = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 5.9), toon(0xd94a5a));
-  line.position.y = 0.14; g.add(line);
-  const stick = (color, side) => {
-    const st = new THREE.Group();
-    const shaft = outlined(new THREE.BoxGeometry(0.16, 3.4, 0.16), 0x8a6040, 0.08);
-    const blade = outlined(new THREE.BoxGeometry(0.9, 0.22, 0.18), 0x1d1f26, 0.08);
-    const tape = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.18), toon(color));
-    blade.position.set(side * 0.36, -1.75, 0); tape.position.y = 1.3;
-    st.add(shaft, blade, tape);
-    st.position.set(side * 0.9, 1.9, 0); st.rotation.z = side * 0.42;
-    return st;
+  const rail = outlined(new THREE.BoxGeometry(6.6, 0.4, 3.8), 0x2d3340, 0.03);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.06, 3.4), toon(0xeef3f8));
+  top.position.y = 0.21;
+  const line = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 3.4), toon(0x8a96a8));
+  line.position.y = 0.25;
+  g.add(rail, top, line);
+  for (const s of [-1, 1]) {
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 1.1), new THREE.MeshBasicMaterial({ color: 0x07080b }));
+    slot.position.set(s * 3.15, 0.22, 0); g.add(slot);
+  }
+  const mallet = color => {
+    const m = new THREE.Group();
+    const base = outlined(new THREE.CylinderGeometry(0.5, 0.5, 0.18, 32), color, 0.06);
+    const knob = outlined(new THREE.CylinderGeometry(0.2, 0.24, 0.42, 20), color, 0.08);
+    knob.position.y = 0.28; m.add(base, knob); m.position.y = 0.33;
+    return m;
   };
-  const a = stick(0xff5c7a, -1), b = stick(0x5b8cff, 1);
-  const puck = outlined(new THREE.CylinderGeometry(0.42, 0.42, 0.22, 32), 0x15171c, 0.08);
-  puck.position.y = 0.3;
+  const a = mallet(0xff5c7a), b = mallet(0x5b8cff);
+  const puck = outlined(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 28), 0x16181f, 0.08);
+  puck.position.y = 0.29;
   g.add(a, b, puck);
   g.userData.tick = t => {
-    puck.position.x = Math.sin(t * 2.2) * 1.6;
-    a.rotation.z = -0.42 + Math.max(0, Math.sin(t * 2.2 + 1.6)) * 0.4;
-    b.rotation.z = 0.42 - Math.max(0, -Math.sin(t * 2.2 + 1.6)) * 0.4;
-    g.rotation.y = Math.sin(t * 0.6) * 0.4;
+    const k = Math.sin(t * 2.4);
+    puck.position.x = k * 2.2; puck.position.z = Math.sin(t * 4.8) * 0.6;
+    a.position.set(-2.6 + Math.max(0, -k) * 0.4, 0.33, puck.position.z * 0.8);
+    b.position.set(2.6 - Math.max(0, k) * 0.4, 0.33, puck.position.z * 0.8);
+    g.rotation.y = Math.sin(t * 0.5) * 0.35;
   };
+  g.rotation.x = 0.25;
   return g;
 })();
 props.typerace = (() => {

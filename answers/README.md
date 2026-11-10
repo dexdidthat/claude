@@ -1,6 +1,6 @@
 # Answers
 
-A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of mini-games: Draw the Line, Odd One Out, Niche, Keyboard Derby, Spelling Bee, Hockey, Fair Split, Face Mash and Earworm. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
+A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of mini-games: Draw the Line, Odd One Out, Niche, Keyboard Derby, Spelling Bee, Air Hockey, Fair Split, Face Mash and Earworm. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
 
 ## Run it
 
@@ -74,15 +74,16 @@ Everyone types the same short, silly passage at once, and each player's blob rac
 
 Passages are in `passages.js`: 20 original ones, plain keyboard characters only.
 
-### Hockey (team game)
+### Air Hockey (team game)
 
-The room splits into two teams, Red and Blue (1v1, 2v2, 3v3 and up), for a 100-second game on a top-down rink. Every skater wears their team color with their own face in the middle.
+The room splits into two teams, Red and Blue (1v1, 2v2, 3v3 and up), around one air hockey table for 90 seconds. Every mallet is in your team's color with your face on the knob.
 
-- **Controls:** WASD or the arrow keys to skate (it's ice, so you glide), **Space** to shoot or pass in the direction you're skating, **Shift** for a body check: a burst of speed that knocks the puck loose from anyone you hit.
-- Skate into a loose puck to pick it up, and steal it by getting your stick on someone else's. Both nets have a computer goalie that slides across the crease.
-- **Uneven numbers:** the short team gets a computer skater (CPU). With 3 players it's 2 against 1 + CPU, and one player alone plays the CPU.
-- After a goal everyone resets for a face-off. Points: the winning team gets 700 each, a tie 450, the losing team 200, plus 100 for every goal you score (up to 1000).
-- The server runs the physics 60 times a second and streams positions 20 times a second. Each screen smooths between updates, and your own skater is drawn from the newest one so your keys feel quick. Keyboard only, so play it on a computer.
+- **Controls:** move your mouse (or drag a finger on a touch screen) and your mallet slides after it, anywhere on your team's half. Swing through the puck to smack it. The harder you swing, the faster it flies, and it bounces off the rails.
+- Score by knocking the puck through the other team's slot in the end rail. After a goal, the team that got scored on gets the puck on their side, like a real table.
+- **Uneven numbers:** the short team gets a computer mallet (CPU). With 3 players it's 2 against 1 + CPU, and one player alone plays the CPU.
+- A puck that sits still for 5 seconds goes back to the middle.
+- Points: the winning team gets 700 each, a tie 450, the losing team 200, plus 100 for every goal you score (up to 1000).
+- The server runs the physics 120 times a second and streams positions 20 times a second. Each screen smooths between updates, and your own mallet is drawn from the newest one so it keeps up with your hand.
 
 ### Game 4: Fair Split
 
@@ -178,7 +179,7 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 
 `node tools/build-practice.js` builds `practice/dist`: the same game with its server running inside the page, so it works as a plain static page (for example a Claude artifact). You play against three computer players (Robo Rita, Beep Boop Bob and Captain Byte, from sharp to sloppy) who play every game through the real rules.
 
-- Games: Draw the Line, Odd One Out, Niche, Keyboard Derby, Spelling Bee, Hockey, Fair Split and Face Mash. Earworm is left out because a static page can't fetch the song previews.
+- Games: Draw the Line, Odd One Out, Niche, Keyboard Derby, Spelling Bee, Air Hockey, Fair Split and Face Mash. Earworm is left out because a static page can't fetch the song previews.
 - Face Mash uses the photos of the week the page was built, built into the page. Rebuild to get the next week's faces.
 - Files: `practice/shim.js` (the in-page server and request handling), `practice/bots.js` (the computer players), `tools/build-practice.js` (the build).
 
@@ -201,7 +202,7 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 - `public/js/tune.js`: Earworm's screen, audio and visualizer
 - `passages.js`, `public/js/typerace.js`: Keyboard Derby's passages and race screen
 - `spelling-words.js`, `public/js/spell.js`: the Spelling Bee's words and screen
-- `public/js/hockey.js`: Hockey's rink, smoothing and keyboard controls (the physics lives in `server.js`)
+- `public/js/hockey.js`: Air Hockey's table, smoothing and mouse/touch controls (the physics lives in `server.js`)
 - `people.js`, `wiki.js`, `public/js/faces.js`: Face Mash's people, photo fetching and the face blending
 - `public/prototypes/`: title screen prototypes
 - `public/js/boot.js`: title screen, menu and buttons

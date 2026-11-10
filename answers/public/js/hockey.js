@@ -1,13 +1,14 @@
-// Mini-game: Hockey. Two teams on one rink. The server runs the physics and streams
-// positions about 20 times a second; this draws them smoothly and sends your keys.
+// Mini-game: Air Hockey. Two teams at one table. Move the mouse (or drag a finger) to slide
+// your mallet around your half. The server runs the physics and streams positions about
+// 20 times a second; this draws them smoothly and sends where you're pointing.
 (() => {
   const { $ } = A;
   const TEAM = { red: '#ff5c7a', blue: '#5b8cff' };
   const TEAM_NAME = { red: 'Red', blue: 'Blue' };
-  const DELAY = 90; // draw others slightly in the past so movement between updates is smooth
+  const DELAY = 80; // draw slightly in the past so movement between updates is smooth
+  const PAD = 34;   // room around the table for the rails
 
-  let ticks = [];      // recent position updates
-  let raf = null, key = null;
+  let ticks = [], raf = null, key = null, view = null;
   const trail = [];
   const round = () => A.state.round;
   const data = () => round().data || {};
@@ -15,7 +16,7 @@
   const player = id => A.state.players.find(p => p.id === id);
   const teamOf = id => ((data().teams || {}).red || []).includes(id) ? 'red' : 'blue';
   const nameOf = id => (id && id.startsWith('cpu') ? 'CPU' : (player(id) || {}).name || '?');
-  const onIce = () => { const t = data().teams; return t && (t.red.includes(A.myId()) || t.blue.includes(A.myId())); };
+  const atTable = () => { const t = data().teams; return t && (t.red.includes(A.myId()) || t.blue.includes(A.myId())); };
 
   A.onTick = t => {
     if (!active()) return;
@@ -35,110 +36,89 @@
     }
     return faces[k];
   }
-
   function rr(ctx, x, y, w, h, r) {
     ctx.beginPath();
     ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
 
-  function drawRink(ctx, R) {
-    const { w, h, corner, mouth, goalX } = R;
-    // Ice
+  let tableCache = null;
+  function drawTable(ctx, T) {
+    const { w, h, corner, slot } = T;
+    // Rails
+    rr(ctx, -22, -22, w + 44, h + 44, corner + 22);
+    const rail = ctx.createLinearGradient(0, -22, 0, h + 22);
+    rail.addColorStop(0, '#3a4150'); rail.addColorStop(1, '#232833');
+    ctx.fillStyle = rail; ctx.fill();
+    // Goal slots cut into the end rails
+    ctx.fillStyle = '#07080b';
+    ctx.fillRect(-22, h / 2 - slot / 2, 24, slot); ctx.fillRect(w - 2, h / 2 - slot / 2, 24, slot);
+    for (const [x, team] of [[-22, 'red'], [w + 20, 'blue']]) { ctx.fillStyle = TEAM[team]; ctx.fillRect(x, h / 2 - slot / 2 - 4, 2, slot + 8); }
+    // Playing surface
     rr(ctx, 0, 0, w, h, corner);
-    const ice = ctx.createLinearGradient(0, 0, 0, h);
-    ice.addColorStop(0, '#f3f7fb'); ice.addColorStop(1, '#e2ebf3');
-    ctx.fillStyle = ice; ctx.fill();
+    const top = ctx.createLinearGradient(0, 0, w, h);
+    top.addColorStop(0, '#f7fafc'); top.addColorStop(1, '#e6edf4');
+    ctx.fillStyle = top; ctx.fill();
     ctx.save(); ctx.clip();
-    // Skate scratches, for texture
-    ctx.strokeStyle = 'rgba(120, 150, 180, .07)'; ctx.lineWidth = 1;
-    for (let i = 0; i < 40; i++) { const y = (i * 137) % h, x = (i * 389) % w; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 60, y + 8, x + 130, y - 4); ctx.stroke(); }
-    // Lines
-    ctx.fillStyle = 'rgba(217, 74, 90, .85)'; ctx.fillRect(w / 2 - 4, 0, 8, h);
-    ctx.fillStyle = 'rgba(74, 115, 217, .8)'; ctx.fillRect(w * 0.33 - 5, 0, 10, h); ctx.fillRect(w * 0.67 - 5, 0, 10, h);
-    ctx.fillStyle = 'rgba(217, 74, 90, .7)'; ctx.fillRect(goalX[0] - 1.5, 0, 3, h); ctx.fillRect(goalX[1] - 1.5, 0, 3, h);
-    // Center circle and face-off circles
-    ctx.strokeStyle = 'rgba(74, 115, 217, .8)'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(w / 2, h / 2, 70, 0, 7); ctx.stroke();
-    ctx.fillStyle = 'rgba(74, 115, 217, .9)'; ctx.beginPath(); ctx.arc(w / 2, h / 2, 6, 0, 7); ctx.fill();
-    ctx.strokeStyle = 'rgba(217, 74, 90, .6)';
-    for (const x of [w * 0.17, w * 0.83]) for (const y of [h * 0.27, h * 0.73]) {
-      ctx.beginPath(); ctx.arc(x, y, 52, 0, 7); ctx.stroke();
-      ctx.fillStyle = 'rgba(217, 74, 90, .8)'; ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fill();
-    }
-    // Creases
-    ctx.fillStyle = 'rgba(110, 160, 230, .28)'; ctx.strokeStyle = 'rgba(217, 74, 90, .7)'; ctx.lineWidth = 2;
-    for (const [x, dir] of [[goalX[0], 1], [goalX[1], -1]]) {
-      ctx.beginPath(); ctx.arc(x, h / 2, 62, dir > 0 ? -Math.PI / 2 : Math.PI / 2, dir > 0 ? Math.PI / 2 : Math.PI * 1.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Air holes
+    ctx.fillStyle = 'rgba(70, 90, 120, .16)';
+    for (let x = 18; x < w; x += 26) for (let y = 16; y < h; y += 26) { ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 7); ctx.fill(); }
+    // Team halves, lightly tinted
+    ctx.fillStyle = 'rgba(255, 92, 122, .05)'; ctx.fillRect(0, 0, w / 2, h);
+    ctx.fillStyle = 'rgba(91, 140, 255, .05)'; ctx.fillRect(w / 2, 0, w / 2, h);
+    // Center line and circle
+    ctx.strokeStyle = 'rgba(40, 50, 70, .35)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h); ctx.stroke();
+    ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(w / 2, h / 2, 70, 0, 7); ctx.stroke();
+    // Goal creases
+    for (const [x, team] of [[0, 'red'], [w, 'blue']]) {
+      ctx.strokeStyle = TEAM[team]; ctx.lineWidth = 3; ctx.globalAlpha = 0.7;
+      ctx.beginPath(); ctx.arc(x, h / 2, slot / 2 + 30, 0, 7); ctx.stroke();
+      ctx.globalAlpha = 1;
     }
     ctx.restore();
-    // Nets
-    for (const [x, dir, team] of [[goalX[0], -1, 'red'], [goalX[1], 1, 'blue']]) {
-      const nx = dir < 0 ? x - 30 : x, ny = h / 2 - mouth / 2;
-      ctx.fillStyle = 'rgba(30, 34, 44, .18)'; ctx.fillRect(nx, ny, 30, mouth);
-      ctx.strokeStyle = 'rgba(30, 34, 44, .25)'; ctx.lineWidth = 1;
-      for (let k = 6; k < mouth; k += 9) { ctx.beginPath(); ctx.moveTo(nx, ny + k); ctx.lineTo(nx + 30, ny + k); ctx.stroke(); }
-      for (let k = 6; k < 30; k += 9) { ctx.beginPath(); ctx.moveTo(nx + k, ny); ctx.lineTo(nx + k, ny + mouth); ctx.stroke(); }
-      ctx.strokeStyle = TEAM[team]; ctx.lineWidth = 5; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(x, ny); ctx.lineTo(nx + (dir < 0 ? 0 : 30), ny); ctx.lineTo(nx + (dir < 0 ? 0 : 30), ny + mouth); ctx.lineTo(x, ny + mouth); ctx.stroke();
-    }
-    // Boards
+    // Shine along the top edge
     rr(ctx, 0, 0, w, h, corner);
-    ctx.strokeStyle = '#2a2f3a'; ctx.lineWidth = 8; ctx.stroke();
-    ctx.strokeStyle = 'rgba(255, 255, 255, .5)'; ctx.lineWidth = 2;
-    rr(ctx, 4, 4, w - 8, h - 8, corner - 4); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 255, 255, .7)'; ctx.lineWidth = 2; ctx.stroke();
   }
 
-  function drawSkater(ctx, R, s, me) {
-    const [id, x, y, fx, fy, dashing] = s;
-    const team = teamOf(id), r = R.skaterR, p = player(id);
-    // Shadow
-    ctx.fillStyle = 'rgba(20, 30, 50, .18)';
-    ctx.beginPath(); ctx.ellipse(x + 3, y + 5, r + 2, r * 0.75, 0, 0, 7); ctx.fill();
-    if (dashing) {
-      ctx.strokeStyle = 'rgba(40, 50, 70, .35)'; ctx.lineWidth = 2;
-      for (const o of [-8, 0, 8]) { ctx.beginPath(); ctx.moveTo(x - fx * (r + 6) - fy * o, y - fy * (r + 6) + fx * o); ctx.lineTo(x - fx * (r + 26) - fy * o, y - fy * (r + 26) + fx * o); ctx.stroke(); }
-    }
-    // Stick
-    const sx = x + fx * (r + 14) + fy * 8, sy = y + fy * (r + 14) - fx * 8;
-    ctx.strokeStyle = '#3b2c22'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(x + fy * 10, y - fx * 10); ctx.lineTo(sx, sy); ctx.stroke();
-    ctx.strokeStyle = '#111'; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - fy * 9, sy + fx * 9); ctx.stroke();
-    // Body: team jersey ring with your face
-    ctx.fillStyle = TEAM[team];
-    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-    ctx.fillStyle = p ? p.color : '#9aa3b5';
-    ctx.beginPath(); ctx.arc(x, y, r - 4, 0, 7); ctx.fill();
+  function drawMallet(ctx, T, id, x, y, me) {
+    const team = teamOf(id), r = T.malletR, p = player(id);
+    ctx.fillStyle = 'rgba(20, 30, 50, .22)';
+    ctx.beginPath(); ctx.ellipse(x + 4, y + 6, r + 1, r * 0.92, 0, 0, 7); ctx.fill();
+    // Outer ring in team color, a dark groove, then the knob with your face
+    const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.2, x, y, r);
+    g.addColorStop(0, TEAM[team]); g.addColorStop(1, team === 'red' ? '#c93a55' : '#3d64c9');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(0, 0, 0, .25)'; ctx.beginPath(); ctx.arc(x, y, r * 0.68, 0, 7); ctx.fill();
+    const kr = r * 0.6;
+    ctx.fillStyle = p ? p.color : '#9aa3b5'; ctx.beginPath(); ctx.arc(x, y - 2, kr, 0, 7); ctx.fill();
     const img = p && faceImg(p);
     if (img && img.complete && img.naturalWidth) {
-      ctx.save(); ctx.beginPath(); ctx.arc(x, y, r - 4, 0, 7); ctx.clip();
-      ctx.drawImage(img, x - r * 1.05, y - r * 1.05, r * 2.1, r * 2.1);
+      ctx.save(); ctx.beginPath(); ctx.arc(x, y - 2, kr, 0, 7); ctx.clip();
+      ctx.drawImage(img, x - kr * 1.08, y - 2 - kr * 1.08, kr * 2.16, kr * 2.16);
       ctx.restore();
     } else if (!p) {
-      ctx.fillStyle = '#fff'; ctx.font = '700 10px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('CPU', x, y + 1);
+      ctx.fillStyle = '#fff'; ctx.font = '700 11px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('CPU', x, y - 1);
     }
+    ctx.strokeStyle = 'rgba(255, 255, 255, .55)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, r - 1, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke();
     if (me) { ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r + 5, 0, 7); ctx.stroke(); }
-    // Name
     ctx.font = '600 13px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    const label = me ? 'You' : nameOf(id);
-    const tw = ctx.measureText(label).width + 10;
+    const label = me ? 'You' : nameOf(id), tw = ctx.measureText(label).width + 10;
     ctx.fillStyle = 'rgba(15, 18, 24, .72)'; rr(ctx, x - tw / 2, y - r - 24, tw, 18, 6); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(label, x, y - r - 8);
   }
 
-  function drawGoalie(ctx, R, team, y) {
-    const x = team === 'red' ? R.goalX[0] + 14 : R.goalX[1] - 14, r = R.goalieR;
-    ctx.fillStyle = 'rgba(20, 30, 50, .18)'; ctx.beginPath(); ctx.ellipse(x + 3, y + 5, r + 3, r * 0.8, 0, 0, 7); ctx.fill();
-    // Pads
-    ctx.fillStyle = '#f5f5f2'; ctx.strokeStyle = TEAM[team]; ctx.lineWidth = 2;
-    for (const o of [-1, 1]) { rr(ctx, x - 7, y + o * (r - 2) - 9, 14, 18, 5); ctx.fill(); ctx.stroke(); }
-    ctx.fillStyle = TEAM[team]; ctx.beginPath(); ctx.arc(x, y, r - 4, 0, 7); ctx.fill();
-    // Mask
-    ctx.fillStyle = '#fafafa'; ctx.beginPath(); ctx.arc(x, y, 10, 0, 7); ctx.fill();
-    ctx.strokeStyle = '#333'; ctx.lineWidth = 1.5;
-    for (const o of [-4, 0, 4]) { ctx.beginPath(); ctx.moveTo(x - 7, y + o); ctx.lineTo(x + 7, y + o); ctx.stroke(); }
+  function drawPuck(ctx, T, x, y, speed) {
+    const r = T.puckR;
+    trail.push([x, y]); if (trail.length > 10) trail.shift();
+    if (speed > 250) trail.forEach(([tx, ty], i) => { ctx.fillStyle = `rgba(242, 193, 78, ${0.035 * i})`; ctx.beginPath(); ctx.arc(tx, ty, r * (0.5 + i / 20), 0, 7); ctx.fill(); });
+    ctx.fillStyle = 'rgba(20, 30, 50, .25)'; ctx.beginPath(); ctx.arc(x + 3, y + 4, r, 0, 7); ctx.fill();
+    ctx.fillStyle = '#16181f'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r * 0.62, 0, 7); ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, .22)'; ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.3, 0, 7); ctx.fill();
   }
 
   // Positions at a moment in time, blended between the two updates around it.
@@ -150,46 +130,41 @@
     const k = Math.max(0, Math.min(1, (time - a.t) / Math.max(1, b.t - a.t)));
     const L = (u, v) => u + (v - u) * k;
     const prev = Object.fromEntries(a.s.map(s => [s[0], s]));
+    // A puck that bounced between the two updates would cut the corner, so don't blend big jumps
+    const jump = Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1]) > 150;
     return {
-      s: b.s.map(s => { const o = prev[s[0]] || s; return [s[0], L(o[1], s[1]), L(o[2], s[2]), s[3], s[4], s[5]]; }),
-      p: [L(a.p[0], b.p[0]), L(a.p[1], b.p[1]), b.p[2]],
-      g: [L(a.g[0], b.g[0]), L(a.g[1], b.g[1])],
+      s: b.s.map(s => { const o = prev[s[0]] || s; return [s[0], L(o[1], s[1]), L(o[2], s[2])]; }),
+      p: jump ? b.p : [L(a.p[0], b.p[0]), L(a.p[1], b.p[1]), b.p[2]],
     };
   }
 
   function frame() {
     raf = null;
     if (!active() || $('mode-hockey').hidden) return;
-    const d = data(), R = d.rink;
-    if (!R) return;
+    const d = data(), T = d.table;
+    if (!T) return;
     const canvas = $('hkCanvas'), wrap = canvas.parentElement;
-    const PAD = 46, W = R.w + PAD * 2, Hh = R.h + 16;
-    const s = Math.min((wrap.clientWidth - 4) / W, (wrap.clientHeight - 4) / Hh), dpr = window.devicePixelRatio || 1;
-    const cw = Math.round(W * s), ch = Math.round(Hh * s);
-    if (canvas.width !== Math.round(cw * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px'; }
+    const W = T.w + PAD * 2, H = T.h + PAD * 2;
+    const s = Math.min((wrap.clientWidth - 4) / W, (wrap.clientHeight - 4) / H), dpr = window.devicePixelRatio || 1;
+    const cw = Math.round(W * s), ch = Math.round(H * s);
+    if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px'; }
+    view = { s, T };
     const ctx = canvas.getContext('2d');
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(s * dpr, 0, 0, s * dpr, PAD * s * dpr, 8 * s * dpr);
-    drawRink(ctx, R);
+    ctx.setTransform(s * dpr, 0, 0, s * dpr, PAD * s * dpr, PAD * s * dpr);
+    drawTable(ctx, T);
 
     const now = A.serverNow();
     const snap = sample(now - DELAY);
     const latest = ticks[ticks.length - 1] || snap;
     if (snap) {
-      drawGoalie(ctx, R, 'red', snap.g[0]);
-      drawGoalie(ctx, R, 'blue', snap.g[1]);
-      // Your own skater uses the newest position, so your keys feel quick
+      // Your own mallet uses the newest position, so it keeps up with your hand
       const mine = latest && latest.s.find(x => x[0] === A.myId());
-      const list = snap.s.map(x => (x[0] === A.myId() && mine ? mine : x)).sort((u, v) => u[2] - v[2]);
-      // Puck, with a little trail when it's flying
-      let [px, py, owner] = snap.p;
-      if (owner === A.myId() && mine) { px = mine[1] + mine[3] * (R.skaterR + R.puckR + 3); py = mine[2] + mine[4] * (R.skaterR + R.puckR + 3); }
-      trail.push([px, py]); if (trail.length > 8) trail.shift();
-      if (!owner) trail.forEach(([tx, ty], i) => { ctx.fillStyle = `rgba(20, 24, 32, ${0.04 * i})`; ctx.beginPath(); ctx.arc(tx, ty, R.puckR * (0.5 + i / 16), 0, 7); ctx.fill(); });
-      for (const sk of list) drawSkater(ctx, R, sk, sk[0] === A.myId());
-      ctx.fillStyle = 'rgba(20, 30, 50, .25)'; ctx.beginPath(); ctx.ellipse(px + 2, py + 3, R.puckR, R.puckR * 0.7, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#14161c'; ctx.beginPath(); ctx.arc(px, py, R.puckR, 0, 7); ctx.fill();
-      ctx.fillStyle = 'rgba(255, 255, 255, .25)'; ctx.beginPath(); ctx.arc(px - 2, py - 2, R.puckR * 0.45, 0, 7); ctx.fill();
+      drawPuck(ctx, T, snap.p[0], snap.p[1], snap.p[2]);
+      for (const m of snap.s) {
+        const use = m[0] === A.myId() && mine ? mine : m;
+        drawMallet(ctx, T, use[0], use[1], use[2], use[0] === A.myId());
+      }
     }
     overlay(now);
     raf = requestAnimationFrame(frame);
@@ -198,7 +173,7 @@
   function overlay(now) {
     const d = data(), o = $('hkOverlay');
     let html = '';
-    if (d.stage === 'faceoff') html = `<b>Face-off</b><span>${Math.max(1, Math.ceil((d.stageUntil - now) / 1000))}</span>`;
+    if (d.stage === 'faceoff') html = `<b>${Math.max(1, Math.ceil((d.stageUntil - now) / 1000))}</b><span>${d.goalLog && d.goalLog.length ? `${TEAM_NAME[d.lastGoal.team === 'red' ? 'blue' : 'red']}'s puck` : 'Get ready'}</span>`;
     else if (d.stage === 'goal' && d.lastGoal) {
       const g = d.lastGoal;
       html = `<b style="color:${TEAM[g.team]}">GOAL!</b><span>${g.by ? (g.by === A.myId() ? 'You scored' : A.escape(nameOf(g.by)) + ' scores') : g.own ? 'Own goal!' : TEAM_NAME[g.team] + ' scores'} for ${TEAM_NAME[g.team]}</span>`;
@@ -206,27 +181,26 @@
     if (o.dataset.html !== html) { o.innerHTML = html; o.dataset.html = html; o.hidden = !html; }
   }
 
-  // ---------- controls ----------
-  const held = new Set();
-  let sent = '';
-  function sendMove() {
-    if (!active() || !onIce()) return;
-    const x = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0);
-    const y = (held.has('down') ? 1 : 0) - (held.has('up') ? 1 : 0);
-    const k = x + ',' + y;
-    if (k === sent) return;
-    sent = k;
-    A.api('act', { type: 'move', x, y }).catch(() => {});
+  // ---------- controls: point with the mouse or a finger ----------
+  let pending = null, sending = false, lastSent = 0;
+  function aim(e) {
+    if (!active() || !atTable() || !view) return;
+    const rect = $('hkCanvas').getBoundingClientRect();
+    const x = (e.clientX - rect.left) / view.s - PAD, y = (e.clientY - rect.top) / view.s - PAD;
+    pending = { x: Math.round(x), y: Math.round(y) };
+    flush();
   }
-  const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
-  window.addEventListener('keydown', e => {
-    if (!active() || !onIce() || e.target.matches('input, textarea')) return;
-    if (KEYS[e.code]) { e.preventDefault(); held.add(KEYS[e.code]); sendMove(); }
-    else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) A.api('act', { type: 'shoot' }).catch(() => {}); }
-    else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { e.preventDefault(); if (!e.repeat) A.api('act', { type: 'check' }).catch(() => {}); }
-  });
-  window.addEventListener('keyup', e => { if (KEYS[e.code]) { held.delete(KEYS[e.code]); sendMove(); } });
-  window.addEventListener('blur', () => { held.clear(); sendMove(); });
+  function flush() {
+    if (!pending || sending) return;
+    const wait = 30 - (Date.now() - lastSent);
+    if (wait > 0) { setTimeout(flush, wait); return; }
+    const body = pending; pending = null; sending = true; lastSent = Date.now();
+    A.api('act', body).catch(() => {}).finally(() => { sending = false; if (pending) flush(); });
+  }
+  // Follow the pointer anywhere on the page, so a big swing past the table still counts
+  window.addEventListener('pointermove', aim);
+  $('hkCanvas').addEventListener('pointerdown', e => { aim(e); e.preventDefault(); });
+  $('hkCanvas').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 
   // ---------- screens ----------
   function teamList(team) {
@@ -253,16 +227,16 @@
   function render() {
     const d = data();
     const k = A.state.code + ':' + round().number;
-    if (key !== k) { key = k; ticks = []; held.clear(); sent = ''; }
+    if (key !== k) { key = k; ticks = []; }
     const revealed = A.state.phase !== 'playing';
-    for (const id of ['hkCanvas', 'hkOverlay']) $(id).closest('.hk-wrap').hidden = revealed;
+    document.querySelector('#mode-hockey .hk-wrap').hidden = revealed;
     $('hkResults').hidden = !revealed;
-    document.querySelector('#mode-hockey .hk-keys').hidden = revealed || !onIce();
+    document.querySelector('#mode-hockey .hk-keys').hidden = revealed || !atTable();
     if (!d.teams) return;
     $('hkRed').innerHTML = teamList('red');
     $('hkBlue').innerHTML = teamList('blue');
     $('hkScore').innerHTML = `<span style="color:${TEAM.red}">${d.score.red}</span> – <span style="color:${TEAM.blue}">${d.score.blue}</span>`;
-    $('hkClock').textContent = onIce() ? `You're on ${TEAM_NAME[teamOf(A.myId())]}` : '';
+    $('hkClock').textContent = atTable() ? `You're on ${TEAM_NAME[teamOf(A.myId())]} · you defend the ${teamOf(A.myId()) === 'red' ? 'left' : 'right'} slot` : '';
     if (d.snap && !ticks.length) ticks.push(d.snap);
     if (revealed) renderResults();
     else if (!raf) raf = requestAnimationFrame(frame);
@@ -274,7 +248,7 @@
       const d = data();
       if (!d.teams) return '';
       const g = (d.goals || {})[p.id] || 0;
-      return `<span style="color:${TEAM[teamOf(p.id)]}">${TEAM_NAME[teamOf(p.id)]}</span>${g ? ` · ${g}🥅` : ''}`;
+      return `<span style="color:${TEAM[teamOf(p.id)]}">${TEAM_NAME[teamOf(p.id)]}</span>${g ? ` · ${g} goal${g > 1 ? 's' : ''}` : ''}`;
     },
   };
 })();

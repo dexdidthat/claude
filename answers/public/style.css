@@ -861,10 +861,11 @@ body[data-screen="game"] { padding-bottom: 0; }
 .hk-score b { display: block; font-size: 2.6rem; line-height: 1; letter-spacing: .02em; }
 .hk-score > span { font-size: .9rem; color: var(--muted); }
 .hk-wrap { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; }
-.hk-wrap canvas { border-radius: 18px; }
-.hk-overlay { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
-  background: rgba(13, 15, 20, .82); color: #fff; padding: 14px 34px; border-radius: 16px; animation: popIn .35s ease-out both; }
-.hk-overlay b { display: block; font-size: 3rem; line-height: 1; }
+.hk-wrap canvas { border-radius: 18px; cursor: crosshair; touch-action: none; }
+.hk-overlay { position: absolute; left: 50%; top: 16%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
+  background: rgba(13, 15, 20, .78); color: #fff; padding: 8px 26px; border-radius: 14px; animation: popIn .35s ease-out both; }
+.hk-overlay b { display: block; font-size: 2.2rem; line-height: 1; }
+.hk-overlay span { font-size: 1rem; }
 .hk-overlay span { font-size: 1.15rem; }
 .hk-keys { text-align: center; color: var(--muted); margin: 8px 0 0; font-size: .95rem; }
 kbd { font-family: var(--hand); font-size: .85rem; padding: 1px 7px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; background: var(--card); color: var(--ink); }

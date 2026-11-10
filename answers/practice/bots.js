@@ -108,27 +108,24 @@
         }
 
         case 'hockey': {
-          // Every 150ms or so: chase the puck, carry it at the net, shoot when close.
-          if (!r.skaters || r.stage !== 'play') break;
-          const me = r.skaters.get(bot.id), puck = r.puck;
-          if (!me || now - (bot.hkAt || 0) < 150 + (1 - s) * 150) break;
+          // Air hockey: guard the slot, and when the puck is on our side, come from behind it and smack it.
+          if (!r.mallets || r.stage !== 'play') break;
+          const me = r.mallets.get(bot.id), puck = r.puck;
+          if (!me || now - (bot.hkAt || 0) < 60 + (1 - s) * 120) break;
           bot.hkAt = now;
-          const goalX = me.team === 'red' ? 974 : 26;
-          let tx = puck.x, ty = puck.y;
-          if (puck.owner === bot.id) {
-            tx = goalX; ty = 280 + rand(-60, 60);
-            if (Math.abs(me.x - goalX) < 230 + s * 80 && Math.random() < 0.5 + s * 0.4) {
-              // Aim for the side of the net the goalie isn't covering
-              const gy = r.goalies[me.team === 'red' ? 'blue' : 'red'].y, aimY = gy > 280 ? 280 - 52 : 280 + 52;
-              const ax = goalX - me.x, ay = aimY + rand(-25, 25) * (1 - s) - me.y, am = Math.hypot(ax, ay);
-              act(bot, { type: 'move', x: ax / am, y: ay / am }); act(bot, { type: 'shoot' }); break;
-            }
-          } else if (puck.owner && r.skaters.get(puck.owner).team === me.team) {
-            tx = (puck.x + goalX) / 2; ty = puck.y < 280 ? 400 : 160;
-          } else if (puck.owner && Math.hypot(puck.x - me.x, puck.y - me.y) < 70 && Math.random() < 0.15 + s * 0.2) act(bot, { type: 'check' });
-          const dx = tx - me.x + rand(-30, 30) * (1 - s), dy = ty - me.y + rand(-30, 30) * (1 - s), dd = Math.hypot(dx, dy) || 1;
-          const sp = 0.7 + s * 0.3;
-          act(bot, { type: 'move', x: dx / dd * sp, y: dy / dd * sp });
+          const W = 1000, Hh = 520, red = me.team === 'red';
+          const ourSide = red ? puck.x < W / 2 : puck.x > W / 2;
+          let tx, ty;
+          if (ourSide) {
+            const theirX = red ? W + 40 : -40, gy = Hh / 2 + rand(-60, 60);
+            const gx = theirX - puck.x, gyy = gy - puck.y, gd = Math.hypot(gx, gyy) || 1;
+            const close = Math.hypot(me.x - puck.x, me.y - puck.y) < 60;
+            const k = close ? -60 : 36;
+            tx = puck.x - gx / gd * k + puck.vx * 0.05; ty = puck.y - gyy / gd * k + puck.vy * 0.05;
+          } else {
+            tx = red ? 90 + s * 60 : W - 90 - s * 60; ty = Hh / 2 + Math.max(-85, Math.min(85, puck.y - Hh / 2));
+          }
+          act(bot, { x: tx + rand(-20, 20) * (1 - s), y: ty + rand(-20, 20) * (1 - s) });
           break;
         }
 

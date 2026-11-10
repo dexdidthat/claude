@@ -936,37 +936,46 @@ function shuffle(arr) {
   return a;
 }
 
-// ---- Hockey: team game on the ice ----
-// The server runs the physics 60 times a second and sends positions 20 times a second.
-const HOCKEY = {
-  w: 1000, h: 560, corner: 90, mouth: 140, // the rink, and how wide each goal is
-  skaterR: 22, puckR: 9, goalieR: 26,
-  accel: 1500, maxSpeed: 330, drag: 1.1,
-  shot: 880, dash: 300, dashEvery: 1300,
-  match: 100, faceoff: 1800, celebrate: 2600,
+// ---- Air Hockey: team game on an air table ----
+// Everyone steers a mallet with the mouse (or a finger) on their team's half.
+// The server runs the physics 120 times a second and sends positions 20 times a second.
+const AIR = {
+  w: 1000, h: 520, corner: 60, slot: 170, // the table, and how wide each goal slot is
+  malletR: 30, puckR: 17,
+  malletSpeed: 1700, cpuSpeed: 950, maxPuck: 1500,
+  wallBounce: 0.9, hitBounce: 0.95, friction: 0.12,
+  match: 90, faceoff: 1600, celebrate: 2200,
 };
-HOCKEY.goalX = [26, HOCKEY.w - 26]; // goal lines: red defends the left, blue the right
 
 MODES.hockey = {
-  name: 'Hockey',
-  howTo: 'Two teams on the ice. Skate with WASD or the arrow keys, Space to shoot or pass, Shift to body-check someone off the puck. Most goals wins!',
-  seconds: HOCKEY.match,
+  name: 'Air Hockey',
+  howTo: 'Two teams, one air hockey table. Move your mouse (or drag a finger) to slide your mallet around your half and smack the puck into the other team\'s slot. Most goals wins!',
+  seconds: AIR.match,
   setup(room, round) {
     const ids = shuffle(round.players);
     const half = Math.ceil(ids.length / 2);
     round.teams = { red: ids.slice(0, half), blue: ids.slice(half) };
-    // Uneven teams (or one player) get a computer skater on the short side.
+    // Uneven teams (or one player) get a computer mallet on the short side.
     round.cpus = [];
     if (round.teams.blue.length < round.teams.red.length) { round.cpus.push('cpu-blue'); round.teams.blue.push('cpu-blue'); }
     round.score = { red: 0, blue: 0 };
     round.goals = new Map(); // playerId → goals scored
     round.goalLog = [];
+    round.mallets = new Map();
+    for (const team of ['red', 'blue']) {
+      const list = round.teams[team], n = list.length;
+      list.forEach((id, i) => {
+        const x = team === 'red' ? AIR.w * 0.14 + (i % 2) * 110 : AIR.w * 0.86 - (i % 2) * 110;
+        const y = AIR.h * (i + 1) / (n + 1);
+        round.mallets.set(id, { id, team, x, y, vx: 0, vy: 0, tx: x, ty: y, cpu: id.startsWith('cpu') });
+      });
+    }
   },
   begin(room, round, ctx) {
     round.ctx = ctx;
-    round.matchEnd = Date.now() + HOCKEY.faceoff + HOCKEY.match * 1000;
+    round.matchEnd = Date.now() + AIR.faceoff + AIR.match * 1000;
     round.deadline = round.matchEnd;
-    hockeyFaceoff(round);
+    airServe(round, null);
     round.last = Date.now();
     let n = 0;
     round.loop = setInterval(() => {
@@ -974,30 +983,28 @@ MODES.hockey = {
       const now = Date.now();
       const dt = Math.min(0.05, (now - round.last) / 1000);
       round.last = now;
-      hockeyStep(room, round, dt, now);
-      if (++n % 3 === 0) ctx.tick(room, hockeySnapshot(round));
+      // Two small steps per frame so a fast puck can't skip through a mallet
+      airStep(room, round, dt / 2, now);
+      if (round.stage !== 'goal') airStep(room, round, dt / 2, now);
+      if (++n % 3 === 0) ctx.tick(room, airSnapshot(round));
     }, 1000 / 60);
-    ctx.setTimer(room, HOCKEY.faceoff + HOCKEY.match * 1000, () => { round.stage = 'done'; clearInterval(round.loop); ctx.reveal(room); });
+    ctx.setTimer(room, AIR.faceoff + AIR.match * 1000, () => { round.stage = 'done'; clearInterval(round.loop); ctx.reveal(room); });
   },
   publicData(round) {
     return {
       teams: round.teams, cpus: round.cpus, score: round.score, stage: round.stage, stageUntil: round.stageUntil || 0,
       lastGoal: round.goalLog[round.goalLog.length - 1] || null, goalLog: round.goalLog,
       goals: Object.fromEntries(round.goals || []), matchEnd: round.matchEnd || 0,
-      rink: { w: HOCKEY.w, h: HOCKEY.h, corner: HOCKEY.corner, mouth: HOCKEY.mouth, goalX: HOCKEY.goalX, skaterR: HOCKEY.skaterR, puckR: HOCKEY.puckR, goalieR: HOCKEY.goalieR },
-      snap: round.skaters ? hockeySnapshot(round) : null,
+      table: { w: AIR.w, h: AIR.h, corner: AIR.corner, slot: AIR.slot, malletR: AIR.malletR, puckR: AIR.puckR },
+      snap: round.puck ? airSnapshot(round) : null,
     };
   },
   act(round, player, body) {
-    const sk = round.skaters && round.skaters.get(player.id);
-    if (!sk) return { error: 'You are not on the ice.' };
-    if (body.type === 'move') {
-      let x = Number(body.x) || 0, y = Number(body.y) || 0;
-      const m = Math.hypot(x, y);
-      if (m > 1) { x /= m; y /= m; }
-      sk.in = { x, y };
-    } else if (body.type === 'shoot') sk.wantShoot = true;
-    else if (body.type === 'check') sk.wantDash = true;
+    const m = round.mallets && round.mallets.get(player.id);
+    if (!m) return { error: 'You are not at the table.' };
+    const x = Number(body.x), y = Number(body.y);
+    if (!isFinite(x) || !isFinite(y)) return { error: 'Bad move.' };
+    m.tx = x; m.ty = y;
     return { ok: true, quiet: true };
   },
   score(round) {
@@ -1011,204 +1018,133 @@ MODES.hockey = {
   },
 };
 
-function hockeyFaceoff(round) {
-  const H = HOCKEY;
-  const old = round.skaters;
-  round.skaters = new Map();
-  for (const team of ['red', 'blue']) {
-    const list = round.teams[team], side = team === 'red' ? -1 : 1;
-    list.forEach((id, i) => {
-      // Spread out on your own half, the first skater closest to the dot
-      const row = Math.floor(i / 3), col = i % 3;
-      const x = H.w / 2 + side * (70 + row * 120 + (col === 0 ? 0 : 60));
-      const y = H.h / 2 + (col === 0 ? 0 : col === 1 ? -130 : 130);
-      const prev = old && old.get(id);
-      round.skaters.set(id, { id, team, x, y, vx: 0, vy: 0, fx: -side, fy: 0, in: prev ? prev.in : { x: 0, y: 0 }, dashAt: 0, noPickup: 0, cpu: id.startsWith('cpu') });
-    });
-  }
-  round.goalies = { red: { y: H.h / 2 }, blue: { y: H.h / 2 } };
-  round.puck = { x: H.w / 2, y: H.h / 2, vx: 0, vy: 0, owner: null, ownedAt: 0, lastTouch: null };
+// Put the puck down: in the middle to start, or on the side of the team that just got scored on.
+function airServe(round, toTeam) {
+  const x = toTeam === 'red' ? AIR.w * 0.3 : toTeam === 'blue' ? AIR.w * 0.7 : AIR.w / 2;
+  // A center serve drifts slowly toward a random side so it never sits on the line
+  const drift = toTeam ? 0 : (Math.random() < 0.5 ? -1 : 1) * 110;
+  round.puck = { x, y: AIR.h / 2, vx: drift, vy: toTeam ? 0 : (Math.random() - 0.5) * 90, lastHit: null };
   round.stage = 'faceoff';
-  round.stageUntil = Date.now() + H.faceoff;
+  round.stageUntil = Date.now() + AIR.faceoff;
 }
 
-function hockeySnapshot(round) {
+function airSnapshot(round) {
   const r1 = v => Math.round(v);
   return {
     t: Date.now(),
-    s: [...round.skaters.values()].map(k => [k.id, r1(k.x), r1(k.y), Math.round(k.fx * 100) / 100, Math.round(k.fy * 100) / 100, Date.now() - k.dashAt < 250 ? 1 : 0]),
-    p: [r1(round.puck.x), r1(round.puck.y), round.puck.owner],
-    g: [r1(round.goalies.red.y), r1(round.goalies.blue.y)],
+    s: [...round.mallets.values()].map(m => [m.id, r1(m.x), r1(m.y)]),
+    p: [r1(round.puck.x), r1(round.puck.y), Math.round(Math.hypot(round.puck.vx, round.puck.vy))],
   };
 }
 
-function hockeyStep(room, round, dt, now) {
-  const H = HOCKEY, puck = round.puck;
-  if (round.stage === 'faceoff' && now >= round.stageUntil) { round.stage = 'play'; round.ctx.broadcast(room); }
-  if (round.stage === 'goal' && now >= round.stageUntil) { hockeyFaceoff(round); round.ctx.broadcast(room); return; }
-  const live = round.stage === 'play';
-  const skaters = [...round.skaters.values()];
-
-  for (const k of skaters) {
-    if (k.cpu && live) hockeyCpu(round, k);
-    const inp = live ? k.in : { x: 0, y: 0 };
-    if (inp.x || inp.y) { const m = Math.hypot(inp.x, inp.y); k.fx = inp.x / m; k.fy = inp.y / m; }
-    k.vx += inp.x * H.accel * dt; k.vy += inp.y * H.accel * dt;
-    const drag = Math.max(0, 1 - H.drag * dt * (inp.x || inp.y ? 1 : 0.6)); // ice: you glide when you let go
-    k.vx *= drag; k.vy *= drag;
-    const sp = Math.hypot(k.vx, k.vy), max = H.maxSpeed * (now - k.dashAt < 250 ? 1.8 : 1);
-    if (sp > max) { k.vx *= max / sp; k.vy *= max / sp; }
-    // Body check: a burst of speed. Hitting the puck carrier knocks it loose.
-    if (k.wantDash) {
-      k.wantDash = false;
-      if (live && now - k.dashAt > H.dashEvery) { k.dashAt = now; k.vx += k.fx * H.dash; k.vy += k.fy * H.dash; }
-    }
-    k.x += k.vx * dt; k.y += k.vy * dt;
-    hockeyWalls(k, H.skaterR, 0.4);
-  }
-  // Skaters bump off each other
-  for (let i = 0; i < skaters.length; i++) for (let j = i + 1; j < skaters.length; j++) {
-    const a = skaters[i], b = skaters[j];
-    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, min = H.skaterR * 2;
-    if (d >= min) continue;
-    const nx = dx / d, ny = dy / d, push = (min - d) / 2;
-    a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
-    const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-    if (rel < 0) { a.vx += rel * nx; a.vy += rel * ny; b.vx -= rel * nx; b.vy -= rel * ny; }
-    // A check knocks the puck loose from whoever has it
-    for (const [hitter, victim] of [[a, b], [b, a]]) {
-      if (puck.owner === victim.id && now - hitter.dashAt < 300 && hitter.team !== victim.team) {
-        puck.owner = null; puck.vx = victim.vx + (Math.random() - 0.5) * 300; puck.vy = victim.vy + (Math.random() - 0.5) * 300;
-        victim.noPickup = now + 600;
-      }
-    }
-  }
-
-  // Goalies slide across their crease after the puck, and skaters can't run through them
-  for (const team of ['red', 'blue']) {
-    const gx = team === 'red' ? H.goalX[0] + 14 : H.goalX[1] - 14;
-    for (const k of skaters) {
-      const dx = k.x - gx, dy = k.y - round.goalies[team].y, d = Math.hypot(dx, dy) || 1, min = H.goalieR + H.skaterR;
-      if (d < min) { k.x = gx + dx / d * min; k.y = round.goalies[team].y + dy / d * min; }
-    }
-    const gk = round.goalies[team], want = Math.max(H.h / 2 - H.mouth / 2 + 6, Math.min(H.h / 2 + H.mouth / 2 - 6, puck.y));
-    const speed = 210 * dt;
-    gk.y += Math.max(-speed, Math.min(speed, want - gk.y));
-  }
-
-  // The puck
-  const owner = puck.owner && round.skaters.get(puck.owner);
-  if (owner) {
-    puck.x = owner.x + owner.fx * (H.skaterR + H.puckR + 3);
-    puck.y = owner.y + owner.fy * (H.skaterR + H.puckR + 3);
-    puck.vx = owner.vx; puck.vy = owner.vy;
-    if (owner.wantShoot && live) {
-      puck.owner = null;
-      puck.vx = owner.fx * H.shot + owner.vx * 0.35; puck.vy = owner.fy * H.shot + owner.vy * 0.35;
-      owner.noPickup = now + 280;
-    }
-  } else {
-    puck.x += puck.vx * dt; puck.y += puck.vy * dt;
-    const f = Math.max(0, 1 - 0.55 * dt);
-    puck.vx *= f; puck.vy *= f;
-  }
-  for (const k of skaters) k.wantShoot = false;
-
-  // Goal? The puck crossed a goal line between the posts.
-  if (live) {
-    const inMouth = Math.abs(puck.y - H.h / 2) < H.mouth / 2;
-    const scored = puck.x < H.goalX[0] - 4 && inMouth ? 'blue' : puck.x > H.goalX[1] + 4 && inMouth ? 'red' : null;
-    if (scored) {
-      round.score[scored]++;
-      const by = puck.lastTouch && round.skaters.get(puck.lastTouch);
-      const scorer = by && by.team === scored ? by.id : null; // own goals count for the team only
-      if (scorer && !scorer.startsWith('cpu')) round.goals.set(scorer, (round.goals.get(scorer) || 0) + 1);
-      round.goalLog.push({ team: scored, by: scorer, own: !!(by && by.team !== scored), at: now });
-      puck.owner = null;
-      round.stage = 'goal';
-      round.stageUntil = now + H.celebrate;
-      round.ctx.broadcast(room);
-      return;
-    }
-  }
-  if (!puck.owner) {
-    // Bounce off goalies
-    for (const team of ['red', 'blue']) {
-      const gx = team === 'red' ? H.goalX[0] + 14 : H.goalX[1] - 14, gy = round.goalies[team].y;
-      const dx = puck.x - gx, dy = puck.y - gy, d = Math.hypot(dx, dy) || 1, min = H.goalieR + H.puckR;
-      if (d < min) {
-        const nx = dx / d, ny = dy / d;
-        puck.x = gx + nx * min; puck.y = gy + ny * min;
-        const dot = puck.vx * nx + puck.vy * ny;
-        if (dot < 0) { puck.vx -= 1.7 * dot * nx; puck.vy -= 1.7 * dot * ny; }
-        // A slow puck gets cleared out of the crease
-        if (Math.hypot(puck.vx, puck.vy) < 160) { puck.vx = (team === 'red' ? 1 : -1) * 380; puck.vy = ny * 200; }
-        puck.lastTouch = null;
-      }
-    }
-    // Pick it up
-    let best = null, bestD = Infinity;
-    for (const k of skaters) {
-      if (!live || now < k.noPickup) continue;
-      const d = Math.hypot(puck.x - k.x, puck.y - k.y);
-      if (d < H.skaterR + H.puckR + 6 && d < bestD) { best = k; bestD = d; }
-    }
-    if (best && live) { puck.owner = best.id; puck.ownedAt = now; puck.lastTouch = best.id; }
-    hockeyWalls(puck, H.puckR, 0.75, true);
-  } else {
-    // Steal: an opponent who gets their stick on the puck takes it
-    for (const k of skaters) {
-      if (k.id === puck.owner || k.team === round.skaters.get(puck.owner).team || now < k.noPickup || now - puck.ownedAt < 350) continue;
-      if (Math.hypot(puck.x - k.x, puck.y - k.y) < H.skaterR + H.puckR + 2) {
-        round.skaters.get(puck.owner).noPickup = now + 500;
-        puck.owner = k.id; puck.ownedAt = now; puck.lastTouch = k.id;
-        break;
-      }
-    }
-  }
+// Keep a mallet on its own half of the table.
+function airClampMallet(m) {
+  const r = AIR.malletR;
+  const minX = m.team === 'red' ? r : AIR.w / 2 + r, maxX = m.team === 'red' ? AIR.w / 2 - r : AIR.w - r;
+  m.x = Math.max(minX, Math.min(maxX, m.x));
+  m.y = Math.max(r, Math.min(AIR.h - r, m.y));
 }
 
-// Keep something inside the rink (rounded corners), bouncing it off the boards.
-// The puck may slip into a goal mouth.
-function hockeyWalls(o, r, bounce, isPuck) {
-  const H = HOCKEY, c = H.corner;
-  const inMouth = isPuck && Math.abs(o.y - H.h / 2) < H.mouth / 2 - r;
-  const minX = inMouth ? -20 : r, maxX = inMouth ? H.w + 20 : H.w - r;
-  if (o.x < minX) { o.x = minX; o.vx = Math.abs(o.vx) * bounce; }
-  if (o.x > maxX) { o.x = maxX; o.vx = -Math.abs(o.vx) * bounce; }
-  if (o.y < r) { o.y = r; o.vy = Math.abs(o.vy) * bounce; }
-  if (o.y > H.h - r) { o.y = H.h - r; o.vy = -Math.abs(o.vy) * bounce; }
-  // Rounded corners
-  const cx = o.x < c ? c : o.x > H.w - c ? H.w - c : null, cy = o.y < c ? c : o.y > H.h - c ? H.h - c : null;
+function airStep(room, round, dt, now) {
+  const A_ = AIR, puck = round.puck;
+  if (round.stage === 'goal') {
+    if (now >= round.stageUntil) { airServe(round, round.goalLog[round.goalLog.length - 1].team === 'red' ? 'blue' : 'red'); round.ctx.broadcast(room); }
+    return;
+  }
+  if (round.stage === 'faceoff' && now >= round.stageUntil) { round.stage = 'play'; round.ctx.broadcast(room); }
+  const live = round.stage === 'play';
+  const mallets = [...round.mallets.values()];
+
+  // Mallets glide toward where their player is pointing, up to a top speed
+  for (const m of mallets) {
+    if (m.cpu) airCpu(round, m);
+    const ox = m.x, oy = m.y;
+    const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy);
+    const step = (m.cpu ? A_.cpuSpeed : A_.malletSpeed) * dt;
+    if (d > 0) { const k = Math.min(1, step / d); m.x += dx * k; m.y += dy * k; }
+    airClampMallet(m);
+    m.vx = (m.x - ox) / dt; m.vy = (m.y - oy) / dt;
+  }
+  // Teammates' mallets push each other apart
+  for (let i = 0; i < mallets.length; i++) for (let j = i + 1; j < mallets.length; j++) {
+    const a = mallets[i], b = mallets[j];
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, min = A_.malletR * 2;
+    if (d < min) { const push = (min - d) / 2, nx = dx / d, ny = dy / d; a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push; airClampMallet(a); airClampMallet(b); }
+  }
+
+  if (!live) return; // the puck waits for the face-off
+  puck.x += puck.vx * dt; puck.y += puck.vy * dt;
+  const f = Math.max(0, 1 - A_.friction * dt);
+  puck.vx *= f; puck.vy *= f;
+
+  // Mallet hits: bounce off the mallet as if it were a moving wall
+  for (const m of mallets) {
+    const dx = puck.x - m.x, dy = puck.y - m.y, d = Math.hypot(dx, dy) || 1, min = A_.malletR + A_.puckR;
+    if (d >= min) continue;
+    const nx = dx / d, ny = dy / d;
+    puck.x = m.x + nx * min; puck.y = m.y + ny * min;
+    const rvx = puck.vx - m.vx, rvy = puck.vy - m.vy, dot = rvx * nx + rvy * ny;
+    if (dot < 0) { puck.vx -= (1 + A_.hitBounce) * dot * nx; puck.vy -= (1 + A_.hitBounce) * dot * ny; }
+    puck.lastHit = m.id;
+  }
+  const sp = Math.hypot(puck.vx, puck.vy);
+  if (sp > A_.maxPuck) { puck.vx *= A_.maxPuck / sp; puck.vy *= A_.maxPuck / sp; }
+  // A puck that has sat still for 5 seconds (nobody near it) goes back to the middle
+  if (sp > 25) round.stillSince = now; else if (now - (round.stillSince || now) > 5000) { round.stillSince = now; airServe(round, null); round.ctx.broadcast(room); return; }
+
+  // Goal? Through a slot in the end wall.
+  const inSlot = Math.abs(puck.y - A_.h / 2) < A_.slot / 2 - A_.puckR * 0.4;
+  if (inSlot && (puck.x < -A_.puckR || puck.x > A_.w + A_.puckR)) {
+    const scored = puck.x < 0 ? 'blue' : 'red';
+    round.score[scored]++;
+    const by = puck.lastHit && round.mallets.get(puck.lastHit);
+    const scorer = by && by.team === scored && !by.cpu ? by.id : null;
+    if (scorer) round.goals.set(scorer, (round.goals.get(scorer) || 0) + 1);
+    round.goalLog.push({ team: scored, by: by && by.team === scored ? by.id : null, own: !!(by && by.team !== scored), at: now });
+    puck.vx = puck.vy = 0;
+    round.stage = 'goal';
+    round.stageUntil = now + A_.celebrate;
+    round.ctx.broadcast(room);
+    return;
+  }
+  airWalls(puck, inSlot);
+}
+
+// Bounce the puck off the rails (rounded corners), except through a goal slot.
+function airWalls(o, inSlot) {
+  const A_ = AIR, r = A_.puckR, c = A_.corner, b = A_.wallBounce;
+  if (!inSlot) {
+    if (o.x < r) { o.x = r; o.vx = Math.abs(o.vx) * b; }
+    if (o.x > A_.w - r) { o.x = A_.w - r; o.vx = -Math.abs(o.vx) * b; }
+  }
+  if (o.y < r) { o.y = r; o.vy = Math.abs(o.vy) * b; }
+  if (o.y > A_.h - r) { o.y = A_.h - r; o.vy = -Math.abs(o.vy) * b; }
+  const cx = o.x < c ? c : o.x > A_.w - c ? A_.w - c : null, cy = o.y < c ? c : o.y > A_.h - c ? A_.h - c : null;
   if (cx != null && cy != null) {
     const dx = o.x - cx, dy = o.y - cy, d = Math.hypot(dx, dy), max = c - r;
     if (d > max) {
       const nx = dx / d, ny = dy / d;
       o.x = cx + nx * max; o.y = cy + ny * max;
       const dot = o.vx * nx + o.vy * ny;
-      if (dot > 0) { o.vx -= (1 + bounce) * dot * nx; o.vy -= (1 + bounce) * dot * ny; }
+      if (dot > 0) { o.vx -= (1 + b) * dot * nx; o.vy -= (1 + b) * dot * ny; }
     }
   }
 }
 
-// The computer skater: chase the puck, carry it at the net, shoot when close.
-function hockeyCpu(round, k) {
-  const H = HOCKEY, puck = round.puck;
-  const goalX = k.team === 'red' ? H.goalX[1] : H.goalX[0];
-  let tx = puck.x, ty = puck.y;
-  if (puck.owner === k.id) {
-    tx = goalX; ty = H.h / 2 + Math.sin(Date.now() / 600) * 40;
-    if (Math.abs(k.x - goalX) < 260) {
-      // Shoot for the side of the net the goalie isn't covering
-      const gy = round.goalies[k.team === 'red' ? 'blue' : 'red'].y, aimY = H.h / 2 + (gy > H.h / 2 ? -1 : 1) * (H.mouth / 2 - 18);
-      const ax = goalX - k.x, ay = aimY - k.y, am = Math.hypot(ax, ay);
-      k.fx = ax / am; k.fy = ay / am; k.wantShoot = true;
-    }
-  } else if (puck.owner && round.skaters.get(puck.owner).team === k.team) {
-    tx = (puck.x + goalX) / 2; ty = puck.y < H.h / 2 ? H.h * 0.72 : H.h * 0.28; // get open for a pass
+// The computer mallet: guard the slot, and attack the puck when it's on our side.
+function airCpu(round, m) {
+  const A_ = AIR, puck = round.puck;
+  const home = m.team === 'red' ? 70 : A_.w - 70, theirs = m.team === 'red' ? A_.w + 40 : -40;
+  const ourSide = m.team === 'red' ? puck.x < A_.w / 2 : puck.x > A_.w / 2;
+  if (ourSide && round.stage === 'play') {
+    // Come from behind the puck, through it, toward their slot
+    const gx = theirs - puck.x, gy = A_.h / 2 - puck.y, gd = Math.hypot(gx, gy) || 1;
+    const behind = Math.hypot(m.x - puck.x, m.y - puck.y) < A_.malletR + A_.puckR + 14;
+    m.tx = puck.x - gx / gd * (behind ? -40 : A_.malletR + 6);
+    m.ty = puck.y - gy / gd * (behind ? -40 : A_.malletR + 6);
+  } else {
+    m.tx = home; m.ty = A_.h / 2 + Math.max(-A_.slot / 2, Math.min(A_.slot / 2, puck.y - A_.h / 2));
   }
-  const dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy) || 1;
-  k.in = { x: dx / d * 0.85, y: dy / d * 0.85 }; // a touch slower than a person flat out
 }
 
 // The show always runs in this order.
