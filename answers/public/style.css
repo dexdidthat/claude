@@ -820,4 +820,22 @@ body[data-screen="game"] { padding-bottom: 0; }
 #mode-oddone .odd-wrap { margin-top: 6px; }
 .odd-overlay.top { top: 16%; } /* keeps the ring around the odd one visible */
 
+
+/* Draw the Line fact check */
+.dl-left { flex: 1; min-width: 0; }
+.fact-card {
+  background: var(--card); border: var(--border); border-radius: 16px; box-shadow: var(--shadow-sm); padding: 8px 16px 10px;
+  max-width: 900px; transform: rotate(-.4deg);
+}
+.fact-card.pop { animation: popIn .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+.fact-title { font-family: var(--display); font-size: 1.05rem; color: var(--muted); }
+.fact-line { font-size: 1.35rem; }
+.fact-line b { font-family: var(--display); font-weight: 400; }
+.fact-change { font-family: var(--display); border: 2px solid var(--outline); border-radius: 999px; padding: 0 10px; margin-left: 6px; white-space: nowrap; }
+.fact-change.up { background: color-mix(in srgb, var(--teal) 30%, var(--card)); }
+.fact-change.down { background: color-mix(in srgb, var(--pink) 30%, var(--card)); }
+.fact-note { font-size: 1.2rem; }
+.fact-source { color: var(--muted); font-size: 1rem; }
+.fact-source a { color: var(--blue); font-family: var(--display); }
+
 [hidden] { display: none !important; }

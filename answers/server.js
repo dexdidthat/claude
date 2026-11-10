@@ -47,6 +47,7 @@ const MODES = {
       return {
         chart: {
           id: ds.id, title: ds.title, question: ds.question, unit: ds.unit, source: ds.source,
+          ...(revealed ? { link: ds.link, fact: ds.fact } : {}),
           prefix: ds.prefix, suffix: ds.suffix, decimals: ds.decimals,
           x: ds.x, labels: ds.labels || null, reveal: ds.reveal, yMin: ds.yMin, yMax: ds.yMax,
           // The hidden part of the line is only sent at the reveal.

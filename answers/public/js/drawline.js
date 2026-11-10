@@ -75,7 +75,7 @@
     $('chartTitle').textContent = c.title;
     $('chartQuestion').textContent = c.question;
     $('chartUnit').textContent = c.unit;
-    $('chartSource').textContent = revealed() ? 'Source: ' + c.source : '';
+    if (!revealed()) { $('chartSource').textContent = ''; $('chartFact').hidden = true; $('chartFact').dataset.key = ''; }
     $('drawHint').hidden = !canDraw() || draw.guess.some(v => v !== null);
     $('clearBtn').hidden = !canDraw();
     $('submitBtn').hidden = revealed() || !playing;
@@ -192,8 +192,37 @@
     endLabels.push({ y: truth[truth.length - 1][1], text: 'Real: ' + fmt(c, c.y[c.y.length - 1]), color: null, cls: 'truth-label appear', style: `animation-delay: ${(TRUTH - since).toFixed(2)}s` });
     placeLabels(svg, endLabels, sx(c.x[c.x.length - 1]) + 8);
     // Say what's happening while it plays out
-    $('chartSource').textContent = since < FIRST ? 'Here\'s the real line…' : 'Source: ' + c.source;
-    if (since < FIRST + players.length * EACH + 0.5) setTimeout(() => { if (A.state && A.state.phase !== 'playing' && A.state.round && A.state.round.mode === 'drawline') $('chartSource').textContent = 'Source: ' + c.source; }, (FIRST - since) * 1000 + 50);
+    // The fact check: the real numbers, how much they changed, and where anyone can see the data
+    $('chartSource').textContent = since < TRUTH ? 'Here\'s the real line…' : '';
+    clearTimeout(drawChart.t);
+    if (since < TRUTH) drawChart.t = setTimeout(() => { $('chartSource').textContent = ''; }, (TRUTH - since) * 1000);
+    showFact(c, Math.max(0, TRUTH - since));
+  }
+
+  function factLine(c) {
+    const i0 = c.reveal - 1, i1 = c.y.length - 1;
+    const at = i => (c.labels ? c.labels[i] : c.x[i]);
+    const v0 = c.y[i0], v1 = c.y[i1], diff = v1 - v0;
+    const up = diff >= 0 ? 'up' : 'down';
+    let change;
+    if (c.suffix === '%') change = `${up} ${Math.abs(diff).toFixed(1)} percentage points`;
+    else if (v0 <= 0 || c.suffix === '°C' || c.labels) change = `${up} ${fmt(c, Math.abs(diff))}`;
+    else change = `${up} ${Math.abs(diff / v0 * 100).toFixed(0)}%`;
+    return `<b>${A.escape(String(at(i0)))}:</b> ${A.escape(fmt(c, v0))} → <b>${A.escape(String(at(i1)))}:</b> ${A.escape(fmt(c, v1))} <span class="fact-change ${up}">${change}</span>`;
+  }
+  function showFact(c, delay) {
+    const box = $('chartFact');
+    const html = `<div class="fact-title">📎 Fact check</div>
+      <div class="fact-line">${factLine(c)}</div>
+      ${c.fact ? `<div class="fact-note">${A.escape(c.fact)}</div>` : ''}
+      <div class="fact-source">Source: ${A.escape(c.source)}${c.link ? ` · <a href="${A.escape(c.link)}" target="_blank" rel="noopener">See the data ↗</a>` : ''}</div>`;
+    if (box.dataset.key !== draw.key) {
+      box.dataset.key = draw.key;
+      box.innerHTML = html;
+      box.hidden = false;
+      box.style.animationDelay = delay.toFixed(2) + 's';
+      box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+    }
   }
 
   // Labels sit in the right margin, nudged apart so none overlap.

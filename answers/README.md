@@ -33,6 +33,8 @@ The host's phone gets a button at the bottom to skip the intro, end a game early
 
 Everyone sees the start of a real chart, like U.S. gas prices since 1995, and draws where they think it goes. At the reveal, the real line draws itself first (with a glow so it stands out), then each player's guess fades in one at a time, yours last. Up to 1000 points, based on how far your line is from the real one on average: off by 5% of the chart's height scores 875, and off by 40% or more scores 0.
 
+**Fact check:** once the real line has drawn, a card shows the real numbers and how much they changed (for example "1960: 20.3 → 2024: 28.6, up 41%"), one true fact about the chart, the source, and a "See the data" link to the source's own data page. Every number in `datasets.js` was checked against its source (EIA, NOAA, NASA GISS, NSIDC, Freddie Mac, the Census Bureau and Our World in Data), and London's daylight is calculated with NOAA's sunrise/sunset formula. Charts that couldn't be checked were removed.
+
 ### Game 2: Odd One Out
 
 Everyone hunts in the **same crowd at the same moment**, and the first person to tap the odd one wins the round. 3 rounds:
@@ -148,7 +150,7 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 
 ## Adding to it
 
-- **Charts** for Draw the Line live in `datasets.js`. The built-in values are rounded from the listed public sources. Check them before relying on them for anything other than a game.
+- **Charts** for Draw the Line live in `datasets.js`. Each has a `source`, a `link` to the data and a checked `fact`; check any new chart against its source before adding it.
 - **Mini-games**: each one is an entry in `MODES` in `server.js` (setup, what players see, what they send, scoring) plus a file in `public/js/` that registers in `A.modes`. The order of the show is `LINEUP` in `server.js`.
 
 ## Practice mode (one device, computer players)
