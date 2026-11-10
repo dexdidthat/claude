@@ -1902,7 +1902,7 @@ function openStream(req, res, url) {
   const player = room && room.players.get(url.searchParams.get('playerId'));
   if (!player) return send(res, 404, { error: 'Room or player not found.' });
   res.writeHead(200, {
-    'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive',
+    'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store, no-transform', Connection: 'keep-alive',
     'X-Accel-Buffering': 'no',
   });
   res.write('retry: 2000\n\n');

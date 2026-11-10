@@ -17,6 +17,14 @@ It's designed for a computer browser first, and it works on phones too.
 
 Friends on the same Wi-Fi can join at `http://<your computer's local IP>:3000`. To play with people anywhere, deploy the folder to any Node host (Render, Railway, Fly.io and similar). Its start command is `npm start`.
 
+
+### Play with friends from your Windows PC (easiest)
+
+1. Download this branch as a ZIP from GitHub and unzip it.
+2. Open the `answers` folder and double-click **Start Answers.bat**. (If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.)
+3. The first time, it installs Node.js and downloads Cloudflare's free `cloudflared` link maker. Then it starts the game, opens it in your browser and copies a `https://….trycloudflare.com` link for you to send your friends.
+4. Keep that window open while you play. You get a new link each time.
+
 ## The show
 
 Every game has the same format:
