@@ -224,7 +224,10 @@ MODES.slice = {
 const MASH = { count: 5, look: 25, answer: 6, leadIn: 900, weekly: 12 };
 
 // This week's pairs: the whole list reshuffled every Monday, so the mashes keep changing.
-function weekNumber(now = Date.now()) { return Math.floor((now + 3 * 86400000) / (7 * 86400000)); }
+function weekNumber(now = Date.now()) {
+  if (process.env.ANSWERS_WEEK) return Number(process.env.ANSWERS_WEEK); // the practice page bakes in one week
+  return Math.floor((now + 3 * 86400000) / (7 * 86400000));
+}
 function weeklyPairs(week = weekNumber()) {
   let a = (week * 2654435761) >>> 0;
   const r = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
