@@ -59,6 +59,7 @@
       <div class="game-chip"><i style="background:#2ec4b6">💎</i>Niche</div>
       <div class="game-chip"><i style="background:#ff8c42">⌨️</i>Keyboard Derby</div>
       <div class="game-chip"><i style="background:#ffd23f">🐝</i>Spelling Bee</div>
+      <div class="game-chip"><i style="background:#5b8cff">🏒</i>Hockey</div>
       <div class="game-chip"><i style="background:#ff7ac6">🎭</i>Face Mash</div>
       <div class="game-chip"><i style="background:#b88cff">🎵</i>Earworm</div>
       <div class="game-chip"><i style="background:#ffb627">⚖️</i>Fair Split</div>
@@ -216,6 +217,17 @@
         </div>
 
         <!-- Spelling Bee -->
+        <div id="mode-hockey" class="mode" hidden>
+          <div class="hk-top">
+            <div id="hkRed" class="hk-team red"></div>
+            <div class="hk-score"><b id="hkScore">0 – 0</b><span id="hkClock"></span></div>
+            <div id="hkBlue" class="hk-team blue"></div>
+          </div>
+          <div class="hk-wrap"><canvas id="hkCanvas"></canvas><div id="hkOverlay" class="hk-overlay" hidden></div></div>
+          <p class="hk-keys"><kbd>W A S D</kbd> or <kbd>arrows</kbd> skate · <kbd>Space</kbd> shoot / pass · <kbd>Shift</kbd> body check</p>
+          <div id="hkResults" class="results" hidden></div>
+        </div>
+
         <div id="mode-spell" class="mode" hidden>
           <div id="beeStage" class="bee-stage">
             <div class="tune-top"><span id="beeGrade" class="tune-count"></span><div id="beeQueue" class="bee-queue"></div></div>
@@ -342,6 +354,7 @@
   <script src="/js/typerace.js"></script>
   <script src="/js/faces.js"></script>
   <script src="/js/spell.js"></script>
+  <script src="/js/hockey.js"></script>
   <script src="/js/customize.js"></script>
   <script src="/js/boot.js"></script>
   <script type="module" src="/js/stage3d.js"></script>

@@ -75,8 +75,11 @@ window.A = (() => {
     if (source) source.close();
     source = new EventSource(`/api/events?code=${A.session.code}&playerId=${A.session.playerId}`);
     source.onmessage = e => {
+      const msg = JSON.parse(e.data);
+      // Live action games stream positions separately; those skip the full redraw.
+      if (msg.tick) { if (A.onTick) A.onTick(msg.tick); return; }
       const prev = A.state;
-      A.state = JSON.parse(e.data);
+      A.state = msg;
       A.clockOffset = A.state.serverNow - Date.now();
       if (!window.ANSWERS_PRACTICE && location.pathname !== '/' + A.state.code) history.replaceState(null, '', '/' + A.state.code);
       A.render(prev);

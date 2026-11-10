@@ -936,10 +936,285 @@ function shuffle(arr) {
   return a;
 }
 
+// ---- Hockey: team game on the ice ----
+// The server runs the physics 60 times a second and sends positions 20 times a second.
+const HOCKEY = {
+  w: 1000, h: 560, corner: 90, mouth: 140, // the rink, and how wide each goal is
+  skaterR: 22, puckR: 9, goalieR: 26,
+  accel: 1500, maxSpeed: 330, drag: 1.1,
+  shot: 880, dash: 300, dashEvery: 1300,
+  match: 100, faceoff: 1800, celebrate: 2600,
+};
+HOCKEY.goalX = [26, HOCKEY.w - 26]; // goal lines: red defends the left, blue the right
+
+MODES.hockey = {
+  name: 'Hockey',
+  howTo: 'Two teams on the ice. Skate with WASD or the arrow keys, Space to shoot or pass, Shift to body-check someone off the puck. Most goals wins!',
+  seconds: HOCKEY.match,
+  setup(room, round) {
+    const ids = shuffle(round.players);
+    const half = Math.ceil(ids.length / 2);
+    round.teams = { red: ids.slice(0, half), blue: ids.slice(half) };
+    // Uneven teams (or one player) get a computer skater on the short side.
+    round.cpus = [];
+    if (round.teams.blue.length < round.teams.red.length) { round.cpus.push('cpu-blue'); round.teams.blue.push('cpu-blue'); }
+    round.score = { red: 0, blue: 0 };
+    round.goals = new Map(); // playerId → goals scored
+    round.goalLog = [];
+  },
+  begin(room, round, ctx) {
+    round.ctx = ctx;
+    round.matchEnd = Date.now() + HOCKEY.faceoff + HOCKEY.match * 1000;
+    round.deadline = round.matchEnd;
+    hockeyFaceoff(round);
+    round.last = Date.now();
+    let n = 0;
+    round.loop = setInterval(() => {
+      if (room.round !== round || room.phase !== 'playing') return clearInterval(round.loop);
+      const now = Date.now();
+      const dt = Math.min(0.05, (now - round.last) / 1000);
+      round.last = now;
+      hockeyStep(room, round, dt, now);
+      if (++n % 3 === 0) ctx.tick(room, hockeySnapshot(round));
+    }, 1000 / 60);
+    ctx.setTimer(room, HOCKEY.faceoff + HOCKEY.match * 1000, () => { round.stage = 'done'; clearInterval(round.loop); ctx.reveal(room); });
+  },
+  publicData(round) {
+    return {
+      teams: round.teams, cpus: round.cpus, score: round.score, stage: round.stage, stageUntil: round.stageUntil || 0,
+      lastGoal: round.goalLog[round.goalLog.length - 1] || null, goalLog: round.goalLog,
+      goals: Object.fromEntries(round.goals || []), matchEnd: round.matchEnd || 0,
+      rink: { w: HOCKEY.w, h: HOCKEY.h, corner: HOCKEY.corner, mouth: HOCKEY.mouth, goalX: HOCKEY.goalX, skaterR: HOCKEY.skaterR, puckR: HOCKEY.puckR, goalieR: HOCKEY.goalieR },
+      snap: round.skaters ? hockeySnapshot(round) : null,
+    };
+  },
+  act(round, player, body) {
+    const sk = round.skaters && round.skaters.get(player.id);
+    if (!sk) return { error: 'You are not on the ice.' };
+    if (body.type === 'move') {
+      let x = Number(body.x) || 0, y = Number(body.y) || 0;
+      const m = Math.hypot(x, y);
+      if (m > 1) { x /= m; y /= m; }
+      sk.in = { x, y };
+    } else if (body.type === 'shoot') sk.wantShoot = true;
+    else if (body.type === 'check') sk.wantDash = true;
+    return { ok: true, quiet: true };
+  },
+  score(round) {
+    const { red, blue } = round.score;
+    for (const id of round.players) {
+      const team = round.teams.red.includes(id) ? 'red' : 'blue';
+      const mine = round.score[team], theirs = round.score[team === 'red' ? 'blue' : 'red'];
+      const base = red === blue ? 450 : mine > theirs ? 700 : 200;
+      round.points.set(id, Math.min(1000, base + 100 * (round.goals.get(id) || 0)));
+    }
+  },
+};
+
+function hockeyFaceoff(round) {
+  const H = HOCKEY;
+  const old = round.skaters;
+  round.skaters = new Map();
+  for (const team of ['red', 'blue']) {
+    const list = round.teams[team], side = team === 'red' ? -1 : 1;
+    list.forEach((id, i) => {
+      // Spread out on your own half, the first skater closest to the dot
+      const row = Math.floor(i / 3), col = i % 3;
+      const x = H.w / 2 + side * (70 + row * 120 + (col === 0 ? 0 : 60));
+      const y = H.h / 2 + (col === 0 ? 0 : col === 1 ? -130 : 130);
+      const prev = old && old.get(id);
+      round.skaters.set(id, { id, team, x, y, vx: 0, vy: 0, fx: -side, fy: 0, in: prev ? prev.in : { x: 0, y: 0 }, dashAt: 0, noPickup: 0, cpu: id.startsWith('cpu') });
+    });
+  }
+  round.goalies = { red: { y: H.h / 2 }, blue: { y: H.h / 2 } };
+  round.puck = { x: H.w / 2, y: H.h / 2, vx: 0, vy: 0, owner: null, ownedAt: 0, lastTouch: null };
+  round.stage = 'faceoff';
+  round.stageUntil = Date.now() + H.faceoff;
+}
+
+function hockeySnapshot(round) {
+  const r1 = v => Math.round(v);
+  return {
+    t: Date.now(),
+    s: [...round.skaters.values()].map(k => [k.id, r1(k.x), r1(k.y), Math.round(k.fx * 100) / 100, Math.round(k.fy * 100) / 100, Date.now() - k.dashAt < 250 ? 1 : 0]),
+    p: [r1(round.puck.x), r1(round.puck.y), round.puck.owner],
+    g: [r1(round.goalies.red.y), r1(round.goalies.blue.y)],
+  };
+}
+
+function hockeyStep(room, round, dt, now) {
+  const H = HOCKEY, puck = round.puck;
+  if (round.stage === 'faceoff' && now >= round.stageUntil) { round.stage = 'play'; round.ctx.broadcast(room); }
+  if (round.stage === 'goal' && now >= round.stageUntil) { hockeyFaceoff(round); round.ctx.broadcast(room); return; }
+  const live = round.stage === 'play';
+  const skaters = [...round.skaters.values()];
+
+  for (const k of skaters) {
+    if (k.cpu && live) hockeyCpu(round, k);
+    const inp = live ? k.in : { x: 0, y: 0 };
+    if (inp.x || inp.y) { const m = Math.hypot(inp.x, inp.y); k.fx = inp.x / m; k.fy = inp.y / m; }
+    k.vx += inp.x * H.accel * dt; k.vy += inp.y * H.accel * dt;
+    const drag = Math.max(0, 1 - H.drag * dt * (inp.x || inp.y ? 1 : 0.6)); // ice: you glide when you let go
+    k.vx *= drag; k.vy *= drag;
+    const sp = Math.hypot(k.vx, k.vy), max = H.maxSpeed * (now - k.dashAt < 250 ? 1.8 : 1);
+    if (sp > max) { k.vx *= max / sp; k.vy *= max / sp; }
+    // Body check: a burst of speed. Hitting the puck carrier knocks it loose.
+    if (k.wantDash) {
+      k.wantDash = false;
+      if (live && now - k.dashAt > H.dashEvery) { k.dashAt = now; k.vx += k.fx * H.dash; k.vy += k.fy * H.dash; }
+    }
+    k.x += k.vx * dt; k.y += k.vy * dt;
+    hockeyWalls(k, H.skaterR, 0.4);
+  }
+  // Skaters bump off each other
+  for (let i = 0; i < skaters.length; i++) for (let j = i + 1; j < skaters.length; j++) {
+    const a = skaters[i], b = skaters[j];
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, min = H.skaterR * 2;
+    if (d >= min) continue;
+    const nx = dx / d, ny = dy / d, push = (min - d) / 2;
+    a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
+    const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+    if (rel < 0) { a.vx += rel * nx; a.vy += rel * ny; b.vx -= rel * nx; b.vy -= rel * ny; }
+    // A check knocks the puck loose from whoever has it
+    for (const [hitter, victim] of [[a, b], [b, a]]) {
+      if (puck.owner === victim.id && now - hitter.dashAt < 300 && hitter.team !== victim.team) {
+        puck.owner = null; puck.vx = victim.vx + (Math.random() - 0.5) * 300; puck.vy = victim.vy + (Math.random() - 0.5) * 300;
+        victim.noPickup = now + 600;
+      }
+    }
+  }
+
+  // Goalies slide across their crease after the puck, and skaters can't run through them
+  for (const team of ['red', 'blue']) {
+    const gx = team === 'red' ? H.goalX[0] + 14 : H.goalX[1] - 14;
+    for (const k of skaters) {
+      const dx = k.x - gx, dy = k.y - round.goalies[team].y, d = Math.hypot(dx, dy) || 1, min = H.goalieR + H.skaterR;
+      if (d < min) { k.x = gx + dx / d * min; k.y = round.goalies[team].y + dy / d * min; }
+    }
+    const gk = round.goalies[team], want = Math.max(H.h / 2 - H.mouth / 2 + 6, Math.min(H.h / 2 + H.mouth / 2 - 6, puck.y));
+    const speed = 210 * dt;
+    gk.y += Math.max(-speed, Math.min(speed, want - gk.y));
+  }
+
+  // The puck
+  const owner = puck.owner && round.skaters.get(puck.owner);
+  if (owner) {
+    puck.x = owner.x + owner.fx * (H.skaterR + H.puckR + 3);
+    puck.y = owner.y + owner.fy * (H.skaterR + H.puckR + 3);
+    puck.vx = owner.vx; puck.vy = owner.vy;
+    if (owner.wantShoot && live) {
+      puck.owner = null;
+      puck.vx = owner.fx * H.shot + owner.vx * 0.35; puck.vy = owner.fy * H.shot + owner.vy * 0.35;
+      owner.noPickup = now + 280;
+    }
+  } else {
+    puck.x += puck.vx * dt; puck.y += puck.vy * dt;
+    const f = Math.max(0, 1 - 0.55 * dt);
+    puck.vx *= f; puck.vy *= f;
+  }
+  for (const k of skaters) k.wantShoot = false;
+
+  // Goal? The puck crossed a goal line between the posts.
+  if (live) {
+    const inMouth = Math.abs(puck.y - H.h / 2) < H.mouth / 2;
+    const scored = puck.x < H.goalX[0] - 4 && inMouth ? 'blue' : puck.x > H.goalX[1] + 4 && inMouth ? 'red' : null;
+    if (scored) {
+      round.score[scored]++;
+      const by = puck.lastTouch && round.skaters.get(puck.lastTouch);
+      const scorer = by && by.team === scored ? by.id : null; // own goals count for the team only
+      if (scorer && !scorer.startsWith('cpu')) round.goals.set(scorer, (round.goals.get(scorer) || 0) + 1);
+      round.goalLog.push({ team: scored, by: scorer, own: !!(by && by.team !== scored), at: now });
+      puck.owner = null;
+      round.stage = 'goal';
+      round.stageUntil = now + H.celebrate;
+      round.ctx.broadcast(room);
+      return;
+    }
+  }
+  if (!puck.owner) {
+    // Bounce off goalies
+    for (const team of ['red', 'blue']) {
+      const gx = team === 'red' ? H.goalX[0] + 14 : H.goalX[1] - 14, gy = round.goalies[team].y;
+      const dx = puck.x - gx, dy = puck.y - gy, d = Math.hypot(dx, dy) || 1, min = H.goalieR + H.puckR;
+      if (d < min) {
+        const nx = dx / d, ny = dy / d;
+        puck.x = gx + nx * min; puck.y = gy + ny * min;
+        const dot = puck.vx * nx + puck.vy * ny;
+        if (dot < 0) { puck.vx -= 1.7 * dot * nx; puck.vy -= 1.7 * dot * ny; }
+        // A slow puck gets cleared out of the crease
+        if (Math.hypot(puck.vx, puck.vy) < 160) { puck.vx = (team === 'red' ? 1 : -1) * 380; puck.vy = ny * 200; }
+        puck.lastTouch = null;
+      }
+    }
+    // Pick it up
+    let best = null, bestD = Infinity;
+    for (const k of skaters) {
+      if (!live || now < k.noPickup) continue;
+      const d = Math.hypot(puck.x - k.x, puck.y - k.y);
+      if (d < H.skaterR + H.puckR + 6 && d < bestD) { best = k; bestD = d; }
+    }
+    if (best && live) { puck.owner = best.id; puck.ownedAt = now; puck.lastTouch = best.id; }
+    hockeyWalls(puck, H.puckR, 0.75, true);
+  } else {
+    // Steal: an opponent who gets their stick on the puck takes it
+    for (const k of skaters) {
+      if (k.id === puck.owner || k.team === round.skaters.get(puck.owner).team || now < k.noPickup || now - puck.ownedAt < 350) continue;
+      if (Math.hypot(puck.x - k.x, puck.y - k.y) < H.skaterR + H.puckR + 2) {
+        round.skaters.get(puck.owner).noPickup = now + 500;
+        puck.owner = k.id; puck.ownedAt = now; puck.lastTouch = k.id;
+        break;
+      }
+    }
+  }
+}
+
+// Keep something inside the rink (rounded corners), bouncing it off the boards.
+// The puck may slip into a goal mouth.
+function hockeyWalls(o, r, bounce, isPuck) {
+  const H = HOCKEY, c = H.corner;
+  const inMouth = isPuck && Math.abs(o.y - H.h / 2) < H.mouth / 2 - r;
+  const minX = inMouth ? -20 : r, maxX = inMouth ? H.w + 20 : H.w - r;
+  if (o.x < minX) { o.x = minX; o.vx = Math.abs(o.vx) * bounce; }
+  if (o.x > maxX) { o.x = maxX; o.vx = -Math.abs(o.vx) * bounce; }
+  if (o.y < r) { o.y = r; o.vy = Math.abs(o.vy) * bounce; }
+  if (o.y > H.h - r) { o.y = H.h - r; o.vy = -Math.abs(o.vy) * bounce; }
+  // Rounded corners
+  const cx = o.x < c ? c : o.x > H.w - c ? H.w - c : null, cy = o.y < c ? c : o.y > H.h - c ? H.h - c : null;
+  if (cx != null && cy != null) {
+    const dx = o.x - cx, dy = o.y - cy, d = Math.hypot(dx, dy), max = c - r;
+    if (d > max) {
+      const nx = dx / d, ny = dy / d;
+      o.x = cx + nx * max; o.y = cy + ny * max;
+      const dot = o.vx * nx + o.vy * ny;
+      if (dot > 0) { o.vx -= (1 + bounce) * dot * nx; o.vy -= (1 + bounce) * dot * ny; }
+    }
+  }
+}
+
+// The computer skater: chase the puck, carry it at the net, shoot when close.
+function hockeyCpu(round, k) {
+  const H = HOCKEY, puck = round.puck;
+  const goalX = k.team === 'red' ? H.goalX[1] : H.goalX[0];
+  let tx = puck.x, ty = puck.y;
+  if (puck.owner === k.id) {
+    tx = goalX; ty = H.h / 2 + Math.sin(Date.now() / 600) * 40;
+    if (Math.abs(k.x - goalX) < 260) {
+      // Shoot for the side of the net the goalie isn't covering
+      const gy = round.goalies[k.team === 'red' ? 'blue' : 'red'].y, aimY = H.h / 2 + (gy > H.h / 2 ? -1 : 1) * (H.mouth / 2 - 18);
+      const ax = goalX - k.x, ay = aimY - k.y, am = Math.hypot(ax, ay);
+      k.fx = ax / am; k.fy = ay / am; k.wantShoot = true;
+    }
+  } else if (puck.owner && round.skaters.get(puck.owner).team === k.team) {
+    tx = (puck.x + goalX) / 2; ty = puck.y < H.h / 2 ? H.h * 0.72 : H.h * 0.28; // get open for a pass
+  }
+  const dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy) || 1;
+  k.in = { x: dx / d * 0.85, y: dy / d * 0.85 }; // a touch slower than a person flat out
+}
+
 // The show always runs in this order.
 const LINEUP = process.env.ANSWERS_LINEUP
   ? process.env.ANSWERS_LINEUP.split(',').filter(id => MODES[id]) // for testing one game at a time
-  : ['drawline', 'oddone', 'niche', 'typerace', 'spell', 'slice', 'faces', 'tune'];
+  : ['drawline', 'oddone', 'niche', 'typerace', 'spell', 'hockey', 'slice', 'faces', 'tune'];
 
 // Average distance from the real line as a share of the chart's height.
 // Off by 5% on average → 875 points, off by 40% or more → 0.
@@ -1015,6 +1290,12 @@ function publicState(room) {
   };
 }
 
+// Fast position updates for live action games, without the whole room state.
+function tick(room, payload) {
+  const data = `data: ${JSON.stringify({ tick: payload })}\n\n`;
+  for (const res of room.streams) res.write(data);
+}
+
 function broadcast(room) {
   room.touched = Date.now();
   const data = `data: ${JSON.stringify(publicState(room))}\n\n`;
@@ -1049,7 +1330,7 @@ function beginPlay(room) {
   if (MODES[r.mode].begin) {
     // This game runs its own clock.
     clearTimeout(room.timer);
-    MODES[r.mode].begin(room, r, { broadcast, reveal, setTimer });
+    MODES[r.mode].begin(room, r, { broadcast, reveal, setTimer, tick });
   } else {
     // A little grace so answers sent right at the buzzer still count.
     setTimer(room, seconds * 1000 + 1500, () => reveal(room));
@@ -1187,7 +1468,7 @@ const actions = {
     if (room.phase !== 'playing') return { error: 'Time is up.' };
     if (!r.players.includes(player.id)) return { error: 'You join in from the next game.' };
     const result = MODES[r.mode].act(r, player, body, room);
-    if (!result.error) {
+    if (!result.error && !result.quiet) {
       broadcast(room);
       maybeRevealEarly(room);
     }
