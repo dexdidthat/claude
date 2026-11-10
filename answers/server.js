@@ -986,7 +986,7 @@ MODES.hockey = {
       // Two small steps per frame so a fast puck can't skip through a mallet
       airStep(room, round, dt / 2, now);
       if (round.stage !== 'goal') airStep(room, round, dt / 2, now);
-      if (++n % 3 === 0) ctx.tick(room, airSnapshot(round));
+      if (++n % 2 === 0) ctx.tick(room, airSnapshot(round)); // 30 updates a second
     }, 1000 / 60);
     ctx.setTimer(room, AIR.faceoff + AIR.match * 1000, () => { round.stage = 'done'; clearInterval(round.loop); ctx.reveal(room); });
   },
@@ -995,7 +995,7 @@ MODES.hockey = {
       teams: round.teams, cpus: round.cpus, score: round.score, stage: round.stage, stageUntil: round.stageUntil || 0,
       lastGoal: round.goalLog[round.goalLog.length - 1] || null, goalLog: round.goalLog,
       goals: Object.fromEntries(round.goals || []), matchEnd: round.matchEnd || 0,
-      table: { w: AIR.w, h: AIR.h, corner: AIR.corner, slot: AIR.slot, malletR: AIR.malletR, puckR: AIR.puckR },
+      table: { w: AIR.w, h: AIR.h, corner: AIR.corner, slot: AIR.slot, malletR: AIR.malletR, puckR: AIR.puckR, speed: AIR.malletSpeed },
       snap: round.puck ? airSnapshot(round) : null,
     };
   },
@@ -1176,7 +1176,7 @@ MODES.kickoff = {
       const now = Date.now(), dt = Math.min(0.05, (now - round.last) / 1000);
       round.last = now;
       krStep(room, round, dt, now);
-      if (round.ents && ++n % 3 === 0) ctx.tick(room, krSnapshot(round, now));
+      if (round.ents && ++n % 2 === 0) ctx.tick(room, krSnapshot(round, now));
     }, 1000 / 60);
     krStartTurn(room, round, 0);
   },

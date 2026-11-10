@@ -166,6 +166,7 @@ window.A = (() => {
     const revealed = s.phase === 'reveal';
     $('hudTimer').hidden = revealed;
     $('game').dataset.mode = r.mode;
+    document.body.dataset.mode = r.mode;
     $('game').classList.toggle('revealed', revealed);
 
     const mode = A.modes[r.mode];

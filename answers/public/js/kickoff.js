@@ -117,6 +117,17 @@
     };
   }
 
+  // Your own player: the newest position, carried forward at its current speed until the
+  // next update lands, so your moves show up right away and still glide.
+  function ownNow(now) {
+    const n = ticks.length;
+    if (n < 2) return n ? ticks[0].s.find(x => x[0] === A.myId()) : null;
+    const a = ticks[n - 2].s.find(x => x[0] === A.myId()), b = ticks[n - 1].s.find(x => x[0] === A.myId());
+    if (!a || !b) return b || null;
+    const span = Math.max(1, ticks[n - 1].t - ticks[n - 2].t), k = Math.min(1.2, (now - ticks[n - 1].t) / span);
+    return [b[0], b[1] + (b[1] - a[1]) * k, b[2] + (b[2] - a[2]) * k, b[3], b[4], b[5]];
+  }
+
   function frame() {
     raf = null;
     if (!active() || $('mode-kickoff').hidden) return;
@@ -141,7 +152,7 @@
     const now = A.serverNow();
     const snap = sample(now - DELAY), latest = ticks[ticks.length - 1] || snap;
     if (snap) {
-      const mine = latest && latest.s.find(x => x[0] === A.myId());
+      const mine = ownNow(now);
       // Where the ball will come down
       if (d.kick && d.stage !== 'run' && d.stage !== 'down') {
         const [lx, ly] = d.kick.to, pulse = 1 + Math.sin(now / 120) * 0.15;

@@ -9,6 +9,9 @@
   const PAD = 34;   // room around the table for the rails
 
   let ticks = [], raf = null, key = null, view = null;
+  // Your own mallet is moved right here every frame, the same way the server moves it,
+  // so it glides under your hand instead of hopping each time an update arrives.
+  let own = null, lastFrame = 0;
   const trail = [];
   const round = () => A.state.round;
   const data = () => round().data || {};
@@ -82,8 +85,11 @@
     ctx.strokeStyle = 'rgba(255, 255, 255, .7)'; ctx.lineWidth = 2; ctx.stroke();
   }
 
-  function drawMallet(ctx, T, id, x, y, me) {
+  function drawMallet(ctx, T, id, x0, y0, me) {
     const team = teamOf(id), r = T.malletR, p = player(id);
+    // Draw upright even when the table is turned sideways on a phone
+    ctx.save(); ctx.translate(x0, y0); ctx.rotate(view ? view.upright : 0);
+    const x = 0, y = 0;
     ctx.fillStyle = 'rgba(20, 30, 50, .22)';
     ctx.beginPath(); ctx.ellipse(x + 4, y + 6, r + 1, r * 0.92, 0, 0, 7); ctx.fill();
     // Outer ring in team color, a dark groove, then the knob with your face
@@ -109,6 +115,7 @@
     const label = me ? 'You' : nameOf(id), tw = ctx.measureText(label).width + 10;
     ctx.fillStyle = 'rgba(15, 18, 24, .72)'; rr(ctx, x - tw / 2, y - r - 24, tw, 18, 6); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(label, x, y - r - 8);
+    ctx.restore();
   }
 
   function drawPuck(ctx, T, x, y, speed) {
@@ -144,30 +151,52 @@
     const d = data(), T = d.table;
     if (!T) return;
     const canvas = $('hkCanvas'), wrap = canvas.parentElement;
-    const W = T.w + PAD * 2, H = T.h + PAD * 2;
+    // On a tall screen (a phone held upright) the table turns so your own half is at the bottom
+    const turn = wrap.clientHeight > wrap.clientWidth * 1.1 ? (teamOf(A.myId()) === 'blue' && atTable() ? 'blue' : 'red') : null;
+    const W = (turn ? T.h : T.w) + PAD * 2, H = (turn ? T.w : T.h) + PAD * 2;
     const s = Math.min((wrap.clientWidth - 4) / W, (wrap.clientHeight - 4) / H), dpr = window.devicePixelRatio || 1;
     const cw = Math.round(W * s), ch = Math.round(H * s);
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px'; }
-    view = { s, T };
+    view = { s, T, turn, upright: turn === 'red' ? Math.PI / 2 : turn === 'blue' ? -Math.PI / 2 : 0 };
     const ctx = canvas.getContext('2d');
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(s * dpr, 0, 0, s * dpr, PAD * s * dpr, PAD * s * dpr);
+    const k = s * dpr;
+    if (turn === 'red') ctx.setTransform(0, -k, k, 0, PAD * k, (T.w + PAD) * k);       // left end at the bottom
+    else if (turn === 'blue') ctx.setTransform(0, k, -k, 0, (T.h + PAD) * k, PAD * k); // right end at the bottom
+    else ctx.setTransform(k, 0, 0, k, PAD * k, PAD * k);
     drawTable(ctx, T);
 
     const now = A.serverNow();
     const snap = sample(now - DELAY);
     const latest = ticks[ticks.length - 1] || snap;
+    const t = performance.now(), dt = Math.min(0.05, (t - (lastFrame || t)) / 1000);
+    lastFrame = t;
     if (snap) {
-      // Your own mallet uses the newest position, so it keeps up with your hand
-      const mine = latest && latest.s.find(x => x[0] === A.myId());
+      const srv = latest && latest.s.find(x => x[0] === A.myId());
+      if (srv) stepOwn(T, srv, dt);
       drawPuck(ctx, T, snap.p[0], snap.p[1], snap.p[2]);
       for (const m of snap.s) {
-        const use = m[0] === A.myId() && mine ? mine : m;
-        drawMallet(ctx, T, use[0], use[1], use[2], use[0] === A.myId());
+        if (m[0] === A.myId() && own) drawMallet(ctx, T, m[0], own.x, own.y, true);
+        else drawMallet(ctx, T, m[0], m[1], m[2], m[0] === A.myId());
       }
     }
     overlay(now);
     raf = requestAnimationFrame(frame);
+  }
+
+  function clampHalf(T, x, y) {
+    const r = T.malletR, red = teamOf(A.myId()) === 'red';
+    return [Math.max(red ? r : T.w / 2 + r, Math.min(red ? T.w / 2 - r : T.w - r, x)), Math.max(r, Math.min(T.h - r, y))];
+  }
+  function stepOwn(T, srv, dt) {
+    if (!own) own = { x: srv[1], y: srv[2], tx: srv[1], ty: srv[2] };
+    const dx = own.tx - own.x, dy = own.ty - own.y, d = Math.hypot(dx, dy), step = (T.speed || 1700) * dt;
+    if (d > 0) { const k = Math.min(1, step / d); own.x += dx * k; own.y += dy * k; }
+    [own.x, own.y] = clampHalf(T, own.x, own.y);
+    // If a teammate shoved us on the server, drift back to where the server says we are
+    const off = Math.hypot(srv[1] - own.x, srv[2] - own.y);
+    // (The server is always a moment behind while you move, so only correct once you've stopped.)
+    if (d < 2 && off > 3) { own.x += (srv[1] - own.x) * 0.1; own.y += (srv[2] - own.y) * 0.1; }
   }
 
   function overlay(now) {
@@ -186,13 +215,16 @@
   function aim(e) {
     if (!active() || !atTable() || !view) return;
     const rect = $('hkCanvas').getBoundingClientRect();
-    const x = (e.clientX - rect.left) / view.s - PAD, y = (e.clientY - rect.top) / view.s - PAD;
+    const u = (e.clientX - rect.left) / view.s, v = (e.clientY - rect.top) / view.s, T = view.T;
+    const x = view.turn === 'red' ? T.w + PAD - v : view.turn === 'blue' ? v - PAD : u - PAD;
+    const y = view.turn === 'red' ? u - PAD : view.turn === 'blue' ? T.h + PAD - u : v - PAD;
     pending = { x: Math.round(x), y: Math.round(y) };
+    if (own) [own.tx, own.ty] = clampHalf(view.T, x, y);
     flush();
   }
   function flush() {
     if (!pending || sending) return;
-    const wait = 30 - (Date.now() - lastSent);
+    const wait = 25 - (Date.now() - lastSent);
     if (wait > 0) { setTimeout(flush, wait); return; }
     const body = pending; pending = null; sending = true; lastSent = Date.now();
     A.api('act', body).catch(() => {}).finally(() => { sending = false; if (pending) flush(); });
@@ -227,7 +259,7 @@
   function render() {
     const d = data();
     const k = A.state.code + ':' + round().number;
-    if (key !== k) { key = k; ticks = []; }
+    if (key !== k) { key = k; ticks = []; own = null; }
     const revealed = A.state.phase !== 'playing';
     document.querySelector('#mode-hockey .hk-wrap').hidden = revealed;
     $('hkResults').hidden = !revealed;

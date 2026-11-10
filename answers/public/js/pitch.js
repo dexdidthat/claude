@@ -28,12 +28,13 @@
     o1.frequency.value = hz; o2.frequency.value = hz * 2; g2.gain.value = 0.12;
     o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(c.destination);
     g.gain.setValueAtTime(0, t0);
-    g.gain.linearRampToValueAtTime(vol, t0 + 0.08);
-    if (seconds) { g.gain.setValueAtTime(vol, t0 + seconds - 0.25); g.gain.linearRampToValueAtTime(0, t0 + seconds); }
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.12);
+    // Ease out over the last part of the note (up to 2 seconds) so it never cuts off harshly
+    if (seconds) { const fade = Math.min(2, seconds * 0.45); g.gain.setValueAtTime(vol, t0 + seconds - fade); g.gain.exponentialRampToValueAtTime(0.0008, t0 + seconds); }
     o1.start(t0); o2.start(t0);
     if (seconds) { o1.stop(t0 + seconds + 0.05); o2.stop(t0 + seconds + 0.05); }
     return { set: f => { o1.frequency.setTargetAtTime(f, c.currentTime, 0.015); o2.frequency.setTargetAtTime(f * 2, c.currentTime, 0.015); },
-      stop: () => { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.12); o1.stop(t + 0.15); o2.stop(t + 0.15); } };
+      stop: () => { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.35); o1.stop(t + 0.4); o2.stop(t + 0.4); } };
   }
   // A whispered "shhh": soft filtered noise that fades away
   function shush() {
