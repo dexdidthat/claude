@@ -134,7 +134,7 @@ window.A = (() => {
     const games = A.isHost() ? s.lineup : s.lineup.filter(g => g.on);
     $('lineupList').classList.toggle('pickable', A.isHost());
     $('lineupHint').hidden = !A.isHost();
-    $('lineupList').innerHTML = games.map(g => `<li data-game="${g.id}" class="${g.on ? 'on' : 'off'}">${A.escape(g.name)}</li>`).join('');
+    $('lineupList').innerHTML = games.map(g => `<li data-game="${g.id}" class="${g.on ? 'on' : 'off'}">${A.escape(g.name)}${g.on && g.multiplier > 1 ? `<span class="mult">×${g.multiplier}</span>` : ''}</li>`).join('');
     const present = s.players.filter(p => p.connected);
     $('playerCount').textContent = `${present.length} ${present.length === 1 ? 'player' : 'players'}`;
     $('lobbyPlayers').innerHTML = present.map(chip).join('');
@@ -147,6 +147,8 @@ window.A = (() => {
     A.showScreen('intro');
     $('introNumber').textContent = `Game ${r.number} of ${r.of}`;
     $('introName').textContent = r.name;
+    $('introBonus').hidden = !(r.multiplier > 1);
+    $('introBonus').textContent = r.multiplier >= 2 ? '⚡ DOUBLE POINTS! ⚡' : `⚡ ${r.multiplier}× POINTS ⚡`;
     $('introHow').textContent = r.howTo;
     document.getElementById('intro').dataset.mode = r.mode;
     tick();
@@ -156,7 +158,7 @@ window.A = (() => {
     const s = A.state, r = s.round;
     A.showScreen('game');
     for (const id of Object.keys(A.modes)) $('mode-' + id).hidden = id !== r.mode;
-    $('roundNum').textContent = `${r.number}/${r.of}`;
+    $('roundNum').textContent = `${r.number}/${r.of}` + (r.multiplier > 1 ? ` · ×${r.multiplier}` : '');
     $('roundLabel').textContent = r.name;
     const revealed = s.phase === 'reveal';
     $('hudTimer').hidden = revealed;
@@ -188,7 +190,7 @@ window.A = (() => {
     const html = players.map((p, i) => {
       let bubble = '', cls = '';
       if (revealed) {
-        if (p.id in pts) { bubble = `+${pts[p.id]}`; cls = i === 0 && pts[p.id] > 0 ? 'leader' : 'score'; }
+        if (p.id in pts) { bubble = `+${pts[p.id]}` + (s.round.multiplier > 1 ? ` <small>×${s.round.multiplier}</small>` : ''); cls = i === 0 && pts[p.id] > 0 ? 'leader' : 'score'; }
       } else if (!p.playing) bubble = 'next game';
       else if (p.done) { bubble = '✓ done'; cls = 'done'; }
       else if (!p.connected) bubble = 'away';
@@ -211,7 +213,8 @@ window.A = (() => {
     const s = A.state, r = s.round;
     const fresh = !prev || prev.phase !== 'standings';
     A.showScreen('standings');
-    $('standingsSub').textContent = `After game ${r.number} of ${r.of} · next up: ${s.lineup.filter(g => g.on)[r.number].name}`;
+    const upNext = s.lineup.filter(g => g.on)[r.number];
+    $('standingsSub').textContent = `After game ${r.number} of ${r.of} · next up: ${upNext.name}` + (upNext.multiplier >= 2 ? ' (double points!)' : upNext.multiplier > 1 ? ` (${upNext.multiplier}× points!)` : '');
     const list = ranked();
     const before = list.slice().sort((a, b) => b.prevTotal - a.prevTotal).map(p => p.id);
     const max = Math.max(1, ...list.map(p => p.total));

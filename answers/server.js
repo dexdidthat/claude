@@ -444,6 +444,7 @@ MODES.spell = {
       out: Object.fromEntries(round.out),
       over: round.over || false,
       winners: round.winners || null,
+      places: round.places ? Object.fromEntries(round.places) : null,
       words: round.words.map((w, i) => {
         const known = revealed || i < round.current || (i === round.current && round.stage === 'result');
         return {
@@ -478,12 +479,15 @@ MODES.spell = {
     else if (round.stage === 'result') nextWord(room, round);
   },
   score(round) {
-    // Winners get 1000; everyone else scores by how many words they survived.
-    const winners = new Set(round.winners || [...round.alive]);
+    // Points by finishing place: last one standing is 1st; whoever went out last is 2nd, and so on.
+    // People knocked out on the same word share a place.
+    const PLACE_POINTS = [1000, 750, 550, 400, 300, 220, 160, 120, 90, 70, 50, 40];
+    const lasted = id => (round.out.has(id) ? round.out.get(id) : Infinity);
+    round.places = new Map();
     for (const id of round.players) {
-      if (winners.has(id)) { round.points.set(id, 1000); continue; }
-      const survived = round.out.has(id) ? round.out.get(id) : round.words.length;
-      round.points.set(id, Math.min(850, 150 + 140 * survived));
+      const place = 1 + round.players.filter(o => lasted(o) > lasted(id)).length;
+      round.places.set(id, place);
+      round.points.set(id, PLACE_POINTS[Math.min(place, PLACE_POINTS.length) - 1]);
     }
   },
 };
@@ -889,7 +893,7 @@ function publicState(room) {
     phase: room.phase,
     hostId: room.hostId,
     serverNow: Date.now(),
-    lineup: LINEUP.map(id => ({ id, name: MODES[id].name, on: room.lineup.includes(id) })),
+    lineup: LINEUP.map(id => ({ id, name: MODES[id].name, on: room.lineup.includes(id), multiplier: room.lineup.includes(id) ? multiplierFor(room.lineup.length, room.lineup.indexOf(id) + 1) : 1 })),
     players: [...room.players.values()].map(p => ({
       id: p.id, name: p.name, color: p.color, look: p.look, total: p.total, prevTotal: p.prevTotal,
       connected: p.connections > 0,
@@ -904,6 +908,7 @@ function publicState(room) {
       howTo: mode.howTo,
       deadline: r.deadline,
       seconds: mode.seconds,
+      multiplier: r.multiplier,
       points: revealed ? Object.fromEntries(r.points) : null,
       data: room.phase === 'intro' ? null : mode.publicData(r, revealed),
     } : null,
@@ -927,6 +932,7 @@ function startRound(room, number) {
     number, mode: modeId, players: connectedIds(room),
     done: new Set(), points: new Map(), deadline: Date.now() + INTRO_MS,
   };
+  round.multiplier = multiplierFor(room.lineup.length, number);
   MODES[modeId].setup(room, round);
   room.round = round;
   room.phase = 'intro';
@@ -951,11 +957,21 @@ function beginPlay(room) {
   broadcast(room);
 }
 
+// Comeback rounds: the last game is worth double and the one before it 1.5×,
+// so players who are behind can still catch up at the end.
+function multiplierFor(count, number) {
+  if (count >= 3 && number === count - 1) return 1.5;
+  if (count >= 2 && number === count) return count >= 3 ? 2 : 1.5;
+  return 1;
+}
+
 function reveal(room) {
   if (room.phase !== 'playing') return;
   clearTimeout(room.timer);
   const r = room.round;
   MODES[r.mode].score(r);
+  r.base = new Map(r.points);
+  for (const [id, pts] of r.points) r.points.set(id, Math.round(pts * r.multiplier));
   for (const [id, pts] of r.points) {
     const p = room.players.get(id);
     if (!p) continue;

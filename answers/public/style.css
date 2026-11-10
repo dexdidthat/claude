@@ -838,4 +838,13 @@ body[data-screen="game"] { padding-bottom: 0; }
 .fact-source { color: var(--muted); font-size: 1rem; }
 .fact-source a { color: var(--blue); font-family: var(--display); }
 
+
+/* Comeback rounds */
+.intro-bonus {
+  font-family: var(--display); font-size: 1.8rem; color: #1d1a2e; background: var(--yellow); border: var(--border); border-radius: 999px;
+  padding: 4px 24px; box-shadow: var(--shadow); transform: rotate(-2deg); margin-top: -4px; animation: popIn .6s .5s cubic-bezier(.2, 1.6, .4, 1) both, pulse 1.2s 1.2s infinite;
+}
+.lineup .mult { margin-left: auto; font-size: .85rem; background: var(--pink); color: #fff; border: 2px solid var(--outline); border-radius: 999px; padding: 0 8px; }
+.bubble small { font-size: .75em; color: var(--pink); }
+
 [hidden] { display: none !important; }

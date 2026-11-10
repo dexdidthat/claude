@@ -97,8 +97,14 @@
     const players = A.state.players.filter(p => p.playing).sort((a, x) => (pts[x.id] || 0) - (pts[a.id] || 0));
     $('beeResults').innerHTML = `
       <div class="bee-words">${(d.words || []).map(w => `<div class="bee-word"><small>${A.escape(w.grade)}</small><b>${A.escape(w.word || '')}</b></div>`).join('')}</div>
-      ${A.resultCards(players, pts, p => [winners.has(p.id) ? '<span class="best">🐝 champion</span>'
-        : `<span class="miss">out on “${A.escape((d.words[(d.out || {})[p.id]] || {}).word || '?')}”</span>`])}`;
+      ${A.resultCards(players, pts, p => {
+        const place = (d.places || {})[p.id] || 0;
+        const medal = ['🥇', '🥈', '🥉'][place - 1] || '';
+        const ord = place + (place === 1 ? 'st' : place === 2 ? 'nd' : place === 3 ? 'rd' : 'th');
+        return [`<span class="${place === 1 ? 'best' : ''}">${medal} ${ord} place</span>`,
+          winners.has(p.id) ? '<span class="best">🐝 champion</span>'
+            : `<span class="miss">out on “${A.escape((d.words[(d.out || {})[p.id]] || {}).word || '?')}”</span>`];
+      })}`;
   }
 
   function render() {

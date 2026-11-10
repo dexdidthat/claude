@@ -29,6 +29,10 @@ Every game has the same format:
 
 The host's phone gets a button at the bottom to skip the intro, end a game early or move on.
 
+### Scoring and comebacks
+
+Points add up across the whole show; the podium at the end shows the totals. To give players who are behind a chance to catch up, **the last two games are worth more**: the second-to-last pays **×1.5** and the final game pays **×2**. The multiplier shows on the lineup in the lobby, on the game's intro card ("⚡ DOUBLE POINTS! ⚡"), at the top of the screen during play, on the standings ("next up… double points!") and on each player's score bubble. It follows whatever games the host has switched on.
+
 ### Game 1: Draw the Line
 
 Everyone sees the start of a real chart, like U.S. gas prices since 1995, and draws where they think it goes. At the reveal, the real line draws itself first (with a glow so it stands out), then each player's guess fades in one at a time, yours last. Up to 1000 points, based on how far your line is from the real one on average: off by 5% of the chart's height scores 875, and off by 40% or more scores 0.
@@ -84,7 +88,7 @@ Everyone still standing spells the same word at once, and it gets a grade harder
 
 - The browser's own voice reads the word and a sentence; buttons replay it, spell it out slowly, or repeat the sentence. The screen shows its meaning, the sentence with a blank and how many letters it has. Pasting is blocked.
 - 20 seconds per word. Misspell it (or run out of time) and you're out and watch the rest. If everyone still in misses the same word, nobody goes out, like a real bee.
-- Last one standing wins 1000 points. If several are still in after 3 Champion words, they share the win. Everyone else scores by how far they got (up to 850).
+- **One life:** one wrong spelling and you're out. Points go by finishing place: last one standing is 1st (1000), whoever went out last is 2nd (750), then 550, 400, 300, 220 and so on. Players knocked out on the same word share a place. If several are still in after 3 Champion words, they share 1st.
 - About 2–3 minutes. Words are in `spelling-words.js`: 12 per grade plus 8 Champion words, each with a meaning and a sentence. Each room avoids repeating words.
 
 ### Face Mash
