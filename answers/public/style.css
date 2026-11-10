@@ -801,8 +801,10 @@ body[data-screen="game"] { padding-bottom: 0; }
 .bee-clues { text-align: center; }
 .bee-clue { margin: 2px 0; font-size: 1.3rem; }
 .bee-clue b { font-size: 1.05rem; color: var(--muted); }
-.bee-form { width: min(520px, 100%); }
-.bee-form input { font-size: 2rem; text-align: center; letter-spacing: .08em; padding: 10px 16px; border-radius: 16px; margin: 0; }
+.bee-form { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; } /* you type straight onto the tiles */
+.bee-tiles span.cursor { opacity: 1; border-color: var(--pink); animation: beeBlink 1s steps(1) infinite; }
+.bee-tiles span.cursor.new { animation: popIn .2s ease-out both, beeBlink 1s steps(1) .2s infinite; }
+@keyframes beeBlink { 50% { box-shadow: 3px 3px 0 var(--outline), inset 0 -6px 0 var(--pink); } }
 .bee-buttons { display: flex; gap: 8px; }
 .bee-line { display: flex; flex-direction: column; gap: 8px; overflow: auto; }
 .bee-player { display: flex; align-items: center; gap: 8px; background: var(--card); border: 2px solid var(--outline); border-radius: 16px; padding: 4px 12px 4px 4px; box-shadow: 2px 2px 0 var(--outline); transition: opacity .3s, transform .3s; }

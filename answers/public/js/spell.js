@@ -56,14 +56,15 @@
     const text = result ? (t.text || '') : (mine ? $('beeInput').value : t.live);
     const slots = Math.max(t.len, text.length);
     // Only redraw when the letters change, so each new tile pops in once
-    const tilesKey = d.turnNo + ':' + result + ':' + slots + ':' + text;
+    const cursorAt = mine && !result && !listening ? text.length : -1;
+    const tilesKey = d.turnNo + ':' + result + ':' + slots + ':' + text + ':' + cursorAt;
     if (b.tilesKey !== tilesKey) {
       const prev = b.tilesKey && b.tilesKey.startsWith(d.turnNo + ':' + result + ':') ? b.tilesText.length : 0;
       let tiles = '';
-      for (let k = 0; k < slots; k++) {
+      for (let k = 0; k < Math.max(slots, cursorAt + 1); k++) {
         const ch = text[k] || '';
         const cls = result ? (t.ok ? 'ok' : (ch && t.word && ch.toLowerCase() === (t.word[k] || '').toLowerCase() ? 'ok' : ch ? 'bad' : 'empty')) : ch ? 'typed' + (k >= prev ? ' new' : '') : 'empty';
-        tiles += `<span class="${cls}">${A.escape(ch.toUpperCase())}</span>`;
+        tiles += `<span class="${cls}${k === cursorAt ? ' cursor' : ''}">${A.escape(ch.toUpperCase())}</span>`;
       }
       $('beeTiles').innerHTML = tiles;
       b.tilesKey = tilesKey; b.tilesText = text;
@@ -76,7 +77,7 @@
     let status;
     if (result) status = t.ok ? `✅ ${A.escape(nameOf(t.player))} got it!` : `❌ The word was <b>${A.escape(t.word)}</b>. ${A.escape(nameOf(t.player))} is out!`;
     else if (listening) status = mine ? '👂 Listen… get ready to type!' : `👂 Listen… ${A.escape(nameOf(t.player))} is up`;
-    else status = mine ? `⌨️ GO! ${(left / 1000).toFixed(1)}s` : `⌨️ ${A.escape(nameOf(t.player))} is spelling… ${(left / 1000).toFixed(1)}s`;
+    else status = mine ? `⌨️ GO! Type it, Enter locks it in · ${(left / 1000).toFixed(1)}s` : `⌨️ ${A.escape(nameOf(t.player))} is spelling… ${(left / 1000).toFixed(1)}s`;
     $('beeStatus').innerHTML = status;
     $('beeStatus').className = 'bee-status ' + (result ? (t.ok ? 'good' : 'bad') : '');
 
@@ -120,6 +121,7 @@
     renderPlay();
   }, 100);
   $('beeInput').addEventListener('paste', e => e.preventDefault());
+  $('beeStage').addEventListener('click', e => { if (myTurn() && !e.target.closest('button')) $('beeInput').focus(); });
   $('beeHear').onclick = () => { const t = data().turn; if (t) say(unhide(t.say), 0.8); };
   $('beeSentenceBtn').onclick = () => { const t = data().turn; if (t) say(t.sentence.replace('___', unhide(t.say))); };
 
