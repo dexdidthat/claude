@@ -7,6 +7,8 @@ $Host.UI.RawUI.WindowTitle = 'Answers'
 
 function Say($text, $color = 'White') { Write-Host $text -ForegroundColor $color }
 function Quit($text) { Say $text 'Red'; Read-Host 'Press Enter to close'; exit 1 }
+# Any unexpected error: say what happened and keep the window open
+trap { Say ''; Say "Something went wrong: $_" 'Red'; Say 'Take a photo of this window and send it to Claude.' 'Yellow'; Read-Host 'Press Enter to close'; exit 1 }
 
 Say ''
 Say '  ANSWERS' 'Yellow'
