@@ -48,12 +48,13 @@
         }); break;
 
         case 'oddone': {
-          const p = r.progress.get(bot.id), wave = p ? p.results.length : 0;
-          if (wave >= 3) break;
-          const start = p ? p.waveStart : r.startedAt, limit = engine.MODES.oddone.waves[wave].limit;
-          const finds = Math.random() < 0.35 + s * 0.6;
-          const at = finds ? start + rand(3, 6 + (1 - s) * 14) * 1000 : start + limit * 1000;
-          plan(bot, k + wave, at - now, () => act(bot, { wave, found: finds }));
+          // Shared rounds: each bot spots it after a while; whoever is fastest wins the round
+          if (r.stage !== 'hunt' || r.current < 0) break;
+          const i = r.current;
+          const finds = Math.random() < 0.4 + s * 0.5;
+          if (finds) plan(bot, k + i, (r.huntStart - now) + rand(4000, 9000 + (1 - s) * 14000), () => {
+            if (room.round === r && r.current === i && r.stage === 'hunt') act(bot, { round: i });
+          });
           break;
         }
 

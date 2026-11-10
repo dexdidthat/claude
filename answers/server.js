@@ -78,60 +78,74 @@ const MODES = {
 
   oddone: {
     name: 'Odd One Out',
-    howTo: 'A crowd of look-alikes, and one of them is different. Tap it as fast as you can. Wrong taps freeze you!',
-    // 3 waves, each with its own time limit. Players move through them at their own pace.
-    waves: [
-      { limit: 25, max: 330 },
-      { limit: 25, max: 330 },
-      { limit: 25, max: 340 },
-    ],
-    get seconds() { return this.waves.reduce((s, w) => s + w.limit, 0) + 6; },
+    howTo: 'Everyone hunts in the same crowd. One face is totally different: be the first to tap it and you win the round! Wrong taps freeze you.',
+    rounds: 3, hunt: 25, show: 4, leadIn: 2500, max: [330, 330, 340],
+    seconds: 25,
     setup(room, round) {
       round.seed = crypto.randomInt(1, 2 ** 31);
-      round.progress = new Map(); // playerId → { wave, waveStart, results: [{ found, time }] }
+      round.hunts = [];   // per round: { winner, time }
+      round.current = -1;
+      round.stage = 'loading';
     },
-    publicData(round, revealed) {
+    begin(room, round, ctx) {
+      round.ctx = ctx;
+      startHunt(room, round, 0);
+    },
+    publicData(round) {
       return {
-        seed: round.seed,
-        waves: this.waves,
-        progress: Object.fromEntries([...round.progress].map(([id, p]) => [id, revealed ? p.results : p.results.length])),
+        seed: round.seed, rounds: this.rounds, hunt: this.hunt,
+        current: round.current, stage: round.stage, huntStart: round.huntStart || 0,
+        hunts: round.hunts.map(h => ({ winner: h.winner, time: h.time })),
       };
     },
-    act(round, player, body) {
-      const now = Date.now();
-      let p = round.progress.get(player.id);
-      if (!p) { p = { waveStart: round.startedAt, results: [] }; round.progress.set(player.id, p); }
-      const wave = p.results.length;
-      if (wave >= this.waves.length) return { error: 'You already finished.' };
-      if (body.wave !== wave) return { error: 'Out of sync.', wave };
-      const { limit } = this.waves[wave];
-      const elapsed = (now - p.waveStart) / 1000;
-      if (body.found) {
-        p.results.push(elapsed <= limit + 1.5 ? { found: true, time: Math.min(elapsed, limit) } : { found: false });
-      } else {
-        if (elapsed < limit - 1.5) return { error: 'There is still time left.' };
-        p.results.push({ found: false });
-      }
-      // The next wave starts after a short "found it!" pause on the player's screen.
-      p.waveStart = now + WAVE_PAUSE_MS;
-      if (p.results.length >= this.waves.length) round.done.add(player.id);
-      return { ok: true, result: p.results[p.results.length - 1] };
+    act(round, player, body, room) {
+      if (round.stage !== 'hunt' || body.round !== round.current) return { error: 'Too slow, somebody already found it!' };
+      const t = (Date.now() - round.huntStart) / 1000;
+      if (t < 0) return { error: 'Wait for GO!' };
+      const h = round.hunts[round.current];
+      h.winner = player.id;
+      h.time = Math.round(Math.min(t, this.hunt) * 10) / 10;
+      endHunt(room, round, round.current);
+      return { ok: true, won: true };
+    },
+    skip(room, round) {
+      if (round.stage === 'hunt') endHunt(room, round, round.current);
+      else if (round.stage === 'found') nextHunt(room, round);
     },
     score(round) {
-      for (const id of round.players) {
-        const p = round.progress.get(id);
-        let pts = 0;
-        if (p) {
-          p.results.forEach((r, i) => {
-            const w = this.waves[i];
-            if (r.found) pts += Math.round(w.max * (1 - 0.5 * r.time / w.limit));
-          });
+      for (const id of round.players) round.points.set(id, 0);
+      round.hunts.forEach((h, i) => {
+        if (h.winner && round.points.has(h.winner)) {
+          round.points.set(h.winner, round.points.get(h.winner) + Math.round(this.max[i] * (1 - 0.4 * h.time / this.hunt)));
         }
-        round.points.set(id, pts);
-      }
+      });
     },
   },
 };
+
+// Odd One Out rounds: everyone sees the same crowd, starting at the same moment.
+function startHunt(room, round, i) {
+  const M = MODES.oddone;
+  round.current = i;
+  round.stage = 'hunt';
+  round.hunts[i] = { winner: null, time: null };
+  round.huntStart = Date.now() + M.leadIn;
+  round.deadline = round.huntStart + M.hunt * 1000;
+  round.ctx.setTimer(room, M.leadIn + M.hunt * 1000 + 300, () => endHunt(room, round, i));
+  round.ctx.broadcast(room);
+}
+function endHunt(room, round, i) {
+  if (room.round !== round || round.current !== i || round.stage !== 'hunt') return;
+  round.stage = 'found';
+  round.deadline = Date.now() + MODES.oddone.show * 1000;
+  round.ctx.broadcast(room);
+  round.ctx.setTimer(room, MODES.oddone.show * 1000, () => nextHunt(room, round));
+}
+function nextHunt(room, round) {
+  if (room.round !== round || round.stage !== 'found') return;
+  if (round.current + 1 < MODES.oddone.rounds) startHunt(room, round, round.current + 1);
+  else round.ctx.reveal(room);
+}
 
 MODES.niche = {
   name: 'Niche',

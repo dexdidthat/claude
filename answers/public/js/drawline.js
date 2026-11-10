@@ -5,7 +5,7 @@
   let W = 800, H = 460, M = { l: 70, r: 104, t: 24, b: 46 };
   const compact = () => W < 560;
   let draw = { key: null, guess: [], submitted: false, prev: null, drawing: false };
-  let animatedKey = null;
+  let revealAt = { key: null, t: 0 };
 
   function el(tag, attrs = {}, parent) {
     const n = document.createElementNS(SVGNS, tag);
@@ -151,36 +151,49 @@
       return;
     }
 
-    // Reveal: everyone's lines, then the real one drawn on top.
+    // Reveal, in order: the real line draws itself first, then everyone's guesses appear one at a time.
+    // Times are measured from when the reveal started, so live updates don't restart the show.
+    if (revealAt.key !== draw.key) revealAt = { key: draw.key, t: performance.now() };
+    const since = (performance.now() - revealAt.t) / 1000;
+    const TRUTH = 1.8, FIRST = 2.4, EACH = 0.7;
     const guesses = r.data.guesses || {};
     const endLabels = [];
-    const players = A.state.players.slice().sort((a, b) => (a.id === A.myId()) - (b.id === A.myId()));
-    for (const p of players) {
+    const players = A.state.players.filter(p => guesses[p.id]);
+    // Everyone else first, your own line last
+    players.sort((a, b) => (a.id === A.myId()) - (b.id === A.myId()));
+    const guessLayer = el('g', {}, svg);
+    players.forEach((p, k) => {
       const g = guesses[p.id];
-      if (!g) continue;
       const pts = [anchor].concat(g.map((v, i) => [sx(c.x[c.reveal + i]), sy(v)]));
-      el('path', { d: linePath(pts), class: 'guess' + (p.id === A.myId() ? ' mine' : ''), stroke: p.color }, svg);
+      const delay = FIRST + k * EACH - since;
+      const style = `animation-delay: ${delay.toFixed(2)}s`;
+      el('path', { d: linePath(pts), class: 'guess appear' + (p.id === A.myId() ? ' mine' : ''), stroke: p.color, style }, guessLayer);
+      const end = pts[pts.length - 1];
+      el('circle', { cx: end[0], cy: end[1], r: 5, fill: p.color, class: 'appear', style }, guessLayer);
       const name = compact() && p.name.length > 7 ? p.name.slice(0, 6) + '…' : p.name;
-      endLabels.push({ y: pts[pts.length - 1][1], text: name, color: p.color, cls: 'end-name' });
-    }
+      endLabels.push({ y: end[1], text: name, color: p.color, cls: 'end-name appear', style });
+    });
 
     const truth = c.y.map((v, i) => [sx(c.x[i]), sy(v)]).slice(c.reveal - 1);
+    el('path', { d: linePath(truth), class: 'truth-glow appear', style: `animation-delay: ${(TRUTH - since).toFixed(2)}s` }, svg);
     const truthPath = el('path', { d: linePath(truth), class: 'truth' }, svg);
-    if (animatedKey !== draw.key) {
-      animatedKey = draw.key;
+    if (since < TRUTH) {
       const len = truthPath.getTotalLength();
       truthPath.style.strokeDasharray = len;
-      truthPath.style.strokeDashoffset = len;
+      truthPath.style.strokeDashoffset = len * (1 - since / TRUTH);
       truthPath.getBoundingClientRect();
-      truthPath.style.transition = 'stroke-dashoffset 1.6s ease-in-out';
+      truthPath.style.transition = `stroke-dashoffset ${(TRUTH - since).toFixed(2)}s ease-in-out`;
       truthPath.style.strokeDashoffset = 0;
     }
     truth.slice(1).forEach((p, i) => {
-      const dot = el('circle', { cx: p[0], cy: p[1], r: 4.5, class: 'truth-dot' }, svg);
+      const dot = el('circle', { cx: p[0], cy: p[1], r: 4.5, class: 'truth-dot appear', style: `animation-delay: ${(TRUTH * (i + 1) / truth.length - since).toFixed(2)}s` }, svg);
       el('title', {}, dot).textContent = `${c.labels ? c.labels[c.reveal + i] : c.x[c.reveal + i]}: ${fmt(c, c.y[c.reveal + i])}`;
     });
-    endLabels.push({ y: truth[truth.length - 1][1], text: fmt(c, c.y[c.y.length - 1]), color: null, cls: 'truth-label' });
+    endLabels.push({ y: truth[truth.length - 1][1], text: 'Real: ' + fmt(c, c.y[c.y.length - 1]), color: null, cls: 'truth-label appear', style: `animation-delay: ${(TRUTH - since).toFixed(2)}s` });
     placeLabels(svg, endLabels, sx(c.x[c.x.length - 1]) + 8);
+    // Say what's happening while it plays out
+    $('chartSource').textContent = since < FIRST ? 'Here\'s the real line…' : 'Source: ' + c.source;
+    if (since < FIRST + players.length * EACH + 0.5) setTimeout(() => { if (A.state && A.state.phase !== 'playing' && A.state.round && A.state.round.mode === 'drawline') $('chartSource').textContent = 'Source: ' + c.source; }, (FIRST - since) * 1000 + 50);
   }
 
   // Labels sit in the right margin, nudged apart so none overlap.
@@ -191,7 +204,7 @@
     const overflow = labels.length ? labels[labels.length - 1].y - (H - M.b) : 0;
     if (overflow > 0) labels.forEach(l => { l.y -= overflow; });
     for (let i = labels.length - 2; i >= 0; i--) labels[i].y = Math.min(labels[i].y, labels[i + 1].y - gap);
-    for (const l of labels) el('text', { x, y: l.y + 4, class: l.cls, fill: l.color }, svg).textContent = l.text;
+    for (const l of labels) el('text', { x, y: l.y + 4, class: l.cls, fill: l.color, style: l.style }, svg).textContent = l.text;
   }
 
   // ---------- drawing input ----------

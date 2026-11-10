@@ -31,17 +31,17 @@ The host's phone gets a button at the bottom to skip the intro, end a game early
 
 ### Game 1: Draw the Line
 
-Everyone sees the start of a real chart, like U.S. gas prices since 1995, and draws where they think it goes. The reveal shows every player's line in their color with the real line drawn on top. Up to 1000 points, based on how far your line is from the real one on average: off by 5% of the chart's height scores 875, and off by 40% or more scores 0.
+Everyone sees the start of a real chart, like U.S. gas prices since 1995, and draws where they think it goes. At the reveal, the real line draws itself first (with a glow so it stands out), then each player's guess fades in one at a time, yours last. Up to 1000 points, based on how far your line is from the real one on average: off by 5% of the chart's height scores 875, and off by 40% or more scores 0.
 
 ### Game 2: Odd One Out
 
-A huge crowd of identical, same-color blobs, and one of them is slightly different. Tap it as fast as you can. There are 3 waves, each with up to 25 seconds:
+Everyone hunts in the **same crowd at the same moment**, and the first person to tap the odd one wins the round. 3 rounds:
 
-1. **The Parade** (about 130 blobs): lanes drifting left and right; the odd one has an extra detail (a leaf, bow, antenna or horns)
-2. **The Swarm** (175 blobs): everyone wandering in their own direction, sliding off one edge and back on the other; the odd one has different eyes
-3. **The Whirlpool** (215 blobs): rings orbiting the middle and in and out of the edges; the odd one has a different mouth
+1. **The Parade** (about 270 faces): lanes drifting left and right
+2. **The Swarm** (300 faces): everyone wandering, off one edge and back on the other
+3. **The Whirlpool** (360 faces): rings orbiting the middle and in and out of the edges
 
-The crowd overlaps, and the odd one can be partly buried under others. Faster finds score more (about 1000 points for three instant finds), and a wrong tap freezes you for 1.5 seconds. Everyone gets the same crowds. The reveal shows each look-alike next to the odd one, plus everyone's times.
+The odd one is a completely different face: different eyes, mouth and accessory. A small picture shows what everyone else looks like. A wrong tap freezes you for 1.5 seconds. When someone finds it, everyone's crowd stops with a ring around the odd one and "Ava found it! 2.4s". If nobody finds it in 25 seconds, it shows where it was. The round winner gets up to 330 points (faster is more). The crowd is the same size on every screen, so everyone really is looking at the same board.
 
 ### Game 3: Niche
 

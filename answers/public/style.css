@@ -801,4 +801,23 @@ body[data-screen="game"] { padding-bottom: 0; }
 .bee-word b { font-size: 1.3rem; }
 @media (max-width: 900px) { .bee-main { grid-template-columns: 1fr; } }
 
+
+/* Draw the Line reveal: the real line first, then each guess pops in */
+#chart .appear { animation: lineIn .5s ease-out both; }
+@keyframes lineIn { from { opacity: 0; } to { opacity: 1; } }
+#chart .guess.appear { opacity: 0; animation: guessIn .55s ease-out both; }
+@keyframes guessIn { from { opacity: 0; stroke-width: 9; } to { opacity: .8; } }
+#chart .guess.mine.appear { animation-name: guessInMine; }
+@keyframes guessInMine { from { opacity: 0; stroke-width: 10; } to { opacity: 1; } }
+#chart .truth-glow { fill: none; stroke: var(--yellow); stroke-width: 15; stroke-linecap: round; stroke-linejoin: round; }
+#chart .truth-glow.appear { animation-name: glowIn; }
+@keyframes glowIn { from { opacity: 0; } to { opacity: .55; } }
+
+/* Odd One Out: the shared board takes as much room as it can */
+#mode-oddone .odd-head { margin-bottom: 2px; }
+#mode-oddone .wanted b { font-size: 1.25rem; }
+#mode-oddone .wanted span { font-size: 1rem; }
+#mode-oddone .odd-wrap { margin-top: 6px; }
+.odd-overlay.top { top: 16%; } /* keeps the ring around the odd one visible */
+
 [hidden] { display: none !important; }
