@@ -912,6 +912,32 @@ props.typerace = (() => {
   };
   return g;
 })();
+props.faces = (() => {
+  const g = new THREE.Group();
+  const heads = [[0xff5a5f, { eyes: 'big', mouth: 'grin', teeth: 'buck', hat: 'tophat', face: 'none' }], [0x4d8bff, { eyes: 'angry', mouth: 'smile', teeth: 'none', hat: 'none', face: 'shades' }]]
+    .map(([c, look]) => {
+      const h = new THREE.Group();
+      h.add(outlined(SPHERE, c, 0.05));
+      h.add(makeEyes(look.eyes), makeMouth(look.mouth), makeTeeth(look.teeth, look.mouth), makeFace(look.face));
+      const hat = makeHat(look.hat); hat.position.y = 0.96; h.add(hat);
+      g.add(h);
+      return h;
+    });
+  const spark = new THREE.Group();
+  for (let i = 0; i < 8; i++) { const s2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffd23f : 0xff7ac6 })); s2.userData.a = (i / 8) * Math.PI * 2; spark.add(s2); }
+  g.add(spark);
+  g.position.y = 0.4;
+  g.userData.tick = t => {
+    // Slide together, squash into one, bounce apart
+    const k = (Math.sin(t * 1.6) + 1) / 2;
+    heads[0].position.x = -0.3 - k * 1.6;
+    heads[1].position.x = 0.3 + k * 1.6;
+    heads.forEach((h, i) => { h.rotation.y = (i ? -1 : 1) * (0.5 - k * 0.3); h.scale.set(1 - (1 - k) * 0.15, 1, 1); });
+    spark.visible = k < 0.25;
+    spark.children.forEach((s2, i) => { const a = s2.userData.a + t * 2; s2.position.set(Math.cos(a) * 1.4, Math.sin(a) * 1.4, 0.8); });
+  };
+  return g;
+})();
 Object.values(props).forEach(p => { p.visible = false; groups.intro.add(p); });
 
 // ---------- confetti ----------

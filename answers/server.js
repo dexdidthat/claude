@@ -9,6 +9,8 @@ const PROMPTS = require('./niche-prompts');
 const SplitObjects = require('./public/js/shared/objects');
 const SONGS = require('./songs');
 const PASSAGES = require('./passages');
+const PEOPLE = require('./people');
+const wiki = require('./wiki');
 const itunes = require('./itunes');
 
 const PORT = process.env.PORT || 3000;
@@ -216,6 +218,179 @@ MODES.slice = {
     }
   },
 };
+
+// ---- Face Mash: two famous faces blended into one; name them both ----
+
+const MASH = { count: 5, look: 25, answer: 6, leadIn: 900, weekly: 12 };
+
+// This week's pairs: the whole list reshuffled every Monday, so the mashes keep changing.
+function weekNumber(now = Date.now()) { return Math.floor((now + 3 * 86400000) / (7 * 86400000)); }
+function weeklyPairs(week = weekNumber()) {
+  let a = (week * 2654435761) >>> 0;
+  const r = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const order = PEOPLE.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const pairs = [];
+  for (let i = 0; i + 1 < order.length; i += 2) pairs.push([order[i], order[i + 1]]);
+  return pairs;
+}
+// Fetch this week's photos in the background so games never wait for them.
+function prefetchFaces() {
+  (async () => {
+    await wiki.lookupAll(PEOPLE);
+    for (const i of new Set(weeklyPairs().slice(0, MASH.weekly + 6).flat())) {
+      const info = await wiki.find(PEOPLE[i]);
+      if (info) await wiki.photo(info.url).catch(() => {});
+    }
+  })();
+}
+
+MODES.faces = {
+  name: 'Face Mash',
+  howTo: 'Two famous faces have been blended into one. Type who they are: you can name either one, or both! The picture gets sharper over time, and the first to name each person gets a bonus.',
+  seconds: MASH.look,
+  setup(room, round) {
+    const week = weekNumber();
+    if (room.facesWeek !== week) { room.facesWeek = week; room.usedPairs = new Set(); }
+    const all = weeklyPairs(week);
+    let fresh = all.slice(0, MASH.weekly).map((pair, i) => i).filter(i => !room.usedPairs.has(i));
+    if (fresh.length < MASH.count) { room.usedPairs.clear(); fresh = all.slice(0, MASH.weekly).map((_, i) => i); }
+    // Spares from further down this week's list, in case a photo won't load
+    // Pairs whose photos are already downloaded go first, so the game starts right away.
+    const isReady = k => all[k].every(i => wiki.ready(PEOPLE[i]));
+    const mixed = shuffle(fresh);
+    const picks = mixed.filter(isReady).concat(mixed.filter(k => !isReady(k)), all.map((_, i) => i).slice(MASH.weekly, MASH.weekly + 6));
+    round.pairs = [];
+    round.solves = [];
+    round.current = -1;
+    round.stage = 'loading';
+    round.lastGuess = new Map();
+    round.ready = (async () => {
+      for (const k of picks) {
+        if (round.pairs.length >= MASH.count) break;
+        const people = all[k].map(i => PEOPLE[i]);
+        const infos = await Promise.all(people.map(p => wiki.find(p)));
+        if (infos.some(x => !x)) continue;
+        try { await Promise.all(infos.map(x => wiki.photo(x.url))); } catch { continue; }
+        if (k < MASH.weekly) room.usedPairs.add(k);
+        round.pairs.push(people.map((p, j) => ({ ...p, ...infos[j] })));
+        round.solves.push([new Map(), new Map()]);
+      }
+    })();
+  },
+  begin(room, round, ctx) {
+    round.ctx = ctx;
+    round.deadline = Date.now() + 60000;
+    const go = () => {
+      if (room.round !== round || room.phase !== 'playing') return;
+      if (!round.pairs.length) {
+        round.error = "Couldn't load the photos right now. Skipping this game.";
+        ctx.broadcast(room);
+        ctx.setTimer(room, 4000, () => ctx.reveal(room));
+        return;
+      }
+      startPair(room, round, 0);
+    };
+    round.ready.then(go, go);
+  },
+  publicData(round, revealed) {
+    return {
+      count: round.pairs.length || MASH.count,
+      look: MASH.look,
+      current: round.current,
+      stage: round.stage,
+      pairStart: round.pairStart || 0,
+      error: round.error || null,
+      week: weekNumber(),
+      pairs: round.pairs.map((pair, i) => {
+        const known = revealed || i < round.current || (i === round.current && round.stage === 'answer');
+        return {
+          people: known ? pair.map(p => ({ name: p.name, credit: p.credit })) : null,
+          solved: round.solves[i].map(m => [...m].map(([id, v]) => ({ id, ...v }))),
+          ...(process.env.ANSWERS_DEBUG ? { debug: pair.map(p => p.name) } : {}),
+        };
+      }),
+    };
+  },
+  act(round, player, body, room) {
+    if (round.stage !== 'look' || body.pair !== round.current) return { error: 'Too late for that one!' };
+    const now = Date.now();
+    if (now - (round.lastGuess.get(player.id) || 0) < 400) return { ok: false, wrong: true, slow: true };
+    round.lastGuess.set(player.id, now);
+    const pair = round.pairs[round.current], solves = round.solves[round.current];
+    const time = Math.max(0, (now - round.pairStart) / 1000);
+    const got = [];
+    pair.forEach((person, j) => {
+      if (solves[j].has(player.id) || !personMatch(person, body.guess)) return;
+      const first = solves[j].size === 0;
+      const points = Math.round(75 * (1 - 0.5 * Math.min(time, MASH.look) / MASH.look)) + (first ? 25 : 0);
+      solves[j].set(player.id, { time: Math.round(time * 10) / 10, points, first });
+      got.push({ which: j, name: person.name, points, first });
+    });
+    if (!got.length) return { ok: false, wrong: true };
+    // Everyone still here has named both: move on.
+    const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !(solves[0].has(id) && solves[1].has(id)); });
+    if (!waiting.length) { const i = round.current; round.ctx.setTimer(room, 1500, () => endPair(room, round, i)); }
+    return { ok: true, got };
+  },
+  skip(room, round) {
+    if (round.stage === 'look') endPair(room, round, round.current);
+    else if (round.stage === 'answer') {
+      const i = round.current;
+      if (i + 1 < round.pairs.length) startPair(room, round, i + 1); else round.ctx.reveal(room);
+    }
+  },
+  score(round) {
+    for (const id of round.players) {
+      let total = 0;
+      for (const pair of round.solves) for (const m of pair) if (m.has(id)) total += m.get(id).points;
+      round.points.set(id, total);
+    }
+  },
+};
+
+function startPair(room, round, i) {
+  round.current = i;
+  round.stage = 'look';
+  round.pairStart = Date.now() + MASH.leadIn;
+  round.deadline = round.pairStart + MASH.look * 1000;
+  round.ctx.setTimer(room, MASH.leadIn + MASH.look * 1000, () => endPair(room, round, i));
+  round.ctx.broadcast(room);
+}
+
+function endPair(room, round, i) {
+  if (room.round !== round || round.current !== i || round.stage !== 'look') return;
+  round.stage = 'answer';
+  round.deadline = Date.now() + MASH.answer * 1000;
+  round.ctx.broadcast(room);
+  round.ctx.setTimer(room, MASH.answer * 1000, () => {
+    if (i + 1 < round.pairs.length) startPair(room, round, i + 1);
+    else round.ctx.reveal(room);
+  });
+}
+
+// A guess names a person if it contains their name, a nickname or their surname (small typos are fine).
+function personMatch(person, guess) {
+  const g = normalize(guess).slice(0, 80);
+  if (!g) return false;
+  const words = normalize(person.name).split(' ');
+  const answers = [person.name, ...person.aliases].map(normalize).filter(Boolean);
+  const last = words[words.length - 1];
+  if (words.length > 1 && last.length >= 4) answers.push(last);
+  const padded = ' ' + g + ' ';
+  for (const a of answers) {
+    if (padded.includes(' ' + a + ' ')) return true;
+    const allowed = a.length >= 9 ? 2 : a.length >= 5 ? 1 : 0;
+    if (!allowed) continue;
+    // Compare against every run of the same number of words in the guess
+    const gw = g.split(' '), n = a.split(' ').length;
+    for (let k = 0; k + n <= gw.length; k++) {
+      const chunk = gw.slice(k, k + n).join(' ');
+      if (Math.abs(chunk.length - a.length) <= allowed && typoDistance(chunk, a) <= allowed) return true;
+    }
+  }
+  return false;
+}
 
 // ---- Keyboard Derby: a typing race ----
 
@@ -526,7 +701,7 @@ function shuffle(arr) {
 // The show always runs in this order.
 const LINEUP = process.env.ANSWERS_LINEUP
   ? process.env.ANSWERS_LINEUP.split(',').filter(id => MODES[id]) // for testing one game at a time
-  : ['drawline', 'oddone', 'niche', 'typerace', 'slice', 'tune'];
+  : ['drawline', 'oddone', 'niche', 'typerace', 'slice', 'faces', 'tune'];
 
 // Average distance from the real line as a share of the chart's height.
 // Off by 5% on average → 875 points, off by 40% or more → 0.
@@ -694,7 +869,7 @@ function readBody(req) {
   });
 }
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.bin': 'application/octet-stream', '.png': 'image/png' };
 
 function serveStatic(req, res, pathname) {
   const file = path.normalize(path.join(PUBLIC, pathname.endsWith('/') ? pathname + 'index.html' : pathname));
@@ -810,6 +985,20 @@ const actions = {
   },
 };
 
+// A Face Mash photo, served from our own address so its file name never gives the answer away.
+async function serveFace(req, res, url) {
+  const room = rooms.get(String(url.searchParams.get('code') || '').toUpperCase());
+  const r = room && room.round;
+  const n = Number(url.searchParams.get('n')), w = Number(url.searchParams.get('w'));
+  const person = r && r.mode === 'faces' && String(r.number) === url.searchParams.get('r') && r.pairs && r.pairs[n] && r.pairs[n][w];
+  if (!person) return send(res, 404, { error: 'No such photo.' });
+  try {
+    const { buf, type } = await wiki.photo(person.url);
+    res.writeHead(200, { 'Content-Type': type, 'Content-Length': buf.length, 'Cache-Control': 'private, max-age=600' });
+    res.end(buf);
+  } catch { send(res, 502, { error: 'Could not load the photo.' }); }
+}
+
 // Streams an Earworm song to players without revealing what it is.
 async function serveAudio(req, res, url) {
   const room = rooms.get(String(url.searchParams.get('code') || '').toUpperCase());
@@ -863,6 +1052,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (req.method === 'GET' && url.pathname === '/api/events') return openStream(req, res, url);
   if (req.method === 'GET' && url.pathname === '/api/audio') return serveAudio(req, res, url);
+  if (req.method === 'GET' && url.pathname === '/api/face') return serveFace(req, res, url);
   if (req.method === 'POST' && url.pathname.startsWith('/api/')) {
     const action = actions[url.pathname.slice(5)];
     if (!action) return send(res, 404, { error: 'Unknown action' });
@@ -890,6 +1080,8 @@ setInterval(() => {
 
 if (require.main === module) {
   server.listen(PORT, () => console.log(`Answers is running at http://localhost:${PORT}`));
+  prefetchFaces();
+  setInterval(prefetchFaces, 6 * 60 * 60 * 1000).unref(); // picks up next week's people
 }
 
-module.exports = { server, drawlineScore, MODES, LINEUP, matchAnswer, tuneMatch };
+module.exports = { server, rooms, actions, drawlineScore, MODES, LINEUP, matchAnswer, tuneMatch, personMatch, weeklyPairs, weekNumber };

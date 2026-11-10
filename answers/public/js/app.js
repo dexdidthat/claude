@@ -78,7 +78,7 @@ window.A = (() => {
       const prev = A.state;
       A.state = JSON.parse(e.data);
       A.clockOffset = A.state.serverNow - Date.now();
-      if (location.pathname !== '/' + A.state.code) history.replaceState(null, '', '/' + A.state.code);
+      if (!window.ANSWERS_PRACTICE && location.pathname !== '/' + A.state.code) history.replaceState(null, '', '/' + A.state.code);
       A.render(prev);
     };
     source.onerror = () => {

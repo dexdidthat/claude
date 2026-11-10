@@ -1,6 +1,6 @@
 # Answers
 
-A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of six mini-games: Draw the Line, Odd One Out, Niche, Keyboard Derby, Fair Split and Earworm. The content changes every time.
+A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of seven mini-games: Draw the Line, Odd One Out, Niche, Keyboard Derby, Fair Split, Face Mash and Earworm. The content changes every time.
 
 ## Run it
 
@@ -76,6 +76,17 @@ Cut each object into two halves that **weigh** the same, then watch them land on
 
 Objects live in `public/js/shared/objects.js`. Each one is a short function that builds its parts (shapes with a density and a material) from a few shape helpers. The painting of materials, the mat and the scale is in `public/js/shared/draw-objects.js`.
 
+### Face Mash
+
+Two famous faces blended into one. Name either person (or both at once, like "keanu and momoa") as fast as you can.
+
+- **5 mashes per show**, each up to 25 seconds. The picture starts blocky and sharpens over 15 seconds, so early guesses are harder and worth more.
+- **Points:** up to 75 per person, more the faster you are, plus 25 for being first to name them. First names alone don't count, but surnames, nicknames ("the rock", "shaq") and small typos do.
+- **The reveal** shows both original faces with their names and photo credits.
+- **New faces every week:** `people.js` lists 76 famous entertainers and athletes. Every Monday the list is reshuffled into new pairs, and each show picks 5 of that week's 12 pairs, avoiding ones the room has already seen.
+- **How the blend is made:** this is an automatic photo blend, not AI image generation. The server fetches each person's lead photo from Wikipedia (only freely licensed Wikimedia Commons photos, with the photographer and licence shown), and serves it from its own address so no file name gives the answer away. In the browser, a small face detector ([face-api](https://github.com/vladmandic/face-api), MIT licence, in `public/vendor/face-api/`) finds each face's eyes and mouth, both photos are warped so those line up exactly, and they're mixed 50/50.
+- The server looks up everyone in two batched requests at startup and downloads the week's photos in the background (Wikimedia rate-limits busy clients, so it's deliberately gentle). It needs to reach `en.wikipedia.org`, `commons.wikimedia.org` and `upload.wikimedia.org`. Lookups are remembered in `.face-cache.json` (not committed).
+
 ### Game 5: Earworm
 
 A song starts playing for everyone at the same moment, and you type who it belongs to as fast as you can:
@@ -133,8 +144,8 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 
 ## Settings for testing
 
-- `ANSWERS_LINEUP=tune` (or any comma-separated list of `drawline,oddone,niche,typerace,slice,tune`) runs only those games.
-- `ANSWERS_DEBUG=1` puts Earworm answers into the live data so automated tests can type them. Never use it for a real game.
+- `ANSWERS_LINEUP=tune` (or any comma-separated list of `drawline,oddone,niche,typerace,slice,faces,tune`) runs only those games.
+- `ANSWERS_DEBUG=1` puts Earworm and Face Mash answers into the live data so automated tests can type them. Never use it for a real game.
 
 ## Files
 
@@ -149,6 +160,7 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 - `songs.js`, `itunes.js`: Earworm's songs, and finding and streaming their previews
 - `public/js/tune.js`: Earworm's screen, audio and visualizer
 - `passages.js`, `public/js/typerace.js`: Keyboard Derby's passages and race screen
+- `people.js`, `wiki.js`, `public/js/faces.js`: Face Mash's people, photo fetching and the face blending
 - `public/prototypes/`: title screen prototypes
 - `public/js/boot.js`: title screen, menu and buttons
 - `public/js/stage3d.js`: the 3D characters and scenes (lobby, intros, standings, podium)

@@ -58,6 +58,7 @@
       <div class="game-chip"><i style="background:#ff9fbd">👀</i>Odd One Out</div>
       <div class="game-chip"><i style="background:#2ec4b6">💎</i>Niche</div>
       <div class="game-chip"><i style="background:#ff8c42">⌨️</i>Keyboard Derby</div>
+      <div class="game-chip"><i style="background:#ff7ac6">🎭</i>Face Mash</div>
       <div class="game-chip"><i style="background:#b88cff">🎵</i>Earworm</div>
       <div class="game-chip"><i style="background:#ffb627">⚖️</i>Fair Split</div>
     </div>
@@ -198,6 +199,30 @@
           <div id="raceResults" class="results" hidden></div>
         </div>
 
+        <!-- Face Mash -->
+        <div id="mode-faces" class="mode" hidden>
+          <div id="mashStage" class="mash-stage">
+            <div class="tune-top">
+              <span id="mashCount" class="tune-count"></span>
+              <div id="mashDots" class="waves cuts"></div>
+            </div>
+            <div class="mash-main">
+              <div class="mash-frame"><canvas id="mashCanvas"></canvas></div>
+              <div class="mash-side">
+                <h2 id="mashPrompt" class="tune-prompt"></h2>
+                <div id="mashSlots" class="mash-slots"></div>
+                <form id="mashForm" class="tune-form" autocomplete="off" hidden>
+                  <input id="mashInput" maxlength="80" spellcheck="false" placeholder="Name one of them, or both…">
+                  <button class="btn primary" type="submit">Guess</button>
+                </form>
+                <p id="mashMsg" class="tune-msg"></p>
+                <div id="mashReveal" class="mash-reveal" hidden></div>
+              </div>
+            </div>
+          </div>
+          <div id="mashResults" class="results" hidden></div>
+        </div>
+
         <!-- Earworm -->
         <div id="mode-tune" class="mode" hidden>
           <div id="tuneStage" class="tune-stage">
@@ -272,6 +297,7 @@
   <script src="/js/slice.js"></script>
   <script src="/js/tune.js"></script>
   <script src="/js/typerace.js"></script>
+  <script src="/js/faces.js"></script>
   <script src="/js/customize.js"></script>
   <script src="/js/boot.js"></script>
   <script type="module" src="/js/stage3d.js"></script>
