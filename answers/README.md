@@ -142,6 +142,14 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 - **Charts** for Draw the Line live in `datasets.js`. The built-in values are rounded from the listed public sources. Check them before relying on them for anything other than a game.
 - **Mini-games**: each one is an entry in `MODES` in `server.js` (setup, what players see, what they send, scoring) plus a file in `public/js/` that registers in `A.modes`. The order of the show is `LINEUP` in `server.js`.
 
+## Practice mode (one device, computer players)
+
+`node tools/build-practice.js` builds `practice/dist`: the same game with its server running inside the page, so it works as a plain static page (for example a Claude artifact). You play against three computer players (Robo Rita, Beep Boop Bob and Captain Byte, from sharp to sloppy) who play every game through the real rules.
+
+- Games: Draw the Line, Odd One Out, Niche, Keyboard Derby, Fair Split and Face Mash. Earworm is left out because a static page can't fetch the song previews.
+- Face Mash uses the photos of the week the page was built, built into the page. Rebuild to get the next week's faces.
+- Files: `practice/shim.js` (the in-page server and request handling), `practice/bots.js` (the computer players), `tools/build-practice.js` (the build).
+
 ## Settings for testing
 
 - `ANSWERS_LINEUP=tune` (or any comma-separated list of `drawline,oddone,niche,typerace,slice,faces,tune`) runs only those games.

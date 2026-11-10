@@ -1092,8 +1092,9 @@ function placeFinal(players) {
     if (i < 3) {
       a.x = podiumSpots[i].x; a.z = 0; a.y = podiumSpots[i].h; a.scale = 1;
     } else {
-      const k = i - 3, n = sorted.length - 3;
-      a.x = (k - (n - 1) / 2) * 1.6; a.z = 2.6; a.y = 0; a.scale = 0.6;
+      // Everyone else stands beside the podium, alternating left and right
+      const k = i - 3, side = k % 2 ? 1 : -1, step = Math.floor(k / 2);
+      a.x = side * (4.6 + step * 1.3); a.z = 0.6 + step * 0.4; a.y = 0; a.scale = 0.7;
     }
     a.rank = i;
     a.labelText = `<b>${A.escape(p.name)}</b><span>${p.total}</span>`;

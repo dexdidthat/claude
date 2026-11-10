@@ -17,7 +17,15 @@ const PUB = path.join(ROOT, 'public');
   for (const f of fs.readdirSync(path.join(PUB, 'js/shared'))) copy('js/shared/' + f);
   copy('style.css');
   copy('vendor/three.module.min.js');
-  for (const f of fs.readdirSync(path.join(PUB, 'vendor/face-api'))) copy('vendor/face-api/' + f);
+  // Claude pages can't serve .bin files, so the face detector's weights travel inside a .js file
+  // and shim.js hands them out when the detector asks for them.
+  const models = {};
+  for (const f of fs.readdirSync(path.join(PUB, 'vendor/face-api'))) {
+    if (f.endsWith('.bin')) models[f] = fs.readFileSync(path.join(PUB, 'vendor/face-api', f)).toString('base64');
+    else if (f === 'LICENSE') copy('vendor/face-api/' + f, 'vendor/face-api/LICENSE.txt');
+    else copy('vendor/face-api/' + f);
+  }
+  fs.writeFileSync(path.join(OUT, 'models.js'), `window.PRACTICE_MODELS = ${JSON.stringify(models)};\n`);
   fs.copyFileSync(path.join(ROOT, 'practice/shim.js'), path.join(OUT, 'shim.js'));
   fs.copyFileSync(path.join(ROOT, 'practice/bots.js'), path.join(OUT, 'bots.js'));
 
@@ -70,7 +78,7 @@ ${Object.entries(mods).map(([k, v]) => `  ${JSON.stringify(k)}: ${wrap(v)}`).joi
   let html = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8')
     .replace(/(href|src)="\/(?!\/)/g, '$1="');
   html = html.replace('<script src="js/shared/looks.js"></script>',
-    '<script src="practice-data.js"></script>\n  <script src="shim.js"></script>\n  <script src="js/shared/looks.js"></script>');
+    '<script src="practice-data.js"></script>\n  <script src="models.js"></script>\n  <script src="shim.js"></script>\n  <script src="js/shared/looks.js"></script>');
   html = html.replace('<script src="js/boot.js"></script>', '<script src="js/boot.js"></script>\n  <script src="bots.js"></script>');
   html = html.replace('</head>', `  <style>
     .splash-or, #codeInput, #joinBtn, #copyLink { display: none !important; }

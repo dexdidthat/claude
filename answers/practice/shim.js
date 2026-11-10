@@ -56,6 +56,11 @@
   const realFetch = window.fetch.bind(window);
   window.fetch = (input, init = {}) => {
     const url = typeof input === 'string' ? input : input.url;
+    const model = /([\w-]+\.bin)$/.exec(url);
+    if (model && window.PRACTICE_MODELS && window.PRACTICE_MODELS[model[1]]) {
+      const bytes = Uint8Array.from(atob(window.PRACTICE_MODELS[model[1]]), c => c.charCodeAt(0));
+      return Promise.resolve(new Response(bytes, { status: 200, headers: { 'Content-Type': 'application/octet-stream' } }));
+    }
     if (!url.startsWith('/api/')) return realFetch(input, init);
     return new Promise(resolve => {
       const res = {
