@@ -84,6 +84,18 @@
           break;
         }
 
+        case 'spell': {
+          if (r.stage !== 'spell' || r.current < 0 || !r.alive.has(bot.id)) break;
+          const i = r.current, w = r.words[i];
+          // Harder grades trip up the weaker spellers
+          const right = Math.random() < s + 0.45 - i * 0.11;
+          const wrong = w.word.length > 4 ? w.word.slice(0, 2) + w.word[3] + w.word[2] + w.word.slice(4) : w.word + 'e';
+          plan(bot, k + i, (r.wordStart - now) + rand(3000, 9000 + (1 - s) * 7000), () => {
+            if (room.round === r && r.current === i && r.stage === 'spell') act(bot, { word: i, text: right ? w.word : wrong });
+          });
+          break;
+        }
+
         case 'faces': {
           if (r.stage !== 'look' || r.current < 0) break;
           const i = r.current, pair = r.pairs[i];

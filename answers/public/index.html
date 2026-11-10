@@ -58,6 +58,7 @@
       <div class="game-chip"><i style="background:#ff9fbd">👀</i>Odd One Out</div>
       <div class="game-chip"><i style="background:#2ec4b6">💎</i>Niche</div>
       <div class="game-chip"><i style="background:#ff8c42">⌨️</i>Keyboard Derby</div>
+      <div class="game-chip"><i style="background:#ffd23f">🐝</i>Spelling Bee</div>
       <div class="game-chip"><i style="background:#ff7ac6">🎭</i>Face Mash</div>
       <div class="game-chip"><i style="background:#b88cff">🎵</i>Earworm</div>
       <div class="game-chip"><i style="background:#ffb627">⚖️</i>Fair Split</div>
@@ -86,6 +87,7 @@
       <aside class="lineup-note s3-ui">
         <div class="tape"></div>
         <h3>Tonight's lineup</h3>
+        <p id="lineupHint" class="hand lineup-hint" hidden>Tap a game to skip it</p>
         <ol id="lineupList" class="lineup"></ol>
       </aside>
       <ul id="lobbyPlayers" class="chips fallback2d"></ul>
@@ -199,6 +201,36 @@
           <div id="raceResults" class="results" hidden></div>
         </div>
 
+        <!-- Spelling Bee -->
+        <div id="mode-spell" class="mode" hidden>
+          <div id="beeStage" class="bee-stage">
+            <div class="tune-top"><span id="beeGrade" class="tune-count"></span><div id="beeLevel" class="waves cuts bee-level"></div></div>
+            <div class="bee-main">
+              <div class="bee-card">
+                <div class="bee-mic">🎤</div>
+                <div class="bee-buttons">
+                  <button id="beeHear" class="btn primary" type="button">🔊 Hear the word</button>
+                  <button id="beeSlow" class="btn" type="button">🐢 Letter by letter</button>
+                  <button id="beeSentenceBtn" class="btn" type="button">💬 In a sentence</button>
+                </div>
+                <p class="bee-clue"><b>Means:</b> <span id="beeDef"></span></p>
+                <p class="bee-clue"><b>Sentence:</b> <span id="beeSentence"></span></p>
+                <p id="beeLen" class="bee-len"></p>
+                <form id="beeForm" class="tune-form" autocomplete="off" hidden>
+                  <input id="beeInput" maxlength="40" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="Spell it…">
+                  <button class="btn primary" type="submit">Lock it in</button>
+                </form>
+                <p id="beeWait" class="bee-note" hidden>✍️ Locked in! Waiting for the others…</p>
+                <p id="beeOutNote" class="bee-note bad" hidden>You're out this round. Cheer on the others!</p>
+                <p id="beeMsg" class="tune-msg"></p>
+                <div id="beeAnswer" class="bee-answer" hidden><span class="hand">The word was</span><b id="beeAnswerWord"></b><p id="beeAnswerNote" class="bee-note"></p></div>
+              </div>
+              <div id="beeLine" class="bee-line"></div>
+            </div>
+          </div>
+          <div id="beeResults" class="results" hidden></div>
+        </div>
+
         <!-- Face Mash -->
         <div id="mode-faces" class="mode" hidden>
           <div id="mashStage" class="mash-stage">
@@ -298,6 +330,7 @@
   <script src="/js/tune.js"></script>
   <script src="/js/typerace.js"></script>
   <script src="/js/faces.js"></script>
+  <script src="/js/spell.js"></script>
   <script src="/js/customize.js"></script>
   <script src="/js/boot.js"></script>
   <script type="module" src="/js/stage3d.js"></script>

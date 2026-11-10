@@ -757,4 +757,48 @@ body[data-screen="game"] { padding-bottom: 0; }
 .mash-card b { display: block; font-size: 1rem; margin-top: 6px; }
 @media (max-width: 820px) { .mash-main { grid-template-columns: 1fr; } .mash-frame { height: auto; width: 100%; } }
 
+
+/* Host picks the games */
+.lineup.pickable li { cursor: pointer; transition: transform .1s, opacity .15s; }
+.lineup.pickable li:hover { transform: translateX(3px) rotate(0); }
+.lineup.pickable li.off { opacity: .45; text-decoration: line-through; }
+.lineup.pickable li.off::before { background: #ddd !important; }
+.lineup-note .lineup-hint { margin: -2px 0 2px; font-size: .95rem; color: #6e6880; }
+
+
+/* ---------- Spelling Bee ---------- */
+.intro[data-mode="spell"] .intro-name { color: var(--yellow); }
+.bee-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.bee-level span { width: auto; min-width: 40px; padding: 0 8px; }
+.bee-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; padding: 10px 2vw 0; }
+.bee-card {
+  position: relative; background: var(--card); border: var(--border); border-radius: 26px; box-shadow: var(--shadow); padding: 26px 30px 22px;
+  background-image: repeating-linear-gradient(180deg, transparent 0 38px, color-mix(in srgb, var(--blue) 12%, transparent) 38px 40px);
+}
+.bee-mic { position: absolute; top: -26px; right: 26px; font-size: 3.2rem; transform: rotate(12deg); filter: drop-shadow(3px 3px 0 var(--outline)); }
+.bee-buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.bee-clue { margin: 6px 0; font-size: 1.45rem; }
+.bee-clue b { font-size: 1.15rem; color: var(--muted); }
+.bee-len { margin: 4px 0 12px; color: var(--muted); font-size: 1.15rem; }
+.bee-note { margin: 10px 0 0; font-size: 1.5rem; }
+.bee-note.good { color: var(--good); font-family: var(--display); }
+.bee-note.bad { color: var(--bad); }
+.bee-answer { margin-top: 10px; animation: popIn .45s cubic-bezier(.2, 1.6, .4, 1) both; }
+.bee-answer .hand { display: block; font-size: 1.3rem; color: var(--muted); }
+.bee-answer b { font-size: clamp(2.6rem, 5vw, 4.4rem); letter-spacing: .06em; color: var(--yellow); -webkit-text-stroke: 3px var(--outline); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--outline); }
+.bee-line { display: flex; flex-direction: column; gap: 8px; }
+.bee-player { display: grid; grid-template-columns: 52px 1fr auto; grid-template-rows: auto auto; align-items: center; column-gap: 8px; background: var(--card); border: 2px solid var(--outline);
+  border-radius: 16px; padding: 4px 12px 4px 4px; box-shadow: 2px 2px 0 var(--outline); transition: opacity .3s, transform .3s; }
+.bee-player .av { width: 52px; height: 52px; grid-row: span 2; }
+.bee-player b { font-size: 1.1rem; }
+.bee-player span { font-family: var(--display); font-size: 1.1rem; }
+.bee-player em { grid-column: 2 / span 2; color: var(--bad); font-size: .95rem; text-decoration: line-through; }
+.bee-player.got { background: color-mix(in srgb, var(--teal) 20%, var(--card)); }
+.bee-player.out { opacity: .45; transform: scale(.96); filter: grayscale(.7); }
+.bee-words { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 4px 0 20px; }
+.bee-word { background: var(--card); border: var(--border); border-radius: 14px; padding: 6px 14px; text-align: center; box-shadow: var(--shadow-sm); }
+.bee-word small { display: block; color: var(--muted); }
+.bee-word b { font-size: 1.3rem; }
+@media (max-width: 900px) { .bee-main { grid-template-columns: 1fr; } }
+
 [hidden] { display: none !important; }

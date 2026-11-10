@@ -130,7 +130,11 @@ window.A = (() => {
     const s = A.state;
     A.showScreen('lobby');
     $('lobbyCode').textContent = s.code;
-    $('lineupList').innerHTML = s.lineup.map(g => `<li>${A.escape(g.name)}</li>`).join('');
+    // The host can tap games to turn them on or off; everyone else sees what's on.
+    const games = A.isHost() ? s.lineup : s.lineup.filter(g => g.on);
+    $('lineupList').classList.toggle('pickable', A.isHost());
+    $('lineupHint').hidden = !A.isHost();
+    $('lineupList').innerHTML = games.map(g => `<li data-game="${g.id}" class="${g.on ? 'on' : 'off'}">${A.escape(g.name)}</li>`).join('');
     const present = s.players.filter(p => p.connected);
     $('playerCount').textContent = `${present.length} ${present.length === 1 ? 'player' : 'players'}`;
     $('lobbyPlayers').innerHTML = present.map(chip).join('');
@@ -207,7 +211,7 @@ window.A = (() => {
     const s = A.state, r = s.round;
     const fresh = !prev || prev.phase !== 'standings';
     A.showScreen('standings');
-    $('standingsSub').textContent = `After game ${r.number} of ${r.of} · next up: ${s.lineup[r.number].name}`;
+    $('standingsSub').textContent = `After game ${r.number} of ${r.of} · next up: ${s.lineup.filter(g => g.on)[r.number].name}`;
     const list = ranked();
     const before = list.slice().sort((a, b) => b.prevTotal - a.prevTotal).map(p => p.id);
     const max = Math.max(1, ...list.map(p => p.total));

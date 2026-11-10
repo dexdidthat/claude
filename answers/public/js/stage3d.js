@@ -938,6 +938,31 @@ props.faces = (() => {
   };
   return g;
 })();
+props.spell = (() => {
+  // A cartoon bee buzzing round a spelling-bee microphone
+  const g = new THREE.Group();
+  const mic = new THREE.Group();
+  mic.add(at(outlined(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 10), 0x9aa6b5, 0.1), 0, -0.6, 0));
+  mic.add(at(outlined(new THREE.CylinderGeometry(0.6, 0.75, 0.12, 24), 0x3b3a48, 0.06), 0, -1.7, 0));
+  mic.add(at(outlined(SMALL_SPHERE, 0x3b3a48, 0.06), 0, 0.65, 0, [0.42, 0.55, 0.42]));
+  g.add(mic);
+  const bee = new THREE.Group();
+  const body = outlined(SMALL_SPHERE, 0xffd23f, 0.06); body.scale.set(0.7, 0.55, 0.55); bee.add(body);
+  for (const x of [-0.18, 0.18]) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.12, 24, 1, true), flatInk); st.rotation.z = Math.PI / 2; st.scale.set(1, 1, 1.05); bee.add(at(st, x, 0, 0, [1.1, 1, 1])); }
+  const head = outlined(SMALL_SPHERE, 0x2b2b33, 0.06); head.scale.setScalar(0.32); bee.add(at(head, 0.72, 0.08, 0));
+  bee.add(at(sph(0xffffff, 0.15), 0.85, 0.18, 0.2, 0.09), at(sph(0xffffff, 0.15), 0.85, 0.18, -0.2, 0.09));
+  const wings = [-1, 1].map(s2 => { const wg = new THREE.Mesh(SMALL_SPHERE, new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.85 })); wg.scale.set(0.35, 0.08, 0.22); bee.add(at(wg, 0, 0.5, s2 * 0.3)); return wg; });
+  const sting = outlined(new THREE.ConeGeometry(0.08, 0.25, 8), 0x2b2b33, 0.1); sting.rotation.z = Math.PI / 2; bee.add(at(sting, -0.8, 0, 0));
+  g.add(bee);
+  g.userData.tick = t => {
+    const a = t * 1.4;
+    bee.position.set(Math.cos(a) * 2.1, 0.5 + Math.sin(t * 3) * 0.3, Math.sin(a) * 1.2);
+    bee.rotation.y = -a - Math.PI / 2;
+    wings.forEach((wg, i) => { wg.rotation.x = Math.sin(t * 40 + i * Math.PI) * 0.7; });
+    mic.rotation.y = Math.sin(t * 0.8) * 0.3;
+  };
+  return g;
+})();
 Object.values(props).forEach(p => { p.visible = false; groups.intro.add(p); });
 
 // ---------- confetti ----------

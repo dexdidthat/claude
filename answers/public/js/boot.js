@@ -44,6 +44,15 @@
   });
   $('codeInput').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
 
+  // Host: tap a game in the lineup to turn it on or off
+  $('lineupList').addEventListener('click', e => {
+    const li = e.target.closest('[data-game]');
+    if (!li || !A.isHost()) return;
+    const on = new Set(A.state.lineup.filter(g => g.on).map(g => g.id));
+    on.has(li.dataset.game) ? on.delete(li.dataset.game) : on.add(li.dataset.game);
+    A.api('setLineup', { games: [...on] }).catch(err => A.toast(err.message));
+  });
+
   // Lobby and host controls
   $('copyLink').onclick = async () => {
     const link = location.origin + '/' + A.state.code;

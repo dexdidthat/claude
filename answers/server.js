@@ -10,6 +10,7 @@ const SplitObjects = require('./public/js/shared/objects');
 const SONGS = require('./songs');
 const PASSAGES = require('./passages');
 const PEOPLE = require('./people');
+const WORDS = require('./spelling-words');
 const wiki = require('./wiki');
 const itunes = require('./itunes');
 
@@ -395,6 +396,121 @@ function personMatch(person, guess) {
   return false;
 }
 
+// ---- Spelling Bee: one word per grade, miss and you're out ----
+
+const BEE = { spell: 20, result: 5, leadIn: 1500, grades: ['3', '4', '5', '6', '7', '8'], suddenDeath: 3 };
+const GRADE_NAME = g => (g === 'champion' ? 'Champion' : g + (g === '3' ? 'rd' : 'th') + ' grade');
+// The word travels hidden (reversed base64) so it isn't sitting in plain view; the browser's voice reads it.
+const hideWord = w => (typeof Buffer !== 'undefined' ? Buffer.from([...w].reverse().join('')).toString('base64') : btoa([...w].reverse().join('')));
+
+MODES.spell = {
+  name: 'Spelling Bee',
+  howTo: 'Listen to the word and spell it. Starts at 3rd grade and goes up a grade every word. Misspell it and you\'re out: last one standing wins!',
+  seconds: BEE.spell,
+  setup(room, round) {
+    round.alive = new Set(round.players);
+    round.out = new Map();   // playerId → word number they went out on
+    round.words = [];        // { grade, word, def, sentence, answers: Map(id → { text, ok }) }
+    round.current = -1;
+    round.stage = 'loading';
+    round.used = room.usedWords || (room.usedWords = new Set());
+  },
+  begin(room, round, ctx) {
+    round.ctx = ctx;
+    nextWord(room, round);
+  },
+  publicData(round, revealed) {
+    return {
+      current: round.current,
+      stage: round.stage,
+      wordStart: round.wordStart || 0,
+      spell: BEE.spell,
+      alive: [...round.alive],
+      out: Object.fromEntries(round.out),
+      over: round.over || false,
+      winners: round.winners || null,
+      words: round.words.map((w, i) => {
+        const known = revealed || i < round.current || (i === round.current && round.stage === 'result');
+        return {
+          grade: GRADE_NAME(w.grade),
+          def: w.def,
+          sentence: w.sentence,
+          len: w.word.length,
+          say: hideWord(w.word),
+          word: known ? w.word : null,
+          answered: [...w.answers.keys()],
+          results: known ? Object.fromEntries([...w.answers].map(([id, a]) => [id, a])) : null,
+        };
+      }),
+    };
+  },
+  act(round, player, body, room) {
+    const w = round.words[round.current];
+    if (round.stage !== 'spell' || body.word !== round.current) return { error: 'Too late for that word!' };
+    if (!round.alive.has(player.id)) return { error: 'You\'re out this round. Cheer on the others!' };
+    if (w.answers.has(player.id)) return { error: 'You already spelled it.' };
+    const text = String(body.text || '').trim().slice(0, 40);
+    if (!text) return { error: 'Type your spelling first.' };
+    const ok = text.toLowerCase() === w.word.toLowerCase();
+    w.answers.set(player.id, { text, ok });
+    // Everyone still in has answered: show the result now.
+    const waiting = [...round.alive].filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !w.answers.has(id); });
+    if (!waiting.length) { const i = round.current; round.ctx.setTimer(room, 800, () => endWord(room, round, i)); }
+    return { ok: true };
+  },
+  skip(room, round) {
+    if (round.stage === 'spell') endWord(room, round, round.current);
+    else if (round.stage === 'result') nextWord(room, round);
+  },
+  score(round) {
+    // Winners get 1000; everyone else scores by how many words they survived.
+    const winners = new Set(round.winners || [...round.alive]);
+    for (const id of round.players) {
+      if (winners.has(id)) { round.points.set(id, 1000); continue; }
+      const survived = round.out.has(id) ? round.out.get(id) : round.words.length;
+      round.points.set(id, Math.min(850, 150 + 140 * survived));
+    }
+  },
+};
+
+function nextWord(room, round) {
+  const i = round.current + 1;
+  // After the last grade, Champion words until one is left (a few at most)
+  const champ = i - BEE.grades.length;
+  if (round.over || champ >= BEE.suddenDeath) return finishBee(room, round);
+  const grade = i < BEE.grades.length ? BEE.grades[i] : 'champion';
+  let list = WORDS[grade].filter(w => !round.used.has(w[0]));
+  if (!list.length) { WORDS[grade].forEach(w => round.used.delete(w[0])); list = WORDS[grade]; }
+  const [word, def, sentence] = list[crypto.randomInt(list.length)];
+  round.used.add(word);
+  round.words.push({ grade, word, def, sentence, answers: new Map() });
+  round.current = i;
+  round.stage = 'spell';
+  round.wordStart = Date.now() + BEE.leadIn;
+  round.deadline = round.wordStart + BEE.spell * 1000;
+  round.ctx.setTimer(room, BEE.leadIn + BEE.spell * 1000 + 500, () => endWord(room, round, i));
+  round.ctx.broadcast(room);
+}
+
+function endWord(room, round, i) {
+  if (room.round !== round || round.current !== i || round.stage !== 'spell') return;
+  const w = round.words[i];
+  const correct = [...round.alive].filter(id => w.answers.get(id) && w.answers.get(id).ok);
+  // If everyone still in misses, nobody goes out (like a real bee).
+  if (correct.length) for (const id of [...round.alive]) if (!correct.includes(id)) { round.alive.delete(id); round.out.set(id, i); }
+  const solo = round.players.length === 1;
+  if ((!solo && round.alive.size <= 1) || (solo && !correct.length)) round.over = true;
+  round.stage = 'result';
+  round.deadline = Date.now() + BEE.result * 1000;
+  round.ctx.broadcast(room);
+  round.ctx.setTimer(room, BEE.result * 1000, () => nextWord(room, round));
+}
+
+function finishBee(room, round) {
+  round.winners = [...round.alive];
+  round.ctx.reveal(room);
+}
+
 // ---- Keyboard Derby: a typing race ----
 
 const RACE = { countdown: 3600, limit: 90 };
@@ -704,7 +820,7 @@ function shuffle(arr) {
 // The show always runs in this order.
 const LINEUP = process.env.ANSWERS_LINEUP
   ? process.env.ANSWERS_LINEUP.split(',').filter(id => MODES[id]) // for testing one game at a time
-  : ['drawline', 'oddone', 'niche', 'typerace', 'slice', 'faces', 'tune'];
+  : ['drawline', 'oddone', 'niche', 'typerace', 'spell', 'slice', 'faces', 'tune'];
 
 // Average distance from the real line as a share of the chart's height.
 // Off by 5% on average → 875 points, off by 40% or more → 0.
@@ -758,7 +874,7 @@ function publicState(room) {
     phase: room.phase,
     hostId: room.hostId,
     serverNow: Date.now(),
-    lineup: LINEUP.map(id => ({ id, name: MODES[id].name })),
+    lineup: LINEUP.map(id => ({ id, name: MODES[id].name, on: room.lineup.includes(id) })),
     players: [...room.players.values()].map(p => ({
       id: p.id, name: p.name, color: p.color, look: p.look, total: p.total, prevTotal: p.prevTotal,
       connected: p.connections > 0,
@@ -767,7 +883,7 @@ function publicState(room) {
     })),
     round: r ? {
       number: r.number,
-      of: LINEUP.length,
+      of: room.lineup.length,
       mode: r.mode,
       name: mode.name,
       howTo: mode.howTo,
@@ -791,7 +907,7 @@ function setTimer(room, ms, fn) {
 }
 
 function startRound(room, number) {
-  const modeId = LINEUP[number - 1];
+  const modeId = room.lineup[number - 1];
   const round = {
     number, mode: modeId, players: connectedIds(room),
     done: new Set(), points: new Map(), deadline: Date.now() + INTRO_MS,
@@ -907,7 +1023,7 @@ const actions = {
     const code = newCode();
     const room = {
       code, phase: 'lobby', hostId: null, players: new Map(), streams: new Set(),
-      round: null, timer: null, touched: Date.now(), usedCharts: new Set(), usedPrompts: new Set(), usedSongs: new Set(), usedPassages: new Set(),
+      round: null, timer: null, touched: Date.now(), usedCharts: new Set(), usedPrompts: new Set(), usedSongs: new Set(), usedPassages: new Set(), lineup: LINEUP.slice(),
     };
     rooms.set(code, room);
     const playerId = addPlayer(room, body.name, body);
@@ -955,12 +1071,25 @@ const actions = {
     if (room.phase === 'playing' && MODES[r.mode].skip) { MODES[r.mode].skip(room, r); return { ok: true }; }
     if (room.phase === 'playing') { reveal(room); return { ok: true }; }
     if (room.phase === 'reveal') {
-      room.phase = r.number >= LINEUP.length ? 'final' : 'standings';
+      room.phase = r.number >= room.lineup.length ? 'final' : 'standings';
       broadcast(room);
       return { ok: true };
     }
     if (room.phase === 'standings') { startRound(room, r.number + 1); return { ok: true }; }
     return { error: 'Nothing to move on to.' };
+  },
+
+  // The host turns games on or off in the lobby (the order stays the same).
+  setLineup(body) {
+    const { room, error } = hostOnly(body);
+    if (error) return { error };
+    if (room.phase !== 'lobby' && room.phase !== 'final') return { error: 'Change games between shows.' };
+    const want = new Set(Array.isArray(body.games) ? body.games : []);
+    const lineup = LINEUP.filter(id => want.has(id));
+    if (!lineup.length) return { error: 'Pick at least one game!' };
+    room.lineup = lineup;
+    broadcast(room);
+    return { ok: true };
   },
 
   // Change your character: any time, but mostly while waiting in the lobby.

@@ -1,6 +1,6 @@
 # Answers
 
-A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of seven mini-games: Draw the Line, Odd One Out, Niche, Keyboard Derby, Fair Split, Face Mash and Earworm. The content changes every time.
+A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of mini-games: Draw the Line, Odd One Out, Niche, Keyboard Derby, Spelling Bee, Fair Split, Face Mash and Earworm. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
 
 ## Run it
 
@@ -76,6 +76,15 @@ Cut each object into two halves that **weigh** the same, then watch them land on
 
 Objects live in `public/js/shared/objects.js`. Each one is a short function that builds its parts (shapes with a density and a material) from a few shape helpers. The painting of materials, the mat and the scale is in `public/js/shared/draw-objects.js`.
 
+### Spelling Bee
+
+Everyone still standing spells the same word at once, and it gets a grade harder every word: 3rd → 4th → 5th → 6th → 7th → 8th grade, then Champion words.
+
+- The browser's own voice reads the word and a sentence; buttons replay it, spell it out slowly, or repeat the sentence. The screen shows its meaning, the sentence with a blank and how many letters it has. Pasting is blocked.
+- 20 seconds per word. Misspell it (or run out of time) and you're out and watch the rest. If everyone still in misses the same word, nobody goes out, like a real bee.
+- Last one standing wins 1000 points. If several are still in after 3 Champion words, they share the win. Everyone else scores by how far they got (up to 850).
+- About 2–3 minutes. Words are in `spelling-words.js`: 12 per grade plus 8 Champion words, each with a meaning and a sentence. Each room avoids repeating words.
+
 ### Face Mash
 
 Two famous faces blended into one. Name either person (or both at once, like "keanu and momoa") as fast as you can.
@@ -146,13 +155,13 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 
 `node tools/build-practice.js` builds `practice/dist`: the same game with its server running inside the page, so it works as a plain static page (for example a Claude artifact). You play against three computer players (Robo Rita, Beep Boop Bob and Captain Byte, from sharp to sloppy) who play every game through the real rules.
 
-- Games: Draw the Line, Odd One Out, Niche, Keyboard Derby, Fair Split and Face Mash. Earworm is left out because a static page can't fetch the song previews.
+- Games: Draw the Line, Odd One Out, Niche, Keyboard Derby, Spelling Bee, Fair Split and Face Mash. Earworm is left out because a static page can't fetch the song previews.
 - Face Mash uses the photos of the week the page was built, built into the page. Rebuild to get the next week's faces.
 - Files: `practice/shim.js` (the in-page server and request handling), `practice/bots.js` (the computer players), `tools/build-practice.js` (the build).
 
 ## Settings for testing
 
-- `ANSWERS_LINEUP=tune` (or any comma-separated list of `drawline,oddone,niche,typerace,slice,faces,tune`) runs only those games.
+- `ANSWERS_LINEUP=tune` (or any comma-separated list of `drawline,oddone,niche,typerace,spell,slice,faces,tune`) runs only those games.
 - `ANSWERS_DEBUG=1` puts Earworm and Face Mash answers into the live data so automated tests can type them. Never use it for a real game.
 
 ## Files
@@ -168,6 +177,7 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 - `songs.js`, `itunes.js`: Earworm's songs, and finding and streaming their previews
 - `public/js/tune.js`: Earworm's screen, audio and visualizer
 - `passages.js`, `public/js/typerace.js`: Keyboard Derby's passages and race screen
+- `spelling-words.js`, `public/js/spell.js`: the Spelling Bee's words and screen
 - `people.js`, `wiki.js`, `public/js/faces.js`: Face Mash's people, photo fetching and the face blending
 - `public/prototypes/`: title screen prototypes
 - `public/js/boot.js`: title screen, menu and buttons
