@@ -1,8 +1,38 @@
+@echo off
+title Answers
+rem ==================================================================
+rem  Double-click this file to start Answers and get a link for friends.
+rem  (Everything below is the launcher. You don't need to read it.)
+rem ==================================================================
+set "ANSWERS_BAT=%~f0"
+set "ANSWERS_DIR=%~dp0"
+if exist "%~dp0game\server.js" set "ANSWERS_DIR=%~dp0game\"
+if not exist "%ANSWERS_DIR%server.js" (
+  echo.
+  echo   ANSWERS IS STILL INSIDE THE ZIP FILE.
+  echo.
+  echo   1. Close this window.
+  echo   2. Right-click Answers-game.zip and choose "Extract All...", then click Extract.
+  echo   3. Open the new folder, then "Answers game", and double-click "START HERE" in there.
+  echo.
+  pause
+  exit /b
+)
+if "%ANSWERS_DIR:~-1%"=="\" set "ANSWERS_DIR=%ANSWERS_DIR:~0,-1%"
+echo.
+echo   Starting Answers, one moment...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$s = Get-Content -Raw -LiteralPath $env:ANSWERS_BAT; $i = $s.IndexOf('#' + 'POWERSHELL'); Invoke-Expression $s.Substring($i)"
+echo.
+echo   If something went wrong, take a photo of this window and send it to Claude.
+pause
+exit /b
+
+#POWERSHELL
 # Start Answers on this PC and get a link to send your friends.
-# Double-click "Start Answers.bat" to run this. Keep the window open while you play.
 
 $ErrorActionPreference = 'Stop'
-Set-Location -Path $PSScriptRoot
+$root = $env:ANSWERS_DIR
+Set-Location -Path $root
 $Host.UI.RawUI.WindowTitle = 'Answers'
 
 function Say($text, $color = 'White') { Write-Host $text -ForegroundColor $color }
@@ -29,7 +59,7 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
 } else { Say 'Step 1 of 3: Node.js is ready.' 'Green' }
 
 # 2. cloudflared makes the public link. Download it once into this folder.
-$cf = Join-Path $PSScriptRoot 'cloudflared.exe'
+$cf = Join-Path $root 'cloudflared.exe'
 if (-not (Test-Path $cf)) {
   Say 'Step 2 of 3: downloading the link maker (one time only)...' 'Cyan'
   $arch = if ([Environment]::Is64BitOperatingSystem) { 'amd64' } else { '386' }
@@ -42,7 +72,7 @@ if (-not (Test-Path $cf)) {
 # 3. Start the game, then the link.
 Say 'Step 3 of 3: starting the game and making your link...' 'Cyan'
 Get-Process cloudflared -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-$server = Start-Process node -ArgumentList 'server.js' -WorkingDirectory $PSScriptRoot -PassThru -WindowStyle Hidden
+$server = Start-Process node -ArgumentList 'server.js' -WorkingDirectory $root -PassThru -WindowStyle Hidden
 Start-Sleep -Seconds 2
 if ($server.HasExited) { Quit 'The game could not start. Is another copy already running? Close other Answers windows and try again.' }
 
