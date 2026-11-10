@@ -1,6 +1,6 @@
 # Answers
 
-A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of mini-games: Draw the Line, Odd One Out, Niche, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, Kick Return, Fair Split, Face Mash and Earworm. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
+A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of mini-games: Draw the Line, Odd One Out, Niche, Ballpark, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, Kick Return, Fair Split, Face Mash and Earworm. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
 
 ## Run it
 
@@ -62,6 +62,15 @@ Three questions, **one at a time**, like "Name a country in Asia" or "Name a U.S
 **Where "niche" comes from:** each list in `niche-prompts.js` is hand-ordered from the answer most people say first (China, California, Washington) to the deepest cut (Palestine, Wyoming, Chester Arthur). That order is an educated guess, not a survey. As you play, the server counts what players actually answer (saved in `.niche-tally.json`). Once a question has about 20 answers on record, those real counts start to blend in. They can count for up to 70% of the score, so over time "niche" means what your group really doesn't say.
 
 The final reveal shows all three questions side by side with everyone's answers and a few deep cuts nobody said.
+
+### Ballpark
+
+Four questions with a number for an answer, one at a time, like "How many iPhones has Apple sold since 2007?" or "How many McDonald's are there in the world?". Everyone types a guess (25 seconds). The box understands "3 billion", "3b", "43k" or "$2,077,618,725" and shows the number it read underneath, so nobody is off by a zero.
+
+- **Closest wins the round:** 250 points (ties share the win). Everyone else gets up to 100 for being in the ballpark, which runs out at 10× off.
+- Closeness is measured by ratio, so guessing 2 billion for 3 billion counts the same as 200 for 300.
+- The reveal shows the real answer big, where it comes from (with a link where there is one), everyone's guess on a number line, and how far off each person was ("81% too high", "3× too low").
+- 28 questions in `ballpark-questions.js`, each with a source and an "as of" date for numbers that change. Each room avoids repeats.
 
 ### Keyboard Derby (typing race)
 
@@ -197,13 +206,13 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 
 `node tools/build-practice.js` builds `practice/dist`: the same game with its server running inside the page, so it works as a plain static page (for example a Claude artifact). You play against three computer players (Robo Rita, Beep Boop Bob and Captain Byte, from sharp to sloppy) who play every game through the real rules.
 
-- Games: Draw the Line, Odd One Out, Niche, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, Kick Return, Fair Split and Face Mash. Earworm is left out because a static page can't fetch the song previews.
+- Games: Draw the Line, Odd One Out, Niche, Ballpark, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, Kick Return, Fair Split and Face Mash. Earworm is left out because a static page can't fetch the song previews.
 - Face Mash uses the photos of the week the page was built, built into the page. Rebuild to get the next week's faces.
 - Files: `practice/shim.js` (the in-page server and request handling), `practice/bots.js` (the computer players), `tools/build-practice.js` (the build).
 
 ## Settings for testing
 
-- `ANSWERS_LINEUP=tune` (or any comma-separated list of `drawline,oddone,niche,typerace,spell,pitch,hockey,kickoff,slice,faces,tune`) runs only those games.
+- `ANSWERS_LINEUP=tune` (or any comma-separated list of `drawline,oddone,niche,ballpark,typerace,spell,pitch,hockey,kickoff,slice,faces,tune`) runs only those games.
 - `ANSWERS_DEBUG=1` puts Earworm and Face Mash answers into the live data so automated tests can type them. Never use it for a real game.
 
 ## Files
@@ -220,6 +229,7 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 - `public/js/tune.js`: Earworm's screen, audio and visualizer
 - `passages.js`, `public/js/typerace.js`: Keyboard Derby's passages and race screen
 - `spelling-words.js`, `public/js/spell.js`: the Spelling Bee's words and screen
+- `ballpark-questions.js`, `public/js/ballpark.js`: Ballpark's questions (with sources) and screen
 - `public/js/pitch.js`: Pitch Finder's meter and sound
 - `public/js/kickoff.js`: Kick Return's field, players and keyboard controls (the play runs in `server.js`)
 - `public/js/hockey.js`: Air Hockey's table, smoothing and mouse/touch controls (the physics lives in `server.js`)

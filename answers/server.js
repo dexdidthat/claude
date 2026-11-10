@@ -11,6 +11,7 @@ const SONGS = require('./songs');
 const PASSAGES = require('./passages');
 const PEOPLE = require('./people');
 const WORDS = require('./spelling-words');
+const BALLPARK = require('./ballpark-questions');
 const wiki = require('./wiki');
 const itunes = require('./itunes');
 
@@ -1454,10 +1455,97 @@ function pitchNext(room, round) {
   else { round.stage = 'done'; round.ctx.reveal(room); }
 }
 
+// ---- Ballpark: guess the number, closest wins ----
+const BALL = { rounds: 4, leadIn: 1500, answer: 25, show: 9, win: 250, near: 100 };
+
+MODES.ballpark = {
+  name: 'Ballpark',
+  howTo: 'A question with a number for an answer, like how many iPhones Apple has ever sold. Everyone types a guess. Whoever is closest wins the round, and everyone else gets a little for being in the ballpark. Four questions.',
+  seconds: 60,
+  setup(room, round) {
+    room.usedBallpark = room.usedBallpark || new Set();
+    let choices = BALLPARK.filter(q => !room.usedBallpark.has(q.id));
+    if (choices.length < BALL.rounds) { room.usedBallpark.clear(); choices = BALLPARK; }
+    round.questions = shuffle(choices).slice(0, BALL.rounds);
+    round.questions.forEach(q => room.usedBallpark.add(q.id));
+    round.guesses = new Map(); // playerId → [number or null] per question
+    round.shown = [];
+    round.q = -1;
+  },
+  begin(room, round, ctx) {
+    round.ctx = ctx;
+    ballStart(room, round, 0);
+  },
+  publicData(round) {
+    const q = round.q, Q = q >= 0 ? round.questions[q] : null;
+    return {
+      stage: round.stage, q, count: round.questions.length, qStart: round.qStart || 0,
+      prompt: Q ? { text: Q.text, unit: Q.unit, money: !!Q.money } : null,
+      locked: q >= 0 ? [...round.guesses].filter(([, g]) => g[q] != null).map(([id]) => id) : [],
+      results: round.shown.slice(),
+    };
+  },
+  act(round, player, body, room) {
+    const i = Number(body.q);
+    if (round.stage !== 'answer' || i !== round.q) return { error: 'Not taking guesses right now.' };
+    const n = Number(body.value);
+    if (!(n > 0 && n < 1e16)) return { error: 'Type a number bigger than zero.' };
+    const list = round.guesses.get(player.id) || [];
+    list[i] = n;
+    round.guesses.set(player.id, list);
+    const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && (round.guesses.get(id) || [])[i] == null; });
+    if (!waiting.length) round.ctx.setTimer(room, 1200, () => ballEnd(room, round, i));
+    return { ok: true };
+  },
+  skip(room, round) {
+    if (round.stage === 'answer') ballEnd(room, round, round.q);
+    else if (round.stage === 'show') ballNext(room, round);
+  },
+  score(round) {
+    for (const id of round.players) round.points.set(id, 0);
+    for (const res of round.shown) for (const [id, g] of Object.entries(res.guesses)) if (round.points.has(id)) round.points.set(id, round.points.get(id) + g.points);
+  },
+};
+
+function ballStart(room, round, i) {
+  round.q = i;
+  round.stage = 'answer';
+  round.qStart = Date.now() + BALL.leadIn;
+  round.deadline = round.qStart + BALL.answer * 1000;
+  round.ctx.setTimer(room, BALL.leadIn + BALL.answer * 1000, () => ballEnd(room, round, i));
+  round.ctx.broadcast(room);
+}
+
+// Closeness is measured by ratio, so guessing 2 billion when it's 3 billion
+// counts the same as guessing 200 when it's 300.
+function ballEnd(room, round, i) {
+  if (room.round !== round || round.q !== i || round.stage !== 'answer') return;
+  const Q = round.questions[i], guesses = {};
+  const off = v => Math.abs(Math.log10(v / Q.answer));
+  let best = Infinity;
+  for (const [id, g] of round.guesses) if (g[i] != null && round.players.includes(id)) best = Math.min(best, off(g[i]));
+  for (const [id, g] of round.guesses) {
+    if (g[i] == null || !round.players.includes(id)) continue;
+    const o = off(g[i]), win = o - best < 1e-9;
+    guesses[id] = { value: g[i], win, points: win ? BALL.win : Math.round(BALL.near * Math.max(0, 1 - o)) };
+  }
+  round.shown[i] = { text: Q.text, unit: Q.unit, money: !!Q.money, answer: Q.answer, asOf: Q.asOf || null, source: Q.source, link: Q.link || null, guesses };
+  round.stage = 'show';
+  round.deadline = Date.now() + BALL.show * 1000;
+  round.ctx.setTimer(room, BALL.show * 1000, () => ballNext(room, round));
+  round.ctx.broadcast(room);
+}
+
+function ballNext(room, round) {
+  if (room.round !== round || round.stage !== 'show') return;
+  if (round.q + 1 < round.questions.length) ballStart(room, round, round.q + 1);
+  else { round.stage = 'done'; round.ctx.reveal(room); }
+}
+
 // The show always runs in this order.
 const LINEUP = process.env.ANSWERS_LINEUP
   ? process.env.ANSWERS_LINEUP.split(',').filter(id => MODES[id]) // for testing one game at a time
-  : ['drawline', 'oddone', 'niche', 'typerace', 'spell', 'pitch', 'hockey', 'kickoff', 'slice', 'faces', 'tune'];
+  : ['drawline', 'oddone', 'niche', 'ballpark', 'typerace', 'spell', 'pitch', 'hockey', 'kickoff', 'slice', 'faces', 'tune'];
 
 // Average distance from the real line as a share of the chart's height.
 // Off by 5% on average → 875 points, off by 40% or more → 0.

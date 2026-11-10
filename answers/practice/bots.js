@@ -171,6 +171,19 @@
           break;
         }
 
+        case 'ballpark': {
+          if (r.stage !== 'answer') break;
+          const i = r.q, answer = r.questions[i].answer;
+          plan(bot, k + 'b' + i, (r.qStart - now) + rand(4000, 15000), () => {
+            if (room.round !== r || r.q !== i || r.stage !== 'answer') return;
+            // Off by a random factor: sharper bots are usually within 2×, weaker ones can be 10× off
+            const guess = answer * Math.pow(10, gauss() * (0.15 + (1 - s) * 0.5));
+            const tidy = Number(guess.toPrecision(guess > 1000 ? 2 : 3));
+            act(bot, { q: i, value: Math.max(1, tidy) });
+          });
+          break;
+        }
+
         case 'faces': {
           if (r.stage !== 'look' || r.current < 0) break;
           const i = r.current, pair = r.pairs[i];

@@ -957,6 +957,33 @@ props.pitch = (() => {
   };
   return g;
 })();
+props.ballpark = (() => {
+  // A big jar of gumballs: how many are in there? (The classic guessing game.)
+  const g = new THREE.Group();
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 3, 40, 1, true), new THREE.MeshToonMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.28, side: THREE.DoubleSide }));
+  glass.position.y = 1.5;
+  const lid = outlined(new THREE.CylinderGeometry(1.5, 1.5, 0.3, 40), 0xf2c14e, 0.04);
+  lid.position.y = 3.15;
+  const base = outlined(new THREE.CylinderGeometry(1.45, 1.45, 0.12, 40), 0xcfe6ff, 0.04);
+  g.add(glass, lid, base);
+  const cols = [0xff5c7a, 0x5b8cff, 0x34c3a0, 0xf2c14e, 0xff9a4d, 0xb88cff];
+  for (let i = 0; i < 70; i++) {
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 1.15;
+    const ball = new THREE.Mesh(SMALL_SPHERE, toon(cols[i % cols.length]));
+    ball.scale.setScalar(0.24); ball.position.set(Math.cos(a) * r, 0.3 + (i / 70) * 2.3 + Math.random() * 0.2, Math.sin(a) * r);
+    g.add(ball);
+  }
+  // A floating question mark
+  const q = new THREE.Group();
+  const hook = outlined(new THREE.TorusGeometry(0.42, 0.13, 10, 24, Math.PI * 1.4), 0xffffff, 0.08);
+  hook.rotation.z = -0.6; hook.position.y = 0.55;
+  const stem = outlined(new THREE.CylinderGeometry(0.13, 0.13, 0.4, 10), 0xffffff, 0.08); stem.position.set(0.05, -0.05, 0);
+  const dot = outlined(SMALL_SPHERE, 0xffffff, 0.08); dot.scale.setScalar(0.16); dot.position.set(0.05, -0.5, 0);
+  q.add(hook, stem, dot); q.position.set(2.2, 3.2, 0);
+  g.add(q);
+  g.userData.tick = t => { g.rotation.y = t * 0.4; q.position.y = 3.2 + Math.sin(t * 2) * 0.2; q.rotation.y = -t * 0.4; };
+  return g;
+})();
 props.typerace = (() => {
   const g = new THREE.Group();
   const base = outlined(new THREE.BoxGeometry(6.4, 0.45, 2.6), 0x3b3a48, 0.03);

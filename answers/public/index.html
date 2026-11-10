@@ -57,6 +57,7 @@
       <div class="game-chip"><i style="background:#ffd23f">✏️</i>Draw the Line</div>
       <div class="game-chip"><i style="background:#ff9fbd">👀</i>Odd One Out</div>
       <div class="game-chip"><i style="background:#2ec4b6">💎</i>Niche</div>
+      <div class="game-chip"><i style="background:#f2c14e">🎯</i>Ballpark</div>
       <div class="game-chip"><i style="background:#ff8c42">⌨️</i>Keyboard Derby</div>
       <div class="game-chip"><i style="background:#ffd23f">🐝</i>Spelling Bee</div>
       <div class="game-chip"><i style="background:#2ec4b6">🎵</i>Pitch Finder</div>
@@ -219,6 +220,24 @@
         </div>
 
         <!-- Spelling Bee -->
+        <div id="mode-ballpark" class="mode" hidden>
+          <div id="bpStage" class="niche-stage">
+            <div id="bpSteps" class="niche-steps"></div>
+            <div id="bpAsk" class="niche-ask">
+              <h2 id="bpPrompt"></h2>
+              <form id="bpForm" class="bp-form" autocomplete="off">
+                <div class="bp-field"><span id="bpDollar" hidden>$</span><input id="bpInput" inputmode="decimal" maxlength="30" spellcheck="false" placeholder="Your guess"><em id="bpUnit"></em></div>
+                <button class="btn primary" type="submit">Lock it in</button>
+              </form>
+              <p id="bpPreview" class="bp-preview"></p>
+              <div id="bpLocked" class="niche-locked" hidden><span>Your guess:</span> <b id="bpMine"></b> <button id="bpChange" class="btn small ghost" type="button">Change</button></div>
+              <div id="bpWho" class="niche-who"></div>
+            </div>
+            <div id="bpShow" class="bp-show" hidden></div>
+          </div>
+          <div id="bpResults" class="results" hidden></div>
+        </div>
+
         <div id="mode-pitch" class="mode" hidden>
           <div id="pfStage" class="pf-stage">
             <div id="pfSteps" class="niche-steps"></div>
@@ -389,6 +408,7 @@
   <script src="/js/hockey.js"></script>
   <script src="/js/kickoff.js"></script>
   <script src="/js/pitch.js"></script>
+  <script src="/js/ballpark.js"></script>
   <script src="/js/customize.js"></script>
   <script src="/js/boot.js"></script>
   <script type="module" src="/js/stage3d.js"></script>
