@@ -205,29 +205,26 @@
         <!-- Spelling Bee -->
         <div id="mode-spell" class="mode" hidden>
           <div id="beeStage" class="bee-stage">
-            <div class="tune-top"><span id="beeGrade" class="tune-count"></span><div id="beeLevel" class="waves cuts bee-level"></div></div>
-            <div class="bee-main">
-              <div class="bee-card">
-                <div class="bee-mic">🎤</div>
-                <div class="bee-buttons">
-                  <button id="beeHear" class="btn primary" type="button">🔊 Hear the word</button>
-                  <button id="beeSlow" class="btn" type="button">🐢 Letter by letter</button>
-                  <button id="beeSentenceBtn" class="btn" type="button">💬 In a sentence</button>
-                </div>
+            <div class="tune-top"><span id="beeGrade" class="tune-count"></span><div id="beeQueue" class="bee-queue"></div></div>
+            <div class="bee-spot">
+              <div class="bee-light"></div>
+              <div id="beeSpeller" class="bee-speller"></div>
+              <div id="beeTiles" class="bee-tiles"></div>
+              <div class="bee-timebar"><div id="beeTimeFill"></div></div>
+              <p id="beeStatus" class="bee-status"></p>
+              <div class="bee-clues">
                 <p class="bee-clue"><b>Means:</b> <span id="beeDef"></span></p>
                 <p class="bee-clue"><b>Sentence:</b> <span id="beeSentence"></span></p>
-                <p id="beeLen" class="bee-len"></p>
-                <form id="beeForm" class="tune-form" autocomplete="off" hidden>
-                  <input id="beeInput" maxlength="40" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="Spell it…">
-                  <button class="btn primary" type="submit">Lock it in</button>
-                </form>
-                <p id="beeWait" class="bee-note" hidden>✍️ Locked in! Waiting for the others…</p>
-                <p id="beeOutNote" class="bee-note bad" hidden>You're out this round. Cheer on the others!</p>
-                <p id="beeMsg" class="tune-msg"></p>
-                <div id="beeAnswer" class="bee-answer" hidden><span class="hand">The word was</span><b id="beeAnswerWord"></b><p id="beeAnswerNote" class="bee-note"></p></div>
               </div>
-              <div id="beeLine" class="bee-line"></div>
+              <form id="beeForm" class="bee-form" autocomplete="off" hidden>
+                <input id="beeInput" maxlength="40" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="Type it fast and hit Enter!">
+              </form>
+              <div class="bee-buttons">
+                <button id="beeHear" class="btn small" type="button">🔊 Again</button>
+                <button id="beeSentenceBtn" class="btn small" type="button">💬 Sentence</button>
+              </div>
             </div>
+            <div id="beeLine" class="bee-line"></div>
           </div>
           <div id="beeResults" class="results" hidden></div>
         </div>

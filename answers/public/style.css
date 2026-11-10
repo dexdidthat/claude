@@ -768,39 +768,54 @@ body[data-screen="game"] { padding-bottom: 0; }
 
 /* ---------- Spelling Bee ---------- */
 .intro[data-mode="spell"] .intro-name { color: var(--yellow); }
-.bee-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.bee-level span { width: auto; min-width: 40px; padding: 0 8px; }
-.bee-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; padding: 10px 2vw 0; }
-.bee-card {
-  position: relative; background: var(--card); border: var(--border); border-radius: 26px; box-shadow: var(--shadow); padding: 26px 30px 22px;
-  background-image: repeating-linear-gradient(180deg, transparent 0 38px, color-mix(in srgb, var(--blue) 12%, transparent) 38px 40px);
+.bee-stage { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 240px; grid-template-rows: auto 1fr; gap: 10px 26px; }
+.bee-stage .tune-top { grid-column: 1 / -1; }
+.bee-queue { font-size: 1.15rem; display: flex; gap: 8px; align-items: center; }
+.bee-queue span { font-family: var(--display); background: var(--card); border: 2px solid var(--c); border-radius: 999px; padding: 0 10px; }
+.bee-spot {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 18px 24px 16px;
+  background: radial-gradient(ellipse 60% 70% at 50% 0%, rgba(255, 228, 120, .55), transparent 70%), var(--card);
+  border: var(--border); border-radius: 26px; box-shadow: var(--shadow);
 }
-.bee-mic { position: absolute; top: -26px; right: 26px; font-size: 3.2rem; transform: rotate(12deg); filter: drop-shadow(3px 3px 0 var(--outline)); }
-.bee-buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-.bee-clue { margin: 6px 0; font-size: 1.45rem; }
-.bee-clue b { font-size: 1.15rem; color: var(--muted); }
-.bee-len { margin: 4px 0 12px; color: var(--muted); font-size: 1.15rem; }
-.bee-note { margin: 10px 0 0; font-size: 1.5rem; }
-.bee-note.good { color: var(--good); font-family: var(--display); }
-.bee-note.bad { color: var(--bad); }
-.bee-answer { margin-top: 10px; animation: popIn .45s cubic-bezier(.2, 1.6, .4, 1) both; }
-.bee-answer .hand { display: block; font-size: 1.3rem; color: var(--muted); }
-.bee-answer b { font-size: clamp(2.6rem, 5vw, 4.4rem); letter-spacing: .06em; color: var(--yellow); -webkit-text-stroke: 3px var(--outline); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--outline); }
-.bee-line { display: flex; flex-direction: column; gap: 8px; }
-.bee-player { display: grid; grid-template-columns: 52px 1fr auto; grid-template-rows: auto auto; align-items: center; column-gap: 8px; background: var(--card); border: 2px solid var(--outline);
-  border-radius: 16px; padding: 4px 12px 4px 4px; box-shadow: 2px 2px 0 var(--outline); transition: opacity .3s, transform .3s; }
-.bee-player .av { width: 52px; height: 52px; grid-row: span 2; }
-.bee-player b { font-size: 1.1rem; }
-.bee-player span { font-family: var(--display); font-size: 1.1rem; }
-.bee-player em { grid-column: 2 / span 2; color: var(--bad); font-size: .95rem; text-decoration: line-through; }
-.bee-player.got { background: color-mix(in srgb, var(--teal) 20%, var(--card)); }
-.bee-player.out { opacity: .45; transform: scale(.96); filter: grayscale(.7); }
+.bee-speller { display: flex; align-items: center; gap: 12px; }
+.bee-speller.pop { animation: popIn .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+.bee-speller .av { width: 110px; height: 110px; }
+.bee-speller b { font-size: 2.8rem; }
+.bee-speller span { font-size: 1.1rem; color: var(--muted); align-self: flex-end; margin-bottom: 14px; }
+.bee-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 80px; }
+.bee-tiles span {
+  width: 62px; height: 76px; display: grid; place-items: center; font-family: var(--display); font-size: 2.7rem;
+  background: var(--card2); border: var(--border); border-radius: 12px; box-shadow: 3px 3px 0 var(--outline);
+}
+.bee-tiles span.empty { opacity: .45; box-shadow: none; }
+.bee-tiles span.typed { background: var(--yellow); color: #1d1a2e; }
+.bee-tiles span.new { animation: popIn .2s ease-out both; }
+.bee-tiles span.ok { background: var(--teal); color: #fff; }
+.bee-tiles span.bad { background: var(--bad); color: #fff; }
+.bee-timebar { width: min(640px, 100%); height: 16px; border: var(--border); border-radius: 10px; background: var(--card2); overflow: hidden; }
+.bee-timebar div { height: 100%; background: var(--teal); transition: width .1s linear; }
+.bee-timebar div.urgent { background: var(--pink); }
+.bee-status { margin: 0; font-size: 1.6rem; font-family: var(--display); text-align: center; }
+.bee-status.good { color: var(--good); }
+.bee-status.bad { color: var(--bad); }
+.bee-clues { text-align: center; }
+.bee-clue { margin: 2px 0; font-size: 1.3rem; }
+.bee-clue b { font-size: 1.05rem; color: var(--muted); }
+.bee-form { width: min(520px, 100%); }
+.bee-form input { font-size: 2rem; text-align: center; letter-spacing: .08em; padding: 10px 16px; border-radius: 16px; margin: 0; }
+.bee-buttons { display: flex; gap: 8px; }
+.bee-line { display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+.bee-player { display: flex; align-items: center; gap: 8px; background: var(--card); border: 2px solid var(--outline); border-radius: 16px; padding: 4px 12px 4px 4px; box-shadow: 2px 2px 0 var(--outline); transition: opacity .3s, transform .3s; }
+.bee-player .av { width: 46px; height: 46px; }
+.bee-player b { flex: 1; font-size: 1.1rem; }
+.bee-player.up { background: var(--yellow); color: #1d1a2e; transform: translateX(-6px) scale(1.04); }
+.bee-player.out { opacity: .45; filter: grayscale(.7); }
 .bee-words { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 4px 0 20px; }
 .bee-word { background: var(--card); border: var(--border); border-radius: 14px; padding: 6px 14px; text-align: center; box-shadow: var(--shadow-sm); }
 .bee-word small { display: block; color: var(--muted); }
 .bee-word b { font-size: 1.3rem; }
-@media (max-width: 900px) { .bee-main { grid-template-columns: 1fr; } }
-
+.bee-word em { display: block; font-style: normal; color: var(--bad); text-decoration: line-through; }
+@media (max-width: 900px) { .bee-stage { grid-template-columns: 1fr; } }
 
 /* Draw the Line reveal: the real line first, then each guess pops in */
 #chart .appear { animation: lineIn .5s ease-out both; }

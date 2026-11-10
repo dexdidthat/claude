@@ -84,12 +84,13 @@ Objects live in `public/js/shared/objects.js`. Each one is a short function that
 
 ### Spelling Bee
 
-Everyone still standing spells the same word at once, and it gets a grade harder every word: 3rd → 4th → 5th → 6th → 7th → 8th grade, then Champion words.
+One speller at a time, in the spotlight, while everyone else watches. Each round, everyone still standing takes one turn at that grade, then the words get harder: 3rd → 4th → 5th → 6th → 7th → 8th grade, then Champion words.
 
-- The browser's own voice reads the word and a sentence; buttons replay it, spell it out slowly, or repeat the sentence. The screen shows its meaning, the sentence with a blank and how many letters it has. Pasting is blocked.
-- 20 seconds per word. Misspell it (or run out of time) and you're out and watch the rest. If everyone still in misses the same word, nobody goes out, like a real bee.
-- **One life:** one wrong spelling and you're out. Points go by finishing place: last one standing is 1st (1000), whoever went out last is 2nd (750), then 550, 400, 300, 220 and so on. Players knocked out on the same word share a place. If several are still in after 3 Champion words, they share 1st.
-- About 2–3 minutes. Words are in `spelling-words.js`: 12 per grade plus 8 Champion words, each with a meaning and a sentence. Each room avoids repeating words.
+- The browser's own voice reads the word and a sentence for the whole room. The screen shows the speller, the meaning, the sentence with a blank and a row of empty letter tiles. Buttons replay the word or the sentence. Pasting is blocked.
+- Half spelling test, half typing race: after a 2-second listen, the speller gets a short clock (5 seconds for a short 3rd-grade word, a bit more for longer ones). Every letter they type pops onto everyone's screen as they type it. Enter locks it in; when the clock runs out, whatever they typed is judged.
+- Get it wrong and you're out. If everyone still in misses in the same round, nobody goes out, like a real bee.
+- **One life:** points go by finishing place: last one standing is 1st (1000), whoever went out last is 2nd (750), then 550, 400, 300, 220 and so on. If several are still in after 2 Champion rounds, they share 1st.
+- A turn takes about 10 seconds, so it's quick with a few players and longer with a big room. Words are in `spelling-words.js`: 12 per grade plus 8 Champion words, each with a meaning and a sentence. Each room avoids repeating words.
 
 ### Face Mash
 

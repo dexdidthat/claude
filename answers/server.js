@@ -411,76 +411,74 @@ function personMatch(person, guess) {
   return false;
 }
 
-// ---- Spelling Bee: one word per grade, miss and you're out ----
+// ---- Spelling Bee: one speller at a time, everyone watching; miss and you're out ----
 
-const BEE = { spell: 20, result: 5, leadIn: 1500, grades: ['3', '4', '5', '6', '7', '8'], suddenDeath: 3 };
+const BEE = { listen: 2200, result: 2600, grades: ['3', '4', '5', '6', '7', '8'], championRounds: 2 };
 const GRADE_NAME = g => (g === 'champion' ? 'Champion' : g + (g === '3' ? 'rd' : 'th') + ' grade');
+// About 5 seconds for a short word, a little more for long ones: part spelling test, part typing race.
+const beeLimit = word => Math.round(Math.max(5, 2.8 + word.length * 0.42) * 10) / 10;
 // The word travels hidden (reversed base64) so it isn't sitting in plain view; the browser's voice reads it.
 const hideWord = w => (typeof Buffer !== 'undefined' ? Buffer.from([...w].reverse().join('')).toString('base64') : btoa([...w].reverse().join('')));
 
 MODES.spell = {
   name: 'Spelling Bee',
-  howTo: 'Listen to the word and spell it. Starts at 3rd grade and goes up a grade every word. Misspell it and you\'re out: last one standing wins!',
-  seconds: BEE.spell,
+  howTo: 'One at a time, in the spotlight, with everyone watching. Hear the word, then type it before the clock runs out (about 5 seconds!). It starts at 3rd grade and gets harder every round. One mistake and you\'re out!',
+  seconds: 10,
   setup(room, round) {
     round.alive = new Set(round.players);
-    round.out = new Map();   // playerId → word number they went out on
-    round.words = [];        // { grade, word, def, sentence, answers: Map(id → { text, ok }) }
-    round.current = -1;
+    round.order = round.players.slice();
+    round.out = new Map();      // playerId → turn number they went out on
+    round.turns = [];           // { player, grade, word, def, sentence, limit, text, ok }
+    round.gradeIndex = 0;
+    round.queue = [];
+    round.roundMisses = [];
     round.stage = 'loading';
     round.used = room.usedWords || (room.usedWords = new Set());
   },
   begin(room, round, ctx) {
     round.ctx = ctx;
-    nextWord(room, round);
+    startBeeRound(room, round);
   },
   publicData(round, revealed) {
+    const t = round.turns[round.turns.length - 1];
+    const done = turn => turn !== t || round.stage === 'result' || revealed;
     return {
-      current: round.current,
       stage: round.stage,
-      wordStart: round.wordStart || 0,
-      spell: BEE.spell,
+      turnNo: round.turns.length - 1,
+      grade: GRADE_NAME(round.grade || '3'),
       alive: [...round.alive],
       out: Object.fromEntries(round.out),
-      over: round.over || false,
-      winners: round.winners || null,
+      queue: round.queue.slice(),
       places: round.places ? Object.fromEntries(round.places) : null,
-      words: round.words.map((w, i) => {
-        const known = revealed || i < round.current || (i === round.current && round.stage === 'result');
-        return {
-          grade: GRADE_NAME(w.grade),
-          def: w.def,
-          sentence: w.sentence,
-          len: w.word.length,
-          say: hideWord(w.word),
-          word: known ? w.word : null,
-          answered: [...w.answers.keys()],
-          results: known ? Object.fromEntries([...w.answers].map(([id, a]) => [id, a])) : null,
-        };
-      }),
+      winners: round.winners || null,
+      turn: t ? {
+        player: t.player, grade: GRADE_NAME(t.grade), def: t.def, sentence: t.sentence, len: t.word.length,
+        say: hideWord(t.word), limit: t.limit, spellStart: t.spellStart, live: t.live || '',
+        word: done(t) ? t.word : null, text: done(t) ? t.text : null, ok: done(t) ? t.ok : null,
+      } : null,
+      history: round.turns.filter(done).map(x => ({ player: x.player, grade: GRADE_NAME(x.grade), word: x.word, text: x.text, ok: x.ok })),
     };
   },
   act(round, player, body, room) {
-    const w = round.words[round.current];
-    if (round.stage !== 'spell' || body.word !== round.current) return { error: 'Too late for that word!' };
-    if (!round.alive.has(player.id)) return { error: 'You\'re out this round. Cheer on the others!' };
-    if (w.answers.has(player.id)) return { error: 'You already spelled it.' };
-    const text = String(body.text || '').trim().slice(0, 40);
-    if (!text) return { error: 'Type your spelling first.' };
-    const ok = text.toLowerCase() === w.word.toLowerCase();
-    w.answers.set(player.id, { text, ok });
-    // Everyone still in has answered: show the result now.
-    const waiting = [...round.alive].filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !w.answers.has(id); });
-    if (!waiting.length) { const i = round.current; round.ctx.setTimer(room, 800, () => endWord(room, round, i)); }
+    const t = round.turns[round.turns.length - 1];
+    if (!t || round.stage !== 'spell' || body.turn !== round.turns.length - 1) return { error: 'Not your turn right now.' };
+    if (t.player !== player.id) return { error: 'Wait for your turn!' };
+    const text = String(body.text || '').slice(0, 40);
+    if (body.type === 'typing') {
+      // Everyone watches the letters appear
+      if (text !== t.live) { t.live = text; round.ctx.broadcast(room); }
+      return { ok: true };
+    }
+    t.live = text;
+    judgeTurn(room, round);
     return { ok: true };
   },
   skip(room, round) {
-    if (round.stage === 'spell') endWord(room, round, round.current);
-    else if (round.stage === 'result') nextWord(room, round);
+    if (round.stage === 'spell' || round.stage === 'listen') judgeTurn(room, round);
+    else if (round.stage === 'result') nextTurn(room, round);
   },
   score(round) {
     // Points by finishing place: last one standing is 1st; whoever went out last is 2nd, and so on.
-    // People knocked out on the same word share a place.
     const PLACE_POINTS = [1000, 750, 550, 400, 300, 220, 160, 120, 90, 70, 50, 40];
     const lasted = id => (round.out.has(id) ? round.out.get(id) : Infinity);
     round.places = new Map();
@@ -492,40 +490,67 @@ MODES.spell = {
   },
 };
 
-function nextWord(room, round) {
-  const i = round.current + 1;
-  // After the last grade, Champion words until one is left (a few at most)
-  const champ = i - BEE.grades.length;
-  if (round.over || champ >= BEE.suddenDeath) return finishBee(room, round);
-  const grade = i < BEE.grades.length ? BEE.grades[i] : 'champion';
-  let list = WORDS[grade].filter(w => !round.used.has(w[0]));
-  if (!list.length) { WORDS[grade].forEach(w => round.used.delete(w[0])); list = WORDS[grade]; }
+// A bee round: everyone still in spells one word at this grade, in turn.
+function startBeeRound(room, round) {
+  const champs = round.gradeIndex - BEE.grades.length;
+  if (champs >= BEE.championRounds) return finishBee(room, round);
+  round.grade = round.gradeIndex < BEE.grades.length ? BEE.grades[round.gradeIndex] : 'champion';
+  round.queue = round.order.filter(id => round.alive.has(id));
+  round.roundMisses = [];
+  nextTurn(room, round);
+}
+
+function nextTurn(room, round) {
+  if (room.round !== round) return;
+  // Skip anyone who left the game
+  while (round.queue.length && !(room.players.get(round.queue[0]) || {}).connections) {
+    const id = round.queue.shift();
+    round.alive.delete(id); round.out.set(id, round.turns.length);
+  }
+  if (!round.queue.length) return endBeeRound(room, round);
+  const player = round.queue.shift();
+  let list = WORDS[round.grade].filter(w => !round.used.has(w[0]));
+  if (!list.length) { WORDS[round.grade].forEach(w => round.used.delete(w[0])); list = WORDS[round.grade]; }
   const [word, def, sentence] = list[crypto.randomInt(list.length)];
   round.used.add(word);
-  round.words.push({ grade, word, def, sentence, answers: new Map() });
-  round.current = i;
+  const limit = beeLimit(word);
+  const t = { player, grade: round.grade, word, def, sentence, limit, live: '', spellStart: Date.now() + BEE.listen };
+  round.turns.push(t);
   round.stage = 'spell';
-  round.wordStart = Date.now() + BEE.leadIn;
-  round.deadline = round.wordStart + BEE.spell * 1000;
-  round.ctx.setTimer(room, BEE.leadIn + BEE.spell * 1000 + 500, () => endWord(room, round, i));
+  round.deadline = t.spellStart + limit * 1000;
+  round.ctx.setTimer(room, BEE.listen + limit * 1000 + 400, () => judgeTurn(room, round));
   round.ctx.broadcast(room);
 }
 
-function endWord(room, round, i) {
-  if (room.round !== round || round.current !== i || round.stage !== 'spell') return;
-  const w = round.words[i];
-  const correct = [...round.alive].filter(id => w.answers.get(id) && w.answers.get(id).ok);
-  // If everyone still in misses, nobody goes out (like a real bee).
-  if (correct.length) for (const id of [...round.alive]) if (!correct.includes(id)) { round.alive.delete(id); round.out.set(id, i); }
-  const solo = round.players.length === 1;
-  if ((!solo && round.alive.size <= 1) || (solo && !correct.length)) round.over = true;
+function judgeTurn(room, round) {
+  if (room.round !== round || round.stage !== 'spell') return;
+  const t = round.turns[round.turns.length - 1];
+  t.text = (t.live || '').trim();
+  t.ok = t.text.toLowerCase() === t.word.toLowerCase();
+  if (!t.ok) {
+    round.alive.delete(t.player);
+    round.out.set(t.player, round.turns.length - 1);
+    round.roundMisses.push(t.player);
+  }
   round.stage = 'result';
-  round.deadline = Date.now() + BEE.result * 1000;
+  round.deadline = Date.now() + BEE.result;
   round.ctx.broadcast(room);
-  round.ctx.setTimer(room, BEE.result * 1000, () => nextWord(room, round));
+  round.ctx.setTimer(room, BEE.result, () => nextTurn(room, round));
+}
+
+function endBeeRound(room, round) {
+  // Everyone left missed this round: nobody goes out, like a real bee.
+  if (!round.alive.size && round.roundMisses.length) {
+    for (const id of round.roundMisses) { round.alive.add(id); round.out.delete(id); }
+  }
+  const solo = round.players.length === 1;
+  if ((!solo && round.alive.size <= 1) || !round.alive.size) return finishBee(room, round);
+  round.gradeIndex++;
+  startBeeRound(room, round);
 }
 
 function finishBee(room, round) {
+  round.stage = 'done';
   round.winners = [...round.alive];
   round.ctx.reveal(room);
 }

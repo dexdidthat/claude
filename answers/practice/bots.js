@@ -86,14 +86,20 @@
         }
 
         case 'spell': {
-          if (r.stage !== 'spell' || r.current < 0 || !r.alive.has(bot.id)) break;
-          const i = r.current, w = r.words[i];
-          // Harder grades trip up the weaker spellers
-          const right = Math.random() < s + 0.45 - i * 0.11;
-          const wrong = w.word.length > 4 ? w.word.slice(0, 2) + w.word[3] + w.word[2] + w.word.slice(4) : w.word + 'e';
-          plan(bot, k + i, (r.wordStart - now) + rand(3000, 9000 + (1 - s) * 7000), () => {
-            if (room.round === r && r.current === i && r.stage === 'spell') act(bot, { word: i, text: right ? w.word : wrong });
-          });
+          // Turn-based: only the bot in the spotlight types, letter by letter, so you can watch.
+          const i = r.turns.length - 1, t = r.turns[i];
+          if (r.stage !== 'spell' || !t || t.player !== bot.id) break;
+          const g = Math.max(0, ['3', '4', '5', '6', '7', '8'].indexOf(t.grade)) + (t.grade === 'champion' ? 6 : 0);
+          const right = Math.random() < s + 0.5 - g * 0.09; // harder grades trip up the weaker spellers
+          const w = t.word;
+          const text = right ? w : w.length > 4 ? w.slice(0, 2) + w[3] + w[2] + w.slice(4) : w + 'e';
+          const perKey = rand(110, 190) + (1 - s) * 120;
+          const start = (t.spellStart - now) + rand(250, 900);
+          const still = () => room.round === r && r.turns.length - 1 === i && r.stage === 'spell';
+          for (let n = 1; n <= text.length; n++) {
+            plan(bot, k + 'bee' + i + ':' + n, start + n * perKey, () => { if (still()) act(bot, { type: 'typing', turn: i, text: text.slice(0, n) }); });
+          }
+          plan(bot, k + 'bee' + i + ':go', start + text.length * perKey + rand(200, 500), () => { if (still()) act(bot, { type: 'submit', turn: i, text }); });
           break;
         }
 

@@ -1,109 +1,142 @@
-// Mini-game: Spelling Bee. Everyone still standing spells the same word; it gets a grade harder each time.
-// The browser's own voice reads the word aloud.
+// Mini-game: Spelling Bee. One speller at a time in the spotlight while everyone watches their letters
+// appear live. Hear the word, type it before the short clock runs out; one mistake and you're out.
 (() => {
   const { $ } = A;
   let b = null;
   const round = () => A.state.round;
   const data = () => round().data || {};
   const unhide = s => { try { return [...atob(s)].reverse().join(''); } catch { return ''; } };
+  const nameOf = id => { const p = A.state.players.find(x => x.id === id); return p ? p.name : '?'; };
+  const playerOf = id => A.state.players.find(x => x.id === id);
 
   function say(text, rate = 0.85) {
     if (!('speechSynthesis' in window)) return;
-    try {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.rate = rate;
-      u.lang = 'en-US';
-      speechSynthesis.speak(u);
-    } catch {}
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = rate; u.lang = 'en-US'; speechSynthesis.speak(u); } catch {}
   }
-  const current = () => (data().words || [])[data().current];
 
   function ensure() {
     const key = A.state.code + ':' + round().number;
     if (b && b.key === key) return;
-    b = { key, spoken: -1, lastWord: -1 };
+    b = { key, spoken: -1, turnShown: -1, sentAt: 0, judged: -1 };
   }
 
+  const myTurn = () => { const t = data().turn; return t && t.player === A.myId() && data().stage === 'spell'; };
+
   function renderPlay() {
-    const d = data(), w = current(), i = d.current;
-    const me = A.me();
-    const alive = new Set(d.alive || []);
-    const inGame = me && me.playing;
-    const stillIn = inGame && alive.has(A.myId());
-    $('hudTimer').hidden = d.stage !== 'spell';
-    if (!w) { $('beeGrade').textContent = 'Warming up…'; $('beeForm').hidden = true; return; }
+    const d = data(), t = d.turn;
+    if (!t) { $('beeGrade').textContent = 'Warming up…'; return; }
+    const now = A.serverNow(), mine = t.player === A.myId(), result = d.stage === 'result';
+    const listening = !result && now < t.spellStart;
+    const left = Math.max(0, t.spellStart + t.limit * 1000 - now);
+    $('beeGrade').textContent = t.grade;
+    $('hudTimer').hidden = true;
 
-    $('beeGrade').textContent = w.grade;
-    $('beeLevel').innerHTML = (d.words || []).map((x, k) => `<span class="${k === i ? 'now' : k < i ? 'ok' : ''}">${x.grade.replace(' grade', '').replace('Champion', '🏆')}</span>`).join('');
-    $('beeDef').textContent = w.def;
-    $('beeSentence').textContent = w.sentence.replace('___', '_'.repeat(Math.min(12, w.len)));
-    $('beeLen').textContent = `${w.len} letters`;
+    // Up next
+    $('beeQueue').innerHTML = (d.queue || []).length ? 'Up next: ' + d.queue.slice(0, 4).map(id => `<span style="--c:${(playerOf(id) || {}).color}">${A.escape(nameOf(id))}</span>`).join('') : '';
 
-    // Read it out once when it appears, then on request
-    if (d.stage === 'spell' && b.spoken !== i && A.serverNow() >= d.wordStart - 200) {
-      b.spoken = i;
-      const word = unhide(w.say);
-      say(`${word}. ${w.sentence.replace('___', word)}. ${word}.`);
-    }
-
-    const answered = w.answered.includes(A.myId());
-    if (b.lastWord !== i) {
-      b.lastWord = i;
+    // The speller, in the spotlight
+    if (b.turnShown !== d.turnNo) {
+      b.turnShown = d.turnNo;
+      const p = playerOf(t.player);
+      $('beeSpeller').innerHTML = p ? `${A.avatar(p)}<b>${mine ? 'Your turn!' : A.escape(p.name)}</b><span>${A.escape(t.grade)} · ${t.limit}s</span>` : '';
       $('beeInput').value = '';
-      $('beeMsg').textContent = '';
-      if (stillIn) setTimeout(() => $('beeInput').focus(), 30);
+      $('beeSpeller').classList.remove('pop'); void $('beeSpeller').offsetWidth; $('beeSpeller').classList.add('pop');
     }
-    const result = d.stage === 'result';
-    $('beeForm').hidden = result || !stillIn || answered;
-    $('beeWait').hidden = !(stillIn && answered && !result);
-    $('beeOutNote').hidden = !(inGame && !stillIn) || result;
+    // Read the word aloud for everyone, once
+    if (b.spoken !== d.turnNo) {
+      b.spoken = d.turnNo;
+      const w = unhide(t.say);
+      say(`${w}. ${t.sentence.replace('___', w)}. ${w}.`, 0.95);
+    }
 
-    // The answer
-    $('beeAnswer').hidden = !result;
-    if (result) {
-      const mine = w.results && w.results[A.myId()];
-      $('beeAnswerWord').textContent = w.word;
-      $('beeAnswerNote').textContent = !inGame ? '' : mine ? (mine.ok ? '✓ You spelled it right!' : `✗ You wrote “${mine.text}”`) : (alive.has(A.myId()) || (d.out || {})[A.myId()] === i) ? '⏰ Out of time' : '';
-      $('beeAnswerNote').className = 'bee-note ' + (mine && mine.ok ? 'good' : 'bad');
+    $('beeDef').textContent = t.def;
+    $('beeSentence').textContent = t.sentence.replace('___', '_'.repeat(Math.min(12, t.len)));
+
+    // Letter tiles: what the speller has typed so far (or the answer, once judged)
+    const text = result ? (t.text || '') : (mine ? $('beeInput').value : t.live);
+    const slots = Math.max(t.len, text.length);
+    // Only redraw when the letters change, so each new tile pops in once
+    const tilesKey = d.turnNo + ':' + result + ':' + slots + ':' + text;
+    if (b.tilesKey !== tilesKey) {
+      const prev = b.tilesKey && b.tilesKey.startsWith(d.turnNo + ':' + result + ':') ? b.tilesText.length : 0;
+      let tiles = '';
+      for (let k = 0; k < slots; k++) {
+        const ch = text[k] || '';
+        const cls = result ? (t.ok ? 'ok' : (ch && t.word && ch.toLowerCase() === (t.word[k] || '').toLowerCase() ? 'ok' : ch ? 'bad' : 'empty')) : ch ? 'typed' + (k >= prev ? ' new' : '') : 'empty';
+        tiles += `<span class="${cls}">${A.escape(ch.toUpperCase())}</span>`;
+      }
+      $('beeTiles').innerHTML = tiles;
+      b.tilesKey = tilesKey; b.tilesText = text;
     }
+
+    // Clock
+    const frac = listening ? 1 : left / (t.limit * 1000);
+    $('beeTimeFill').style.width = (result ? 0 : frac * 100) + '%';
+    $('beeTimeFill').classList.toggle('urgent', !listening && left < 2000);
+    let status;
+    if (result) status = t.ok ? `✅ ${A.escape(nameOf(t.player))} got it!` : `❌ The word was <b>${A.escape(t.word)}</b>. ${A.escape(nameOf(t.player))} is out!`;
+    else if (listening) status = mine ? '👂 Listen… get ready to type!' : `👂 Listen… ${A.escape(nameOf(t.player))} is up`;
+    else status = mine ? `⌨️ GO! ${(left / 1000).toFixed(1)}s` : `⌨️ ${A.escape(nameOf(t.player))} is spelling… ${(left / 1000).toFixed(1)}s`;
+    $('beeStatus').innerHTML = status;
+    $('beeStatus').className = 'bee-status ' + (result ? (t.ok ? 'good' : 'bad') : '');
+
+    // Only the speller gets the box, and only once the word has been read
+    const showForm = mine && !result;
+    $('beeForm').hidden = !showForm;
+    $('beeInput').disabled = listening;
+    if (showForm && !listening && document.activeElement !== $('beeInput')) $('beeInput').focus();
 
     // Everyone, in or out
-    const players = A.state.players.filter(p => p.playing);
-    $('beeLine').innerHTML = players.map(p => {
-      const out = !alive.has(p.id);
-      const r = w.results && w.results[p.id];
-      const tag = result ? (r ? (r.ok ? '✓' : '✗') : (out && (d.out || {})[p.id] !== i ? '' : '⏰')) : (w.answered.includes(p.id) ? '✍️' : out ? '' : '…');
-      return `<div class="bee-player ${out ? 'out' : ''} ${result && r && r.ok ? 'got' : ''}" style="--c:${p.color}">
-        ${A.avatar(p)}<b>${A.escape(p.name)}</b><span>${out ? 'out' : tag}</span>${result && r && !r.ok ? `<em>${A.escape(r.text)}</em>` : ''}</div>`;
+    const alive = new Set(d.alive || []);
+    $('beeLine').innerHTML = A.state.players.filter(p => p.playing).map(p => {
+      const out = !alive.has(p.id), up = p.id === t.player;
+      return `<div class="bee-player ${out ? 'out' : ''} ${up ? 'up' : ''}" style="--c:${p.color}">${A.avatar(p)}<b>${A.escape(p.name)}</b><span>${out ? '❌ out' : up ? '🎤' : '🐝'}</span></div>`;
     }).join('');
   }
 
-  $('beeForm').addEventListener('submit', async e => {
-    e.preventDefault();
-    const text = $('beeInput').value.trim();
-    if (!text) return;
-    try { await A.api('act', { word: data().current, text }); renderPlay(); }
-    catch (err) { $('beeMsg').textContent = err.message; }
+  // Send letters as they're typed so everyone can watch
+  $('beeInput').addEventListener('input', () => {
+    if (!myTurn()) return;
+    const turn = data().turnNo;
+    clearTimeout(b.typeTimer);
+    const send = () => { b.sentAt = Date.now(); A.api('act', { type: 'typing', turn, text: $('beeInput').value }).catch(() => {}); };
+    if (Date.now() - b.sentAt > 120) send(); else b.typeTimer = setTimeout(send, 120);
+    renderPlay();
   });
+  $('beeForm').addEventListener('submit', e => {
+    e.preventDefault();
+    if (!myTurn()) return;
+    clearTimeout(b.typeTimer);
+    A.api('act', { type: 'submit', turn: data().turnNo, text: $('beeInput').value }).catch(err => A.toast(err.message));
+  });
+  // Out of time: make sure the last letters reach the server
+  setInterval(() => {
+    if (!b || !A.state || A.state.phase !== 'playing' || A.state.round.mode !== 'spell') return;
+    const t = data().turn;
+    if (myTurn() && t && A.serverNow() > t.spellStart + t.limit * 1000 - 250 && b.judged !== data().turnNo) {
+      b.judged = data().turnNo;
+      A.api('act', { type: 'submit', turn: data().turnNo, text: $('beeInput').value }).catch(() => {});
+    }
+    renderPlay();
+  }, 100);
   $('beeInput').addEventListener('paste', e => e.preventDefault());
-  $('beeHear').onclick = () => { const w = current(); if (w) say(unhide(w.say), 0.75); };
-  $('beeSlow').onclick = () => { const w = current(); if (w) say([...unhide(w.say)].join(' '), 0.6); };
-  $('beeSentenceBtn').onclick = () => { const w = current(); if (w) say(w.sentence.replace('___', unhide(w.say))); };
+  $('beeHear').onclick = () => { const t = data().turn; if (t) say(unhide(t.say), 0.8); };
+  $('beeSentenceBtn').onclick = () => { const t = data().turn; if (t) say(t.sentence.replace('___', unhide(t.say))); };
 
   function renderResults() {
     const d = data(), pts = round().points || {};
-    const winners = new Set(d.winners || []);
     const players = A.state.players.filter(p => p.playing).sort((a, x) => (pts[x.id] || 0) - (pts[a.id] || 0));
+    const lastWord = {};
+    for (const h of d.history || []) lastWord[h.player] = h;
     $('beeResults').innerHTML = `
-      <div class="bee-words">${(d.words || []).map(w => `<div class="bee-word"><small>${A.escape(w.grade)}</small><b>${A.escape(w.word || '')}</b></div>`).join('')}</div>
+      <div class="bee-words">${(d.history || []).slice(-8).map(h => `<div class="bee-word ${h.ok ? '' : 'missed'}"><small>${A.escape(nameOf(h.player))} · ${A.escape(h.grade)}</small><b>${A.escape(h.word)}</b>${h.ok ? '' : `<em>${A.escape(h.text || '(nothing)')}</em>`}</div>`).join('')}</div>
       ${A.resultCards(players, pts, p => {
         const place = (d.places || {})[p.id] || 0;
         const medal = ['🥇', '🥈', '🥉'][place - 1] || '';
         const ord = place + (place === 1 ? 'st' : place === 2 ? 'nd' : place === 3 ? 'rd' : 'th');
+        const h = lastWord[p.id];
         return [`<span class="${place === 1 ? 'best' : ''}">${medal} ${ord} place</span>`,
-          winners.has(p.id) ? '<span class="best">🐝 champion</span>'
-            : `<span class="miss">out on “${A.escape((d.words[(d.out || {})[p.id]] || {}).word || '?')}”</span>`];
+          (d.winners || []).includes(p.id) ? '<span class="best">🐝 champion</span>' : h ? `<span class="miss">out on “${A.escape(h.word)}”</span>` : ''];
       })}`;
   }
 
@@ -114,15 +147,13 @@
     $('beeResults').hidden = !revealed;
     if (revealed) { if ('speechSynthesis' in window) speechSynthesis.cancel(); renderResults(); } else renderPlay();
   }
-  // Keep checking, so the word is read the moment its countdown ends
-  setInterval(() => { if (A.state && A.state.phase === 'playing' && A.state.round.mode === 'spell') renderPlay(); }, 400);
 
   A.modes.spell = {
     render,
     sideStatus: p => {
-      const d = data(), w = current();
-      if (!(d.alive || []).includes(p.id)) return '🚫 out';
-      return w && w.answered.includes(p.id) ? '✍️ spelled' : '🐝 thinking';
+      const d = data();
+      if (!(d.alive || []).includes(p.id)) return '❌ out';
+      return d.turn && d.turn.player === p.id ? '🎤 spelling' : '👀 watching';
     },
   };
 })();
