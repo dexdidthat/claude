@@ -1,17 +1,17 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#fff3df">
+  <meta name="theme-color" content="#0d0f14">
   <title>Answers</title>
   <script>
     // Apply the saved theme before anything draws, so there's no flash.
-    document.documentElement.dataset.theme = localStorage.getItem('answers-theme') || 'light';
+    document.documentElement.dataset.theme = localStorage.getItem('answers-theme') || 'dark';
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Patrick+Hand&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -43,7 +43,7 @@
     <div class="sticker" style="right:28%; top:14%; animation-delay:-2s"><svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="#ff5d8f" stroke="#1d1a2e" stroke-width="4"/><text x="32" y="44" text-anchor="middle" font-family="Lilita One" font-size="34" fill="#fff" stroke="#1d1a2e" stroke-width="2" paint-order="stroke">?</text></svg></div>
     <div class="splash-center">
       <h1 class="splash-logo"><span>A</span><span>n</span><span>s</span><span>w</span><span>e</span><span>r</span><span>s</span></h1>
-      <div class="splash-tag">🎉 The party game show for your whole group chat</div>
+      <div class="splash-tag">A game show for you and your friends. Bring drinks.</div>
       <form id="homeForm" class="splash-panel" autocomplete="off">
         <input id="nameInput" maxlength="16" placeholder="Your name" autocomplete="nickname">
         <button id="createBtn" class="btn host" type="button">Host</button>
@@ -158,11 +158,24 @@
 
         <!-- Niche -->
         <div id="mode-niche" class="mode" hidden>
-          <div id="nicheIntro" class="mode-head center">
-            <h2>Be the only one</h2>
-            <p>Obscure answers are worth more, and anything someone else also says gets split between you.</p>
+          <div id="nicheStage" class="niche-stage">
+            <div id="nicheSteps" class="niche-steps"></div>
+            <div id="nicheAsk" class="niche-ask">
+              <h2 id="nichePrompt"></h2>
+              <p id="nicheSub" class="niche-sub"></p>
+              <form id="nicheForm" class="niche-form" autocomplete="off">
+                <input id="nicheInput" maxlength="60" spellcheck="false" placeholder="Something nobody else will say">
+                <button class="btn primary" type="submit">Lock it in</button>
+              </form>
+              <div id="nicheLocked" class="niche-locked" hidden>
+                <span>Locked in:</span> <b id="nicheMine"></b>
+                <button id="nicheChange" class="btn small ghost" type="button">Change</button>
+              </div>
+              <p id="nicheMsg" class="niche-msg"></p>
+              <div id="nicheWho" class="niche-who"></div>
+            </div>
+            <div id="nicheShow" class="niche-show" hidden></div>
           </div>
-          <div id="nichePrompts" class="niche-grid"></div>
           <div id="nicheResults" class="niche-grid results" hidden></div>
         </div>
 

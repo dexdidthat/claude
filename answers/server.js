@@ -148,9 +148,12 @@ function nextHunt(room, round) {
   else round.ctx.reveal(room);
 }
 
+// One question at a time: everyone answers, then we see who went the most niche, then the next.
+const NICHE = { leadIn: 1800, answer: 30, show: 10 };
+
 MODES.niche = {
   name: 'Niche',
-  howTo: 'Answer each prompt with something nobody else will think of. Obscure answers score more, and answers you share with other players get split.',
+  howTo: 'Three questions, one at a time. Name something that fits that nobody else will think of. The more obscure, the more points, and answers you share with someone get split.',
   seconds: 60,
   max: [330, 330, 340],
   setup(room, round) {
@@ -160,38 +163,111 @@ MODES.niche = {
     picked.forEach(p => room.usedPrompts.add(p.id));
     round.prompts = picked.map(p => p.id);
     round.answers = new Map(); // playerId → [answer or null] ×3
+    round.q = -1;
+    round.shown = []; // results for each question once it's done
+  },
+  begin(room, round, ctx) {
+    round.ctx = ctx;
+    startNicheQuestion(room, round, 0);
   },
   publicData(round, revealed) {
     const prompts = round.prompts.map(id => PROMPTS.find(p => p.id === id));
-    const data = {
-      prompts: prompts.map(p => ({ id: p.id, text: p.text, count: p.answers.length })),
-      answered: Object.fromEntries([...round.answers].map(([id, a]) => [id, a.filter(Boolean).length])),
+    const q = round.q;
+    return {
+      stage: round.stage,
+      q,
+      qStart: round.qStart || 0,
+      prompt: q >= 0 ? { text: prompts[q].text, count: prompts[q].answers.length } : null,
+      locked: q >= 0 ? [...round.answers].filter(([, a]) => a[q]).map(([id]) => id) : [],
+      results: round.shown.slice(),
     };
-    if (revealed) data.results = prompts.map((p, i) => nicheResults(round, p, i, this.max[i]));
-    return data;
   },
-  act(round, player, body) {
+  act(round, player, body, room) {
     const i = Number(body.prompt);
-    if (!(i >= 0 && i < 3)) return { error: 'Unknown prompt.' };
+    if (round.stage !== 'answer' || i !== round.q) return { error: 'Not taking answers right now.' };
+    if (Date.now() < round.qStart - 200) return { error: 'Wait for it…' };
     const prompt = PROMPTS.find(p => p.id === round.prompts[i]);
     const answer = matchAnswer(prompt, body.text);
     if (!answer) return { ok: false, rejected: true };
     const list = round.answers.get(player.id) || [null, null, null];
     list[i] = answer;
     round.answers.set(player.id, list);
-    if (list.every(Boolean)) round.done.add(player.id);
+    // Everyone's in: no need to wait out the clock.
+    const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !(round.answers.get(id) || [])[i]; });
+    if (!waiting.length) round.ctx.setTimer(room, 1200, () => endNicheQuestion(room, round, i));
     return { ok: true, answer };
+  },
+  skip(room, round) {
+    if (round.stage === 'answer') endNicheQuestion(room, round, round.q);
+    else if (round.stage === 'show') nextNicheQuestion(room, round);
   },
   score(round) {
     for (const id of round.players) round.points.set(id, 0);
     round.prompts.forEach((pid, i) => {
-      const prompt = PROMPTS.find(p => p.id === pid);
-      for (const g of nicheResults(round, prompt, i, this.max[i]).groups) {
+      const res = round.shown[i] || nicheResults(round, PROMPTS.find(p => p.id === pid), i, this.max[i]);
+      for (const g of res.groups) {
         for (const id of g.players) round.points.set(id, (round.points.get(id) || 0) + g.points);
       }
     });
   },
 };
+
+function startNicheQuestion(room, round, i) {
+  round.q = i;
+  round.stage = 'answer';
+  round.qStart = Date.now() + NICHE.leadIn;
+  round.deadline = round.qStart + NICHE.answer * 1000;
+  round.ctx.setTimer(room, NICHE.leadIn + NICHE.answer * 1000, () => endNicheQuestion(room, round, i));
+  round.ctx.broadcast(room);
+}
+
+function endNicheQuestion(room, round, i) {
+  if (room.round !== round || round.q !== i || round.stage !== 'answer') return;
+  const prompt = PROMPTS.find(p => p.id === round.prompts[i]);
+  round.shown[i] = nicheResults(round, prompt, i, MODES.niche.max[i]);
+  nicheTally.record(prompt, round.shown[i].groups); // so the game learns what people actually say
+  round.stage = 'show';
+  round.deadline = Date.now() + NICHE.show * 1000;
+  round.ctx.setTimer(room, NICHE.show * 1000, () => nextNicheQuestion(room, round));
+  round.ctx.broadcast(room);
+}
+
+function nextNicheQuestion(room, round) {
+  if (room.round !== round || round.stage !== 'show') return;
+  if (round.q + 1 < round.prompts.length) startNicheQuestion(room, round, round.q + 1);
+  else { round.stage = 'done'; round.ctx.reveal(room); }
+}
+
+// What's niche? Every prompt starts with a hand-made list, ordered from the answer most people
+// would say first to the most obscure. As people play, the server keeps a tally of what players
+// really say (in .niche-tally.json), and that tally takes over more of the score as it grows.
+const nicheTally = (() => {
+  const FILE = path.join(__dirname, '.niche-tally.json');
+  let tally = {};
+  try { tally = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch {}
+  let timer = null;
+  return {
+    record(prompt, groups) {
+      const t = tally[prompt.id] || (tally[prompt.id] = {});
+      for (const g of groups) t[g.answer] = (t[g.answer] || 0) + g.players.length;
+      clearTimeout(timer);
+      timer = setTimeout(() => { try { fs.writeFile(FILE, JSON.stringify(tally), () => {}); } catch {} }, 500);
+    },
+    // 0 = everyone says it, 1 = nobody does
+    obscurity(prompt, answer) {
+      const n = prompt.answers.length;
+      const listed = prompt.answers.indexOf(answer) / (n - 1);
+      const t = tally[prompt.id] || {};
+      const total = Object.values(t).reduce((a, b) => a + b, 0);
+      if (total < 20) return listed;
+      // Order by how often players really said it (ties keep the hand-made order)
+      const order = prompt.answers.slice().sort((a, b) => (t[b] || 0) - (t[a] || 0) || prompt.answers.indexOf(a) - prompt.answers.indexOf(b));
+      const seen = order.indexOf(answer) / (n - 1);
+      const w = Math.min(0.7, total / 300);
+      return (1 - w) * listed + w * seen;
+    },
+  };
+})();
 
 MODES.slice = {
   name: 'Fair Split',
@@ -841,8 +917,7 @@ function nicheResults(round, prompt, i, max) {
   }
   const n = prompt.answers.length;
   const groups = [...byAnswer].map(([answer, players]) => {
-    const rank = prompt.answers.indexOf(answer);
-    const obscurity = rank / (n - 1);
+    const obscurity = nicheTally.obscurity(prompt, answer);
     return { answer, players, obscurity, points: Math.round(max * (0.4 + 0.6 * obscurity) / players.length) };
   }).sort((a, b) => b.points - a.points);
   // A few deep cuts nobody thought of, for the reveal.

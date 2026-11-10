@@ -58,14 +58,18 @@
           break;
         }
 
-        case 'niche':
-          r.prompts.forEach((pid, i) => plan(bot, k + i, rand(5000, 30000) + i * 4000, () => {
+        case 'niche': {
+          if (r.stage !== 'answer' || r.q < 0) break;
+          const i = r.q, pid = r.prompts[i];
+          plan(bot, k + 'n' + i, (r.qStart - now) + rand(3000, 14000 + (1 - s) * 10000), () => {
+            if (room.round !== r || r.q !== i || r.stage !== 'answer') return;
             const list = PROMPTS.find(p => p.id === pid).answers;
             // Better bots reach for deeper cuts
             const rank = Math.min(list.length - 1, Math.max(0, Math.floor((s * 0.8 + rand(-0.25, 0.25)) * list.length)));
             act(bot, { prompt: i, text: list[rank] });
-          }));
+          });
           break;
+        }
 
         case 'typerace': {
           if (!r.raceStart || now < r.raceStart) break;

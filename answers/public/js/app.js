@@ -59,7 +59,7 @@ window.A = (() => {
     const icon = theme === 'dark' ? '☀️' : '🌙';
     $('themeBtn').textContent = icon;
     $('splashTheme').textContent = icon;
-    document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#17142a' : '#fff3df';
+    document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#0d0f14' : '#eeece8';
     A.render();
   };
   A.toggleTheme = () => A.setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');

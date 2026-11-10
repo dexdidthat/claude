@@ -9,9 +9,38 @@
   const nameOf = id => { const p = A.state.players.find(x => x.id === id); return p ? p.name : '?'; };
   const playerOf = id => A.state.players.find(x => x.id === id);
 
-  function say(text, rate = 0.85) {
+  // The announcer: the most natural British man's voice this browser has.
+  // Edge's "Natural" voices and macOS's Enhanced/Premium voices sound the most human.
+  let voice = null;
+  function pickVoice() {
+    const all = 'speechSynthesis' in window ? speechSynthesis.getVoices() : [];
+    const score = v => {
+      const n = v.name.toLowerCase(), gb = /en[-_]gb/i.test(v.lang);
+      let s = gb ? 100 : /^en/i.test(v.lang) ? 10 : -1000;
+      if (/natural|neural|premium|enhanced|online/.test(n)) s += 60;
+      if (/\b(ryan|thomas|oliver|arthur|daniel|george|alfie|elliot|harry|jamie|noah|ethan)\b/.test(n)) s += 40; // British men
+      if (/uk english male/.test(n)) s += 35;
+      if (/\b(libby|sonia|maisie|hazel|susan|kate|serena|martha|stephanie|female)\b/.test(n)) s -= 30;
+      if (/compact|espeak|eloquence|grandpa|bad news|bubbles|whisper|zarvox|trinoids/.test(n)) s -= 80;
+      return s;
+    };
+    voice = all.slice().sort((a, x) => score(x) - score(a))[0] || null;
+  }
+  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.addEventListener('voiceschanged', pickVoice); }
+
+  // Say it like a bee host: the word, a beat, the sentence, a beat, the word again.
+  function say(parts, rate = 0.92) {
     if (!('speechSynthesis' in window)) return;
-    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = rate; u.lang = 'en-US'; speechSynthesis.speak(u); } catch {}
+    try {
+      speechSynthesis.cancel();
+      if (!voice) pickVoice();
+      for (const text of [].concat(parts)) {
+        const u = new SpeechSynthesisUtterance(text);
+        if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-GB';
+        u.rate = rate; u.pitch = 0.92;
+        speechSynthesis.speak(u);
+      }
+    } catch {}
   }
 
   function ensure() {
@@ -46,7 +75,7 @@
     if (b.spoken !== d.turnNo) {
       b.spoken = d.turnNo;
       const w = unhide(t.say);
-      say(`${w}. ${t.sentence.replace('___', w)}. ${w}.`, 0.95);
+      say([`${w}.`, `${t.sentence.replace('___', w)}`, `${w}.`]);
     }
 
     $('beeDef').textContent = t.def;
@@ -122,7 +151,7 @@
   }, 100);
   $('beeInput').addEventListener('paste', e => e.preventDefault());
   $('beeStage').addEventListener('click', e => { if (myTurn() && !e.target.closest('button')) $('beeInput').focus(); });
-  $('beeHear').onclick = () => { const t = data().turn; if (t) say(unhide(t.say), 0.8); };
+  $('beeHear').onclick = () => { const t = data().turn; if (t) say(unhide(t.say), 0.82); };
   $('beeSentenceBtn').onclick = () => { const t = data().turn; if (t) say(t.sentence.replace('___', unhide(t.say))); };
 
   function renderResults() {

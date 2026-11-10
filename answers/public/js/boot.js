@@ -2,7 +2,7 @@
 (() => {
   const { $ } = A;
 
-  A.setTheme(document.documentElement.dataset.theme || 'light');
+  A.setTheme(document.documentElement.dataset.theme || 'dark');
   $('themeBtn').onclick = A.toggleTheme;
   $('splashTheme').onclick = e => { e.stopPropagation(); A.toggleTheme(); };
 

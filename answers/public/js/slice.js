@@ -31,13 +31,13 @@
   const ease = t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
   const lerp = (a, b, t) => a + (b - a) * t;
 
-  function label(ctx, x, y, text, size = 32, color = '#fff', font = 'Lilita One') {
-    ctx.font = `${size}px "${font}", system-ui, sans-serif`;
+  function label(ctx, x, y, text, size = 32, color = '#fff', font = 'Bricolage Grotesque') {
+    ctx.font = `${font === 'Inter' ? 500 : 800} ${size}px "${font}", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = size * 0.22;
-    ctx.strokeStyle = '#1d1a2e';
+    ctx.lineWidth = size * 0.16;
+    ctx.strokeStyle = 'rgba(10, 12, 16, .85)';
     ctx.strokeText(text, x, y);
     ctx.fillStyle = color;
     ctx.fillText(text, x, y);
@@ -140,7 +140,7 @@
         ctx.globalAlpha = o;
         const other = sides[1 - k].share;
         label(ctx, pan.x, pan.y + 82, `${Math.round(h.share * 100)}%`, 40);
-        label(ctx, pan.x, pan.y + 118, Math.abs(h.share - other) < 0.02 ? 'even!' : h.share > other ? 'heavier' : 'lighter', 26, h.share > other ? '#ffd23f' : '#ffffff', 'Patrick Hand');
+        label(ctx, pan.x, pan.y + 118, Math.abs(h.share - other) < 0.02 ? 'even!' : h.share > other ? 'heavier' : 'lighter', 26, h.share > other ? '#ffd23f' : '#ffffff', 'Inter');
         ctx.globalAlpha = 1;
       }
     });
@@ -174,7 +174,7 @@
       ctx.fillStyle = 'rgba(255, 243, 223, 0.85)';
       D.rr(ctx, 4, 4, FW - 8, FH - 8, 26); ctx.fill();
       label(ctx, FW / 2, FH / 2 - 20, '⚖️ All weighed!', 48);
-      label(ctx, FW / 2, FH / 2 + 30, 'Waiting for everyone else…', 26, '#fff', 'Patrick Hand');
+      label(ctx, FW / 2, FH / 2 + 30, 'Waiting for everyone else…', 26, '#fff', 'Inter');
       return;
     }
 

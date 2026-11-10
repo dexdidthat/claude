@@ -649,10 +649,10 @@ const labelsEl = document.getElementById('stageLabels');
 // ---------- lobby set ----------
 (() => {
   const g = groups.lobby;
-  const stage = outlined(new THREE.CylinderGeometry(7.2, 7.6, 0.6, 72), 0xffd23f, 0.025);
+  const stage = outlined(new THREE.CylinderGeometry(7.2, 7.6, 0.6, 72), 0x232733, 0.025);
   stage.position.y = -0.3;
   g.add(stage);
-  const rim = outlined(new THREE.CylinderGeometry(7.65, 7.65, 0.18, 72), 0xff5d8f, 0.02);
+  const rim = outlined(new THREE.CylinderGeometry(7.65, 7.65, 0.18, 72), 0xf2c14e, 0.02);
   rim.position.y = -0.55;
   g.add(rim);
   // Stage lights along the front edge
@@ -668,6 +668,7 @@ const labelsEl = document.getElementById('stageLabels');
 
 // Floating background bits for every 3D screen
 const floaters = new THREE.Group();
+floaters.visible = false; // kept off: the show reads better without toys floating around
 scene.add(floaters);
 (() => {
   const star = new THREE.Shape();
@@ -1003,15 +1004,14 @@ function numberTexture(n, color) {
   c.width = c.height = 256;
   const x = c.getContext('2d');
   x.fillStyle = color; x.fillRect(0, 0, 256, 256);
-  x.font = '170px "Lilita One", sans-serif';
+  x.font = '800 170px "Bricolage Grotesque", sans-serif';
   x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.lineWidth = 16; x.strokeStyle = '#1d1a2e'; x.strokeText(n, 128, 140);
-  x.fillStyle = '#ffffff'; x.fillText(n, 128, 140);
+    x.fillStyle = '#ffffff'; x.fillText(n, 128, 140);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-const podiumSpots = [{ x: 0, h: 2.3, c: '#ffd23f' }, { x: -2.7, h: 1.6, c: '#c9d3e3' }, { x: 2.7, h: 1.1, c: '#ff8c42' }];
+const podiumSpots = [{ x: 0, h: 2.3, c: '#d9ab3f' }, { x: -2.7, h: 1.6, c: '#aeb5c2' }, { x: 2.7, h: 1.1, c: '#b5794a' }]; // gold, silver, bronze
 const podiumBlocks = podiumSpots.map((s, i) => {
   const geo = new THREE.BoxGeometry(2.4, s.h, 2.2);
   const side = new THREE.MeshToonMaterial({ color: s.c, gradientMap: gradient });
@@ -1053,7 +1053,7 @@ function actorFor(p) {
 }
 
 // A glowing ring under your own blob in the lobby
-const youRing = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.25, 48), new THREE.MeshBasicMaterial({ color: 0xff5d8f, transparent: true, opacity: 0.85 }));
+const youRing = new THREE.Mesh(new THREE.RingGeometry(1.05, 1.18, 64), new THREE.MeshBasicMaterial({ color: 0xf2c14e, transparent: true, opacity: 0.7 }));
 youRing.rotation.x = -Math.PI / 2;
 youRing.visible = false;
 
@@ -1219,7 +1219,7 @@ function loop() {
     youRing.scale.setScalar(a.scale * (1 + Math.sin(t * 3) * 0.05));
   }
   if (mode === 'lobby') {
-    groups.lobby.children.forEach(c => { if (c.userData.bulb != null) c.material.color.setHex(Math.floor(t * 4 + c.userData.bulb) % 3 ? 0xfff3c4 : 0xff5d8f); });
+    groups.lobby.children.forEach(c => { if (c.userData.bulb != null) c.material.color.setHex(Math.floor(t * 4 + c.userData.bulb) % 3 ? 0xfff3c4 : 0xf2c14e); });
   }
   if (mode === 'intro') {
     Object.values(props).forEach(p => { if (p.visible) { p.userData.tick(t); p.scale.setScalar(0.72 * ease(since / 0.6)); } });

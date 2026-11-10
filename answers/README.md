@@ -43,87 +43,35 @@ Everyone sees the start of a real chart, like U.S. gas prices since 1995, and dr
 
 Everyone hunts in the **same crowd at the same moment**, and the first person to tap the odd one wins the round. 3 rounds:
 
-1. **The Parade** (about 270 faces): lanes drifting left and right
-2. **The Swarm** (300 faces): everyone wandering, off one edge and back on the other
-3. **The Whirlpool** (360 faces): rings orbiting the middle and in and out of the edges
+1. **The Parade** (about 720 faces): 15 lanes drifting left and right
+2. **The Swarm** (760 faces): everyone wandering, off one edge and back on the other
+3. **The Whirlpool** (900 faces): rings orbiting the middle and in and out of the edges
+
+The crowds are packed so tightly that faces pile on top of each other. The odd one sits in the middle of the pile, so other faces keep sliding over it and hiding it.
 
 The odd one is a completely different face: different eyes, mouth and accessory. A small picture shows what everyone else looks like. A wrong tap freezes you for 1.5 seconds. When someone finds it, everyone's crowd stops with a ring around the odd one and "Ava found it! 2.4s". If nobody finds it in 25 seconds, it shows where it was. The round winner gets up to 330 points (faster is more). The crowd is the same size on every screen, so everyone really is looking at the same board.
 
 ### Game 3: Niche
 
-Three prompts like "Name a country in Asia" or "Name a U.S. president", side by side. Answer each with something that fits but nobody else will think of:
+Three questions, **one at a time**, like "Name a country in Asia" or "Name a U.S. president". Everyone answers the same question with something that fits but nobody else will think of. When everyone has locked in (or 30 seconds run out), the answers appear one by one, from the most common to the most niche, and the most obscure pick gets the "Most niche" tag. Then on to the next question.
 
-- Every valid answer earns 40% of the prompt's points, and the more obscure it is the more it earns, up to 100%.
+- Every valid answer earns 40% of the question's points, and the more obscure it is the more it earns, up to 100%.
 - Answers that more than one player gave are split between them.
-- Answers are checked against full lists (all 54 African countries, all 118 elements and so on). Other spellings, plurals, full names ("Abraham Lincoln") and small typos are accepted. Made-up answers are rejected right away so you can try again.
+- Answers are checked against full lists (all 54 African countries, all 118 elements and so on). Other spellings, plurals, full names ("Abraham Lincoln") and small typos are accepted. Made-up answers are rejected right away so you can try again. You can change your answer until time is up.
 
-The reveal groups everyone's answers, flags the "only one!" picks and shows a few deep cuts nobody said. Prompts live in `niche-prompts.js`, ordered from most to least obvious.
+**Where "niche" comes from:** each list in `niche-prompts.js` is hand-ordered from the answer most people say first (China, California, Washington) to the deepest cut (Timor-Leste, Wyoming, Chester Arthur). That order is an educated guess, not a survey. As you play, the server counts what players actually answer (saved in `.niche-tally.json`). Once a question has about 20 answers on record, those real counts start to blend in. They can count for up to 70% of the score, so over time "niche" means what your group really doesn't say.
 
-### Keyboard Derby (typing race)
-
-Everyone types the same short, silly passage at once, and each player's blob races down their own lane toward a checkered finish line.
-
-- A 3-2-1-GO countdown starts everyone together. The passage stays blurred until GO so nobody can read ahead.
-- Type one word at a time: correct letters turn green, a typo turns red and shakes the box, and a word only counts once it's right. Pasting is blocked.
-- Your place, words per minute and accuracy update live. Everyone's lane shows their live WPM, and finishers get a medal.
-- Scoring: 1st place gets 1000, each later finisher gets 100 less (down to 500), and anyone who doesn't finish in 90 seconds gets up to 450 for how far they got. The server ignores impossibly fast progress.
-
-Passages are in `passages.js`: 20 original ones, plain keyboard characters only.
-
-### Game 4: Fair Split
-
-Cut each object into two halves that **weigh** the same, then watch them land on a balance scale.
-
-- **Weight, not size:** every object is made of parts that weigh different amounts. A pineapple's leaves are light and its body is heavy, a hammer's steel head outweighs the whole wooden handle, a pumpkin's carved face and Swiss cheese's holes weigh nothing, and a wine bottle or honey jar is only part full. The fair cut is usually slanted and off-center.
-- **Lots of objects:** 37 kinds (fruit and veg, tools, sports gear, food, a trophy, a rocket and more). Each appearance is randomly varied in size, proportions, number of leaves or scoops, fill level, tilt and mirroring, so no two are the same. Every player gets the same three objects in a round, all different kinds. See them all at `/prototypes/objects.html`.
-- **Realistic look:** objects are painted with real materials (pineapple scales, wood grain, brushed steel, glossy fruit skin, see-through glass, a candle glowing in the jack-o'-lantern) and lit from one direction with soft shadows, while the text stays in the cartoon fonts. Each object is painted once and reused, so the detail doesn't slow anything down.
-- **The weigh-in:** swipe anywhere across the cutting mat. The halves come apart, a brass balance scale rises, each half drops into a pan, and the beam tips and wobbles toward the heavier side. Each pan shows a simple percentage ("54% heavier", "46% lighter"), with a verdict from "Perfect balance!" to "Way off!".
-- **Scoring:** a 50/50 split gets full points, 45/55 gets 70%, 40/60 gets 40%, and a third or worse gets 0. The server works out every cut itself from the swipe, using the same shapes the browser draws, so scores can't be faked. The results show everyone's cut lines across each object.
-
-Objects live in `public/js/shared/objects.js`. Each one is a short function that builds its parts (shapes with a density and a material) from a few shape helpers. The painting of materials, the mat and the scale is in `public/js/shared/draw-objects.js`.
-
-### Spelling Bee
-
-One speller at a time, in the spotlight, while everyone else watches. Each round, everyone still standing takes one turn at that grade, then the words get harder: 3rd → 4th → 5th → 6th → 7th → 8th grade, then Champion words.
-
-- The browser's own voice reads the word and a sentence for the whole room. The screen shows the speller, the meaning, the sentence with a blank and a row of empty letter tiles. Buttons replay the word or the sentence. Pasting is blocked.
-- Half spelling test, half typing race: after a 2-second listen, the speller gets a short clock (5 seconds for a short 3rd-grade word, a bit more for longer ones). Every letter they type pops onto everyone's screen as they type it. Enter locks it in; when the clock runs out, whatever they typed is judged.
-- Get it wrong and you're out. If everyone still in misses in the same round, nobody goes out, like a real bee.
-- **One life:** points go by finishing place: last one standing is 1st (1000), whoever went out last is 2nd (750), then 550, 400, 300, 220 and so on. If several are still in after 2 Champion rounds, they share 1st.
-- A turn takes about 10 seconds, so it's quick with a few players and longer with a big room. Words are in `spelling-words.js`: 12 per grade plus 8 Champion words, each with a meaning and a sentence. Each room avoids repeating words.
-
-### Face Mash
-
-Two famous faces blended into one. Name either person (or both at once, like "keanu and momoa") as fast as you can.
-
-- **5 mashes per show**, each up to 25 seconds. The picture starts blocky and sharpens over 15 seconds, so early guesses are harder and worth more.
-- **Points:** up to 75 per person, more the faster you are, plus 25 for being first to name them. First names alone don't count, but surnames, nicknames ("the rock", "shaq") and small typos do.
-- **The reveal** shows both original faces with their names and photo credits.
-- **New faces every week:** `people.js` lists 76 famous entertainers and athletes. Every Monday the list is reshuffled into new pairs, and each show picks 5 of that week's 12 pairs, avoiding ones the room has already seen.
-- **How the blend is made:** this is an automatic photo blend, not AI image generation. The server fetches each person's lead photo from Wikipedia (only freely licensed Wikimedia Commons photos, with the photographer and licence shown), and serves it from its own address so no file name gives the answer away. In the browser, a small face detector ([face-api](https://github.com/vladmandic/face-api), MIT licence, in `public/vendor/face-api/`) finds each face's eyes and mouth, both photos are warped so those line up exactly, and they're mixed 50/50.
-- The server looks up everyone in two batched requests at startup and downloads the week's photos in the background (Wikimedia rate-limits busy clients, so it's deliberately gentle). It needs to reach `en.wikipedia.org`, `commons.wikimedia.org` and `upload.wikimedia.org`. Lookups are remembered in `.face-cache.json` (not committed).
-
-### Game 5: Earworm
-
-A song starts playing for everyone at the same moment, and you type who it belongs to as fast as you can:
-
-- **WWE entrance themes:** "Whose entrance theme is this?" (Big Show, The Undertaker, Stone Cold, John Cena and more)
-- **Pop hits:** "Who sings this?" (The Weeknd, Taylor Swift, Beyoncé, Michael Jackson and more)
-- **TV themes:** "What show is this theme from?" (Friends, Fresh Prince, SpongeBob, Stranger Things and more)
-
-Each show plays 5 songs, mixed across categories, for up to 20 seconds each. A correct guess scores up to 150 points (faster scores more), and the first correct player gets a +50 bonus. Nicknames, full names and small typos count ("big show", "Paul Wight", "the undertaker", "jon cena"). Wrong guesses just say "Nope" and you can keep trying. When everyone has it, or time runs out, the record flips to the album art and the answer. The host's button skips the current song.
-
-**Where the music comes from:** each song is a free 30-second preview from Apple's iTunes catalog, the same previews music stores play. The server finds the song, downloads the preview and streams it to players from its own address, so no title, link or video ever shows on screen. Apple allows about 20 searches a minute, so the server keeps spare songs in reserve, skips any that won't load, and remembers lookups in `.song-cache.json` (not committed).
-
-The server needs to reach `itunes.apple.com`, `audio-ssl.itunes.apple.com` and the album-art host `is*-ssl.mzstatic.com`. Normal hosting allows that. Behind a corporate proxy, start Node with `NODE_USE_ENV_PROXY=1`. Songs are listed in `songs.js`: add one with its category, the answer, a search term and a bit of text that must appear in the right recording's artist or title.
+The final reveal shows all three questions side by side with everyone's answers and a few deep cuts nobody said.
 
 ## Look and feel
 
-The site uses the **Sticker Party** style: cream dotted paper, thick ink outlines with hard shadows, and colorful hand-made stickers. Bold text, titles and buttons use **Lilita One**, and all other text uses the handwritten **Patrick Hand**. Both load from Google Fonts.
+The site uses the **After Hours** style, built for a night in with friends: dark by default (there's still a light theme), calm surfaces with thin borders and soft shadows, one gold accent, and no tilted stickers. Titles and buttons use **Bricolage Grotesque** and everything else uses **Inter**. Both load from Google Fonts. The 3D lobby stage is dark with a gold rim and marquee bulbs, and the podium is gold, silver and bronze.
+
+The Spelling Bee announcer uses the most natural British man's voice the browser has. Microsoft Edge's "Natural" voices (Ryan, Thomas) sound the most human, then macOS's Daniel or Arthur, then Chrome's "Google UK English Male".
 
 ### 3D characters you design yourself
 
-Every player is a **Noodle**: a tall rubber-hose cartoon character with noodle arms, white gloves and skinny legs, drawn with Three.js (`public/vendor/`, MIT license) in a toon style with ink outlines to match the stickers.
+Every player is a **Noodle**: a tall rubber-hose cartoon character with noodle arms, white gloves and skinny legs, drawn with Three.js (`public/vendor/`, MIT license) in a toon style with ink outlines.
 
 **Make it yours:** while everyone waits in the lobby, a panel on the left lets each player customise their blob. Every option button shows a picture of *your* blob wearing it, with face options shown close up:
 
@@ -149,7 +97,7 @@ If a browser can't do 3D, those screens fall back to flat versions.
 
 ### Full-screen games
 
-During play there are no boxes. Each game fills the screen under a small floating heads-up display (the game name and a countdown ring), and a tray along the bottom shows every player's avatar with a speech bubble: what they're doing, ✓ when they're done, and their points at the reveal. Niche prompts are taped-up sticky notes, Odd One Out's field takes the shape of your window, and results show as player cards instead of tables.
+During play there are no boxes. Each game fills the screen under a small floating heads-up display (the game name and a countdown ring), and a tray along the bottom shows every player's avatar with a speech bubble: what they're doing, ✓ when they're done, and their points at the reveal. Niche shows one big question at a time, Odd One Out's field takes the shape of your window, and results show as player cards instead of tables.
 
 It opens in the light style, and the sun/moon button switches to a dark version that remembers your choice. The other two title screen ideas are still at `/prototypes/`.
 

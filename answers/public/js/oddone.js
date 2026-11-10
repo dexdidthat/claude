@@ -37,19 +37,19 @@
 
     const blobs = [];
     if (w === 0) {
-      // The Parade: lanes drifting left and right, packed and overlapping.
-      const lanes = 10, rad = 22;
+      // The Parade: lanes drifting left and right, piled on top of each other.
+      const lanes = 15, rad = 25;
       for (let lane = 0; lane < lanes; lane++) {
         const dir = lane % 2 ? -1 : 1, speed = 36 + r() * 34;
-        const count = 24 + Math.floor(r() * 6);
+        const count = 44 + Math.floor(r() * 8);
         for (let i = 0; i < count; i++) {
-          blobs.push({ kind: 'lane', x: r() * (FW + 2 * rad), y: (lane + 0.5) * FH / lanes + (r() - 0.5) * 18,
+          blobs.push({ kind: 'lane', x: r() * (FW + 2 * rad), y: (lane + 0.5) * FH / lanes + (r() - 0.5) * 26,
             r: rad, vx: dir * speed * (0.85 + r() * 0.3), phase: r() * 6.28 });
         }
       }
     } else if (w === 1) {
       // The Swarm: everyone wandering, off one edge and back on the other.
-      const count = 300, rad = 21;
+      const count = 760, rad = 24;
       for (let i = 0; i < count; i++) {
         const ang = r() * Math.PI * 2, speed = 28 + r() * 52;
         blobs.push({ kind: 'swarm', x: r() * FW, y: r() * FH, r: rad, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed,
@@ -57,7 +57,7 @@
       }
     } else {
       // The Whirlpool: rings orbiting the middle, breathing in and out past the edges.
-      const count = 360, rad = 20, maxR = Math.hypot(FW, FH) / 2 + 30;
+      const count = 900, rad = 23, maxR = Math.hypot(FW, FH) / 2 + 30;
       for (let i = 0; i < count; i++) {
         const ring = 30 + Math.sqrt(r()) * maxR;
         const dir = Math.floor(ring / 70) % 2 ? -1 : 1;
@@ -69,7 +69,8 @@
       const j = Math.floor(r() * (i + 1));
       [blobs[i], blobs[j]] = [blobs[j], blobs[i]];
     }
-    const targetIndex = Math.floor(blobs.length * (0.35 + r() * 0.5));
+    // Somewhere in the middle of the pile: faces drawn after it slide over it, so it keeps getting covered up.
+    const targetIndex = Math.floor(blobs.length * (0.45 + r() * 0.3));
     return { color: COLORS[w], decoy, target, blobs, targetIndex };
   }
 
