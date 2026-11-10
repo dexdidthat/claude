@@ -1,6 +1,6 @@
 # Answers
 
-A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of mini-games: Draw the Line, Odd One Out, Niche, Keyboard Derby, Spelling Bee, Air Hockey, Fair Split, Face Mash and Earworm. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
+A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of mini-games: Draw the Line, Odd One Out, Niche, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, Kick Return, Fair Split, Face Mash and Earworm. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
 
 ## Run it
 
@@ -74,6 +74,14 @@ Everyone types the same short, silly passage at once, and each player's blob rac
 
 Passages are in `passages.js`: 20 original ones, plain keyboard characters only.
 
+### Pitch Finder
+
+Three notes, one at a time. Everyone goes quiet ("Shhh…" with a soft shushing sound and a countdown), then a note plays on every device at the same moment for 5 seconds. Then a meter appears, colored from low to high: drag along it (or use ← →) and you hear the pitch under your finger. Find the note you heard and lock it in (16 seconds, and you can change your mind). The reveal shows the real note as a gold line with everyone's guess pinned under the meter, and plays the note again.
+
+- Points by how close you got, measured in musical semitones: a quarter of a semitone or closer is full marks (330), and it drops off to nothing at 5 semitones away.
+- Notes are random, between about D3 and G5, and never close to each other in one game. The meter runs from 100 Hz to 1000 Hz with no numbers on it, so you have to use your ears.
+- Sound is made in the browser (Web Audio), so there's nothing to download. Browsers only allow sound after you've clicked something, which everyone has done by joining.
+
 ### Air Hockey (team game)
 
 The room splits into two teams, Red and Blue (1v1, 2v2, 3v3 and up), around one air hockey table for 90 seconds. Every mallet is in your team's color with your face on the knob.
@@ -84,6 +92,16 @@ The room splits into two teams, Red and Blue (1v1, 2v2, 3v3 and up), around one 
 - A puck that sits still for 5 seconds goes back to the middle.
 - Points: the winning team gets 700 each, a tie 450, the losing team 200, plus 100 for every goal you score (up to 1000).
 - The server runs the physics 120 times a second and streams positions 20 times a second. Each screen smooths between updates, and your own mallet is drawn from the newest one so it keeps up with your hand.
+
+### Kick Return (one against everyone)
+
+Everybody gets a turn as the **returner**, alone against everyone else. The ball is kicked from the 35. Get under the gold circle to catch it, then run it back on a retro, pixel-style football field while the others try to tackle you. WASD (or the arrow keys) for everyone.
+
+- **The returner has the edge:** about 16% faster than the tacklers, plus a **spin** (Space) that breaks any tackle that hits you mid-spin and sends the tackler flying (every 2 seconds), and a **burst** of speed (Shift, every 3 seconds).
+- **Tacklers** can **dive** (Space): a fast lunge with a longer reach, but miss and you're on the turf for a moment.
+- If there are fewer than 3 people to tackle, computer tacklers (CPU) fill in, so even 2 players get a real return.
+- The play ends on a tackle, a touchdown, or after 14 seconds. The sideboard shows everyone's return.
+- Points: a touchdown is 700, otherwise 5 points a yard. Tacklers share points for every yard they saved, and whoever makes the tackle gets 100 more.
 
 ### Game 4: Fair Split
 
@@ -179,13 +197,13 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 
 `node tools/build-practice.js` builds `practice/dist`: the same game with its server running inside the page, so it works as a plain static page (for example a Claude artifact). You play against three computer players (Robo Rita, Beep Boop Bob and Captain Byte, from sharp to sloppy) who play every game through the real rules.
 
-- Games: Draw the Line, Odd One Out, Niche, Keyboard Derby, Spelling Bee, Air Hockey, Fair Split and Face Mash. Earworm is left out because a static page can't fetch the song previews.
+- Games: Draw the Line, Odd One Out, Niche, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, Kick Return, Fair Split and Face Mash. Earworm is left out because a static page can't fetch the song previews.
 - Face Mash uses the photos of the week the page was built, built into the page. Rebuild to get the next week's faces.
 - Files: `practice/shim.js` (the in-page server and request handling), `practice/bots.js` (the computer players), `tools/build-practice.js` (the build).
 
 ## Settings for testing
 
-- `ANSWERS_LINEUP=tune` (or any comma-separated list of `drawline,oddone,niche,typerace,spell,hockey,slice,faces,tune`) runs only those games.
+- `ANSWERS_LINEUP=tune` (or any comma-separated list of `drawline,oddone,niche,typerace,spell,pitch,hockey,kickoff,slice,faces,tune`) runs only those games.
 - `ANSWERS_DEBUG=1` puts Earworm and Face Mash answers into the live data so automated tests can type them. Never use it for a real game.
 
 ## Files
@@ -202,6 +220,8 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 - `public/js/tune.js`: Earworm's screen, audio and visualizer
 - `passages.js`, `public/js/typerace.js`: Keyboard Derby's passages and race screen
 - `spelling-words.js`, `public/js/spell.js`: the Spelling Bee's words and screen
+- `public/js/pitch.js`: Pitch Finder's meter and sound
+- `public/js/kickoff.js`: Kick Return's field, players and keyboard controls (the play runs in `server.js`)
 - `public/js/hockey.js`: Air Hockey's table, smoothing and mouse/touch controls (the physics lives in `server.js`)
 - `people.js`, `wiki.js`, `public/js/faces.js`: Face Mash's people, photo fetching and the face blending
 - `public/prototypes/`: title screen prototypes

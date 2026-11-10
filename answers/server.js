@@ -1147,10 +1147,317 @@ function airCpu(round, m) {
   }
 }
 
+// ---- Kick Return: one returner against everyone else ----
+// Everyone gets one turn to catch the kick and run it back while the rest try to tackle them.
+// The field is 120 yards long (1 yard = 10 units): end zones from 0–100 and 1100–1200.
+const KR = {
+  w: 1200, h: 534, goal: [100, 1100], r: 21,
+  retSpeed: 255, defSpeed: 220, cpuSpeed: 195, accel: 2000,
+  spinMs: 520, spinEvery: 2000, burstMs: 650, burstEvery: 3200, burstMul: 1.4,
+  diveMs: 380, diveMul: 1.9, stunMs: 900, broken: 750,
+  ready: 2800, flight: 2300, runMax: 14000, down: 2800, tackle: 38, minDefenders: 3,
+};
+
+MODES.kickoff = {
+  name: 'Kick Return',
+  howTo: 'One at a time, you return the kick while everyone else tries to tackle you. WASD to run. The returner is faster, has a SPIN (Space) that breaks a tackle and a BURST (Shift). Tacklers can DIVE (Space). Everybody gets a turn: go the distance!',
+  seconds: 60,
+  setup(room, round) {
+    round.order = shuffle(round.players);
+    round.turn = -1;
+    round.results = []; // { player, yard, td, by }
+  },
+  begin(room, round, ctx) {
+    round.ctx = ctx;
+    round.last = Date.now();
+    let n = 0;
+    round.loop = setInterval(() => {
+      if (room.round !== round || room.phase !== 'playing') return clearInterval(round.loop);
+      const now = Date.now(), dt = Math.min(0.05, (now - round.last) / 1000);
+      round.last = now;
+      krStep(room, round, dt, now);
+      if (round.ents && ++n % 3 === 0) ctx.tick(room, krSnapshot(round, now));
+    }, 1000 / 60);
+    krStartTurn(room, round, 0);
+  },
+  publicData(round) {
+    return {
+      order: round.order, turn: round.turn, stage: round.stage, stageUntil: round.stageUntil || 0,
+      returner: round.returner || null, defenders: round.defenders || [], kick: round.kick || null,
+      results: round.results, field: { w: KR.w, h: KR.h, goal: KR.goal, r: KR.r },
+      snap: round.ents ? krSnapshot(round, Date.now()) : null,
+    };
+  },
+  act(round, player, body) {
+    const e = round.ents && round.ents.get(player.id);
+    if (!e) return { error: 'Not in this play.' };
+    if (body.type === 'move') {
+      let x = Number(body.x) || 0, y = Number(body.y) || 0;
+      const m = Math.hypot(x, y);
+      if (m > 1) { x /= m; y /= m; }
+      e.in = { x, y };
+    } else if (body.type === 'spin') e.wantSpin = true;
+    else if (body.type === 'burst') e.wantBurst = true;
+    return { ok: true, quiet: true };
+  },
+  skip(room, round) {
+    if (round.stage === 'down') krNextTurn(room, round);
+    else krEndPlay(room, round, round.ents && round.ents.get(round.returner) ? krYard(round.ents.get(round.returner).x) : 0, null, 'Whistle!');
+  },
+  score(round) {
+    for (const id of round.players) round.points.set(id, 0);
+    const add = (id, p) => { if (round.points.has(id)) round.points.set(id, round.points.get(id) + p); };
+    const others = Math.max(1, round.order.length - 1);
+    for (const r of round.results) {
+      // The returner: a touchdown is worth 700, otherwise 5 points a yard
+      add(r.player, r.td ? 700 : Math.round(r.yard * 5));
+      // The defense: shares the yards they saved, plus a bonus for whoever made the tackle
+      for (const id of round.order) if (id !== r.player) add(id, Math.round((100 - r.yard) * 3 / others));
+      if (r.by) add(r.by, 100);
+    }
+  },
+};
+
+const krYard = x => Math.max(0, Math.min(100, Math.round((x - KR.goal[0]) / 10)));
+
+function krStartTurn(room, round, i) {
+  round.turn = i;
+  const ret = round.order[i];
+  round.returner = ret;
+  const humans = round.order.filter(id => id !== ret && (room.players.get(id) || {}).connections);
+  const cpus = [];
+  for (let k = humans.length; k < KR.minDefenders; k++) cpus.push('cpu-' + (k + 1));
+  round.defenders = humans.concat(cpus);
+  round.ents = new Map();
+  const H = KR.h;
+  round.ents.set(ret, { id: ret, role: 'ret', x: 60, y: H / 2, vx: 0, vy: 0, fx: 1, fy: 0, in: { x: 0, y: 0 }, spinAt: -1e9, burstAt: -1e9, stunUntil: 0 });
+  round.defenders.forEach((id, k) => {
+    const y = H * (k + 1) / (round.defenders.length + 1);
+    round.ents.set(id, { id, role: 'def', cpu: id.startsWith('cpu'), x: 760 + (k % 2) * 30, y, vx: 0, vy: 0, fx: -1, fy: 0, in: { x: 0, y: 0 }, spinAt: -1e9, burstAt: -1e9, stunUntil: 0 });
+  });
+  const now = Date.now();
+  round.kick = { from: [750, H / 2], to: [55 + Math.random() * 70, H / 2 + (Math.random() - 0.5) * 220], at: now + KR.ready, flight: KR.flight };
+  round.caught = false;
+  round.stage = 'ready';
+  round.stageUntil = round.kick.at;
+  round.deadline = now + KR.ready + KR.flight + KR.runMax;
+  round.ctx.broadcast(room);
+}
+
+function krNextTurn(room, round) {
+  if (round.turn + 1 < round.order.length) krStartTurn(room, round, round.turn + 1);
+  else { round.stage = 'done'; clearInterval(round.loop); round.ctx.reveal(room); }
+}
+
+function krEndPlay(room, round, yard, by, why) {
+  if (round.stage === 'down' || round.stage === 'done') return;
+  const td = yard >= 100;
+  round.results.push({ player: round.returner, yard, td, by: by && !by.startsWith('cpu') ? by : null, tackler: by, why });
+  round.stage = 'down';
+  round.stageUntil = Date.now() + KR.down;
+  round.deadline = round.stageUntil;
+  round.ctx.broadcast(room);
+}
+
+function krSnapshot(round, now) {
+  const r1 = v => Math.round(v);
+  const flags = e => (now - e.spinAt < KR.spinMs ? 1 : 0) | (now - e.burstAt < (e.role === 'ret' ? KR.burstMs : KR.diveMs) ? 2 : 0) | (now < e.stunUntil ? 4 : 0);
+  let ball;
+  const k = round.kick, ret = round.ents.get(round.returner);
+  if (round.caught && ret) ball = [r1(ret.x + ret.fx * 10), r1(ret.y + ret.fy * 10), 0, 1];
+  else if (k) {
+    const t = Math.max(0, Math.min(1, (now - k.at) / k.flight));
+    ball = [r1(k.from[0] + (k.to[0] - k.from[0]) * t), r1(k.from[1] + (k.to[1] - k.from[1]) * t), r1(Math.sin(t * Math.PI) * 160), 0];
+  }
+  return { t: now, s: [...round.ents.values()].map(e => [e.id, r1(e.x), r1(e.y), Math.round(e.fx * 100) / 100, Math.round(e.fy * 100) / 100, flags(e)]), b: ball };
+}
+
+function krStep(room, round, dt, now) {
+  if (!round.ents) return;
+  if (round.stage === 'ready' && now >= round.stageUntil) { round.stage = 'kick'; round.ctx.broadcast(room); }
+  if (round.stage === 'down') { if (now >= round.stageUntil) krNextTurn(room, round); return; }
+  if (round.stage !== 'kick' && round.stage !== 'run') return;
+  const ret = round.ents.get(round.returner);
+  const ents = [...round.ents.values()];
+  for (const e of ents) {
+    if (e.cpu) krCpu(round, e, ret, now);
+    const stunned = now < e.stunUntil;
+    const inp = stunned ? { x: 0, y: 0 } : e.in;
+    if (inp.x || inp.y) { const m = Math.hypot(inp.x, inp.y); e.fx = inp.x / m; e.fy = inp.y / m; }
+    // Moves: the returner spins and bursts; tacklers dive
+    if (e.wantSpin && !stunned) {
+      if (e.role === 'ret' && now - e.spinAt > KR.spinEvery) e.spinAt = now;
+      if (e.role === 'def' && now - e.burstAt > 1500) { e.burstAt = now; e.vx = e.fx * KR.defSpeed * KR.diveMul; e.vy = e.fy * KR.defSpeed * KR.diveMul; }
+    }
+    if (e.wantBurst && e.role === 'ret' && now - e.burstAt > KR.burstEvery) e.burstAt = now;
+    e.wantSpin = e.wantBurst = false;
+    const diving = e.role === 'def' && now - e.burstAt < KR.diveMs;
+    if (diving) {
+      if (now - e.burstAt + dt * 1000 >= KR.diveMs) e.stunUntil = now + 450; // you hit the turf after a dive
+    } else {
+      let max = e.role === 'ret' ? KR.retSpeed : e.cpu ? KR.cpuSpeed : KR.defSpeed;
+      if (e.role === 'ret' && now - e.burstAt < KR.burstMs) max *= KR.burstMul;
+      if (e.role === 'ret' && now - e.spinAt < KR.spinMs) max *= 0.85;
+      // Grippy turf: steer toward the direction you're pressing
+      const tx = inp.x * max, ty = inp.y * max, k = Math.min(1, (KR.accel / max) * dt);
+      e.vx += (tx - e.vx) * k; e.vy += (ty - e.vy) * k;
+    }
+    e.x += e.vx * dt; e.y += e.vy * dt;
+    e.x = Math.max(KR.r, Math.min(KR.w - KR.r, e.x));
+    e.y = Math.max(KR.r, Math.min(KR.h - KR.r, e.y));
+  }
+  // Tacklers don't stack on top of each other
+  const defs = ents.filter(e => e.role === 'def');
+  for (let i = 0; i < defs.length; i++) for (let j = i + 1; j < defs.length; j++) {
+    const a = defs[i], b = defs[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, min = KR.r * 2;
+    if (d < min) { const p = (min - d) / 2; a.x -= dx / d * p; a.y -= dy / d * p; b.x += dx / d * p; b.y += dy / d * p; }
+  }
+  if (!ret) return;
+
+  // The catch
+  if (!round.caught) {
+    const k = round.kick, t = (now - k.at) / k.flight;
+    if (t >= 0.85 && Math.hypot(ret.x - k.to[0], ret.y - k.to[1]) < (t >= 1 ? 26 : 34)) {
+      round.caught = true; round.stage = 'run'; round.runStart = now;
+      round.deadline = now + KR.runMax;
+      round.ctx.broadcast(room);
+    } else if (t >= 1 && now - k.at - k.flight > 3500) {
+      return krEndPlay(room, round, 0, null, 'Never picked it up');
+    }
+  }
+  // Tackles (a defender can't bring you down before you catch it either: that's fair-catch rules for a party)
+  if (round.stage === 'run') {
+    for (const d of defs) {
+      if (now < d.stunUntil && now - d.burstAt >= KR.diveMs) continue;
+      const reach = KR.tackle + (now - d.burstAt < KR.diveMs ? 8 : 0);
+      if (Math.hypot(d.x - ret.x, d.y - ret.y) > reach) continue;
+      if (now - ret.spinAt < KR.spinMs || now - (ret.brokeAt || 0) < 250) {
+        // Spun right out of it: the tackler goes flying
+        d.stunUntil = now + KR.stunMs; ret.brokeAt = now;
+        const dx = d.x - ret.x, dy = d.y - ret.y, dd = Math.hypot(dx, dy) || 1;
+        d.vx = dx / dd * 260; d.vy = dy / dd * 260;
+        round.brokenTackles = (round.brokenTackles || 0) + 1;
+        continue;
+      }
+      return krEndPlay(room, round, krYard(ret.x), d.id, 'Tackled');
+    }
+    if (ret.x >= KR.goal[1]) return krEndPlay(room, round, 100, null, 'Touchdown');
+    if (now - round.runStart > KR.runMax) return krEndPlay(room, round, krYard(ret.x), null, 'Time');
+  }
+}
+
+// Computer tacklers: run at where the returner is going to be, and dive when close.
+function krCpu(round, e, ret, now) {
+  if (!ret) return;
+  const lead = round.caught ? 0.35 : 0;
+  const tx = (round.caught ? ret.x + ret.vx * lead : round.kick.to[0] + 120), ty = round.caught ? ret.y + ret.vy * lead : round.kick.to[1];
+  const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1;
+  e.in = { x: dx / d, y: dy / d };
+  if (round.caught && d < 60 && Math.random() < 0.04) e.wantSpin = true;
+}
+
+// ---- Pitch Finder: hear a note, then find it on the meter ----
+const PITCH = { count: 3, shh: 3200, tone: 5000, answer: 16000, show: 6500, lo: 100, hi: 1000, max: [330, 330, 340] };
+
+MODES.pitch = {
+  name: 'Pitch Finder',
+  howTo: 'Shhh! A note plays for 5 seconds. Then slide the meter until it sounds the same and lock it in. The closer you are, the more points. Three notes.',
+  seconds: 30,
+  setup(room, round) {
+    // Somewhere between about D3 and G5, never two too close together
+    round.pitches = [];
+    while (round.pitches.length < PITCH.count) {
+      const hz = Math.round(140 * Math.pow(780 / 140, Math.random()) * 10) / 10;
+      if (round.pitches.every(p => Math.abs(12 * Math.log2(p / hz)) > 3)) round.pitches.push(hz);
+    }
+    round.guesses = new Map(); // playerId → [hz or null] ×3
+    round.shown = [];
+    round.q = -1;
+  },
+  begin(room, round, ctx) {
+    round.ctx = ctx;
+    pitchStart(room, round, 0);
+  },
+  publicData(round) {
+    const q = round.q;
+    return {
+      stage: round.stage, q, count: PITCH.count, lo: PITCH.lo, hi: PITCH.hi,
+      toneAt: round.toneAt || 0, toneMs: PITCH.tone, answerUntil: round.answerUntil || 0,
+      tone: q >= 0 && round.stage !== 'show' ? hideWord(String(round.pitches[q])) : null,
+      locked: q >= 0 ? [...round.guesses].filter(([, g]) => g[q] != null).map(([id]) => id) : [],
+      results: round.shown.slice(),
+    };
+  },
+  act(round, player, body, room) {
+    const i = Number(body.pitch);
+    if (round.stage !== 'answer' || i !== round.q) return { error: 'Not taking answers right now.' };
+    const hz = Number(body.hz);
+    if (!(hz >= PITCH.lo && hz <= PITCH.hi)) return { error: 'Out of range.' };
+    const list = round.guesses.get(player.id) || [null, null, null];
+    list[i] = Math.round(hz * 10) / 10;
+    round.guesses.set(player.id, list);
+    const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && (round.guesses.get(id) || [])[i] == null; });
+    if (!waiting.length) round.ctx.setTimer(room, 1200, () => pitchEnd(room, round, i));
+    return { ok: true };
+  },
+  skip(room, round) {
+    if (round.stage === 'listen') pitchAnswer(room, round, round.q);
+    else if (round.stage === 'answer') pitchEnd(room, round, round.q);
+    else if (round.stage === 'show') pitchNext(room, round);
+  },
+  score(round) {
+    for (const id of round.players) round.points.set(id, 0);
+    round.shown.forEach(res => { for (const [id, g] of Object.entries(res.guesses)) if (round.points.has(id)) round.points.set(id, round.points.get(id) + g.points); });
+  },
+};
+
+// Points for a guess: full marks within a quarter of a semitone, nothing past 5 semitones off.
+function pitchPoints(target, guess, max) {
+  const off = Math.abs(12 * Math.log2(guess / target));
+  return Math.round(max * Math.pow(Math.max(0, 1 - Math.max(0, off - 0.25) / 4.75), 1.3));
+}
+
+function pitchStart(room, round, i) {
+  round.q = i;
+  round.stage = 'listen';
+  round.toneAt = Date.now() + PITCH.shh;
+  round.deadline = round.toneAt + PITCH.tone;
+  round.ctx.setTimer(room, PITCH.shh + PITCH.tone + 300, () => pitchAnswer(room, round, i));
+  round.ctx.broadcast(room);
+}
+
+function pitchAnswer(room, round, i) {
+  if (room.round !== round || round.q !== i || round.stage !== 'listen') return;
+  round.stage = 'answer';
+  round.answerUntil = round.deadline = Date.now() + PITCH.answer;
+  round.ctx.setTimer(room, PITCH.answer, () => pitchEnd(room, round, i));
+  round.ctx.broadcast(room);
+}
+
+function pitchEnd(room, round, i) {
+  if (room.round !== round || round.q !== i || round.stage !== 'answer') return;
+  const hz = round.pitches[i], guesses = {};
+  for (const [id, g] of round.guesses) {
+    if (g[i] == null || !round.players.includes(id)) continue;
+    guesses[id] = { hz: g[i], off: Math.round(1200 * Math.log2(g[i] / hz)), points: pitchPoints(hz, g[i], PITCH.max[i]) };
+  }
+  round.shown[i] = { hz, guesses };
+  round.stage = 'show';
+  round.deadline = Date.now() + PITCH.show;
+  round.ctx.setTimer(room, PITCH.show, () => pitchNext(room, round));
+  round.ctx.broadcast(room);
+}
+
+function pitchNext(room, round) {
+  if (room.round !== round || round.stage !== 'show') return;
+  if (round.q + 1 < PITCH.count) pitchStart(room, round, round.q + 1);
+  else { round.stage = 'done'; round.ctx.reveal(room); }
+}
+
 // The show always runs in this order.
 const LINEUP = process.env.ANSWERS_LINEUP
   ? process.env.ANSWERS_LINEUP.split(',').filter(id => MODES[id]) // for testing one game at a time
-  : ['drawline', 'oddone', 'niche', 'typerace', 'spell', 'hockey', 'slice', 'faces', 'tune'];
+  : ['drawline', 'oddone', 'niche', 'typerace', 'spell', 'pitch', 'hockey', 'kickoff', 'slice', 'faces', 'tune'];
 
 // Average distance from the real line as a share of the chart's height.
 // Off by 5% on average → 875 points, off by 40% or more → 0.

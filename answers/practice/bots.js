@@ -129,6 +129,48 @@
           break;
         }
 
+        case 'kickoff': {
+          if (!r.ents || (r.stage !== 'kick' && r.stage !== 'run')) break;
+          const me = r.ents.get(bot.id);
+          if (!me || now - (bot.krAt || 0) < 90 + (1 - s) * 140) break;
+          bot.krAt = now;
+          const ret = r.ents.get(r.returner);
+          let tx, ty;
+          if (me.role === 'ret') {
+            if (!r.caught) { tx = r.kick.to[0]; ty = r.kick.to[1]; }
+            else {
+              // Run for the end zone, cutting away from the nearest tackler and spinning when one gets close
+              const near = [...r.ents.values()].filter(e => e.role === 'def').sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+              tx = me.x + 200; ty = me.y;
+              if (near) {
+                const dx = near.x - me.x, dy = near.y - me.y, d = Math.hypot(dx, dy);
+                if (d < 220 && dx > -30) ty = me.y - Math.sign(dy || 1) * 160 * s + rand(-40, 40);
+                if (d < 55 && Math.random() < 0.3 + s * 0.5) act(bot, { type: 'spin' });
+                if (d < 160 && Math.random() < 0.05 + s * 0.1) act(bot, { type: 'burst' });
+              }
+              ty = Math.max(40, Math.min(494, ty));
+            }
+          } else {
+            const lead = r.caught ? 0.2 + s * 0.3 : 0;
+            tx = r.caught ? ret.x + ret.vx * lead : r.kick.to[0] + 150; ty = r.caught ? ret.y + ret.vy * lead : r.kick.to[1];
+            if (r.caught && Math.hypot(ret.x - me.x, ret.y - me.y) < 70 && Math.random() < 0.08 + s * 0.12) act(bot, { type: 'spin' });
+          }
+          const dx = tx - me.x, dy = ty - me.y, dd = Math.hypot(dx, dy) || 1;
+          act(bot, { type: 'move', x: dx / dd, y: dy / dd });
+          break;
+        }
+
+        case 'pitch': {
+          if (r.stage !== 'answer') break;
+          const i = r.q, hz = r.pitches[i];
+          plan(bot, k + 'p' + i, rand(3000, 11000), () => {
+            if (room.round !== r || r.q !== i || r.stage !== 'answer') return;
+            const off = gauss() * (0.6 + (1 - s) * 2.6); // semitones off
+            act(bot, { pitch: i, hz: Math.max(100, Math.min(1000, hz * Math.pow(2, off / 12))) });
+          });
+          break;
+        }
+
         case 'faces': {
           if (r.stage !== 'look' || r.current < 0) break;
           const i = r.current, pair = r.pairs[i];

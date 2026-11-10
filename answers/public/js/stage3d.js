@@ -907,6 +907,56 @@ props.hockey = (() => {
   g.rotation.x = 0.25;
   return g;
 })();
+props.kickoff = (() => {
+  // A football tumbling end over end through a set of goalposts
+  const g = new THREE.Group();
+  const post = c => outlined(new THREE.CylinderGeometry(0.09, 0.09, c, 10), 0xf2c14e, 0.1);
+  const base = post(1.0); base.position.set(0, 0.5, -1.2);
+  const bar = post(3.0); bar.rotation.z = Math.PI / 2; bar.position.set(0, 1.0, -1.2);
+  const l = post(1.6), r = post(1.6); l.position.set(-1.5, 1.8, -1.2); r.position.set(1.5, 1.8, -1.2);
+  const ball = new THREE.Group();
+  const body = outlined(new THREE.SphereGeometry(0.62, 24, 16), 0x8b4a1f, 0.06);
+  body.scale.set(1, 0.62, 0.62);
+  const lace = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.05), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  lace.position.y = 0.39;
+  ball.add(body, lace);
+  for (const x of [-0.16, 0, 0.16]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.16), new THREE.MeshBasicMaterial({ color: 0xffffff })); st.position.set(x, 0.39, 0); ball.add(st); }
+  const turf = new THREE.Mesh(new THREE.BoxGeometry(6, 0.12, 3.2), toon(0x2f8a3a));
+  turf.position.y = -0.06;
+  g.add(turf, base, bar, l, r, ball);
+  g.userData.tick = t => {
+    const k = (t * 0.45) % 1;
+    ball.position.set(0, 0.5 + Math.sin(k * Math.PI) * 1.9, 1.6 - k * 3.4);
+    ball.rotation.x = t * 7;
+    g.rotation.y = Math.sin(t * 0.5) * 0.4;
+  };
+  return g;
+})();
+props.pitch = (() => {
+  // A tuning fork humming, with sound rings rolling out of it
+  const g = new THREE.Group();
+  const fork = new THREE.Group();
+  const prong = x => { const m = outlined(new THREE.BoxGeometry(0.22, 2.2, 0.22), 0xc9d2de, 0.08); m.position.set(x, 2.1, 0); return m; };
+  const bend = outlined(new THREE.TorusGeometry(0.36, 0.11, 10, 24, Math.PI), 0xc9d2de, 0.08);
+  bend.rotation.z = Math.PI; bend.position.y = 1.0;
+  const stem = outlined(new THREE.CylinderGeometry(0.11, 0.11, 1.2, 12), 0xc9d2de, 0.08);
+  stem.position.y = 0.3;
+  const pa = prong(-0.36), pb = prong(0.36);
+  fork.add(pa, pb, bend, stem);
+  g.add(fork);
+  const rings = [];
+  for (let i = 0; i < 3; i++) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.04, 8, 48), new THREE.MeshBasicMaterial({ color: 0x34c3a0, transparent: true }));
+    ring.position.y = 2.4; ring.userData.p = i / 3; rings.push(ring); g.add(ring);
+  }
+  g.userData.tick = t => {
+    const w = Math.sin(t * 60) * 0.025;
+    pa.position.x = -0.36 - w; pb.position.x = 0.36 + w;
+    for (const r of rings) { const k = (t * 0.5 + r.userData.p) % 1; r.scale.setScalar(0.6 + k * 2.4); r.material.opacity = 1 - k; }
+    g.rotation.y = Math.sin(t * 0.6) * 0.5;
+  };
+  return g;
+})();
 props.typerace = (() => {
   const g = new THREE.Group();
   const base = outlined(new THREE.BoxGeometry(6.4, 0.45, 2.6), 0x3b3a48, 0.03);

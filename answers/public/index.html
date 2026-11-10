@@ -11,7 +11,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600&family=Press+Start+2P&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -59,7 +59,9 @@
       <div class="game-chip"><i style="background:#2ec4b6">💎</i>Niche</div>
       <div class="game-chip"><i style="background:#ff8c42">⌨️</i>Keyboard Derby</div>
       <div class="game-chip"><i style="background:#ffd23f">🐝</i>Spelling Bee</div>
+      <div class="game-chip"><i style="background:#2ec4b6">🎵</i>Pitch Finder</div>
       <div class="game-chip"><i style="background:#5b8cff">🥅</i>Air Hockey</div>
+      <div class="game-chip"><i style="background:#2f8a3a">🏈</i>Kick Return</div>
       <div class="game-chip"><i style="background:#ff7ac6">🎭</i>Face Mash</div>
       <div class="game-chip"><i style="background:#b88cff">🎵</i>Earworm</div>
       <div class="game-chip"><i style="background:#ffb627">⚖️</i>Fair Split</div>
@@ -217,6 +219,36 @@
         </div>
 
         <!-- Spelling Bee -->
+        <div id="mode-pitch" class="mode" hidden>
+          <div id="pfStage" class="pf-stage">
+            <div id="pfSteps" class="niche-steps"></div>
+            <div id="pfShh" class="pf-shh" hidden><b id="pfShhBig"></b><span id="pfShhSub"></span><i></i><i></i><i></i></div>
+            <div id="pfMeterWrap" class="pf-meter-wrap">
+              <div class="pf-ends"><span>Low</span><span>High</span></div>
+              <div id="pfMeter" class="pf-meter"><div id="pfFill" class="pf-fill"></div><div id="pfKnob" class="pf-knob"></div><div id="pfPins" class="pf-pins"></div></div>
+              <p id="pfVerdict" class="pf-verdict"></p>
+            </div>
+            <div id="pfControls" class="pf-controls" hidden>
+              <button id="pfHear" class="btn ghost" type="button">🔊 Hear my pitch</button>
+              <button id="pfLock" class="btn primary" type="button">Lock it in</button>
+            </div>
+            <p id="pfMsg" class="pf-msg"></p>
+            <div id="pfWho" class="niche-who"></div>
+          </div>
+          <div id="pfResults" class="results" hidden></div>
+        </div>
+
+        <div id="mode-kickoff" class="mode" hidden>
+          <div class="kr-play">
+            <div class="kr-top"><span id="krTurn" class="kr-turn"></span><p id="krKeys" class="hk-keys"></p></div>
+            <div class="kr-main">
+              <div class="kr-wrap"><canvas id="krCanvas"></canvas><div id="krOverlay" class="kr-overlay" hidden></div></div>
+              <div id="krBoard" class="kr-board"></div>
+            </div>
+          </div>
+          <div id="krResults" class="results" hidden></div>
+        </div>
+
         <div id="mode-hockey" class="mode" hidden>
           <div class="hk-top">
             <div id="hkRed" class="hk-team red"></div>
@@ -355,6 +387,8 @@
   <script src="/js/faces.js"></script>
   <script src="/js/spell.js"></script>
   <script src="/js/hockey.js"></script>
+  <script src="/js/kickoff.js"></script>
+  <script src="/js/pitch.js"></script>
   <script src="/js/customize.js"></script>
   <script src="/js/boot.js"></script>
   <script type="module" src="/js/stage3d.js"></script>

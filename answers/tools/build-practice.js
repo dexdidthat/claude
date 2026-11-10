@@ -63,7 +63,7 @@ module.exports = {
   ready: p => !!F[p.wiki],
   lookupAll: async () => {},
 };`;
-  const data = `window.PRACTICE_LINEUP = 'drawline,oddone,niche,typerace,spell,hockey,slice,faces';
+  const data = `window.PRACTICE_LINEUP = 'drawline,oddone,niche,typerace,spell,pitch,hockey,kickoff,slice,faces';
 window.PRACTICE_FACES = ${JSON.stringify(faces)};
 window.PRACTICE_MODULES = {
 ${Object.entries(mods).map(([k, v]) => `  ${JSON.stringify(k)}: ${wrap(v)}`).join(',\n')}
