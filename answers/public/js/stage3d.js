@@ -659,11 +659,116 @@ const labelsEl = document.getElementById('stageLabels');
   for (let i = 0; i < 18; i++) {
     const a = Math.PI * (0.15 + 0.7 * i / 17);
     const bulb = new THREE.Mesh(SMALL_SPHERE, new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
-    bulb.scale.setScalar(0.1);
+    bulb.scale.setScalar(0.06);
     bulb.position.set(Math.cos(a) * -7.35, -0.3, Math.sin(a) * 7.35);
     bulb.userData.bulb = i;
     g.add(bulb);
   }
+})();
+
+// ---------- the theater: curtains, valance and spotlights around the lobby stage ----------
+const theater = (() => {
+  const g = groups.lobby;
+  const canvasTex = (w, h, draw) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  };
+  // Velvet: a plane folded into soft pleats, with darker shadows in the creases
+  const velvet = (w, h, folds, color) => {
+    const geo = new THREE.PlaneGeometry(w, h, folds * 8, 1);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin((pos.getX(i) / w) * folds * Math.PI * 2) * 0.32);
+    geo.computeVertexNormals();
+    const shade = canvasTex(256, 4, (x, W) => {
+      for (let i = 0; i < W; i++) { const k = 0.55 + 0.45 * Math.pow(Math.abs(Math.sin((i / W) * folds * Math.PI)), 0.6); x.fillStyle = `rgb(${Math.round(255 * k)},${Math.round(255 * k)},${Math.round(255 * k)})`; x.fillRect(i, 0, 1, 4); }
+    });
+    return new THREE.Mesh(geo, new THREE.MeshToonMaterial({ color, map: shade, gradientMap: gradient, side: THREE.DoubleSide }));
+  };
+  const back = velvet(30, 14, 14, 0x4a0b16);
+  back.position.set(0, 4.6, -7);
+  g.add(back);
+  for (const side of [-1, 1]) {
+    const drape = velvet(4.2, 13, 3, 0x5c0f1d);
+    drape.position.set(side * 9.4, 4.4, -1.2);
+    drape.rotation.y = -side * 0.5;
+    g.add(drape);
+    const tie = outlined(new THREE.TorusGeometry(0.5, 0.09, 8, 24), 0xd9ab3f, 0.06);
+    tie.position.set(side * 8.4, 2.2, -0.4); tie.rotation.y = Math.PI / 2;
+    g.add(tie);
+  }
+  // Valance across the top with a gold fringe
+  const valance = velvet(30, 1.8, 10, 0x3e0912);
+  valance.position.set(0, 8.1, -0.6);
+  g.add(valance);
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(30, 0.16, 0.2), toon(0xd9ab3f));
+  trim.position.set(0, 7.2, -0.4);
+  g.add(trim);
+
+  // Spotlights: soft beams from above, each with a pool of light on the stage floor
+  const beamTex = canvasTex(4, 128, (x, W, H) => {
+    const gr = x.createLinearGradient(0, 0, 0, H);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.7, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,.15)');
+    x.fillStyle = gr; x.fillRect(0, 0, W, H);
+  });
+  const poolTex = canvasTex(128, 128, (x, W) => {
+    const gr = x.createRadialGradient(W / 2, W / 2, 0, W / 2, W / 2, W / 2);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, W, W);
+  });
+  const LEN = 10.4;
+  const spots = [[0.5, 0xfff1cf, 0.075, 3.4, 0], [-4.2, 0xffe2a8, 0.05, 2.4, 1.7], [5.2, 0xffe2a8, 0.05, 2.4, 3.1]].map(([x, color, op, r, phase]) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(x * 0.6, 10.2, 1.2);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.18, r, LEN, 40, 1, true), new THREE.MeshBasicMaterial({
+      color, alphaMap: beamTex, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    }));
+    beam.position.y = -LEN / 2;
+    pivot.add(beam);
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(r * 1.05, 48), new THREE.MeshBasicMaterial({
+      color, alphaMap: poolTex, transparent: true, opacity: op * 4, blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    pool.rotation.x = -Math.PI / 2;
+    g.add(pivot, pool);
+    return { pivot, pool, x, phase, op };
+  });
+  return {
+    tick(t) {
+      for (const s of spots) {
+        // A slow, gentle sweep, pointing each beam at a spot on the stage
+        const tx = s.x + Math.sin(t * 0.35 + s.phase) * (s.x ? 1.4 : 0.6), tz = 1.2 + Math.cos(t * 0.27 + s.phase) * 0.6;
+        const dx = tx - s.pivot.position.x, dy = -LEN;
+        s.pivot.rotation.z = Math.atan2(dx, -dy);
+        s.pivot.rotation.x = Math.atan2(tz - 1.2, LEN) * 0.6;
+        s.pool.position.set(tx, 0.02, tz);
+      }
+    },
+  };
+})();
+
+// Camera flashes out in the dark audience, now and then
+const flashes = (() => {
+  const el = document.createElement('div');
+  el.id = 'flashes';
+  document.body.appendChild(el);
+  let next = 0;
+  return {
+    tick(now, on) {
+      el.hidden = !on;
+      if (!on || now < next) return;
+      next = now + 0.6 + Math.random() * 2.2;
+      const f = document.createElement('i');
+      // Mostly along the bottom and the far sides, where an audience would be
+      const edge = Math.random();
+      const x = edge < 0.5 ? Math.random() * 100 : edge < 0.75 ? Math.random() * 14 : 86 + Math.random() * 14;
+      const y = edge < 0.5 ? 72 + Math.random() * 26 : 30 + Math.random() * 60;
+      f.style.left = x + '%'; f.style.top = y + '%';
+      f.style.setProperty('--s', (0.6 + Math.random() * 0.8).toFixed(2));
+      el.appendChild(f);
+      setTimeout(() => f.remove(), 700);
+      if (Math.random() < 0.18) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } // the odd big one lights the whole room
+    },
+  };
 })();
 
 // Floating background bits for every 3D screen
@@ -1180,19 +1285,21 @@ function setCamera(px, py, pz, lx, ly, lz, snap) {
   if (snap) { cam.pos.copy(camTarget.pos); cam.look.copy(camTarget.look); }
 }
 
+// A touch right of center on wide screens (the left panel is wider than the right one); centered on phones
+const lobbyX = () => (window.innerWidth > 820 ? 0.45 : 0);
 function placeLobby(players) {
+  // One row for up to 7; past that two rows, the back row standing in the gaps of the front row
   const n = players.length;
   const front = n > 7 ? Math.ceil(n / 2) : n;
+  const spread = Math.min(1.7, 6.4 / Math.max(1, front - 1));
   players.forEach((p, i) => {
     const a = actorFor(p);
     const row = i < front ? 0 : 1;
     const k = row ? i - front : i, count = row ? n - front : front;
-    const spread = Math.min(2.1, 11 / Math.max(1, count));
-    // Shifted right a little so the customise panel on the left doesn't cover anyone
-    a.x = (k - (count - 1) / 2) * spread * 0.9 + 1.3;
-    a.z = row ? -1.8 : 1.2 - Math.abs(a.x - 1.3) * 0.12;
+    a.x = (k - (count - 1) / 2) * spread + (row ? (count === front ? spread / 2 : 0) : 0) + lobbyX();
+    a.z = row ? -2.3 : 1.0;
     a.y = 0;
-    a.scale = 0.85;
+    a.scale = n > 7 ? 0.7 : n > 5 ? 0.76 : 0.82;
     a.labelText = `<b>${A.escape(p.name)}</b>${p.id === A.state.hostId ? '<span>👑 host</span>' : p.id === A.myId() ? '<span>you</span>' : ''}`;
     a.placed = true;
     groups.lobby.add(a.blob);
@@ -1268,7 +1375,9 @@ function sync(state, prev) {
     // Lean the camera a little toward your own blob, and mark it with a ring on the stage.
     const mine = actors.get(A.myId());
     const mx = mine ? mine.x : 0;
-    setCamera(mx * 0.25, 2.6, 15.5, mx * 0.45, 1.25, 0, changed);
+    // On an upright phone the panel covers the bottom half, so aim lower to lift the cast into the top half
+    const upright = window.innerWidth / window.innerHeight < 0.9;
+    setCamera(lobbyX() * 0.4 + (mx - lobbyX()) * 0.08, 2.6, 15.5, lobbyX() * 0.4 + (mx - lobbyX()) * 0.12, upright ? -2.2 : 1.25, 0, changed);
     if (mine) {
       youRing.visible = true;
       youRing.userData.actor = mine;
@@ -1297,8 +1406,9 @@ function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  // Pull back a little on narrow windows so everyone fits.
-  camera.fov = w / h < 1.2 ? 48 : 32;
+  // Pull back on narrow windows (phones held upright) so a stage about 10 units wide still fits across.
+  const a = w / h;
+  camera.fov = a >= 1.2 ? 32 : Math.min(70, Math.max(48, (2 * Math.atan(5 / 15.5 / a) * 180) / Math.PI));
   camera.updateProjectionMatrix();
 }
 resize();
@@ -1306,7 +1416,7 @@ window.addEventListener('resize', resize);
 
 function loop() {
   requestAnimationFrame(loop);
-  if (!mode) return;
+  if (!mode) { flashes.tick(0, false); return; }
   const t = performance.now() / 1000, dt = Math.min(0.05, t - last);
   last = t;
   const since = t - startedAt;
@@ -1331,7 +1441,9 @@ function loop() {
   }
   if (mode === 'lobby') {
     groups.lobby.children.forEach(c => { if (c.userData.bulb != null) c.material.color.setHex(Math.floor(t * 4 + c.userData.bulb) % 3 ? 0xfff3c4 : 0xf2c14e); });
+    theater.tick(t);
   }
+  flashes.tick(t, mode === 'lobby' || mode === 'final');
   if (mode === 'intro') {
     Object.values(props).forEach(p => { if (p.visible) { p.userData.tick(t); p.scale.setScalar(0.72 * ease(since / 0.6)); } });
   }

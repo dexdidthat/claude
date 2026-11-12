@@ -997,3 +997,48 @@ kbd { font-family: var(--hand); font-size: .85rem; padding: 1px 7px; border: 1px
 .bp-recap small { display: block; color: var(--muted); }
 .intro[data-mode="ballpark"] .intro-name { color: var(--accent); }
 @media (max-width: 700px) { .bp-form { flex-direction: column; } .bp-list li { grid-template-columns: 26px 1fr auto 56px; } .bp-list em { display: none; } }
+
+/* ---------- Lobby: a theater stage ---------- */
+body[data-screen="lobby"] { background: radial-gradient(900px 500px at 50% 18%, #2a1418 0%, transparent 70%), #07080b; }
+body[data-screen="lobby"] .room-badge { display: none; } /* the code is in the bar at the bottom */
+/* One bar along the bottom: join code, who's here, and the big button */
+.lobby-bar {
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 4;
+  display: flex; align-items: center; gap: 22px; padding: 10px 12px 10px 22px; white-space: nowrap;
+  background: rgba(12, 13, 18, .94); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, .08); border-radius: 18px; box-shadow: 0 18px 50px rgba(0, 0, 0, .55); color: #eceef3;
+}
+.lb-code { display: flex; align-items: center; gap: 12px; }
+.lb-code span { font-size: .8rem; text-transform: uppercase; letter-spacing: .12em; color: #8b91a1; }
+.lobby-bar .big-code { font-size: 2.4rem; letter-spacing: .14em; margin: 0; line-height: 1; color: var(--accent); text-shadow: none; }
+.lobby-bar .btn.ghost { color: #eceef3; }
+.lb-count { display: flex; flex-direction: column; padding-left: 22px; border-left: 1px solid rgba(255, 255, 255, .1); }
+.lb-count b { font-family: var(--display); font-size: 1.15rem; }
+.lb-count span { font-size: .85rem; color: #8b91a1; }
+.lobby-bar .btn.huge { font-size: 1.35rem; padding: 12px 30px; border-radius: 14px; }
+.lb-wait { margin: 0; padding: 12px 18px; color: #8b91a1; }
+/* Side panels: slimmer, tucked against the edges so the cast has the middle */
+#lobby .custom-panel { width: 286px; top: 8px; max-height: calc(100vh - 190px); background: rgba(20, 22, 29, .9); backdrop-filter: blur(8px); }
+#lobby .copt img { width: 64px; height: 64px; }
+#lobby .lineup-note { width: 196px; top: 8px; right: -12px; padding: 14px 12px 10px; background: rgba(20, 22, 29, .9); backdrop-filter: blur(8px); max-height: calc(100vh - 190px); overflow-y: auto; }
+#lobby .lineup-note h3 { font-size: 1.05rem; }
+#lobby .lineup-note .lineup-hint { font-size: .8rem; }
+#lobby .lineup-note .lineup li { font-size: .88rem; padding: 3px 8px; margin: 4px 0; gap: 8px; }
+#lobby .lineup li::before { width: 20px; height: 20px; font-size: .7rem; }
+#lobby .lineup .mult { font-size: .7rem; padding: 0 5px; }
+[data-theme="light"] #lobby .custom-panel, [data-theme="light"] #lobby .lineup-note { background: rgba(255, 255, 255, .92); }
+/* Camera flashes from the audience */
+#flashes { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+#flashes i { position: absolute; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.95) 0 6%, rgba(255,250,235,.55) 14%, rgba(255,245,220,0) 60%);
+  animation: camFlash .55s ease-out forwards; transform: scale(var(--s)); }
+#flashes i::before, #flashes i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 120%; height: 2px; margin: -1px 0 0 -60%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.8), transparent); }
+#flashes i::after { transform: rotate(90deg); }
+@keyframes camFlash { 0% { opacity: 0; transform: scale(calc(var(--s) * .4)); } 12% { opacity: 1; } 100% { opacity: 0; transform: scale(var(--s)); } }
+#flashes.pop::after { content: ''; position: fixed; inset: 0; background: #fff; animation: roomFlash .35s ease-out forwards; }
+@keyframes roomFlash { 0% { opacity: .07; } 100% { opacity: 0; } }
+@media (max-width: 820px) {
+  #lobby .custom-panel { width: auto; top: auto; margin: 52vh 0 0; max-height: none; }
+  .lobby-bar { position: relative; left: auto; bottom: auto; transform: none; flex-wrap: wrap; justify-content: center; white-space: normal; margin: 10px auto 20px; }
+  .lb-count { border: 0; padding: 0; text-align: center; }
+}

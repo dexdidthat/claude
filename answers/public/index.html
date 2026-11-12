@@ -76,11 +76,6 @@
   <main>
     <!-- Lobby -->
     <section id="lobby" class="screen scene-screen" hidden>
-      <div class="code-sticker s3-ui">
-        <span class="hand">Join at this site with code</span>
-        <div id="lobbyCode" class="big-code"></div>
-        <button id="copyLink" class="btn small">Copy invite link</button>
-      </div>
       <aside id="customPanel" class="custom-panel s3-ui">
         <div class="tape"></div>
         <h3>Make it yours</h3>
@@ -95,10 +90,15 @@
         <ol id="lineupList" class="lineup"></ol>
       </aside>
       <ul id="lobbyPlayers" class="chips fallback2d"></ul>
-      <div class="scene-bottom s3-ui">
-        <p class="hand lobby-hint"><b id="playerCount"></b> on stage · click someone to make them jump!</p>
+      <div class="lobby-bar s3-ui">
+        <div class="lb-code">
+          <span>Join code</span>
+          <b id="lobbyCode" class="big-code"></b>
+          <button id="copyLink" class="btn small ghost">Copy invite link</button>
+        </div>
+        <div class="lb-count"><b id="playerCount"></b><span>on stage · click someone to make them jump</span></div>
         <button id="startBtn" class="btn primary huge">Start the show</button>
-        <p id="waitHost" class="hand waiting" hidden>Waiting for the host to start the show…</p>
+        <p id="waitHost" class="lb-wait" hidden>Waiting for the host to start the show…</p>
       </div>
     </section>
 
