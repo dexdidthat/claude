@@ -938,7 +938,7 @@ function shuffle(arr) {
 }
 
 // ---- Air Hockey: team game on an air table ----
-// Everyone steers a mallet with the mouse (or a finger) on their team's half.
+// Everyone steers a mallet with the mouse on their team's half.
 // The server runs the physics 120 times a second and sends positions 20 times a second.
 const AIR = {
   w: 1000, h: 520, corner: 60, slot: 170, // the table, and how wide each goal slot is
@@ -950,7 +950,7 @@ const AIR = {
 
 MODES.hockey = {
   name: 'Air Hockey',
-  howTo: 'Two teams, one air hockey table. Move your mouse (or drag a finger) to slide your mallet around your half and smack the puck into the other team\'s slot. Most goals wins!',
+  howTo: 'Two teams, one air hockey table. Move your mouse to slide your mallet around your half and smack the puck into the other team\'s slot. Most goals wins!',
   seconds: AIR.match,
   setup(room, round) {
     const ids = shuffle(round.players);

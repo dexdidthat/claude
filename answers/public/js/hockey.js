@@ -1,4 +1,4 @@
-// Mini-game: Air Hockey. Two teams at one table. Move the mouse (or drag a finger) to slide
+// Mini-game: Air Hockey. Two teams at one table. Move the mouse to slide
 // your mallet around your half. The server runs the physics and streams positions about
 // 20 times a second; this draws them smoothly and sends where you're pointing.
 (() => {
@@ -151,8 +151,7 @@
     const d = data(), T = d.table;
     if (!T) return;
     const canvas = $('hkCanvas'), wrap = canvas.parentElement;
-    // On a tall screen (a phone held upright) the table turns so your own half is at the bottom
-    const turn = wrap.clientHeight > wrap.clientWidth * 1.1 ? (teamOf(A.myId()) === 'blue' && atTable() ? 'blue' : 'red') : null;
+    const turn = null; // a PC game: the table always lies left to right
     const W = (turn ? T.h : T.w) + PAD * 2, H = (turn ? T.w : T.h) + PAD * 2;
     const s = Math.min((wrap.clientWidth - 4) / W, (wrap.clientHeight - 4) / H), dpr = window.devicePixelRatio || 1;
     const cw = Math.round(W * s), ch = Math.round(H * s);
@@ -210,7 +209,7 @@
     if (o.dataset.html !== html) { o.innerHTML = html; o.dataset.html = html; o.hidden = !html; }
   }
 
-  // ---------- controls: point with the mouse or a finger ----------
+  // ---------- controls: point with the mouse ----------
   let pending = null, sending = false, lastSent = 0;
   function aim(e) {
     if (!active() || !atTable() || !view) return;
@@ -232,7 +231,6 @@
   // Follow the pointer anywhere on the page, so a big swing past the table still counts
   window.addEventListener('pointermove', aim);
   $('hkCanvas').addEventListener('pointerdown', e => { aim(e); e.preventDefault(); });
-  $('hkCanvas').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 
   // ---------- screens ----------
   function teamList(team) {

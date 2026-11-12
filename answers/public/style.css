@@ -60,6 +60,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
+body { min-width: 1100px; }
 body {
   font-family: var(--hand);
   font-size: 17px;
@@ -354,18 +355,7 @@ em { font-style: normal; color: var(--muted); }
   padding: 8px 18px; border-radius: 12px; border: var(--border); box-shadow: var(--shadow-sm); font-size: 1.15rem; z-index: 30; max-width: 90vw;
 }
 
-@media (max-width: 700px) {
-  body { font-size: 17px; padding-left: 12px; padding-right: 12px; }
-  .splash-panel { flex-wrap: wrap; justify-content: center; }
-  .splash-panel input { width: 100%; }
-  .sticker { opacity: .5; transform: scale(.7); }
-  .splash-games { display: none; }
-  #chart .tick, #chart .end-name { font-size: 13px; }
-  .odd-table td, .odd-table th { padding: 8px 3px; font-size: .95rem; }
-  .odd-overlay { font-size: 1.3rem; padding: 10px 16px; white-space: nowrap; }
-  .odd-overlay small { font-size: 1rem; }
-  .podium .dot.big { width: 28px; height: 28px; }
-}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 }
@@ -415,10 +405,15 @@ body.has3d .fallback2d { display: none !important; }
 [data-theme="dark"] .tape { background: rgba(255, 243, 223, .25); }
 body.has3d #lobby .chips { display: none; }
 
-/* Intro */
-.intro { justify-content: flex-start; padding-top: 2vh; }
-.intro-gap { height: 38vh; }
-.intro-how { margin-top: 0; }
+/* Intro: three bands that never overlap. Title on top, the 3D picture in the middle,
+   the countdown and how-to-play along the bottom. */
+.intro { justify-content: flex-start; padding: 0 20px; height: calc(100vh - 78px); min-height: 0; overflow: hidden; }
+.intro-name { font-size: clamp(2.4rem, 7.5vh, 5.4rem); margin: 10px 0 6px; }
+.intro-gap { flex: 1; min-height: 0; }
+.intro-foot { display: flex; align-items: center; gap: 18px; margin-bottom: 26px; animation: fadeUp .5s .4s both; }
+.intro-foot .intro-how { margin: 0; max-width: 620px; font-size: clamp(1.05rem, 2.3vh, 1.35rem); text-align: left; animation: none; }
+.intro-foot .intro-count { margin: 0; flex: none; width: clamp(64px, 10vh, 92px); height: clamp(64px, 10vh, 92px); font-size: clamp(1.8rem, 4.5vh, 2.6rem); }
+.intro[data-mode="kickoff"] .intro-name { font-size: clamp(1.8rem, 5vh, 3.2rem); }
 
 /* Standings / final */
 .scene-sub { text-align: center; font-size: 1.4rem; margin: 0; }
@@ -529,7 +524,7 @@ body[data-screen="game"] { padding-bottom: 0; }
 .niche-col .nl-meter { grid-column: 1 / -1; grid-row: 2; }
 .niche-col .nl-who { grid-column: 1 / -1; }
 .niche-col .nl-pts { grid-row: 1; grid-column: 2; }
-@media (max-width: 900px) { .niche-grid { grid-template-columns: 1fr; } .niche-list li { grid-template-columns: 1fr 60px; } .nl-meter, .nl-who { grid-column: 1 / -1; } }
+
 
 /* Pineapple, full screen */
 .slice-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -551,13 +546,7 @@ body[data-screen="game"] { padding-bottom: 0; }
 .rcard .rcells span.miss { color: var(--bad); }
 .rcard.first { box-shadow: 5px 5px 0 var(--yellow), 5px 5px 0 3px var(--outline); }
 
-@media (max-width: 820px) {
-  .tray { padding-right: 10px; overflow-x: auto; justify-content: flex-start; }
-  .lineup-note { display: none; }
-  .game-screen { height: auto; min-height: calc(100vh - 78px); }
-  .chart-wrap { min-height: 320px; }
-  .odd-wrap, .slice-wrap { min-height: 60vh; }
-}
+
 /* ---------- Earworm ---------- */
 .intro[data-mode="tune"] .intro-name { color: #b88cff; }
 .tune-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; --cat: var(--pink); }
@@ -622,7 +611,7 @@ body[data-screen="game"] { padding-bottom: 0; }
 .album b { display: block; font-size: 1.2rem; margin-top: 6px; color: var(--cat); }
 .album span { display: block; font-size: .95rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .album em { display: block; font-style: normal; font-size: .95rem; }
-@media (max-width: 820px) { .tune-main { grid-template-columns: 1fr; gap: 16px; } .turntable { max-width: 300px; } }
+
 
 
 /* ---------- Keyboard Derby ---------- */
@@ -702,7 +691,7 @@ body[data-screen="game"] { padding-bottom: 0; }
 .copt:disabled { opacity: .45; cursor: not-allowed; }
 .custom-random { align-self: center; }
 @media (max-width: 1100px) { .custom-panel { width: 280px; } .copt img { width: 62px; height: 62px; } }
-@media (max-width: 820px) { .custom-panel { position: relative; top: auto; width: auto; transform: none; margin: 260px 0 140px; max-height: none; } }
+
 
 
 /* ---------- Face Mash ---------- */
@@ -735,7 +724,7 @@ body[data-screen="game"] { padding-bottom: 0; }
   animation: popIn .45s cubic-bezier(.2, 1.6, .4, 1) both; animation-delay: calc(var(--i) * .1s); }
 .mash-card canvas { width: 100%; display: block; border-radius: 12px; }
 .mash-card b { display: block; font-size: 1rem; margin-top: 6px; }
-@media (max-width: 820px) { .mash-main { grid-template-columns: 1fr; } .mash-frame { height: auto; width: 100%; } }
+
 
 
 /* Host picks the games */
@@ -797,7 +786,7 @@ body[data-screen="game"] { padding-bottom: 0; }
 .bee-word small { display: block; color: var(--muted); }
 .bee-word b { font-size: 1.3rem; }
 .bee-word em { display: block; font-style: normal; color: var(--bad); text-decoration: line-through; }
-@media (max-width: 900px) { .bee-stage { grid-template-columns: 1fr; } }
+
 
 /* Draw the Line reveal: the real line first, then each guess pops in */
 #chart .appear { animation: lineIn .5s ease-out both; }
@@ -896,7 +885,7 @@ kbd { font-family: var(--hand); font-size: .85rem; padding: 1px 7px; border: 1px
 .kr-row.now span { color: var(--accent); }
 .kr-row.td span { color: var(--good); }
 .intro[data-mode="kickoff"] .intro-name { color: #3fbf5a; font-family: 'Press Start 2P', monospace; font-weight: 400; font-size: clamp(2rem, 5vw, 3.6rem); }
-@media (max-width: 900px) { .kr-main { grid-template-columns: 1fr; } .kr-board { flex-direction: row; flex-wrap: wrap; } }
+
 
 /* Pitch Finder */
 .pf-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 0 30px 40px; }
@@ -935,32 +924,14 @@ kbd { font-family: var(--hand); font-size: .85rem; padding: 1px 7px; border: 1px
 .pf-msg { color: var(--muted); margin: 0; min-height: 1.4em; }
 .intro[data-mode="pitch"] .intro-name { color: var(--teal); }
 
-/* Short screens (phones turned sideways): keep the title, name box and Play button clear */
+/* Short laptop screens: keep the title, name box and Play button clear */
 @media (max-height: 720px) {
   .splash-games { display: none; }
   .splash-logo { font-size: clamp(56px, 16vh, 130px); }
   .splash-tag { margin: 6px auto 16px; font-size: 17px; }
 }
 
-/* Phones and small windows: action games (Air Hockey, Kick Return) get the whole screen */
-@media (max-width: 820px), (max-height: 600px) {
-  body[data-screen="game"]:is([data-mode="hockey"], [data-mode="kickoff"]) { padding: 0 6px; overscroll-behavior: none; }
-  body[data-screen="game"]:is([data-mode="hockey"], [data-mode="kickoff"]) :is(.top, #playerTray, #stage3d, #stageLabels, .hk-keys) { display: none !important; }
-  body[data-screen="game"]:is([data-mode="hockey"], [data-mode="kickoff"]) .game-screen { height: 100dvh; min-height: 0; padding-top: 4px; }
-  body[data-screen="game"]:is([data-mode="hockey"], [data-mode="kickoff"]) .hud { min-height: 0; gap: 8px; }
-  body[data-screen="game"]:is([data-mode="hockey"], [data-mode="kickoff"]) .hud-title b { font-size: 1rem; }
-  body[data-screen="game"]:is([data-mode="hockey"], [data-mode="kickoff"]) .hud-msg { font-size: .9rem; }
-  body[data-screen="game"]:is([data-mode="hockey"], [data-mode="kickoff"]) .hud-timer { width: 40px; height: 40px; }
-  body[data-screen="game"]:is([data-mode="hockey"], [data-mode="kickoff"]) .hud-timer span { font-size: 1rem; }
-  .hk-top { gap: 8px; margin-bottom: 2px; }
-  .hk-team span { display: none; }
-  .hk-team b { font-size: 1rem; }
-  .hk-score b { font-size: 1.6rem; }
-  .hk-score > span { font-size: .75rem; }
-  .kr-main { grid-template-columns: 1fr; }
-  .kr-board { display: none; }
-  body[data-screen="game"]:is([data-mode="hockey"], [data-mode="kickoff"]) .host-bar .btn { min-width: 0; padding: 6px 12px; font-size: .85rem; opacity: .8; }
-}
+
 
 /* Ballpark */
 .bp-form { display: flex; gap: 10px; width: min(680px, 100%); margin: 26px auto 0; }
@@ -996,7 +967,7 @@ kbd { font-family: var(--hand); font-size: .85rem; padding: 1px 7px; border: 1px
 .bp-recap div { background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
 .bp-recap small { display: block; color: var(--muted); }
 .intro[data-mode="ballpark"] .intro-name { color: var(--accent); }
-@media (max-width: 700px) { .bp-form { flex-direction: column; } .bp-list li { grid-template-columns: 26px 1fr auto 56px; } .bp-list em { display: none; } }
+
 
 /* ---------- Lobby: a theater stage ---------- */
 body[data-screen="lobby"] { background: radial-gradient(900px 500px at 50% 18%, #2a1418 0%, transparent 70%), #07080b; }
@@ -1037,8 +1008,4 @@ body[data-screen="lobby"] .room-badge { display: none; } /* the code is in the b
 @keyframes camFlash { 0% { opacity: 0; transform: scale(calc(var(--s) * .4)); } 12% { opacity: 1; } 100% { opacity: 0; transform: scale(var(--s)); } }
 #flashes.pop::after { content: ''; position: fixed; inset: 0; background: #fff; animation: roomFlash .35s ease-out forwards; }
 @keyframes roomFlash { 0% { opacity: .07; } 100% { opacity: 0; } }
-@media (max-width: 820px) {
-  #lobby .custom-panel { width: auto; top: auto; margin: 52vh 0 0; max-height: none; }
-  .lobby-bar { position: relative; left: auto; bottom: auto; transform: none; flex-wrap: wrap; justify-content: center; white-space: normal; margin: 10px auto 20px; }
-  .lb-count { border: 0; padding: 0; text-align: center; }
-}
+

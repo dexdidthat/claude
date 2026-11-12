@@ -1180,7 +1180,14 @@ props.spell = (() => {
   };
   return g;
 })();
-Object.values(props).forEach(p => { p.visible = false; groups.intro.add(p); });
+Object.values(props).forEach(p => {
+  // Measure each picture once so it can be centered in the middle band and sized to fit
+  const box = new THREE.Box3().setFromObject(p), size = box.getSize(new THREE.Vector3());
+  p.userData.cy = (box.min.y + box.max.y) / 2;
+  p.userData.fit = 0.5 * Math.min(1, 5.2 / Math.max(size.y, size.x * 0.75));
+  p.visible = false;
+  groups.intro.add(p);
+});
 
 // ---------- confetti ----------
 const confetti = (() => {
@@ -1285,21 +1292,37 @@ function setCamera(px, py, pz, lx, ly, lz, snap) {
   if (snap) { cam.pos.copy(camTarget.pos); cam.look.copy(camTarget.look); }
 }
 
-// A touch right of center on wide screens (the left panel is wider than the right one); centered on phones
-const lobbyX = () => (window.innerWidth > 820 ? 0.45 : 0);
+// The open gap between the two lobby side panels, measured on screen and turned into stage units,
+// so the cast always stands where nobody's covered, whatever size the window is.
+function lobbyGap() {
+  const W = window.innerWidth;
+  const left = document.getElementById('customPanel'), right = document.querySelector('#lobby .lineup-note');
+  const lr = left && left.offsetParent ? left.getBoundingClientRect().right + 18 : 18;
+  const rr = right && right.offsetParent ? right.getBoundingClientRect().left - 18 : W - 18;
+  // Units per pixel on the front row (about 14.5 units from the camera)
+  const visible = 2 * Math.tan((camera.fov * Math.PI) / 360) * 14.5 * camera.aspect;
+  const perPx = visible / W;
+  return { center: ((lr + rr) / 2 - W / 2) * perPx, width: Math.max(2, (rr - lr) * perPx) };
+}
+let lobbyCenter = 0;
 function placeLobby(players) {
   // One row for up to 7; past that two rows, the back row standing in the gaps of the front row
   const n = players.length;
   const front = n > 7 ? Math.ceil(n / 2) : n;
-  const spread = Math.min(1.7, 6.4 / Math.max(1, front - 1));
+  const gap = lobbyGap();
+  lobbyCenter = gap.center;
+  // Each Noodle is about 1.7 units wide with arms out at full size
+  let scale = n > 7 ? 0.7 : n > 5 ? 0.76 : 0.82;
+  scale = Math.min(scale, gap.width / front / 1.7);
+  const spread = front > 1 ? Math.min(1.7, (gap.width - 1.7 * scale) / (front - 1)) : 0;
   players.forEach((p, i) => {
     const a = actorFor(p);
     const row = i < front ? 0 : 1;
     const k = row ? i - front : i, count = row ? n - front : front;
-    a.x = (k - (count - 1) / 2) * spread + (row ? (count === front ? spread / 2 : 0) : 0) + lobbyX();
+    a.x = (k - (count - 1) / 2) * spread + (row && count === front ? spread / 2 : 0) + gap.center;
     a.z = row ? -2.3 : 1.0;
     a.y = 0;
-    a.scale = n > 7 ? 0.7 : n > 5 ? 0.76 : 0.82;
+    a.scale = scale;
     a.labelText = `<b>${A.escape(p.name)}</b>${p.id === A.state.hostId ? '<span>👑 host</span>' : p.id === A.myId() ? '<span>you</span>' : ''}`;
     a.placed = true;
     groups.lobby.add(a.blob);
@@ -1375,9 +1398,7 @@ function sync(state, prev) {
     // Lean the camera a little toward your own blob, and mark it with a ring on the stage.
     const mine = actors.get(A.myId());
     const mx = mine ? mine.x : 0;
-    // On an upright phone the panel covers the bottom half, so aim lower to lift the cast into the top half
-    const upright = window.innerWidth / window.innerHeight < 0.9;
-    setCamera(lobbyX() * 0.4 + (mx - lobbyX()) * 0.08, 2.6, 15.5, lobbyX() * 0.4 + (mx - lobbyX()) * 0.12, upright ? -2.2 : 1.25, 0, changed);
+        setCamera((mx - lobbyCenter) * 0.06, 2.6, 15.5, (mx - lobbyCenter) * 0.08, 1.25, 0, changed);
     if (mine) {
       youRing.visible = true;
       youRing.userData.actor = mine;
@@ -1385,7 +1406,7 @@ function sync(state, prev) {
     }
   } else if (mode === 'intro') {
     Object.entries(props).forEach(([k, p]) => { p.visible = k === state.round.mode; });
-    setCamera(0, 1.0, 12.5, 0, 0.2, 0, changed);
+    setCamera(0, 1.4, 12.5, 0, 0.75, 0, changed);
   } else if (mode === 'standings') {
     placeStandings(players, Math.max(1, ...players.map(p => p.total)));
     setCamera(0, 3.4, 22, 0, 3.1, 0, changed);
@@ -1406,13 +1427,11 @@ function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  // Pull back on narrow windows (phones held upright) so a stage about 10 units wide still fits across.
-  const a = w / h;
-  camera.fov = a >= 1.2 ? 32 : Math.min(70, Math.max(48, (2 * Math.atan(5 / 15.5 / a) * 180) / Math.PI));
+  camera.fov = 32;
   camera.updateProjectionMatrix();
 }
 resize();
-window.addEventListener('resize', resize);
+window.addEventListener('resize', () => { resize(); if (mode === 'lobby' && A.state) A.render(); });
 
 function loop() {
   requestAnimationFrame(loop);
@@ -1424,7 +1443,7 @@ function loop() {
   cam.pos.lerp(camTarget.pos, 0.06);
   cam.look.lerp(camTarget.look, 0.06);
   camera.position.copy(cam.pos);
-  camera.position.x += pointer.x * 0.6;
+  camera.position.x += pointer.x * 0.25;
   camera.position.y += pointer.y * 0.3;
   camera.lookAt(cam.look);
 
@@ -1445,7 +1464,7 @@ function loop() {
   }
   flashes.tick(t, mode === 'lobby' || mode === 'final');
   if (mode === 'intro') {
-    Object.values(props).forEach(p => { if (p.visible) { p.userData.tick(t); p.scale.setScalar(0.72 * ease(since / 0.6)); } });
+    Object.values(props).forEach(p => { if (p.visible) { p.userData.tick(t); const k = p.userData.fit * ease(since / 0.6); p.scale.setScalar(k); p.position.y = 0.5 - p.userData.cy * k; } });
   }
 
   for (const a of actors.values()) {

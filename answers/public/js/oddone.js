@@ -206,14 +206,13 @@
   const playing = () => A.state && A.state.phase === 'playing' && round().mode === 'oddone';
   const canTap = () => { const m = A.me(); return playing() && m && m.playing && data().stage === 'hunt' && huntT() >= 0 && g.claimed !== data().current; };
 
-  // Phones get the field on its side; same crowd, just transposed.
   let view = { rot: false, s: 1 };
   const toScreen = (x, y) => (view.rot ? [y, x] : [x, y]);
   function fit() {
     const canvas = $('oddCanvas');
     const wrapEl = canvas.parentElement;
     const w = Math.max(280, wrapEl.clientWidth - 8), h = Math.max(260, wrapEl.clientHeight - 8);
-    const rot = w < 560 && h > w;
+    const rot = false; // a PC game: the field is always landscape
     const sw = rot ? FH : FW, sh = rot ? FW : FH;
     const s = Math.min(w / sw, h / sh);
     const dpr = window.devicePixelRatio || 1;

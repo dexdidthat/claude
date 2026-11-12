@@ -1,6 +1,6 @@
 # Answers
 
-A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their phone or computer with a 4-letter code, and every show runs the same lineup of mini-games: Draw the Line, Odd One Out, Niche, Ballpark, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, Kick Return, Fair Split, Face Mash and Earworm. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
+A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Draw the Line, Odd One Out, Niche, Ballpark, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, Kick Return, Fair Split, Face Mash and Earworm. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
 
 ## Run it
 
@@ -13,7 +13,7 @@ npm start
 
 Open http://localhost:3000, type your name and press **Host**. Friends type their name and the room code and press **Join**. Set `PORT` to use another port.
 
-It's designed for a computer browser first, and it works on phones too.
+It's a PC browser game: play it on a computer with a keyboard and mouse (windows at least 1100 pixels wide). Phones aren't supported.
 
 Friends on the same Wi-Fi can join at `http://<your computer's local IP>:3000`. To play with people anywhere, deploy the folder to any Node host (Render, Railway, Fly.io and similar). Its start command is `npm start`.
 
@@ -35,7 +35,7 @@ Every game has the same format:
 4. **Standings**: animated scoreboard bars showing who moved up.
 5. Next mini-game, and after the last one a **podium** with confetti.
 
-The host's phone gets a button at the bottom to skip the intro, end a game early or move on.
+The host's screen gets a button at the bottom to skip the intro, end a game early or move on.
 
 ### Scoring and comebacks
 
@@ -103,7 +103,7 @@ Three notes, one at a time. Everyone goes quiet ("Shhh…" with a soft shushing 
 
 The room splits into two teams, Red and Blue (1v1, 2v2, 3v3 and up), around one air hockey table for 90 seconds. Every mallet is in your team's color with your face on the knob.
 
-- **Controls:** move your mouse (or drag a finger on a touch screen) and your mallet slides after it, anywhere on your team's half. Swing through the puck to smack it. The harder you swing, the faster it flies, and it bounces off the rails.
+- **Controls:** move your mouse and your mallet slides after it, anywhere on your team's half. Swing through the puck to smack it. The harder you swing, the faster it flies, and it bounces off the rails.
 - Score by knocking the puck through the other team's slot in the end rail. After a goal, the team that got scored on gets the puck on their side, like a real table.
 - **Uneven numbers:** the short team gets a computer mallet (CPU). With 3 players it's 2 against 1 + CPU, and one player alone plays the CPU.
 - A puck that sits still for 5 seconds goes back to the middle.
@@ -169,6 +169,8 @@ The server needs to reach `itunes.apple.com`, `audio-ssl.itunes.apple.com` and t
 
 ## Look and feel
 
+
+The lobby is a theater stage: velvet curtains, a gold-trimmed valance, slowly sweeping spotlights and the odd camera flash from the dark audience. The cast stands in the open gap between the two side panels (measured on screen, so nobody is covered at any window size), and the join code, invite link, player count and Start button share one bar along the bottom. Each game's announcement has three bands that never overlap: the title, a 3D picture sized to fit, and the countdown with how to play.
 The site uses the **After Hours** style, built for a night in with friends: dark by default (there's still a light theme), calm surfaces with thin borders and soft shadows, one gold accent, and no tilted stickers. Titles and buttons use **Bricolage Grotesque** and everything else uses **Inter**. Both load from Google Fonts. The 3D lobby stage is dark with a gold rim and marquee bulbs, and the podium is gold, silver and bronze.
 
 The Spelling Bee announcer uses the most natural British man's voice the browser has. Microsoft Edge's "Natural" voices (Ryan, Thomas) sound the most human, then macOS's Daniel or Arthur, then Chrome's "Google UK English Male".
@@ -240,7 +242,7 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 - `ballpark-questions.js`, `public/js/ballpark.js`: Ballpark's questions (with sources) and screen
 - `public/js/pitch.js`: Pitch Finder's meter and sound
 - `public/js/kickoff.js`: Kick Return's field, players and keyboard controls (the play runs in `server.js`)
-- `public/js/hockey.js`: Air Hockey's table, smoothing and mouse/touch controls (the physics lives in `server.js`)
+- `public/js/hockey.js`: Air Hockey's table, smoothing and mouse controls (the physics lives in `server.js`)
 - `people.js`, `wiki.js`, `public/js/faces.js`: Face Mash's people, photo fetching and the face blending
 - `public/prototypes/`: title screen prototypes
 - `public/js/boot.js`: title screen, menu and buttons
