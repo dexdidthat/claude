@@ -138,13 +138,12 @@ Objects live in `public/js/shared/objects.js`. Each one is a short function that
 
 ### Spelling Bee
 
-One speller at a time, in the spotlight, while everyone else watches. Each round, everyone still standing takes one turn at that grade, then the words get harder: 3rd → 4th → 5th → 6th → 7th → 8th grade, then Champion words.
+A real spelling bee on the theater stage from the lobby. Everyone still in stands in a row at the back of the stage. When it's your turn you walk up to the old-time microphone at the front, into the spotlight, while the others turn to watch. Get one wrong and you walk off into the wings.
 
-- The browser's own voice reads the word and a sentence for the whole room. The screen shows the speller, the meaning, the sentence with a blank and a row of empty letter tiles. Buttons replay the word or the sentence. Pasting is blocked.
-- Half spelling test, half typing race: after a 2-second listen, the speller gets a short clock (5 seconds for a short 3rd-grade word, a bit more for longer ones). Every letter they type pops onto everyone's screen as they type it. Enter locks it in; when the clock runs out, whatever they typed is judged.
-- Get it wrong and you're out. If everyone still in misses in the same round, nobody goes out, like a real bee.
-- **One life:** points go by finishing place: last one standing is 1st (1000), whoever went out last is 2nd (750), then 550, 400, 300, 220 and so on. If several are still in after 2 Champion rounds, they share 1st.
-- A turn takes about 10 seconds, so it's quick with a few players and longer with a big room. Words are in `spelling-words.js`: 12 per grade plus 8 Champion words, each with a meaning and a sentence. Each room avoids repeating words.
+- **The pronouncer** is a natural British voice, recorded ahead of time (not the browser's robot voice): it says the word, uses it in a sentence, then says the word again. "Say it again" and "Use it in a sentence" replay either part. The judge then says "That is correct," "I'm sorry, that is incorrect," or "I'm sorry, time is up."
+- The recordings are in `public/audio/bee/` (163 small MP3s, 2.7 MB). They were made with Piper, a free open-source text-to-speech program, using its "Alan" British English voice, by `tools/make-bee-audio.py`. Run that script again after changing `spelling-words.js`. If a recording is missing, the browser's own voice reads it instead.
+- One speller at a time, with a short clock: about 5 seconds for a short 3rd-grade word, a bit more for longer ones. Letters appear on everyone's screen as they're typed, and Enter locks it in. Grades climb each round: 3rd → 8th, then Champion words.
+- **One life:** points go by finishing place: last one standing is 1st (1000), whoever went out last is 2nd (750), then 550, 400, 300, 220 and so on. If everyone still in misses in the same round, nobody goes out.
 
 ### Face Mash
 

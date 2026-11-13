@@ -294,26 +294,28 @@
 
         <div id="mode-spell" class="mode" hidden>
           <div id="beeStage" class="bee-stage">
-            <div class="tune-top"><span id="beeGrade" class="tune-count"></span><div id="beeQueue" class="bee-queue"></div></div>
-            <div class="bee-spot">
-              <div class="bee-light"></div>
+            <div class="bee-top">
+              <span id="beeGrade" class="bee-grade"></span>
+              <div id="beeQueue" class="bee-queue"></div>
+            </div>
+            <div class="bee-panel">
               <div id="beeSpeller" class="bee-speller"></div>
               <div id="beeTiles" class="bee-tiles"></div>
               <div class="bee-timebar"><div id="beeTimeFill"></div></div>
               <p id="beeStatus" class="bee-status"></p>
               <div class="bee-clues">
-                <p class="bee-clue"><b>Means:</b> <span id="beeDef"></span></p>
-                <p class="bee-clue"><b>Sentence:</b> <span id="beeSentence"></span></p>
+                <p class="bee-clue"><b>Means</b> <span id="beeDef"></span></p>
+                <p class="bee-clue"><b>Sentence</b> <span id="beeSentence"></span></p>
               </div>
               <form id="beeForm" class="bee-form" autocomplete="off" hidden>
-                <input id="beeInput" maxlength="40" spellcheck="false" autocorrect="off" autocapitalize="off" placeholder="Type it fast and hit Enter!">
+                <input id="beeInput" maxlength="40" spellcheck="false" autocorrect="off" autocapitalize="off">
               </form>
               <div class="bee-buttons">
-                <button id="beeHear" class="btn small" type="button">🔊 Again</button>
-                <button id="beeSentenceBtn" class="btn small" type="button">💬 Sentence</button>
+                <button id="beeHear" class="btn small ghost" type="button">🔊 Say it again</button>
+                <button id="beeSentenceBtn" class="btn small ghost" type="button">💬 Use it in a sentence</button>
               </div>
             </div>
-            <div id="beeLine" class="bee-line"></div>
+            <div id="beeLine" class="bee-line" hidden></div>
           </div>
           <div id="beeResults" class="results" hidden></div>
         </div>

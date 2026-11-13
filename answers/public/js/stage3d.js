@@ -642,7 +642,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 sun.position.set(4, 9, 7);
 scene.add(sun);
 
-const groups = { lobby: new THREE.Group(), intro: new THREE.Group(), standings: new THREE.Group(), final: new THREE.Group() };
+const groups = { lobby: new THREE.Group(), intro: new THREE.Group(), standings: new THREE.Group(), final: new THREE.Group(), bee: new THREE.Group() };
 Object.values(groups).forEach(g => scene.add(g));
 const labelsEl = document.getElementById('stageLabels');
 
@@ -1341,6 +1341,63 @@ function placeLobby(players) {
   });
 }
 
+// ---------- the Spelling Bee: a vintage microphone at the front of the theater stage ----------
+const BEE_MIC = { x: 0.62, z: 2.75 };
+(() => {
+  const g = groups.bee;
+  const metal = 0xc9d2de, dark = 0x2a2e3a;
+  const base = outlined(new THREE.CylinderGeometry(0.42, 0.5, 0.08, 32), dark, 0.05);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.0, 12), toon(metal));
+  pole.position.y = 1.0;
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 10), toon(metal));
+  arm.position.set(-0.18, 2.05, 0); arm.rotation.z = 1.1;
+  // A capsule-shaped old-time mic head with a grille
+  const head = outlined(new THREE.CapsuleGeometry(0.13, 0.16, 6, 16), metal, 0.06);
+  head.position.set(-0.4, 2.15, 0); head.rotation.z = 0.5;
+  const grille = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.05, 20), toon(0xf2c14e));
+  grille.position.copy(head.position); grille.rotation.z = 0.5;
+  const mic = new THREE.Group();
+  mic.add(base, pole, arm, head, grille);
+  mic.position.set(BEE_MIC.x, 0, BEE_MIC.z);
+  g.add(mic);
+  // A warm pool of light on the spot where the speller stands
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,240,200,1)'); gr.addColorStop(0.6, 'rgba(255,230,180,.45)'); gr.addColorStop(1, 'rgba(255,230,180,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(1.5, 48), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+  pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.03, 2.2);
+  g.add(pool);
+})();
+
+// Everyone still in stands in a row at the back; the speller walks up to the mic;
+// whoever goes out walks off into the wings.
+function placeBee(state) {
+  const d = (state.round && state.round.data) || {};
+  const players = state.players.filter(p => p.playing);
+  const alive = new Set(d.alive || []), speller = d.turn && d.stage !== 'done' ? d.turn.player : null;
+  const justOut = d.turn && d.stage === 'result' && d.turn.ok === false ? d.turn.player : null;
+  const n = players.length, spread = Math.min(1.5, 8.5 / Math.max(1, n - 1));
+  players.forEach((p, i) => {
+    const a = actorFor(p);
+    let slotX = (i - (n - 1) / 2) * spread;
+    slotX += (slotX >= 0 ? 1 : -1) * 0.9; // leave a gap behind the mic so nobody hides behind the speller
+    let x = slotX, z = -3.3, gone = false;
+    if (p.id === speller) { x = 0; z = 2.2; }
+    if (!alive.has(p.id) && p.id !== justOut) { x = slotX < 0 ? -11 : 11; z = -0.6; gone = true; }
+    if (a.beeGone && gone) { a.placed = false; return; } // already off stage
+    a.x = x; a.z = z; a.y = 0;
+    a.scale = p.id === speller ? 0.95 : 0.6;
+    a.beeGone = false; a.walkOff = gone;
+    a.labelText = p.id === speller ? null : `<b>${A.escape(p.name)}</b>`;
+    a.placed = true;
+    groups.bee.add(a.blob);
+  });
+  const sp = speller && actors.get(speller);
+  return sp;
+}
+
 function placeStandings(players, max) {
   const sorted = players.slice().sort((a, b) => b.total - a.total);
   const n = sorted.length;
@@ -1383,13 +1440,14 @@ function placeFinal(players) {
 
 function sync(state, prev) {
   const phase = state ? state.phase : null;
-  const next = ({ lobby: 'lobby', intro: 'intro', standings: 'standings', final: 'final' })[phase] || null;
+  const next = phase === 'playing' && state.round && state.round.mode === 'spell' ? 'bee'
+    : ({ lobby: 'lobby', intro: 'intro', standings: 'standings', final: 'final' })[phase] || null;
   const changed = next !== mode;
   mode = next;
   document.body.classList.toggle('has3d-scene', !!mode);
   canvas.style.display = mode ? 'block' : 'none';
   labelsEl.style.display = mode ? 'block' : 'none';
-  Object.entries(groups).forEach(([k, g]) => { g.visible = k === mode; });
+  Object.entries(groups).forEach(([k, g]) => { g.visible = k === mode || (k === 'lobby' && mode === 'bee'); }); // the bee uses the lobby's theater
   for (const a of actors.values()) a.placed = false;
   const tidy = () => {
     // Anyone not in this scene leaves the stage.
@@ -1416,6 +1474,11 @@ function sync(state, prev) {
       youRing.userData.actor = mine;
       groups.lobby.add(youRing);
     }
+  } else if (mode === 'bee') {
+    youRing.visible = false;
+    placeBee(state);
+    // High and looking down a little, so the stage sits in the top half above the word panel
+    setCamera(0, 4.1, 15.5, 0, -0.55, 0, changed);
   } else if (mode === 'intro') {
     Object.entries(props).forEach(([k, p]) => { p.visible = k === state.round.mode; });
     setCamera(0, 1.4, 12.5, 0, 0.75, 0, changed);
@@ -1474,6 +1537,7 @@ function loop() {
     groups.lobby.children.forEach(c => { if (c.userData.bulb != null) c.material.color.setHex(Math.floor(t * 4 + c.userData.bulb) % 3 ? 0xfff3c4 : 0xf2c14e); });
     theater.tick(t);
   }
+  if (mode === 'bee') theater.tick(t);
   flashes.tick(t, mode === 'lobby' || mode === 'final');
   if (mode === 'intro') {
     Object.values(props).forEach(p => { if (p.visible) { p.userData.tick(t); const k = p.userData.fit * ease(since / 0.6); p.scale.setScalar(k); p.position.y = 0.5 - p.userData.cy * k; } });
@@ -1492,20 +1556,41 @@ function loop() {
       a.column.position.set(a.x, h / 2, a.z);
       y = h;
     }
+    if (mode === 'bee') {
+      // Walk (not teleport) to the spot: a gentle stroll with a little bounce, facing where you're going
+      if (a.px == null || a.beeKey !== startedAt) { a.px = a.x; a.pz = a.z; a.beeKey = startedAt; }
+      const dx = a.x - a.px, dz = a.z - a.pz, dist = Math.hypot(dx, dz), step = 2.6 * Math.min(0.25, t - (a.walkT || t)); a.walkT = t; // by the clock, not by frames
+      const walking = dist > 0.02;
+      if (walking) { const k = Math.min(1, step / dist); a.px += dx * k; a.pz += dz * k; }
+      else if (a.walkOff) { a.beeGone = true; b.parent && b.parent.remove(b); a.label.style.display = 'none'; continue; }
+      a.ps = (a.ps == null ? a.scale : a.ps) + (a.scale - (a.ps == null ? a.scale : a.ps)) * 0.06;
+      b.position.set(a.px, walking ? Math.abs(Math.sin(t * 9)) * 0.07 : 0, a.pz);
+      b.scale.setScalar(a.ps);
+      // Face where you're walking; standing still, the back row turns a little toward the speller
+      const sp = [...actors.values()].find(o => o.scale > 0.8 && o.blob.parent);
+      const want = walking ? Math.atan2(dx, dz) : sp && sp !== a ? Math.atan2((sp.px || 0) - a.px, (sp.pz || 0) - a.pz) * 0.35 : 0;
+      let diff = want - b.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      b.rotation.y += diff * 0.12;
+      a.labelX = a.px; a.labelZ = a.pz;
+    } else {
     b.position.set(a.x, y + drop * drop * 8, a.z);
     b.scale.setScalar(a.scale);
     // Look toward the mouse
     b.rotation.y += ((pointer.x * 0.7 - a.x * 0.04) - b.rotation.y) * 0.08;
+    a.labelX = a.x; a.labelZ = a.z; a.px = null;
+    }
     if (mode === 'final' && a.rank === 0 && (t - b.userData.hopAt) > 1.1) b.userData.hopAt = t;
     (b.userData.kind === 'noodle' ? animateNoodle : animateBlob)(b, t);
 
     if (a.labelText) {
-      v.set(a.x, y + (mode === 'standings' || mode === 'final' ? -0.15 : -0.2), a.z + 1.1).project(camera);
+      v.set(a.labelX, y + (mode === 'standings' || mode === 'final' ? -0.15 : -0.2), a.labelZ + (mode === 'bee' ? 0.7 : 1.1)).project(camera);
       if (mode === 'standings' || mode === 'final') v.set(a.x, y + (b.userData.height || 2.75) * a.scale + 0.15, a.z).project(camera);
+      if (mode === 'bee') v.set(a.labelX, (b.userData.height || 2.75) * a.ps + 0.2, a.labelZ).project(camera);
       const x = (v.x + 1) / 2 * window.innerWidth, yy = (1 - v.y) / 2 * window.innerHeight;
       a.label.style.display = 'block';
       a.label.style.transform = `translate(${x}px, ${yy}px) translate(-50%, ${mode === 'lobby' ? '0' : '-100%'})`;
-    }
+    } else a.label.style.display = 'none';
+
   }
   if (mode === 'final') confetti.tick(dt, t);
   renderer.render(scene, camera);

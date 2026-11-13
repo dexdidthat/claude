@@ -17,6 +17,8 @@ const PUB = path.join(ROOT, 'public');
   for (const f of fs.readdirSync(path.join(PUB, 'js/shared'))) copy('js/shared/' + f);
   copy('style.css');
   copy('vendor/three.module.min.js');
+  fs.mkdirSync(path.join(OUT, 'audio/bee'), { recursive: true });
+  for (const f of fs.readdirSync(path.join(PUB, 'audio/bee'))) copy('audio/bee/' + f); // the Spelling Bee pronouncer
   // Claude pages can't serve .bin files, so the face detector's weights travel inside a .js file
   // and shim.js hands them out when the detector asks for them.
   const models = {};

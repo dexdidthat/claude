@@ -43,6 +43,31 @@
     } catch {}
   }
 
+  // The pronouncer: real recordings made with a natural British voice (tools/make-bee-audio.py),
+  // played one after another. If a clip is missing, the browser's own voice reads it instead.
+  const hashWord = w => { let h = 0x811c9dc5; for (const c of w.toLowerCase()) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
+  const clipURL = name => new URL('audio/bee/' + name + '.mp3', document.baseURI).href;
+  let queue = [], current = null, seq = 0;
+  function stopVoice() { seq++; queue = []; if (current) { current.pause(); current = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+  // items: [{ clip, text, gap }] — play each clip (or speak its text), pausing `gap` ms after it
+  function speak(items) {
+    stopVoice();
+    const my = seq;
+    const next = () => {
+      if (my !== seq || !items.length) return;
+      const { clip, text, gap = 350 } = items.shift();
+      const after = () => setTimeout(next, gap);
+      const audio = new Audio(clipURL(clip));
+      current = audio;
+      audio.onended = after;
+      audio.onerror = () => { if (my === seq) { say(text); setTimeout(next, 600 + text.length * 70); } };
+      audio.play().catch(() => audio.onerror());
+    };
+    next();
+  }
+  const sayWord = (w, gap) => ({ clip: hashWord(w) + '-w', text: w + '.', gap });
+  const saySentence = (w, sentence, gap) => ({ clip: hashWord(w) + '-s', text: sentence.replace('___', w), gap });
+
   function ensure() {
     const key = A.state.code + ':' + round().number;
     if (b && b.key === key) return;
@@ -67,7 +92,7 @@
     if (b.turnShown !== d.turnNo) {
       b.turnShown = d.turnNo;
       const p = playerOf(t.player);
-      $('beeSpeller').innerHTML = p ? `${A.avatar(p)}<b>${mine ? 'Your turn!' : A.escape(p.name)}</b><span>${A.escape(t.grade)} · ${t.limit}s</span>` : '';
+      $('beeSpeller').innerHTML = p ? `<b>${mine ? 'Your turn!' : A.escape(p.name)}</b><span>is at the mic · ${t.limit} seconds</span>` : '';
       $('beeInput').value = '';
       $('beeSpeller').classList.remove('pop'); void $('beeSpeller').offsetWidth; $('beeSpeller').classList.add('pop');
     }
@@ -75,7 +100,14 @@
     if (b.spoken !== d.turnNo) {
       b.spoken = d.turnNo;
       const w = unhide(t.say);
-      say([`${w}.`, `${t.sentence.replace('___', w)}`, `${w}.`]);
+      setTimeout(() => { if (b.spoken === d.turnNo) speak([sayWord(w, 500), saySentence(w, t.sentence, 450), sayWord(w, 0)]); }, 900);
+    }
+
+    // The judge rules on it
+    if (result && b.ruled !== d.turnNo) {
+      b.ruled = d.turnNo;
+      const line = t.ok ? ['correct', 'That is correct.'] : (t.text || '').trim() ? ['wrong', "I'm sorry, that is incorrect."] : ['time', "I'm sorry, time is up."];
+      speak([{ clip: line[0], text: line[1] }]);
     }
 
     $('beeDef').textContent = t.def;
@@ -151,8 +183,8 @@
   }, 100);
   $('beeInput').addEventListener('paste', e => e.preventDefault());
   $('beeStage').addEventListener('click', e => { if (myTurn() && !e.target.closest('button')) $('beeInput').focus(); });
-  $('beeHear').onclick = () => { const t = data().turn; if (t) say(unhide(t.say), 0.82); };
-  $('beeSentenceBtn').onclick = () => { const t = data().turn; if (t) say(t.sentence.replace('___', unhide(t.say))); };
+  $('beeHear').onclick = () => { const t = data().turn; if (t) speak([sayWord(unhide(t.say))]); };
+  $('beeSentenceBtn').onclick = () => { const t = data().turn; if (t) speak([saySentence(unhide(t.say), t.sentence)]); };
 
   function renderResults() {
     const d = data(), pts = round().points || {};
@@ -176,7 +208,7 @@
     const revealed = A.state.phase !== 'playing';
     $('beeStage').hidden = revealed;
     $('beeResults').hidden = !revealed;
-    if (revealed) { if ('speechSynthesis' in window) speechSynthesis.cancel(); renderResults(); } else renderPlay();
+    if (revealed) { stopVoice(); renderResults(); } else renderPlay();
   }
 
   A.modes.spell = {
