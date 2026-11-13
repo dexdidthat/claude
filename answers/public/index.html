@@ -54,7 +54,7 @@
       <p id="homeError" class="error splash-error" hidden></p>
     </div>
     <div class="splash-games">
-      <div class="game-chip"><i style="background:#ffd23f">✏️</i>Draw the Line</div>
+      <div class="game-chip"><i style="background:#ff5c7a">🎢</i>Track Record</div>
       <div class="game-chip"><i style="background:#ff9fbd">👀</i>Odd One Out</div>
       <div class="game-chip"><i style="background:#2ec4b6">💎</i>Niche</div>
       <div class="game-chip"><i style="background:#f2c14e">🎯</i>Ballpark</div>
@@ -126,24 +126,35 @@
       </div>
 
       <div class="playfield">
-        <!-- Draw the Line -->
+        <!-- Track Record (the rollercoaster chart game) -->
         <div id="mode-drawline" class="mode" hidden>
-          <div class="dl-head">
-            <h2 id="chartTitle"></h2>
-            <p id="chartQuestion" class="question"></p>
-            <p id="chartUnit" class="unit"></p>
+          <div class="tr-top">
+            <div class="tr-title">
+              <span id="trSteps" class="tr-steps"></span>
+              <h2 id="chartTitle"></h2>
+              <p id="chartQuestion" class="question"></p>
+            </div>
+            <div id="trBoard" class="tr-board"></div>
           </div>
           <div class="chart-wrap">
             <svg id="chart" role="img"></svg>
-            <div id="drawHint" class="draw-hint">Draw the rest of the line ✏️</div>
+            <div id="drawHint" class="draw-hint">Build the rest of the track ✏️</div>
+            <div id="trBanner" class="tr-banner" hidden></div>
+            <div id="chartFact" class="fact-card" hidden></div>
           </div>
           <div class="dl-foot">
-            <div class="dl-left"><p id="chartSource" class="source"></p><div id="chartFact" class="fact-card" hidden></div></div>
+            <div class="dl-left"><p id="chartUnit" class="unit"></p><p id="chartSource" class="source"></p></div>
             <div class="actions">
+              <div id="trBets" class="tr-bets">
+                <button class="tr-bet on" data-bet="safe" type="button"><b>🙂 Safe</b><span>×1</span></button>
+                <button class="tr-bet" data-bet="sure" type="button"><b>😎 Confident</b><span>×1.5 · bad miss halves it</span></button>
+                <button class="tr-bet" data-bet="allin" type="button"><b>🔥 All in</b><span>×2 · bad miss scores 0</span></button>
+              </div>
               <button id="clearBtn" class="btn">Clear</button>
-              <button id="submitBtn" class="btn primary" disabled>Lock in my line</button>
+              <button id="submitBtn" class="btn primary" disabled>Lock it in</button>
             </div>
           </div>
+          <div id="trResults" class="results" hidden></div>
         </div>
 
         <!-- Odd One Out -->

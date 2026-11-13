@@ -800,25 +800,37 @@ scene.add(floaters);
 // ---------- intro props ----------
 const props = {};
 props.drawline = (() => {
+  // A little rollercoaster: a looping track on wooden supports with a car racing round it
   const g = new THREE.Group();
-  const board = outlined(new THREE.BoxGeometry(5.4, 3.4, 0.2), 0xffffff, 0.02);
-  g.add(board);
-  const pts = [[-2.2, -1.1], [-1.2, -0.4], [-0.4, -0.8], [0.5, 0.3], [1.3, 0.1], [2.2, 1.2]].map(([x, y]) => new THREE.Vector3(x, y, 0.2));
+  const pts = [[-3, 0.6, 0], [-1.8, 2.4, 0], [-0.8, 0.5, 0], [0.4, 1.2, 0], [1.2, 2.8, 0.4], [1.9, 1.6, 1.1], [1.3, 0.7, 0.4], [2.6, 1.9, -0.2], [3.2, 0.8, 0]]
+    .map(([x, y, z]) => new THREE.Vector3(x, y, z));
   const curve = new THREE.CatmullRomCurve3(pts);
-  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 0.09, 10), toon(0xff5d8f));
-  g.add(tube);
-  pts.forEach(p => { const d = outlined(SMALL_SPHERE, 0x1d1a2e, 0.1); d.scale.setScalar(0.14); d.position.copy(p); g.add(d); });
-  const pencil = new THREE.Group();
-  const shaft = outlined(new THREE.CylinderGeometry(0.16, 0.16, 2.2, 6), 0xffd23f, 0.08);
-  const tip = outlined(new THREE.ConeGeometry(0.16, 0.45, 6), 0xf4d2a1, 0.1);
-  tip.position.y = -1.32; tip.rotation.x = Math.PI;
-  const eraser = outlined(new THREE.CylinderGeometry(0.16, 0.16, 0.3, 12), 0xff8fb1, 0.08);
-  eraser.position.y = 1.25;
-  pencil.add(shaft, tip, eraser);
-  pencil.position.set(2.5, 2.2, 0.6);
-  pencil.rotation.z = 0.6;
-  g.add(pencil);
-  g.userData.tick = t => { pencil.position.y = 2.3 + Math.sin(t * 3) * 0.12; g.rotation.y = Math.sin(t * 0.7) * 0.35; };
+  const rail = new THREE.Mesh(new THREE.TubeGeometry(curve, 160, 0.08, 8), toon(0xdfe6ee));
+  const rail2 = new THREE.Mesh(new THREE.TubeGeometry(curve, 160, 0.08, 8), toon(0xdfe6ee));
+  rail2.position.z = 0.32;
+  g.add(rail, rail2);
+  for (let i = 0; i <= 26; i++) {
+    const p = curve.getPoint(i / 26);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.09, p.y + 0.4, 0.09), toon(0x8a5a3b));
+    leg.position.set(p.x, (p.y - 0.4) / 2, p.z + 0.16);
+    g.add(leg);
+  }
+  const ground = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.12, 2.6), toon(0x2a2340));
+  ground.position.y = -0.46;
+  g.add(ground);
+  const car = new THREE.Group();
+  const body = outlined(new THREE.BoxGeometry(0.62, 0.32, 0.5), 0xff5c7a, 0.08);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.08, 0.52), toon(0xf2c14e));
+  stripe.position.y = 0.06;
+  car.add(body, stripe);
+  for (const hx of [-0.14, 0.14]) { const head = outlined(SMALL_SPHERE, 0xf4d7b8, 0.1); head.scale.setScalar(0.13); head.position.set(hx, 0.3, 0); car.add(head); }
+  g.add(car);
+  g.userData.tick = t => {
+    const u = (t * 0.22) % 1, p = curve.getPoint(u), tan = curve.getTangent(u);
+    car.position.set(p.x, p.y + 0.24, p.z + 0.16);
+    car.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), tan.normalize());
+    g.rotation.y = Math.sin(t * 0.5) * 0.35 - 0.15;
+  };
   return g;
 })();
 props.oddone = (() => {

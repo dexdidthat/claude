@@ -1,6 +1,6 @@
 # Answers
 
-A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Draw the Line, Odd One Out, Niche, Ballpark, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, Kick Return, Fair Split, Face Mash and Earworm. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
+A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, Kick Return, Fair Split, Face Mash and Earworm. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
 
 ## Run it
 
@@ -41,11 +41,15 @@ The host's screen gets a button at the bottom to skip the intro, end a game earl
 
 Points add up across the whole show; the podium at the end shows the totals. To give players who are behind a chance to catch up, **the last two games are worth more**: the second-to-last pays **×1.5** and the final game pays **×2**. The multiplier shows on the lineup in the lobby, on the game's intro card ("⚡ DOUBLE POINTS! ⚡"), at the top of the screen during play, on the standings ("next up… double points!") and on each player's score bubble. It follows whatever games the host has switched on.
 
-### Game 1: Draw the Line
+### Game 1: Track Record (the rollercoaster chart game)
 
-Everyone sees the start of a real chart, like U.S. gas prices since 1995, and draws where they think it goes. At the reveal, the real line draws itself first (with a glow so it stands out), then each player's guess fades in one at a time, yours last. Up to 1000 points, based on how far your line is from the real one on average: off by 5% of the chart's height scores 875, and off by 40% or more scores 0.
+Every real-world chart is a rollercoaster at a theme park at night. Three tracks per game, one at a time.
 
-**Fact check:** once the real line has drawn, a card shows the real numbers and how much they changed (for example "1960: 20.3 → 2024: 28.6, up 41%"), one true fact about the chart, the source, and a "See the data" link to the source's own data page. Every number in `datasets.js` was checked against its source (EIA, NOAA, NASA GISS, NSIDC, Freddie Mac, the Census Bureau and Our World in Data), and London's daylight is calculated with NOAA's sunrise/sunset formula. Charts that couldn't be checked were removed.
+- **Build it:** the start of the track is already built (the real data so far) on wooden supports. Everything after that is a fenced-off construction zone. Draw the rest of the track with your mouse; it lights up in neon in your color, with your current height shown as you go.
+- **Bet on it:** before locking in, pick how sure you are. **Safe** pays ×1. **Confident** pays ×1.5, but a bad miss halves it. **All in** pays ×2, but a bad miss scores nothing.
+- **Ride it:** a car full of riders (hands up) rides the real track as it builds itself. Everyone's tracks show faintly in their colors. At every checkpoint the car passes, a ★ pops up for anyone who nailed it and a ring for anyone close, and the scoreboard counts stars live. When the car pulls in, the closest builder gets the 🏆 banner and the fact check appears with the real numbers, the change and the source link.
+- **Scoring per track:** 80% for how close your whole track was, 20% for stars, then the bet. Perfect safe tracks add up to about 560 for the game; going all in on all three perfect tracks is about 1,100.
+- Charts live in `datasets.js`, each with a checked source, link and fact.
 
 ### Game 2: Odd One Out
 
@@ -209,14 +213,14 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 
 ## Adding to it
 
-- **Charts** for Draw the Line live in `datasets.js`. Each has a `source`, a `link` to the data and a checked `fact`; check any new chart against its source before adding it.
+- **Charts** for Track Record live in `datasets.js`. Each has a `source`, a `link` to the data and a checked `fact`; check any new chart against its source before adding it.
 - **Mini-games**: each one is an entry in `MODES` in `server.js` (setup, what players see, what they send, scoring) plus a file in `public/js/` that registers in `A.modes`. The order of the show is `LINEUP` in `server.js`.
 
 ## Practice mode (one device, computer players)
 
 `node tools/build-practice.js` builds `practice/dist`: the same game with its server running inside the page, so it works as a plain static page (for example a Claude artifact). You play against three computer players (Robo Rita, Beep Boop Bob and Captain Byte, from sharp to sloppy) who play every game through the real rules.
 
-- Games: Draw the Line, Odd One Out, Niche, Ballpark, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, Kick Return, Fair Split and Face Mash. Earworm is left out because a static page can't fetch the song previews.
+- Games: Track Record, Odd One Out, Niche, Ballpark, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, Kick Return, Fair Split and Face Mash. Earworm is left out because a static page can't fetch the song previews.
 - Face Mash uses the photos of the week the page was built, built into the page. Rebuild to get the next week's faces.
 - Files: `practice/shim.js` (the in-page server and request handling), `practice/bots.js` (the computer players), `tools/build-practice.js` (the build).
 
@@ -228,7 +232,7 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 ## Files
 
 - `server.js`: rooms, the show's flow, timers, mini-game rules and scoring, using Server-Sent Events for live updates
-- `datasets.js`: charts for Draw the Line
+- `datasets.js`: charts for Track Record
 - `public/index.html`, `public/style.css`: all screens and both themes
 - `public/js/app.js`: connection, lobby, intros, standings and podium
 - `public/js/drawline.js`, `public/js/oddone.js`, `public/js/niche.js`, `public/js/slice.js`: the mini-games

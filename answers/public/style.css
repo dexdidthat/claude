@@ -1009,3 +1009,48 @@ body[data-screen="lobby"] .room-badge { display: none; } /* the code is in the b
 #flashes.pop::after { content: ''; position: fixed; inset: 0; background: #fff; animation: roomFlash .35s ease-out forwards; }
 @keyframes roomFlash { 0% { opacity: .07; } 100% { opacity: 0; } }
 
+
+/* ---------- Track Record (the rollercoaster) ---------- */
+.tr-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; padding: 0 4px 6px; }
+.tr-title h2 { font-size: clamp(1.5rem, 3.4vh, 2.1rem); margin: 2px 0 0; }
+.tr-title .question { font-size: clamp(1.05rem, 2.4vh, 1.4rem); margin: 0; color: var(--muted); }
+.tr-steps { display: flex; gap: 6px; }
+.tr-steps span { font-size: .78rem; padding: 2px 10px; border-radius: 6px; border: 1px solid var(--line); color: var(--muted); }
+.tr-steps span.now { color: var(--ink); border-color: var(--accent); }
+.tr-steps span.done { color: var(--good); }
+.tr-board { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 55%; }
+.tr-board span { font-size: .9rem; padding: 3px 10px; border-radius: 8px; border: 1px solid var(--line); color: var(--muted); background: var(--card2); }
+.tr-board span.in { color: var(--ink); border-color: var(--c); }
+.tr-board span.row { color: var(--ink); border-left: 3px solid var(--c); display: inline-flex; gap: 5px; align-items: baseline; }
+.tr-board span.row i { font-style: normal; color: var(--accent); letter-spacing: 1px; }
+.tr-board span.row em { font-style: normal; color: var(--good); font-weight: 700; }
+.tr-board span.row.bust em { color: var(--bad); }
+#chart { border-radius: 16px; cursor: crosshair; }
+#chart .tr-grid { stroke: rgba(255, 255, 255, .07); stroke-width: 1; }
+#chart .tr-guide { stroke: rgba(110, 180, 255, .22); stroke-dasharray: 3 6; }
+#chart .tr-tick { fill: #9aa0b8; font-size: 14px; font-family: var(--hand); }
+#chart .tr-sign { font-family: var(--display); font-weight: 800; font-size: 13px; fill: #16181f; letter-spacing: .04em; }
+#chart .tr-station { font-family: var(--display); font-weight: 800; font-size: 9px; fill: #f2c14e; letter-spacing: .06em; }
+#chart .tr-live { font-family: var(--display); font-weight: 700; font-size: 14px; fill: #fff; }
+#chart .tr-star { font-size: 22px; fill: #ffd84a; paint-order: stroke; stroke: #16181f; stroke-width: 3px; }
+#chart .tr-ghost { opacity: .7; }
+#chart .tr-twinkle { animation: twinkle 3s ease-in-out infinite; }
+@keyframes twinkle { 50% { opacity: .1; } }
+.draw-hint { top: 44%; }
+.tr-banner { position: absolute; left: 50%; top: 42%; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
+  background: rgba(10, 11, 16, .82); color: #fff; padding: 8px 20px; border-radius: 12px; font-family: var(--display); font-weight: 700; font-size: 1.15rem;
+  border: 1px solid rgba(242, 193, 78, .5); animation: popIn .35s ease-out both; }
+.tr-bets { display: flex; gap: 6px; }
+.tr-bet { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 5px 10px; cursor: pointer; text-align: left;
+  background: var(--card2); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); font-family: var(--hand); }
+.tr-bet b { font-size: .95rem; }
+.tr-bet span { font-size: .72rem; color: var(--muted); }
+.tr-bet.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card2)); }
+.tr-bet[data-bet="allin"].on { border-color: var(--pink); box-shadow: 0 0 0 1px var(--pink); background: color-mix(in srgb, var(--pink) 14%, var(--card2)); }
+#mode-drawline .dl-foot .unit { margin: 0; color: var(--muted); font-size: .95rem; }
+#mode-drawline .actions { display: flex; align-items: center; gap: 10px; }
+.intro[data-mode="drawline"] .intro-name { color: #ff5c7a; }
+#mode-drawline .chart-wrap .fact-card { position: absolute; left: 90px; bottom: 54px; max-width: min(640px, 58%); margin: 0; z-index: 2;
+  background: rgba(12, 13, 18, .92); border: 1px solid rgba(255,255,255,.12); color: #eceef3; padding: 10px 14px; border-radius: 12px; }
+#mode-drawline .fact-line { font-size: 1.1rem; } #mode-drawline .fact-note { font-size: 1rem; } #mode-drawline .fact-source { font-size: .85rem; }
+.tr-banner.top { top: 14px; }

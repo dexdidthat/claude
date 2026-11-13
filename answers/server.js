@@ -30,51 +30,69 @@ const WAVE_PAUSE_MS = 1400;
 // Each mini-game gets a round object and fills in round.points (playerId → points).
 
 const MODES = {
+  // Track Record: each chart is a rollercoaster track. The start is built; you build the rest
+  // by drawing it, bet on how sure you are, then ride the real track and see who was closest.
   drawline: {
-    name: 'Draw the Line',
-    howTo: 'You get the start of a real chart. Draw where you think the line goes. The closer you are, the more points.',
-    seconds: 45,
+    name: 'Track Record',
+    howTo: 'Each real-world chart is a rollercoaster. The start of the track is built: draw the rest, bet on how sure you are, then ride the real track. Three tracks!',
+    seconds: 40,
+    rounds: 3, leadIn: 1500, max: [180, 180, 200],
     setup(room, round) {
       const used = room.usedCharts;
       let choices = DATASETS.filter(d => !used.has(d.id));
-      if (!choices.length) { used.clear(); choices = DATASETS; }
-      const ds = choices[crypto.randomInt(choices.length)];
-      used.add(ds.id);
-      round.datasetId = ds.id;
-      round.guesses = new Map();
+      if (choices.length < this.rounds) { used.clear(); choices = DATASETS; }
+      round.charts = shuffle(choices).slice(0, this.rounds).map(d => d.id);
+      round.charts.forEach(id => used.add(id));
+      round.guesses = round.charts.map(() => new Map()); // per track: playerId → { values, bet }
+      round.results = [];
+      round.q = -1;
+    },
+    begin(room, round, ctx) {
+      round.ctx = ctx;
+      trackStart(room, round, 0);
     },
     publicData(round, revealed) {
-      const ds = DATASETS.find(d => d.id === round.datasetId);
+      const q = round.q;
+      const ds = q >= 0 ? DATASETS.find(d => d.id === round.charts[q]) : null;
+      const riding = round.stage === 'ride' || revealed;
       return {
-        chart: {
+        q, count: round.charts.length, stage: round.stage, drawStart: round.drawStart || 0, rideStart: round.rideStart || 0, ride: TRACK_RIDE,
+        chart: ds ? {
           id: ds.id, title: ds.title, question: ds.question, unit: ds.unit, source: ds.source,
-          ...(revealed ? { link: ds.link, fact: ds.fact } : {}),
+          ...(riding ? { link: ds.link, fact: ds.fact } : {}),
           prefix: ds.prefix, suffix: ds.suffix, decimals: ds.decimals,
           x: ds.x, labels: ds.labels || null, reveal: ds.reveal, yMin: ds.yMin, yMax: ds.yMax,
-          // The hidden part of the line is only sent at the reveal.
-          y: revealed ? ds.y : ds.y.slice(0, ds.reveal),
-        },
-        guesses: revealed ? Object.fromEntries(round.guesses) : null,
+          // The hidden part of the track is only sent for the ride.
+          y: riding ? ds.y : ds.y.slice(0, ds.reveal),
+        } : null,
+        locked: q >= 0 ? [...round.guesses[q].keys()] : [],
+        guesses: riding && q >= 0 ? Object.fromEntries(round.guesses[q]) : null,
+        results: round.results.slice(),
       };
     },
-    act(round, player, body) {
-      if (round.guesses.has(player.id)) return { error: 'You already locked in.' };
-      const ds = DATASETS.find(d => d.id === round.datasetId);
+    act(round, player, body, room) {
+      const q = round.q;
+      if (round.stage !== 'draw' || Number(body.q) !== q) return { error: 'Not building right now.' };
+      if (round.guesses[q].has(player.id)) return { error: 'You already locked in.' };
+      const ds = DATASETS.find(d => d.id === round.charts[q]);
       const need = ds.y.length - ds.reveal;
       const values = Array.isArray(body.values) ? body.values : [];
       if (values.length !== need || values.some(v => typeof v !== 'number' || !isFinite(v))) {
-        return { error: 'Draw the line all the way to the end first.' };
+        return { error: 'Build the track all the way to the end first.' };
       }
-      round.guesses.set(player.id, values.map(v => Math.min(ds.yMax, Math.max(ds.yMin, v))));
-      round.done.add(player.id);
+      const bet = TRACK_BETS[body.bet] ? body.bet : 'safe';
+      round.guesses[q].set(player.id, { values: values.map(v => Math.min(ds.yMax, Math.max(ds.yMin, v))), bet });
+      const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !round.guesses[q].has(id); });
+      if (!waiting.length) round.ctx.setTimer(room, 900, () => trackRide(room, round, q));
       return { ok: true };
     },
+    skip(room, round) {
+      if (round.stage === 'draw') trackRide(room, round, round.q);
+      else if (round.stage === 'ride') trackNext(room, round);
+    },
     score(round) {
-      const ds = DATASETS.find(d => d.id === round.datasetId);
-      for (const id of round.players) {
-        const g = round.guesses.get(id);
-        round.points.set(id, g ? drawlineScore(ds, g) : 0);
-      }
+      for (const id of round.players) round.points.set(id, 0);
+      for (const res of round.results) for (const [id, r] of Object.entries(res.players)) if (round.points.has(id)) round.points.set(id, round.points.get(id) + r.points);
     },
   },
 
@@ -1539,6 +1557,66 @@ function ballEnd(room, round, i) {
 function ballNext(room, round) {
   if (room.round !== round || round.stage !== 'show') return;
   if (round.q + 1 < round.questions.length) ballStart(room, round, round.q + 1);
+  else { round.stage = 'done'; round.ctx.reveal(room); }
+}
+
+// ---- Track Record helpers ----
+// Bets: a sure thing pays more, but a bad miss costs you.
+const TRACK_BETS = {
+  safe: { mult: 1, bust: 0, label: 'Safe' },
+  sure: { mult: 1.5, bust: 0.4, bustMult: 0.5, label: 'Confident' },
+  allin: { mult: 2, bust: 0.6, bustMult: 0, label: 'All in' },
+};
+const TRACK_RIDE = { start: 1200, perPoint: 450, after: 4200 };
+
+function trackStart(room, round, q) {
+  round.q = q;
+  round.stage = 'draw';
+  round.drawStart = Date.now() + MODES.drawline.leadIn;
+  round.deadline = round.drawStart + MODES.drawline.seconds * 1000;
+  round.ctx.setTimer(room, MODES.drawline.leadIn + MODES.drawline.seconds * 1000 + 1200, () => trackRide(room, round, q));
+  round.ctx.broadcast(room);
+}
+
+// Score one track: how close the whole line was, plus a star for every checkpoint you nailed.
+function trackScore(ds, values, max) {
+  const hidden = ds.y.slice(ds.reveal), range = ds.yMax - ds.yMin;
+  let err = 0, stars = 0;
+  const marks = hidden.map((v, i) => {
+    const off = Math.abs(values[i] - v) / range;
+    err += off;
+    if (off <= 0.04) { stars++; return 2; } // a star
+    return off <= 0.1 ? 1 : 0;              // close
+  });
+  err /= hidden.length;
+  const raw = max * 0.8 * Math.max(0, 1 - 2.5 * err) + max * 0.2 * (stars / hidden.length);
+  return { raw: Math.round(raw), stars, marks };
+}
+
+function trackRide(room, round, q) {
+  if (room.round !== round || round.q !== q || round.stage !== 'draw') return;
+  const ds = DATASETS.find(d => d.id === round.charts[q]), max = MODES.drawline.max[q];
+  const players = {};
+  for (const [id, g] of round.guesses[q]) {
+    if (!round.players.includes(id)) continue;
+    const s = trackScore(ds, g.values, max), bet = TRACK_BETS[g.bet];
+    const busted = bet.bust && s.raw < max * bet.bust;
+    const points = Math.round(s.raw * (busted ? bet.bustMult : bet.mult));
+    players[id] = { raw: s.raw, stars: s.stars, marks: s.marks, bet: g.bet, busted: !!busted, points };
+  }
+  const best = Object.entries(players).sort((a, b) => b[1].raw - a[1].raw)[0];
+  round.results[q] = { chart: ds.id, title: ds.title, players, best: best ? best[0] : null };
+  round.stage = 'ride';
+  round.rideStart = Date.now();
+  const len = TRACK_RIDE.start + (ds.y.length - ds.reveal) * TRACK_RIDE.perPoint + TRACK_RIDE.after;
+  round.deadline = round.rideStart + len;
+  round.ctx.setTimer(room, len, () => trackNext(room, round));
+  round.ctx.broadcast(room);
+}
+
+function trackNext(room, round) {
+  if (room.round !== round || round.stage !== 'ride') return;
+  if (round.q + 1 < round.charts.length) trackStart(room, round, round.q + 1);
   else { round.stage = 'done'; round.ctx.reveal(room); }
 }
 

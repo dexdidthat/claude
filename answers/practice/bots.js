@@ -40,12 +40,20 @@
       const k = r.number + ':' + r.mode + ':';
       const s = bot.skill;
       switch (r.mode) {
-        case 'drawline': plan(bot, k, rand(6000, 20000), () => {
-          const ds = DATASETS.find(d => d.id === r.datasetId), range = ds.yMax - ds.yMin;
-          const drift = gauss() * (1 - s) * 0.15 * range;
-          const values = ds.y.slice(ds.reveal).map((v, i) => v + drift * (i + 1) / (ds.y.length - ds.reveal) + gauss() * (1 - s) * 0.08 * range);
-          act(bot, { values });
-        }); break;
+        case 'drawline': {
+          // Build each track: sharper bots stay closer to the real line, and bet bigger when they're good
+          if (r.stage !== 'draw' || r.q < 0) break;
+          const q = r.q;
+          plan(bot, k + 't' + q, (r.drawStart - now) + rand(6000, 22000), () => {
+            if (room.round !== r || r.q !== q || r.stage !== 'draw') return;
+            const ds = DATASETS.find(d => d.id === r.charts[q]), range = ds.yMax - ds.yMin;
+            const drift = gauss() * (1 - s) * 0.15 * range;
+            const values = ds.y.slice(ds.reveal).map((v, i) => v + drift * (i + 1) / (ds.y.length - ds.reveal) + gauss() * (1 - s) * 0.08 * range);
+            const bet = Math.random() < s * 0.5 ? 'allin' : Math.random() < 0.5 ? 'sure' : 'safe';
+            act(bot, { q, values, bet });
+          });
+          break;
+        }
 
         case 'oddone': {
           // Shared rounds: each bot spots it after a while; whoever is fastest wins the round
