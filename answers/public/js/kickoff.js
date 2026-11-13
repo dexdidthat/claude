@@ -5,6 +5,7 @@
   const DELAY = 80;
   const RET = '#f2c14e', DEF = '#e5484d';
   const PIX = "'Press Start 2P', monospace";
+  const PX = 4;  // the arcade screen: 1 pixel = 4 world units, scaled up with no smoothing
 
   let ticks = [], raf = null, key = null, fieldImg = null;
   const round = () => A.state.round;
@@ -24,7 +25,7 @@
 
   // ---------- the field, drawn once at low resolution for a chunky retro look ----------
   function makeField(F) {
-    const S = 4; // 1 field pixel = 4 world units
+    const S = PX; // 1 screen pixel = PX world units
     const c = document.createElement('canvas');
     c.width = F.w / S; c.height = Math.round(F.h / S);
     const x = c.getContext('2d');
@@ -41,7 +42,7 @@
     x.fillRect(0, 0, c.width, 1); x.fillRect(0, c.height - 1, c.width, 1);
     // End zone lettering
     x.save(); x.fillStyle = 'rgba(255,255,255,.75)'; x.font = '8px "Press Start 2P", monospace'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    for (const [ex, rot, txt] of [[F.goal[0] / S / 2, -Math.PI / 2, 'RETURN'], [(F.goal[1] + F.w) / S / 2, Math.PI / 2, 'ANSWERS']]) {
+    for (const [ex, rot, txt] of [[F.goal[0] / S / 2, -Math.PI / 2, 'RETURN'], [(F.goal[1] + F.w) / S / 2, Math.PI / 2, 'TO DA HOUSE']]) {
       x.save(); x.translate(ex, c.height / 2); x.rotate(rot); x.fillText(txt, 0, 0); x.restore();
     }
     x.restore();
@@ -59,48 +60,70 @@
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
 
-  function drawPlayer(ctx, F, s, now, isRet, me) {
-    const [id, x, y, fx, fy, flags] = s;
-    const p = player(id), r = F.r, spin = flags & 1, fast = flags & 2, down = flags & 4;
-    const jersey = isRet ? RET : DEF;
-    ctx.save(); ctx.translate(x, y);
-    ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(3, 5, r + 2, r * 0.7, 0, 0, 7); ctx.fill();
-    if (fast && !down) { // speed lines
-      ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 3;
-      for (const o of [-7, 0, 7]) { ctx.beginPath(); ctx.moveTo(-fx * (r + 4) - fy * o, -fy * (r + 4) + fx * o); ctx.lineTo(-fx * (r + 22) - fy * o, -fy * (r + 22) + fx * o); ctx.stroke(); }
-    }
-    ctx.rotate(spin ? now / 40 : down ? 1.3 : 0);
-    // Shoulder pads: a chunky block body, like an old cartridge game
-    ctx.fillStyle = jersey; rr(ctx, -r, -r * 0.72, r * 2, r * 1.44, 4); ctx.fill();
-    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(-r, r * 0.28, r * 2, r * 0.44);
-    // Helmet with your face
-    const hr = r * 0.78;
-    ctx.fillStyle = isRet ? '#fff4d1' : '#ffd9d9'; ctx.beginPath(); ctx.arc(0, -2, hr + 2, 0, 7); ctx.fill();
-    const img = p && faceImg(p);
-    if (img && img.complete && img.naturalWidth) { ctx.save(); ctx.beginPath(); ctx.arc(0, -2, hr, 0, 7); ctx.clip(); ctx.drawImage(img, -hr * 1.1, -2 - hr * 1.1, hr * 2.2, hr * 2.2); ctx.restore(); }
-    else { ctx.fillStyle = '#9aa3b5'; ctx.beginPath(); ctx.arc(0, -2, hr, 0, 7); ctx.fill(); }
-    ctx.strokeStyle = 'rgba(30,30,40,.7)'; ctx.lineWidth = 1.5;
-    for (const o of [-2, 3]) { ctx.beginPath(); ctx.moveTo(-hr * 0.8, o); ctx.lineTo(hr * 0.8, o); ctx.stroke(); }
-    ctx.restore();
-    if (me) { ctx.strokeStyle = '#fff'; ctx.setLineDash([4, 3]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r + 7, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
-    // Name tag in pixel type
-    ctx.font = `8px ${PIX}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    const label = me ? 'YOU' : nameOf(id).toUpperCase().slice(0, 10), tw = ctx.measureText(label).width + 8;
-    ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(x - tw / 2, y - r - 20, tw, 13);
-    ctx.fillStyle = isRet ? RET : '#fff'; ctx.fillText(label, x, y - r - 8);
+  // ---------- pixel-art football players, built from each person's own character ----------
+  // Their helmet is their character's color with their face (shrunk to a few pixels) behind the facemask;
+  // the jersey is the side they're on: gold for the returner, red for the tacklers.
+  const tiny = {};
+  function tinyFace(p) {
+    const k = p.id + JSON.stringify(p.look) + p.color;
+    if (tiny[k] && tiny[k].ok) return tiny[k];
+    const img = faceImg(p), c = tiny[k] || document.createElement('canvas');
+    c.width = c.height = 6; tiny[k] = c;
+    const x = c.getContext('2d');
+    x.fillStyle = p.color; x.fillRect(0, 0, 6, 6);
+    if (img.complete && img.naturalWidth) { x.imageSmoothingEnabled = true; x.drawImage(img, img.naturalWidth * 0.18, img.naturalHeight * 0.12, img.naturalWidth * 0.64, img.naturalHeight * 0.64, 0, 0, 6, 6); c.ok = true; }
+    return c;
+  }
+  const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); return `rgb(${[n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(v * f)))).join(',')})`; };
+  const last = {};
+  function drawSprite(g, s, now, isRet) {
+    const [id, wx, wy, fx, , flags] = s;
+    const p = player(id), spin = flags & 1, fast = flags & 2, down = flags & 4;
+    const x = Math.round(wx / PX), y = Math.round(wy / PX) + 5; // feet
+    const prev = last[id] || [wx, wy, now];
+    const moving = Math.hypot(wx - prev[0], wy - prev[1]) > 0.6;
+    if (now - prev[2] > 40) last[id] = [wx, wy, now];
+    const step = moving ? Math.floor(now / 110) % 2 : 0;
+    let face = fx >= 0 ? 1 : -1;
+    if (spin) face = Math.floor(now / 70) % 2 ? 1 : -1;
+    const helmet = p ? p.color : '#9aa3b5', jersey = isRet ? '#f2c14e' : '#e5484d', pants = '#eceef3', skin = '#16181f';
+    const px = (dx, dy, w, h, col) => { g.fillStyle = col; g.fillRect(x + (face > 0 ? dx : -dx - w), y + dy, w, h); };
+    g.save();
+    // shadow
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x - 6, y, 12, 2);
+    if (down) { g.translate(x, y - 3); g.rotate(face * Math.PI / 2); g.translate(-x, -(y - 3)); }
+    else if (fast && !isRet) { g.translate(x, y); g.rotate(face * 0.6); g.translate(-x, -y); } // diving
+    // legs and shoes (two frames of a run)
+    const l1 = step ? -1 : 1;
+    px(-3, -5 + (step ? 1 : 0), 2, 4, skin); px(1, -5 + (step ? 0 : 1), 2, 4, skin);
+    px(-3 + l1, -1, 3, 1, '#0b0c10'); px(1 - l1, -1, 3, 1, '#0b0c10');
+    // pants
+    px(-4, -8, 8, 3, pants); px(-4, -6, 8, 1, shade(pants, 0.8));
+    // jersey with shoulder pads, a stripe and a number
+    px(-5, -15, 10, 7, jersey); px(-6, -15, 12, 2, jersey); px(-6, -15, 12, 1, shade(jersey, 1.25));
+    px(-5, -9, 10, 1, shade(jersey, 0.7)); px(-1, -13, 2, 3, '#ffffff');
+    // arms swing as you run; the returner tucks the ball under one arm
+    px(-7, -14 + (step ? 1 : 0), 2, 4, jersey); px(5, -14 + (step ? 0 : 1), 2, 4, jersey);
+    if (isRet && last.caught) { px(4, -12, 4, 3, '#8b4a1f'); px(5, -11, 2, 1, '#ffffff'); }
+    // helmet in your character's color, your face behind the facemask
+    px(-5, -23, 10, 8, helmet); px(-4, -24, 8, 1, helmet); px(-4, -23, 3, 1, shade(helmet, 1.35));
+    px(-5, -16, 10, 1, shade(helmet, 0.6));
+    const f = p && tinyFace(p);
+    if (f) { g.imageSmoothingEnabled = false; g.drawImage(f, face > 0 ? x : x - 6, y - 22, 6, 6); }
+    px(0, -19, 6, 1, '#c9d2de'); px(5, -22, 1, 5, '#c9d2de'); // facemask
+    g.restore();
+    if (fast && !down && isRet) { g.fillStyle = 'rgba(255,255,255,.7)'; for (const o of [-14, -9, -4]) g.fillRect(x - face * 12 - (face > 0 ? 6 : 0), y + o, 6, 1); }
   }
 
-  function drawBall(ctx, b) {
+  function drawBall(g, b) {
     if (!b) return;
-    const [x, y, h, held] = b;
+    const [wx, wy, h, held] = b;
     if (held) return; // tucked under the returner's arm
-    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x, y + 4, 9 - h / 40, 5 - h / 70, 0, 0, 7); ctx.fill();
-    const s = 1 + h / 110;
-    ctx.save(); ctx.translate(x, y - h); ctx.rotate(performance.now() / 120); ctx.scale(s, s);
-    ctx.fillStyle = '#8b4a1f'; ctx.beginPath(); ctx.ellipse(0, 0, 11, 7, 0, 0, 7); ctx.fill();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(4, 0); ctx.stroke();
-    for (const o of [-2, 0, 2]) { ctx.beginPath(); ctx.moveTo(o, -2); ctx.lineTo(o, 2); ctx.stroke(); }
-    ctx.restore();
+    const x = Math.round(wx / PX), y = Math.round(wy / PX), hh = Math.round(h / PX);
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x - 2, y + 1, 5, 1);
+    const big = hh > 25 ? 1 : 0, spin = Math.floor(performance.now() / 90) % 2;
+    g.fillStyle = '#8b4a1f'; g.fillRect(x - 2 - big, y - hh - 1, 5 + big * 2, 3 + big); g.fillRect(x - 1, y - hh - 2, 3, 5 + big);
+    g.fillStyle = '#ffffff'; g.fillRect(x - (spin ? 1 : 0), y - hh, 2, 1);
   }
 
   function sample(time) {
@@ -128,43 +151,60 @@
     return [b[0], b[1] + (b[1] - a[1]) * k, b[2] + (b[2] - a[2]) * k, b[3], b[4], b[5]];
   }
 
+  let screen = null;
   function frame() {
     raf = null;
     if (!active() || $('mode-kickoff').hidden) return;
     const d = data(), F = d.field;
     if (!F) return;
     if (!fieldImg) fieldImg = makeField(F);
-    const canvas = $('krCanvas'), wrap = canvas.parentElement;
-    const PAD = 10, W = F.w + PAD * 2, H = F.h + PAD * 2;
-    const s = Math.min((wrap.clientWidth - 4) / W, (wrap.clientHeight - 4) / H), dpr = window.devicePixelRatio || 1;
-    const cw = Math.round(W * s), ch = Math.round(H * s);
-    if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px'; }
-    const ctx = canvas.getContext('2d');
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(s * dpr, 0, 0, s * dpr, PAD * s * dpr, PAD * s * dpr);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(fieldImg, 0, 0, F.w, F.h);
-    ctx.imageSmoothingEnabled = true;
-    // Yard numbers
-    ctx.font = `14px ${PIX}`; ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (let yd = 10; yd < 100; yd += 10) { const n = yd <= 50 ? yd : 100 - yd; for (const yy of [40, F.h - 40]) ctx.fillText(String(n), F.goal[0] + yd * 10, yy); }
+    const LW = Math.round(F.w / PX), LH = Math.round(F.h / PX);
+    if (!screen) { screen = document.createElement('canvas'); screen.width = LW; screen.height = LH; }
+    const g = screen.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(fieldImg, 0, 0);
+    g.font = `8px ${PIX}`; g.fillStyle = 'rgba(255,255,255,.5)'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let yd = 10; yd < 100; yd += 10) { const n = yd <= 50 ? yd : 100 - yd; for (const yy of [14, LH - 13]) g.fillText(String(n), Math.round((F.goal[0] + yd * 10) / PX), yy); }
 
     const now = A.serverNow();
-    const snap = sample(now - DELAY), latest = ticks[ticks.length - 1] || snap;
+    const snap = sample(now - DELAY);
+    last.caught = d.stage === 'run' || d.stage === 'down';
+    let list = [];
     if (snap) {
       const mine = ownNow(now);
-      // Where the ball will come down
       if (d.kick && d.stage !== 'run' && d.stage !== 'down') {
-        const [lx, ly] = d.kick.to, pulse = 1 + Math.sin(now / 120) * 0.15;
-        ctx.strokeStyle = 'rgba(242,193,78,.9)'; ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
-        ctx.beginPath(); ctx.arc(lx, ly, 24 * pulse, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+        // Where the ball comes down: a blinking pixel target
+        const lx = Math.round(d.kick.to[0] / PX), ly = Math.round(d.kick.to[1] / PX), on = Math.floor(now / 200) % 2;
+        g.fillStyle = on ? '#f2c14e' : '#fff3c4';
+        for (const [dx, dy] of [[-6, 0], [5, 0], [0, -6], [0, 5]]) g.fillRect(lx + dx, ly + dy, dx ? 2 : 1, dy ? 2 : 1);
+        g.fillRect(lx - 4, ly - 4, 2, 1); g.fillRect(lx + 3, ly - 4, 2, 1); g.fillRect(lx - 4, ly + 4, 2, 1); g.fillRect(lx + 3, ly + 4, 2, 1);
       }
-      const list = snap.s.map(x => (x[0] === A.myId() && mine ? mine : x)).sort((u, v) => u[2] - v[2]);
-      for (const e of list) drawPlayer(ctx, F, e, now, e[0] === d.returner, e[0] === A.myId());
-      drawBall(ctx, snap.b);
-      // Line of scrimmage marker: how far the returner has got
+      list = snap.s.map(x => (x[0] === A.myId() && mine ? mine : x)).sort((u, v) => u[2] - v[2]);
       const ret = list.find(x => x[0] === d.returner);
-      if (ret && d.stage === 'run') { ctx.fillStyle = 'rgba(242,193,78,.35)'; ctx.fillRect(ret[1] - 1.5, 0, 3, F.h); }
+      if (ret && d.stage === 'run') { g.fillStyle = 'rgba(242,193,78,.4)'; g.fillRect(Math.round(ret[1] / PX), 0, 1, LH); }
+      for (const e of list) drawSprite(g, e, now, e[0] === d.returner);
+      drawBall(g, snap.b);
+    }
+
+    // Blow the little screen up to fill the cabinet, sharp pixels and all
+    const canvas = $('krCanvas'), wrap = canvas.parentElement;
+    const k = Math.max(1, Math.min((wrap.clientWidth - 4) / LW, (wrap.clientHeight - 4) / LH)), dpr = window.devicePixelRatio || 1;
+    const cw = Math.round(LW * k), ch = Math.round(LH * k);
+    if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px'; }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(screen, 0, 0, canvas.width, canvas.height);
+    // Name tags in the arcade font, at full sharpness
+    const u = k * dpr;
+    ctx.font = `${Math.round(7 * dpr)}px ${PIX}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    for (const e of list) {
+      const me = e[0] === A.myId(), label = me ? 'YOU' : nameOf(e[0]).toUpperCase().slice(0, 8);
+      const tx = (e[1] / PX) * u, ty = (e[2] / PX - 22) * u;
+      const tw = ctx.measureText(label).width + 6 * dpr;
+      ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(tx - tw / 2, ty - 11 * dpr, tw, 11 * dpr);
+      ctx.fillStyle = me ? '#7dffb0' : e[0] === d.returner ? '#f2c14e' : '#ffffff';
+      ctx.fillText(label, tx, ty - 1.5 * dpr);
     }
     overlay(now);
     raf = requestAnimationFrame(frame);
@@ -210,7 +250,7 @@
     const d = data();
     $('krBoard').innerHTML = (d.order || []).map((id, i) => {
       const r = d.results[i], now = i === d.turn && d.stage !== 'down';
-      return `<div class="kr-row ${now ? 'now' : ''} ${r && r.td ? 'td' : ''}">${player(id) ? A.avatar(player(id)) : ''}<b>${A.escape(id === A.myId() ? 'You' : nameOf(id))}</b><span>${r ? (r.td ? 'TD!' : r.yard + ' yd') : now ? 'up now' : ''}</span></div>`;
+      return `<div class="kr-row ${now ? 'now' : ''} ${r && r.td ? 'td' : ''}">${player(id) ? A.avatar(player(id)) : ''}<b>${A.escape((id === A.myId() ? 'You' : nameOf(id)).toUpperCase().slice(0, 9))}</b><span>${r ? (r.td ? 'TD!' : r.yard + ' YD') : now ? 'UP' : '---'}</span></div>`;
     }).join('');
   }
 
@@ -228,16 +268,16 @@
   function render() {
     const d = data();
     const k = A.state.code + ':' + round().number;
-    if (key !== k) { key = k; ticks = []; held.clear(); sent = ''; fieldImg = null; }
+    if (key !== k) { key = k; ticks = []; held.clear(); sent = ''; fieldImg = null; screen = null; }
     const revealed = A.state.phase !== 'playing';
     document.querySelector('#mode-kickoff .kr-play').hidden = revealed;
     $('krResults').hidden = !revealed;
     if (!d.order) return;
     const me = amReturner();
-    $('krKeys').innerHTML = !inPlay() ? '' : me
-      ? '<kbd>W A S D</kbd> run · <kbd>Space</kbd> spin (breaks a tackle) · <kbd>Shift</kbd> burst of speed'
-      : '<kbd>W A S D</kbd> run · <kbd>Space</kbd> dive (miss and you eat turf)';
-    $('krTurn').textContent = d.turn >= 0 ? `Return ${d.turn + 1} of ${d.order.length}` : '';
+    $('krKeys').innerHTML = !inPlay() ? 'WATCHING' : me
+      ? 'YOU HAVE THE BALL<br><em>SPACE</em> SPIN &middot; <em>SHIFT</em> BURST'
+      : 'STOP THEM!<br><em>SPACE</em> DIVE';
+    $('krTurn').textContent = d.turn >= 0 ? `PLAYER ${d.turn + 1} OF ${d.order.length}` : '';
     renderBoard();
     if (d.snap && !ticks.length) ticks.push(d.snap);
     if (revealed) renderResults();

@@ -1,6 +1,6 @@
 # Answers
 
-A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, Kick Return, Fair Split, Face Mash and Earworm. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
+A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, TO DA HOUSE!, Fair Split, Face Mash and Earworm. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
 
 ## Run it
 
@@ -114,9 +114,9 @@ The room splits into two teams, Red and Blue (1v1, 2v2, 3v3 and up), around one 
 - Points: the winning team gets 700 each, a tie 450, the losing team 200, plus 100 for every goal you score (up to 1000).
 - The server runs the physics 120 times a second and streams positions 20 times a second. Each screen smooths between updates, and your own mallet is drawn from the newest one so it keeps up with your hand.
 
-### Kick Return (one against everyone)
+### TO DA HOUSE! (one against everyone)
 
-Everybody gets a turn as the **returner**, alone against everyone else. The ball is kicked from the 35. Get under the gold circle to catch it, then run it back on a retro, pixel-style football field while the others try to tackle you. WASD (or the arrow keys) for everyone.
+Everybody gets a turn as the **returner**, alone against everyone else. The ball is kicked from the 35. Get under the gold circle to catch it, then run it back while the others try to tackle you. It plays inside an arcade cabinet: a glowing "TO DA HOUSE!" marquee with blinking bulbs, a CRT screen with scanlines, a control panel with a joystick and SPACE/SHIFT buttons, and an arcade high-score table beside it. The field and players are true pixel art (drawn at 1/4 size and blown up with sharp pixels): every player is a little football player with a helmet in their own character's color and their own face, shrunk to a few pixels, behind the facemask. The returner wears gold, tacklers wear red, and legs and arms swing as you run. WASD (or the arrow keys) for everyone.
 
 - **The returner has the edge:** about 16% faster than the tacklers, plus a **spin** (Space) that breaks any tackle that hits you mid-spin and sends the tackler flying (every 2 seconds), and a **burst** of speed (Shift, every 3 seconds).
 - **Tacklers** can **dive** (Space): a fast lunge with a longer reach, but miss and you're on the turf for a moment.
@@ -142,7 +142,7 @@ A real spelling bee on the theater stage from the lobby. Everyone still in stand
 
 - **The pronouncer** is a natural British voice, recorded ahead of time (not the browser's robot voice): it says the word, uses it in a sentence, then says the word again. "Say it again" and "Use it in a sentence" replay either part. The judge then says "That is correct," "I'm sorry, that is incorrect," or "I'm sorry, time is up."
 - The recordings are in `public/audio/bee/` (163 small MP3s, 2.7 MB). They were made with Piper, a free open-source text-to-speech program, using its "Alan" British English voice, by `tools/make-bee-audio.py`. Run that script again after changing `spelling-words.js`. If a recording is missing, the browser's own voice reads it instead.
-- One speller at a time, with a short clock: about 5 seconds for a short 3rd-grade word, a bit more for longer ones. Letters appear on everyone's screen as they're typed, and Enter locks it in. Grades climb each round: 3rd → 8th, then Champion words.
+- One speller at a time, with a short clock: about 5 seconds for a short 3rd-grade word, a bit more for longer ones. Letters appear on everyone's screen as they're typed (no empty slots, so nothing gives away how long the word is), and Enter locks it in. A volume slider for the voice sits under the word and is remembered on each computer. Grades climb each round: 3rd → 8th, then Champion words.
 - **One life:** points go by finishing place: last one standing is 1st (1000), whoever went out last is 2nd (750), then 550, 400, 300, 220 and so on. If everyone still in misses in the same round, nobody goes out.
 
 ### Face Mash
@@ -219,7 +219,7 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 
 `node tools/build-practice.js` builds `practice/dist`: the same game with its server running inside the page, so it works as a plain static page (for example a Claude artifact). You play against three computer players (Robo Rita, Beep Boop Bob and Captain Byte, from sharp to sloppy) who play every game through the real rules.
 
-- Games: Track Record, Odd One Out, Niche, Ballpark, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, Kick Return, Fair Split and Face Mash. Earworm is left out because a static page can't fetch the song previews.
+- Games: Track Record, Odd One Out, Niche, Ballpark, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, TO DA HOUSE!, Fair Split and Face Mash. Earworm is left out because a static page can't fetch the song previews.
 - Face Mash uses the photos of the week the page was built, built into the page. Rebuild to get the next week's faces.
 - Files: `practice/shim.js` (the in-page server and request handling), `practice/bots.js` (the computer players), `tools/build-practice.js` (the build).
 
@@ -244,7 +244,7 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 - `spelling-words.js`, `public/js/spell.js`: the Spelling Bee's words and screen
 - `ballpark-questions.js`, `public/js/ballpark.js`: Ballpark's questions (with sources) and screen
 - `public/js/pitch.js`: Pitch Finder's meter and sound
-- `public/js/kickoff.js`: Kick Return's field, players and keyboard controls (the play runs in `server.js`)
+- `public/js/kickoff.js`: TO DA HOUSE!'s field, players and keyboard controls (the play runs in `server.js`)
 - `public/js/hockey.js`: Air Hockey's table, smoothing and mouse controls (the physics lives in `server.js`)
 - `people.js`, `wiki.js`, `public/js/faces.js`: Face Mash's people, photo fetching and the face blending
 - `public/prototypes/`: title screen prototypes

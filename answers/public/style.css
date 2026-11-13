@@ -263,7 +263,7 @@ em { font-style: normal; color: var(--muted); }
 .odd-wrap.shake, .shake { animation: shake .35s; }
 @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
 .odd-overlay {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none;
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; pointer-events: none;
   background: var(--card); color: var(--ink); padding: 12px 26px; border-radius: 18px; text-align: center; border: var(--border); box-shadow: var(--shadow);
   font-family: var(--display); font-weight: 700; font-size: 2rem; animation: popIn .3s cubic-bezier(.2, 1.6, .4, 1) both;
 }
@@ -271,8 +271,8 @@ em { font-style: normal; color: var(--muted); }
 .odd-overlay.good { background: var(--teal); color: #fff; }
 .odd-overlay.bad { background: var(--pink); color: #fff; }
 .odd-overlay.good small, .odd-overlay.bad small { color: #fff; }
-.odd-overlay.intro { background: var(--yellow); color: #1d1a2e; }
-.odd-overlay.intro small { color: #1d1a2e; }
+.odd-overlay.odd-intro { background: var(--yellow); color: #1d1a2e; }
+.odd-overlay.odd-intro small { color: #1d1a2e; }
 .odd-compare { display: flex; gap: 16px; justify-content: space-around; flex-wrap: wrap; margin: 10px 0 20px; }
 .cmp { text-align: center; background: var(--card2); border: var(--border); border-radius: 16px; padding: 10px 16px; box-shadow: var(--shadow-sm); }
 .cmp:nth-child(odd) {  } .cmp:nth-child(even) {  }
@@ -804,7 +804,7 @@ body[data-screen="game"] { padding-bottom: 0; }
 #mode-oddone .wanted b { font-size: 1.25rem; }
 #mode-oddone .wanted span { font-size: 1rem; }
 #mode-oddone .odd-wrap { margin-top: 6px; }
-.odd-overlay.top { top: 16%; } /* keeps the ring around the odd one visible */
+.odd-overlay.odd-top { top: 16%; } /* keeps the ring around the odd one visible */
 
 
 /* Draw the Line fact check */
@@ -851,7 +851,7 @@ body[data-screen="game"] { padding-bottom: 0; }
 .hk-score > span { font-size: .9rem; color: var(--muted); }
 .hk-wrap { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; }
 .hk-wrap canvas { border-radius: 18px; cursor: crosshair; touch-action: none; }
-.hk-overlay { position: absolute; left: 50%; top: 16%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
+.hk-overlay { position: absolute; left: 50%; top: 16%; translate: -50% -50%; text-align: center; pointer-events: none;
   background: rgba(13, 15, 20, .78); color: #fff; padding: 8px 26px; border-radius: 14px; animation: popIn .35s ease-out both; }
 .hk-overlay b { display: block; font-size: 2.2rem; line-height: 1; }
 .hk-overlay span { font-size: 1rem; }
@@ -871,7 +871,7 @@ kbd { font-family: var(--hand); font-size: .85rem; padding: 1px 7px; border: 1px
 .kr-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 16px; }
 .kr-wrap { position: relative; min-height: 0; display: grid; place-items: center; }
 .kr-wrap canvas { border: 4px solid #0b0d10; border-radius: 6px; box-shadow: 0 0 0 2px #2b3040, var(--shadow); image-rendering: pixelated; }
-.kr-overlay { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); text-align: center; pointer-events: none;
+.kr-overlay { position: absolute; left: 50%; top: 14%; translate: -50% 0; text-align: center; pointer-events: none;
   background: rgba(8, 10, 14, .85); color: #fff; padding: 12px 22px; border: 3px solid #fff; box-shadow: 4px 4px 0 #000; animation: popIn .3s ease-out both; }
 .kr-overlay b { display: block; font-family: 'Press Start 2P', monospace; font-weight: 400; font-size: 1.3rem; line-height: 1.3; }
 .kr-overlay b.td { color: var(--accent); animation: tdFlash .4s steps(2) infinite; }
@@ -910,7 +910,7 @@ kbd { font-family: var(--hand); font-size: .85rem; padding: 1px 7px; border: 1px
 .pf-pins { position: absolute; inset: 0; pointer-events: none; }
 .pf-truth { position: absolute; top: -16px; bottom: -16px; width: 4px; margin-left: -2px; background: var(--accent); box-shadow: 0 0 14px var(--accent); }
 .pf-truth span { position: absolute; top: -24px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-family: var(--display); font-weight: 700; color: var(--accent); }
-.pf-pin { position: absolute; top: calc(84px + var(--row) * 46px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; font-size: .8rem; animation: popIn .4s ease-out both; }
+.pf-pin { position: absolute; top: calc(84px + var(--row) * 46px); translate: -50% 0; display: flex; flex-direction: column; align-items: center; font-size: .8rem; animation: popIn .4s ease-out both; }
 .pf-pin::before { content: ''; position: absolute; top: calc(-10px - var(--row) * 46px); height: calc(10px + var(--row) * 46px); width: 2px; background: var(--c); }
 .pf-pin .av { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--c); background: var(--card); }
 .pf-pin b { font-size: .8rem; white-space: nowrap; }
@@ -951,7 +951,7 @@ kbd { font-family: var(--hand); font-size: .85rem; padding: 1px 7px; border: 1px
 .bp-line { position: relative; height: 4px; background: var(--line); border-radius: 2px; margin: 58px 30px 120px; }
 .bp-answer { position: absolute; top: -26px; bottom: -26px; width: 4px; margin-left: -2px; background: var(--accent); box-shadow: 0 0 14px var(--accent); }
 .bp-answer span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; font-family: var(--display); font-weight: 700; color: var(--accent); font-size: .9rem; margin-bottom: 4px; }
-.bp-pin { position: absolute; top: calc(14px + var(--row) * 34px); transform: translateX(-50%); display: flex; align-items: center; gap: 4px; font-size: .8rem; white-space: nowrap; animation: popIn .4s ease-out both; }
+.bp-pin { position: absolute; top: calc(14px + var(--row) * 34px); translate: -50% 0; display: flex; align-items: center; gap: 4px; font-size: .8rem; white-space: nowrap; animation: popIn .4s ease-out both; }
 .bp-pin::before { content: ''; position: absolute; left: 50%; top: calc(-14px - var(--row) * 34px); height: calc(14px + var(--row) * 34px); width: 2px; background: var(--c); }
 .bp-pin .av { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--c); background: var(--card); }
 .bp-pin.win b { color: var(--accent); }
@@ -1037,7 +1037,7 @@ body[data-screen="lobby"] .room-badge { display: none; } /* the code is in the b
 #chart .tr-twinkle { animation: twinkle 3s ease-in-out infinite; }
 @keyframes twinkle { 50% { opacity: .1; } }
 .draw-hint { top: 44%; }
-.tr-banner { position: absolute; left: 50%; top: 42%; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
+.tr-banner { position: absolute; left: 50%; top: 42%; translate: -50% 0; pointer-events: none; white-space: nowrap;
   background: rgba(10, 11, 16, .82); color: #fff; padding: 8px 20px; border-radius: 12px; font-family: var(--display); font-weight: 700; font-size: 1.15rem;
   border: 1px solid rgba(242, 193, 78, .5); animation: popIn .35s ease-out both; }
 .tr-bets { display: flex; gap: 6px; }
@@ -1053,7 +1053,7 @@ body[data-screen="lobby"] .room-badge { display: none; } /* the code is in the b
 #mode-drawline .chart-wrap .fact-card { position: absolute; left: 90px; bottom: 54px; max-width: min(640px, 58%); margin: 0; z-index: 2;
   background: rgba(12, 13, 18, .92); border: 1px solid rgba(255,255,255,.12); color: #eceef3; padding: 10px 14px; border-radius: 12px; }
 #mode-drawline .fact-line { font-size: 1.1rem; } #mode-drawline .fact-note { font-size: 1rem; } #mode-drawline .fact-source { font-size: .85rem; }
-.tr-banner.top { top: 14px; }
+.tr-banner.tr-at-top { top: 14px; }
 
 /* ---------- Spelling Bee on the theater stage ----------
    The 3D stage fills the screen; the cast stands at the back and the speller walks up to the mic.
@@ -1088,3 +1088,61 @@ body[data-screen="game"][data-mode="spell"] #playerTray { display: none; }
 .bee-panel .bee-status { font-size: 1.1rem; }
 .bee-panel .bee-buttons .btn { padding: 4px 12px; font-size: .9rem; }
 body[data-mode="spell"] .s3-label { font-size: .85rem; }
+
+/* ---------- TO DA HOUSE!: an arcade cabinet ---------- */
+#mode-kickoff .kr-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 18px; }
+.arcade { min-height: 0; display: flex; flex-direction: column; border-radius: 22px 22px 10px 10px; padding: 0 16px 0;
+  background: linear-gradient(90deg, #1a0f2e 0, #2b1650 6%, #2b1650 94%, #1a0f2e 100%);
+  box-shadow: inset 0 0 0 3px #0b0614, inset 6px 0 0 #3d2270, inset -6px 0 0 #3d2270, 0 24px 60px rgba(0,0,0,.6); }
+.arcade-marquee { flex: none; display: flex; align-items: center; justify-content: center; gap: 18px; margin: 10px 0 8px; padding: 8px 0 10px; border-radius: 10px;
+  background: linear-gradient(180deg, #ff2e88, #b5179e 55%, #7209b7); box-shadow: inset 0 0 0 3px #0b0614, 0 0 26px rgba(255,46,136,.55); }
+.arcade-marquee span { font-family: 'Press Start 2P', monospace; font-size: clamp(1.2rem, 3.4vh, 2rem); color: #fff6a8; letter-spacing: .06em;
+  text-shadow: 3px 3px 0 #0b0614, 0 0 14px rgba(255, 246, 168, .8); animation: marquee 1.6s steps(2) infinite; }
+@keyframes marquee { 50% { color: #ffffff; } }
+.arcade-marquee i { width: 12px; height: 12px; border-radius: 50%; background: #fff6a8; box-shadow: 0 0 10px #fff6a8, 22px 0 0 #7dffb0, -22px 0 0 #7dffb0; animation: bulbs .8s steps(2) infinite; }
+@keyframes bulbs { 50% { opacity: .35; } }
+.arcade-bezel { flex: 1; min-height: 0; padding: 14px; border-radius: 14px; background: #0b0614; box-shadow: inset 0 0 0 2px #3d2270; display: flex; }
+.arcade-screen { position: relative; flex: 1; min-height: 0; border-radius: 18px / 14px; overflow: hidden; background: #050806; display: flex; }
+.arcade-screen .kr-wrap { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; }
+#mode-kickoff .kr-wrap canvas { border: 0; border-radius: 0; box-shadow: none; image-rendering: pixelated; filter: saturate(1.15) contrast(1.05); }
+/* CRT: scanlines, a soft glow at the edges and a bit of glass glare */
+.arcade-glass { position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: repeating-linear-gradient(180deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 50%, transparent 60%, rgba(0,0,0,.55) 100%),
+    linear-gradient(160deg, rgba(255,255,255,.07) 0 22%, transparent 22% 100%);
+  box-shadow: inset 0 0 40px rgba(125, 255, 176, .08); animation: flicker 4s infinite; }
+@keyframes flicker { 0%, 96%, 100% { opacity: 1; } 97% { opacity: .85; } }
+.arcade-panel { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 10px -16px 0; padding: 10px 30px 12px;
+  border-radius: 6px 6px 10px 10px; background: linear-gradient(180deg, #3d2270, #241245); box-shadow: inset 0 3px 0 #5a35a0, inset 0 -3px 0 #0b0614; }
+.arcade-panel, .arcade-keys, .kr-side { font-family: 'Press Start 2P', monospace; }
+.arcade-stick { display: flex; align-items: center; gap: 10px; font-size: .62rem; color: #c9b8f0; }
+.arcade-stick b { position: relative; width: 34px; height: 34px; border-radius: 50%; background: #0b0614; box-shadow: inset 0 0 0 4px #1a0f2e; }
+.arcade-stick b::after { content: ''; position: absolute; left: 9px; top: -14px; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff6b8a, #c4123a); box-shadow: 0 14px 0 -5px #888; }
+.arcade-keys { margin: 0; text-align: center; font-size: .62rem; line-height: 1.9; color: #fff6a8; }
+.arcade-keys em { font-style: normal; color: #7dffb0; }
+.arcade-buttons { display: flex; gap: 14px; }
+.ab { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: .5rem; color: #c9b8f0; }
+.ab b { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 -4px 0 rgba(0,0,0,.35), 0 3px 0 #0b0614; }
+.ab.red b { background: #ff2e63; } .ab.blue b { background: #3d8bff; }
+.kr-overlay { font-family: 'Press Start 2P', monospace; background: rgba(5, 8, 6, .85); border: 3px solid #fff6a8; box-shadow: 4px 4px 0 #ff2e88; }
+.kr-overlay span { font-family: 'Press Start 2P', monospace; font-size: .62rem; line-height: 1.6; color: #c9ffe0; }
+/* The side: an arcade high-score table */
+.kr-side { min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 12px; border-radius: 12px; background: #0b0614; border: 2px solid #3d2270; color: #fff; }
+#mode-kickoff .kr-turn { font-size: .62rem; color: #7dffb0; text-align: center; }
+.kr-scores-title { font-size: .72rem; color: #ff2e88; text-align: center; letter-spacing: .1em; text-shadow: 0 0 10px rgba(255,46,136,.6); }
+#mode-kickoff .kr-board { display: flex; flex-direction: column; gap: 4px; overflow: auto; }
+#mode-kickoff .kr-row { grid-template-columns: 22px 1fr auto; padding: 4px 6px; border: 0; border-radius: 0; background: none; font-size: .55rem; }
+#mode-kickoff .kr-row .av { width: 22px; height: 22px; image-rendering: pixelated; }
+#mode-kickoff .kr-row b { font-family: 'Press Start 2P', monospace; font-weight: 400; color: #fff; }
+#mode-kickoff .kr-row span { font-size: .55rem; color: #8b91a1; }
+#mode-kickoff .kr-row.now { background: rgba(255, 246, 168, .1); outline: 1px dashed #fff6a8; }
+#mode-kickoff .kr-row.now span { color: #fff6a8; animation: marquee 1s steps(2) infinite; }
+#mode-kickoff .kr-row.td span { color: #7dffb0; }
+.intro[data-mode="kickoff"] .intro-name { color: #fff6a8; text-shadow: 4px 4px 0 #ff2e88; }
+body[data-screen="game"][data-mode="kickoff"] #playerTray { display: none; }
+body[data-screen="game"][data-mode="oddone"] #playerTray { display: none; }
+.bee-volume { display: flex; align-items: center; gap: 6px; margin-left: 8px; padding-left: 12px; border-left: 1px solid rgba(255,255,255,.12); }
+.bee-volume button { background: none; border: 0; cursor: pointer; font-size: 1.1rem; padding: 0; }
+.bee-volume input { width: 110px; accent-color: #f2c14e; margin: 0; padding: 0; }
+.bee-panel .bee-buttons { align-items: center; }
+.bee-panel .bee-tiles { min-height: 52px; }

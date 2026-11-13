@@ -37,7 +37,7 @@
       for (const text of [].concat(parts)) {
         const u = new SpeechSynthesisUtterance(text);
         if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-GB';
-        u.rate = rate; u.pitch = 0.92;
+        u.rate = rate; u.pitch = 0.92; u.volume = volume();
         speechSynthesis.speak(u);
       }
     } catch {}
@@ -58,6 +58,7 @@
       const { clip, text, gap = 350 } = items.shift();
       const after = () => setTimeout(next, gap);
       const audio = new Audio(clipURL(clip));
+      audio.volume = volume();
       current = audio;
       audio.onended = after;
       audio.onerror = () => { if (my === seq) { say(text); setTimeout(next, 600 + text.length * 70); } };
@@ -67,6 +68,18 @@
   }
   const sayWord = (w, gap) => ({ clip: hashWord(w) + '-w', text: w + '.', gap });
   const saySentence = (w, sentence, gap) => ({ clip: hashWord(w) + '-s', text: sentence.replace('___', w), gap });
+
+  // Voice volume, remembered on this computer
+  const volume = () => { const v = Number(localStorage.getItem('answers-bee-volume')); return isFinite(v) && localStorage.getItem('answers-bee-volume') !== null ? v : 0.9; };
+  $('beeVolume').value = Math.round(volume() * 100);
+  const showVol = () => { $('beeVolIcon').textContent = volume() === 0 ? '🔇' : volume() < 0.5 ? '🔉' : '🔊'; };
+  showVol();
+  $('beeVolume').addEventListener('input', () => {
+    localStorage.setItem('answers-bee-volume', String($('beeVolume').value / 100));
+    if (current) current.volume = volume();
+    showVol();
+  });
+  $('beeVolIcon').onclick = () => { const v = volume() ? 0 : 0.9; localStorage.setItem('answers-bee-volume', String(v)); $('beeVolume').value = v * 100; if (current) current.volume = v; showVol(); };
 
   function ensure() {
     const key = A.state.code + ':' + round().number;
@@ -111,13 +124,13 @@
     }
 
     $('beeDef').textContent = t.def;
-    $('beeSentence').textContent = t.sentence.replace('___', '_'.repeat(Math.min(12, t.len)));
+    $('beeSentence').textContent = t.sentence.replace('___', '_____');
 
     // Letter tiles: what the speller has typed so far (or the answer, once judged)
     const text = result ? (t.text || '') : (mine ? $('beeInput').value : t.live);
-    const slots = Math.max(t.len, text.length);
+    const slots = text.length; // only what's been typed: no empty slots that give away the length
     // Only redraw when the letters change, so each new tile pops in once
-    const cursorAt = mine && !result && !listening ? text.length : -1;
+    const cursorAt = !result && !listening ? text.length : -1; // everyone sees a blinking cursor where the next letter goes
     const tilesKey = d.turnNo + ':' + result + ':' + slots + ':' + text + ':' + cursorAt;
     if (b.tilesKey !== tilesKey) {
       const prev = b.tilesKey && b.tilesKey.startsWith(d.turnNo + ':' + result + ':') ? b.tilesText.length : 0;

@@ -62,7 +62,7 @@
       <div class="game-chip"><i style="background:#ffd23f">🐝</i>Spelling Bee</div>
       <div class="game-chip"><i style="background:#2ec4b6">🎵</i>Pitch Finder</div>
       <div class="game-chip"><i style="background:#5b8cff">🥅</i>Air Hockey</div>
-      <div class="game-chip"><i style="background:#2f8a3a">🏈</i>Kick Return</div>
+      <div class="game-chip"><i style="background:#2f8a3a">🏈</i>TO DA HOUSE!</div>
       <div class="game-chip"><i style="background:#ff7ac6">🎭</i>Face Mash</div>
       <div class="game-chip"><i style="background:#b88cff">🎵</i>Earworm</div>
       <div class="game-chip"><i style="background:#ffb627">⚖️</i>Fair Split</div>
@@ -272,10 +272,26 @@
 
         <div id="mode-kickoff" class="mode" hidden>
           <div class="kr-play">
-            <div class="kr-top"><span id="krTurn" class="kr-turn"></span><p id="krKeys" class="hk-keys"></p></div>
             <div class="kr-main">
-              <div class="kr-wrap"><canvas id="krCanvas"></canvas><div id="krOverlay" class="kr-overlay" hidden></div></div>
-              <div id="krBoard" class="kr-board"></div>
+              <div class="arcade">
+                <div class="arcade-marquee"><i></i><span>TO DA HOUSE!</span><i></i></div>
+                <div class="arcade-bezel">
+                  <div class="arcade-screen">
+                    <div class="kr-wrap"><canvas id="krCanvas"></canvas><div id="krOverlay" class="kr-overlay" hidden></div></div>
+                    <div class="arcade-glass"></div>
+                  </div>
+                </div>
+                <div class="arcade-panel">
+                  <div class="arcade-stick"><b></b><span>W A S D</span></div>
+                  <p id="krKeys" class="arcade-keys"></p>
+                  <div class="arcade-buttons"><span class="ab red"><b></b>SPACE</span><span class="ab blue"><b></b>SHIFT</span></div>
+                </div>
+              </div>
+              <div class="kr-side">
+                <div class="kr-turn" id="krTurn"></div>
+                <div class="kr-scores-title">HIGH SCORES</div>
+                <div id="krBoard" class="kr-board"></div>
+              </div>
             </div>
           </div>
           <div id="krResults" class="results" hidden></div>
@@ -313,6 +329,7 @@
               <div class="bee-buttons">
                 <button id="beeHear" class="btn small ghost" type="button">🔊 Say it again</button>
                 <button id="beeSentenceBtn" class="btn small ghost" type="button">💬 Use it in a sentence</button>
+                <label class="bee-volume" title="Voice volume"><button id="beeVolIcon" type="button">🔊</button><input id="beeVolume" type="range" min="0" max="100" step="5"></label>
               </div>
             </div>
             <div id="beeLine" class="bee-line" hidden></div>

@@ -165,7 +165,7 @@
 
   function banner(text) {
     const b = $('trBanner');
-    b.classList.toggle('top', data().stage === 'ride');
+    b.classList.toggle('tr-at-top', data().stage === 'ride');
     if (b.dataset.text === text) return;
     b.dataset.text = text; b.textContent = text; b.hidden = !text;
   }

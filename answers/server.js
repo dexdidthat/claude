@@ -1166,7 +1166,7 @@ function airCpu(round, m) {
   }
 }
 
-// ---- Kick Return: one returner against everyone else ----
+// ---- TO DA HOUSE!: a retro kick return, one returner against everyone else ----
 // Everyone gets one turn to catch the kick and run it back while the rest try to tackle them.
 // The field is 120 yards long (1 yard = 10 units): end zones from 0–100 and 1100–1200.
 const KR = {
@@ -1178,7 +1178,7 @@ const KR = {
 };
 
 MODES.kickoff = {
-  name: 'Kick Return',
+  name: 'TO DA HOUSE!',
   howTo: 'One at a time, you return the kick while everyone else tries to tackle you. WASD to run. The returner is faster, has a SPIN (Space) that breaks a tackle and a BURST (Shift). Tacklers can DIVE (Space). Everybody gets a turn: go the distance!',
   seconds: 60,
   setup(room, round) {

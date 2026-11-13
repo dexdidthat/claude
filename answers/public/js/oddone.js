@@ -258,8 +258,8 @@
     const t = Math.max(0, g.stopT != null ? g.stopT : huntT());
     const now = Date.now();
 
-    if (d.stage === 'hunt' && huntT() < 0) overlay(`Round ${i + 1}: ${ROUND_INFO[i]}<small>Get ready… ${Math.ceil(-huntT())}</small>`, 'intro');
-    else if (d.stage === 'found') overlay(hunt.winner ? `${hunt.winner === A.myId() ? '🎉 You found it!' : '👀 ' + nameOf(hunt.winner) + ' found it!'}<small>${hunt.time.toFixed(1)}s</small>` : '⏰ Nobody found it!<small>It was this one</small>', (hunt.winner === A.myId() ? 'good' : 'bad') + ' top');
+    if (d.stage === 'hunt' && huntT() < 0) overlay(`Round ${i + 1}: ${ROUND_INFO[i]}<small>Get ready… ${Math.ceil(-huntT())}</small>`, 'odd-intro');
+    else if (d.stage === 'found') overlay(hunt.winner ? `${hunt.winner === A.myId() ? '🎉 You found it!' : '👀 ' + nameOf(hunt.winner) + ' found it!'}<small>${hunt.time.toFixed(1)}s</small>` : '⏰ Nobody found it!<small>It was this one</small>', (hunt.winner === A.myId() ? 'good' : 'bad') + ' odd-top');
     else if (now < g.frozenUntil) overlay('🧊 Frozen!<small>Not that one</small>', 'bad');
     else overlay(null);
 
