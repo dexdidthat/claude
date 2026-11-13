@@ -1159,28 +1159,132 @@ props.typerace = (() => {
   return g;
 })();
 props.faces = (() => {
+  // The MASH-O-MATIC 3000: two famous heads ride down glass tubes, the machine rattles and
+  // steams, and a two-tone mashed head pops out of the porthole. Loops every 3.6 seconds.
   const g = new THREE.Group();
-  const heads = [[0xff5a5f, { eyes: 'big', mouth: 'grin', teeth: 'buck', hat: 'tophat', face: 'none' }], [0x4d8bff, { eyes: 'angry', mouth: 'smile', teeth: 'none', hat: 'none', face: 'shades' }]]
-    .map(([c, look]) => {
-      const h = new THREE.Group();
-      h.add(outlined(SPHERE, c, 0.05));
-      h.add(makeEyes(look.eyes), makeMouth(look.mouth), makeTeeth(look.teeth, look.mouth), makeFace(look.face));
-      const hat = makeHat(look.hat); hat.position.y = 0.96; h.add(hat);
-      g.add(h);
-      return h;
-    });
+  const machine = new THREE.Group();
+  g.add(machine);
+  // Body, trim and feet
+  machine.add(at(outlined(new THREE.BoxGeometry(3.2, 2.9, 1.8), 0x3d4552, 0.035), 0, 0, 0));
+  machine.add(at(outlined(new THREE.BoxGeometry(3.4, 0.25, 2), 0x252a33, 0.06), 0, 1.55, 0));
+  machine.add(at(outlined(new THREE.BoxGeometry(3.4, 0.25, 2), 0x252a33, 0.06), 0, -1.55, 0));
+  for (const x of [-1.3, 1.3]) machine.add(at(outlined(new THREE.CylinderGeometry(0.18, 0.24, 0.35, 12), 0x1b1f26, 0.1), x, -1.85, 0.4));
+  // Hazard stripe along the bottom
+  const stripe = (() => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 32;
+    const x = c.getContext('2d'); x.fillStyle = '#ffd23f'; x.fillRect(0, 0, 256, 32); x.fillStyle = '#1d1a2e';
+    for (let i = -2; i < 18; i++) { x.beginPath(); x.moveTo(i * 16, 32); x.lineTo(i * 16 + 8, 32); x.lineTo(i * 16 + 24, 0); x.lineTo(i * 16 + 16, 0); x.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  machine.add(at(new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.3), new THREE.MeshBasicMaterial({ map: stripe })), 0, -1.22, 0.91));
+  // Sign on top
+  const sign = (() => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 112;
+    const x = c.getContext('2d');
+    x.fillStyle = '#12161d'; x.fillRect(0, 0, 512, 112);
+    x.strokeStyle = '#7dffb0'; x.lineWidth = 6; x.strokeRect(6, 6, 500, 100);
+    x.font = '900 52px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.shadowColor = '#7dffb0'; x.shadowBlur = 16; x.fillStyle = '#b9ffd6'; x.fillText('MASH-O-MATIC', 256, 50);
+    x.font = '700 22px system-ui, sans-serif'; x.shadowBlur = 0; x.fillStyle = '#ffd23f'; x.fillText('★ 3000 ★', 256, 90);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  machine.add(at(outlined(new THREE.BoxGeometry(2.7, 0.62, 0.14), 0x12161d, 0.06), 0, 2.05, 0.3));
+  machine.add(at(new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.57), new THREE.MeshBasicMaterial({ map: sign })), 0, 2.05, 0.38));
+  // Porthole: brass ring, swirling glowing brew behind the glass
+  const ring = outlined(new THREE.TorusGeometry(0.85, 0.14, 12, 40), 0xc9a24a, 0.06);
+  machine.add(at(ring, -0.2, 0.15, 0.92));
+  const swirl = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const x = c.getContext('2d');
+    const grd = x.createRadialGradient(128, 128, 10, 128, 128, 128); grd.addColorStop(0, '#fff3fb'); grd.addColorStop(0.5, '#ff7ac6'); grd.addColorStop(1, '#5a2ee6');
+    x.fillStyle = grd; x.fillRect(0, 0, 256, 256);
+    x.strokeStyle = 'rgba(77,225,255,.8)'; x.lineWidth = 10;
+    for (let a = 0; a < 3; a++) { x.beginPath(); for (let k = 0; k < 60; k++) { const r = k * 2, th = k * 0.12 + a * 2.09; x.lineTo(128 + Math.cos(th) * r, 128 + Math.sin(th) * r); } x.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const brew = new THREE.Mesh(new THREE.CircleGeometry(0.84, 40), new THREE.MeshBasicMaterial({ map: swirl }));
+  machine.add(at(brew, -0.2, 0.15, 0.9));
+  // Gauges and blinking bulbs on the right of the front panel
+  const needles = [];
+  [[1.05, 0.75], [1.05, -0.25]].forEach(([x, y]) => {
+    machine.add(at(outlined(new THREE.CylinderGeometry(0.32, 0.32, 0.08, 24), 0xfff7e3, 0.08), x, y, 0.92).rotateX(Math.PI / 2));
+    const n = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.26, 0.02), new THREE.MeshBasicMaterial({ color: 0xff2e88 }));
+    n.geometry.translate(0, 0.12, 0);
+    machine.add(at(n, x, y, 0.98)); needles.push(n);
+  });
+  const bulbs = [0xff4d6d, 0xffd23f, 0x7dffb0, 0x4de1ff, 0xff7ac6].map((c, i) => {
+    const b = new THREE.Mesh(SMALL_SPHERE, new THREE.MeshBasicMaterial({ color: c }));
+    machine.add(at(b, -1.2 + i * 0.6, 1.8, 0.75, 0.1)); return b;
+  });
+  // Chimney with puffs of steam
+  machine.add(at(outlined(new THREE.CylinderGeometry(0.2, 0.25, 0.9, 14), 0x252a33, 0.08), 1.1, 2.6, -0.4));
+  const puffs = Array.from({ length: 5 }, (_, i) => { const p = new THREE.Mesh(SMALL_SPHERE, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 })); p.userData.o = i / 5; machine.add(p); return p; });
+  // Glass tubes on each side, with a head riding down into each
+  const glass = new THREE.MeshBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.22, depthWrite: false });
+  const looks = [[0xff5a5f, { eyes: 'big', mouth: 'grin', teeth: 'buck', hat: 'tophat', face: 'none' }], [0x4d8bff, { eyes: 'angry', mouth: 'smile', teeth: 'none', hat: 'none', face: 'shades' }]];
+  const tubes = [-1, 1].map((s, i) => {
+    const x = s * 2.35;
+    const tube = new THREE.Group();
+    tube.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 3.2, 24, 1, true), glass), 0, 0.4, 0));
+    tube.add(at(outlined(new THREE.TorusGeometry(0.56, 0.07, 8, 28), 0xc9a24a, 0.1), 0, 2.0, 0).rotateX(Math.PI / 2));
+    tube.add(at(outlined(new THREE.CylinderGeometry(0.62, 0.7, 0.3, 24), 0x252a33, 0.06), 0, -1.25, 0));
+    const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 24), new THREE.MeshBasicMaterial({ color: looks[i][0], transparent: true, opacity: 0.55 }));
+    tube.add(liquid);
+    // Pipe into the machine
+    tube.add(at(outlined(new THREE.CylinderGeometry(0.12, 0.12, 0.8, 10), 0x9aa6b5, 0.1), -s * 0.55, -0.9, 0).rotateZ(Math.PI / 2));
+    const head = new THREE.Group();
+    head.add(outlined(SPHERE, looks[i][0], 0.05));
+    head.add(makeEyes(looks[i][1].eyes), makeMouth(looks[i][1].mouth), makeTeeth(looks[i][1].teeth, looks[i][1].mouth), makeFace(looks[i][1].face));
+    const hat = makeHat(looks[i][1].hat); hat.position.y = 0.96; head.add(hat);
+    head.scale.setScalar(0.42);
+    tube.add(head);
+    tube.position.x = x;
+    g.add(tube);
+    return { tube, liquid, head, s };
+  });
+  // The mashed result: a head that's half one color, half the other, popping out of the porthole
+  const mash = new THREE.Group();
+  const halfL = outlined(new THREE.SphereGeometry(1, 32, 24, -Math.PI / 2, Math.PI), looks[0][0], 0.05);
+  const halfR = outlined(new THREE.SphereGeometry(1, 32, 24, Math.PI / 2, Math.PI), looks[1][0], 0.05);
+  mash.add(halfL, halfR, makeEyes('big'), makeMouth('grin'), makeFace('shades'));
+  const mhat = makeHat('tophat'); mhat.position.y = 0.96; mash.add(mhat);
+  mash.position.set(-0.2, 0.15, 1.2);
+  g.add(mash);
   const spark = new THREE.Group();
-  for (let i = 0; i < 8; i++) { const s2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffd23f : 0xff7ac6 })); s2.userData.a = (i / 8) * Math.PI * 2; spark.add(s2); }
+  for (let i = 0; i < 10; i++) { const s2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffd23f : 0x7dffb0 })); s2.userData.a = (i / 10) * Math.PI * 2; spark.add(s2); }
+  spark.position.copy(mash.position);
   g.add(spark);
-  g.position.y = 0.4;
+  g.position.y = 0.2;
+  g.userData.boost = 1.3;
   g.userData.tick = t => {
-    // Slide together, squash into one, bounce apart
-    const k = (Math.sin(t * 1.6) + 1) / 2;
-    heads[0].position.x = -0.3 - k * 1.6;
-    heads[1].position.x = 0.3 + k * 1.6;
-    heads.forEach((h, i) => { h.rotation.y = (i ? -1 : 1) * (0.5 - k * 0.3); h.scale.set(1 - (1 - k) * 0.15, 1, 1); });
-    spark.visible = k < 0.25;
-    spark.children.forEach((s2, i) => { const a = s2.userData.a + t * 2; s2.position.set(Math.cos(a) * 1.4, Math.sin(a) * 1.4, 0.8); });
+    const cyc = 3.6, k = (t % cyc) / cyc; // 0-0.4 heads ride down, 0.4-0.65 cook, 0.65-1 mash shows
+    const down = Math.min(1, k / 0.4), cook = k > 0.38 && k < 0.66;
+    tubes.forEach(({ liquid, head }, i) => {
+      const lvl = 1.6 - down * 1.1 + (k > 0.66 ? (k - 0.66) / 0.34 * 1.1 : 0);
+      liquid.scale.y = Math.max(0.05, lvl); liquid.position.y = -1.1 + liquid.scale.y / 2;
+      const show = k < 0.42;
+      head.visible = show;
+      head.position.y = 2.6 - down * 3.2 + Math.sin(t * 6 + i) * 0.05;
+      head.rotation.y = Math.sin(t * 2 + i * 2) * 0.6;
+    });
+    // Rattle while cooking
+    const shake = cook ? 1 : 0.15;
+    machine.position.x = Math.sin(t * 47) * 0.06 * shake;
+    machine.rotation.z = Math.sin(t * 31) * 0.02 * shake;
+    brew.rotation.z = -t * (cook ? 9 : 1.5);
+    needles.forEach((n, i) => { n.rotation.z = cook ? Math.sin(t * 20 + i * 2) * 1.2 : -0.9 + i * 0.3 + Math.sin(t) * 0.1; });
+    bulbs.forEach((b, i) => { b.visible = cook ? Math.floor(t * 12 + i) % 2 === 0 : Math.floor(t * 2) % bulbs.length !== i; });
+    puffs.forEach(p => { const q = (t * (cook ? 0.9 : 0.35) + p.userData.o) % 1; p.position.set(1.1 + Math.sin(q * 6 + p.userData.o * 9) * 0.25, 3.1 + q * 1.6, -0.4); p.scale.setScalar(0.15 + q * 0.35); p.material.opacity = 0.65 * (1 - q); });
+    // Pop!
+    const pk = k < 0.66 ? 0 : Math.min(1, (k - 0.66) / 0.08);
+    const pop = pk < 1 ? pk * 1.2 : 1 + Math.sin((k - 0.74) * 30) * 0.04;
+    mash.visible = k > 0.66;
+    mash.scale.setScalar(0.62 * pop);
+    mash.position.z = 1.2 + pk * 0.5;
+    mash.rotation.y = Math.sin(t * 2.5) * 0.35;
+    spark.visible = k > 0.66 && k < 0.82;
+    spark.children.forEach((s2, i) => { const a = s2.userData.a + t * 3, r = 0.8 + (k - 0.66) * 6; s2.position.set(Math.cos(a) * r, Math.sin(a) * r, 0.6); s2.rotation.x = t * 5; });
+    g.rotation.y = Math.sin(t * 0.5) * 0.28;
   };
   return g;
 })();
@@ -1213,7 +1317,7 @@ Object.values(props).forEach(p => {
   // Measure each picture once so it can be centered in the middle band and sized to fit
   const box = new THREE.Box3().setFromObject(p), size = box.getSize(new THREE.Vector3());
   p.userData.cy = (box.min.y + box.max.y) / 2;
-  p.userData.fit = 0.5 * Math.min(1, 5.2 / Math.max(size.y, size.x * 0.75));
+  p.userData.fit = 0.5 * Math.min(1, 5.2 / Math.max(size.y, size.x * 0.75)) * (p.userData.boost || 1);
   p.visible = false;
   groups.intro.add(p);
 });

@@ -57,9 +57,9 @@
     if (px && cv.width !== px) { cv.width = cv.height = px; }
     const pending = f.pairs[d.current], done = pending && pending.value;
     if (done && !cooking) {
-      // Starts blocky and sharpens over the first 15 seconds; clear once the answer is shown
+      // Starts blocky and sharpens over the first 5 seconds; clear once the answer is shown
       const t = Math.max(0, (now - d.pairStart) / 1000);
-      const block = d.stage === 'answer' ? 1 : Math.max(1, Math.round(28 * Math.pow(1 - Math.min(1, t / 15), 1.6)));
+      const block = d.stage === 'answer' ? 1 : Math.max(1, Math.round(28 * Math.pow(1 - Math.min(1, t / 5), 2)));
       const size = done.mash.naturalWidth || 448, small = document.createElement('canvas');
       small.width = small.height = Math.max(8, Math.round(size / block));
       small.getContext('2d').drawImage(done.mash, 0, 0, small.width, small.height);

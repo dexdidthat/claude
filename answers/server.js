@@ -364,7 +364,7 @@ function prefetchFaces() {
 
 MODES.faces = {
   name: 'Face Mash',
-  howTo: 'Two famous faces have been blended into one. Type who they are: you can name either one, or both! The picture gets sharper over time, and the first to name each person gets a bonus.',
+  howTo: 'Two famous faces have been blended into one. Type who they are: you can name either one, or both! The picture sharpens fast, so guess early: the first to name each person gets a bonus.',
   seconds: MASH.look,
   setup(room, round) {
     // Pick merges this room hasn't seen yet

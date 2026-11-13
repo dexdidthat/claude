@@ -1414,3 +1414,16 @@ body[data-screen="game"][data-mode="faces"] { background: radial-gradient(900px 
 #mode-faces .mash-reveal img { width: 100%; display: block; border-radius: 10px; }
 #mode-faces .mash-card img { width: 100%; display: block; border-radius: 12px; }
 body[data-screen="game"][data-mode="faces"] #playerTray { display: none; }
+
+/* ---------- Face Mash intro: the lab ---------- */
+.intro-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 4px; }
+.intro-tags:empty { display: none; }
+.intro-tags span { padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: clamp(.85rem, 1.8vh, 1.05rem); background: rgba(12,18,24,.75); border: 1px solid rgba(125,255,176,.35); color: #d9ffe9; animation: fadeUp .4s calc(.5s + var(--i) * .12s) both; }
+body[data-screen="intro"][data-mode="faces"], .intro[data-mode="faces"] { background:
+  radial-gradient(700px 420px at 50% 55%, rgba(125,255,176,.14), transparent 70%),
+  linear-gradient(rgba(125,255,176,.05) 1px, transparent 1px) 0 0 / 40px 40px,
+  linear-gradient(90deg, rgba(125,255,176,.05) 1px, transparent 1px) 0 0 / 40px 40px; }
+.intro[data-mode="faces"]::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 14px; pointer-events: none;
+  background: repeating-linear-gradient(-45deg, #ffd23f 0 16px, #1d1a2e 16px 32px); opacity: .85; }
+.intro[data-mode="faces"] .intro-name { color: #ff7ac6; text-shadow: 0 0 22px rgba(255,122,198,.55), 0 0 2px #fff; letter-spacing: .02em; }
+.intro[data-mode="faces"] .intro-number::before { content: '⚗️ LAB SESSION · '; color: #7dffb0; }
