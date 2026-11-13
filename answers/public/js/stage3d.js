@@ -847,19 +847,28 @@ props.oddone = (() => {
   return g;
 })();
 props.niche = (() => {
-  // A flying saucer with its tractor beam on, bobbing over a little planet
+  // A solid little flying saucer beaming down onto a simple cartoon Earth
   const g = new THREE.Group();
-  const saucer = outlined(new THREE.SphereGeometry(1.5, 32, 16), 0x4de1ff, 0.05); saucer.scale.set(1, 0.28, 1);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.7, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshToonMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.75, gradientMap: gradient }));
-  dome.position.y = 0.25;
+  const saucer = outlined(new THREE.SphereGeometry(1.5, 32, 16), 0xc9d2de, 0.05); saucer.scale.set(1, 0.26, 1);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.08, 8, 48), toon(0x4de1ff)); rim.rotation.x = Math.PI / 2;
+  const dome = outlined(new THREE.SphereGeometry(0.72, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), 0x8fe3ff, 0.06); dome.position.y = 0.22;
   const lights = [];
-  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; const l = new THREE.Mesh(SMALL_SPHERE, new THREE.MeshBasicMaterial({ color: 0xfff6a8 })); l.scale.setScalar(0.09); l.position.set(Math.cos(a) * 1.35, 0, Math.sin(a) * 1.35); lights.push(l); }
-  const beam = new THREE.Mesh(new THREE.ConeGeometry(1.2, 2.6, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x7dffb0, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }));
-  beam.position.y = -1.4;
-  const ship = new THREE.Group(); ship.add(saucer, dome, beam, ...lights); ship.position.y = 2.6;
-  const planet = outlined(new THREE.SphereGeometry(1.1, 32, 16), 0x7a5cff, 0.04); planet.position.y = -0.4;
-  g.add(ship, planet);
-  g.userData.tick = t => { ship.position.y = 2.6 + Math.sin(t * 1.6) * 0.2; ship.rotation.y = t * 0.8; beam.material.opacity = 0.18 + Math.sin(t * 4) * 0.08; lights.forEach((l, i) => { l.visible = Math.floor(t * 4 + i) % 2 === 0; }); planet.rotation.y = -t * 0.3; };
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; const l = new THREE.Mesh(SMALL_SPHERE, new THREE.MeshBasicMaterial({ color: 0xfff6a8 })); l.scale.setScalar(0.11); l.position.set(Math.cos(a) * 1.25, -0.12, Math.sin(a) * 1.25); lights.push(l); }
+  const beam = new THREE.Mesh(new THREE.ConeGeometry(1.0, 2.2, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x7dffb0, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }));
+  beam.position.y = -1.3;
+  const ship = new THREE.Group(); ship.add(saucer, rim, dome, beam, ...lights); ship.position.y = 2.6;
+  // Earth: a blue ball with a few green land blobs and white ice caps
+  const earth = new THREE.Group();
+  earth.add(outlined(new THREE.SphereGeometry(1.15, 32, 16), 0x2f7fe0, 0.04));
+  for (const [lat, lon, sx, sz] of [[0.3, 0.2, 0.55, 0.4], [-0.35, 1.4, 0.45, 0.6], [0.5, 2.6, 0.6, 0.35], [-0.1, 3.9, 0.5, 0.45], [0.15, 5.1, 0.35, 0.5]]) {
+    const land = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8), toon(0x4cc35a));
+    const r = 1.06; land.position.set(r * Math.cos(lat) * Math.cos(lon), r * Math.sin(lat), r * Math.cos(lat) * Math.sin(lon));
+    land.scale.set(sx, 0.18, sz); land.lookAt(0, 0, 0); land.rotateX(Math.PI / 2); earth.add(land);
+  }
+  for (const y of [1, -1]) { const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8), toon(0xf4f8ff)); cap.scale.set(0.45, 0.12, 0.45); cap.position.y = y * 1.1; earth.add(cap); }
+  earth.position.y = -0.5;
+  g.add(ship, earth);
+  g.userData.tick = t => { ship.position.y = 2.6 + Math.sin(t * 1.6) * 0.2; ship.rotation.y = t * 0.8; beam.material.opacity = 0.14 + Math.sin(t * 4) * 0.06; lights.forEach((l, i) => { l.visible = Math.floor(t * 4 + i) % 2 === 0; }); earth.rotation.y = t * 0.35; };
   return g;
 })();
 function pineappleTexture() {

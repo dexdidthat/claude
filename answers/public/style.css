@@ -1322,3 +1322,24 @@ body[data-mode="niche"] .hud-title { background: rgba(10, 16, 40, .8); border-co
 .ns-signals { position: absolute; left: 50%; bottom: 10px; translate: -50% 0; z-index: 2; display: flex; gap: 8px; align-items: center; white-space: nowrap; font-size: .78rem; color: #c8a0ff; }
 .ns-signals i { font-style: normal; padding: 2px 8px; border-radius: 8px; border: 1px dashed rgba(200,160,255,.45); background: rgba(10,5,24,.6); animation: clPulse 2.4s ease-in-out infinite; }
 .ns-signals i:nth-child(odd) { animation-delay: -1.2s; }
+
+/* Niche, simplified: no boxes, just the words floating in space */
+.ns-steps { gap: 10px; }
+.ns-steps span { width: 10px; height: 10px; padding: 0; border-radius: 50%; border: 0; background: rgba(143,163,200,.3); }
+.ns-steps span.now { background: #4de1ff; box-shadow: 0 0 10px #4de1ff; }
+.ns-steps span.done { background: #7dffb0; }
+.ns-console { background: none; border: 0; box-shadow: none; padding: 0; }
+.ns-console::after { display: none; }
+.ns-console .niche-sub { min-height: 1.2em; margin-bottom: 10px; }
+.ns-console .niche-form { gap: 14px; align-items: center; }
+.ns-console .niche-form input { background: transparent; border: 0; border-bottom: 2px solid rgba(77,225,255,.5); border-radius: 0; text-align: center; font-size: 1.7rem; }
+.ns-console .niche-form input:focus { box-shadow: none; border-bottom-color: #4de1ff; }
+.ns-console .niche-form .btn { border-radius: 30px; }
+.ns-sky { border: 0; box-shadow: none; }
+.ns-title { background: none; border: 0; padding: 0; }
+.ns-mark { border-top-color: rgba(143,163,200,.1); }
+.ns-mark span { background: none; padding: 0; font-size: 1.1rem; top: -12px; }
+.ns-tag { background: none; border: 0; padding: 2px 0; text-shadow: 0 2px 8px #000; }
+.ns-lane.best .ns-tag { box-shadow: none; color: #f2c14e; }
+.ns-tag small { font-size: .8rem; color: #7dffb0; }
+.ns-signals { color: rgba(200,160,255,.7); font-size: .85rem; animation: clPulse 3s ease-in-out infinite; }

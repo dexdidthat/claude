@@ -30,7 +30,7 @@
 
   function steps(d) {
     $('nicheSteps').innerHTML = Array.from({ length: 3 }, (_, k) =>
-      `<span class="${k < d.q || (k === d.q && d.stage !== 'answer') ? 'done' : k === d.q ? 'now' : ''}"><b>${['🌍', '🪐', '🌌'][k]}</b>Mission ${k + 1}</span>`).join('<i></i>');
+      `<span class="${k < d.q || (k === d.q && d.stage !== 'answer') ? 'done' : k === d.q ? 'now' : ''}"></span>`).join('');
   }
 
   // The deep-space shaft: depth markers down the side, planets drifting past, stars
@@ -40,7 +40,7 @@
       <div class="ns-planet moon" style="top:20%"></div><div class="ns-planet mars" style="top:40%"></div>
       <div class="ns-planet saturn" style="top:60%"></div><div class="ns-planet neptune" style="top:80%"></div>
       <div class="ns-galaxy"></div>
-      ${MARKS.map(([k, e, n]) => `<div class="ns-mark" style="--k:${k}"><span>${e} ${n}</span></div>`).join('')}
+      ${MARKS.map(([k, e]) => `<div class="ns-mark" style="--k:${k}"><span>${e}</span></div>`).join('')}
       <div class="ns-title">${title}</div>
       <div class="ns-lanes">${inner}</div>
     </div>`;
@@ -64,14 +64,14 @@
         const p = player(id);
         if (!p) continue;
         lanes += lane(p, g.obscurity, 0.6 + k * 0.85,
-          `<b>${A.escape(g.answer)}</b><small>${placeName(g.obscurity)} · +${g.points}${g.players.length > 1 ? ` · split ${g.players.length} ways` : ''}</small>${top ? '<em>👑 Most niche</em>' : ''}`,
+          `<b>${top ? '👑 ' : ''}${A.escape(g.answer)}</b><small>+${g.points}${g.players.length > 1 ? ' · split' : ''}</small>`,
           (top ? 'best ' : '') + (g.players.length > 1 ? 'shared' : ''));
       }
       k++;
     }
     const answered = new Set(res.groups.flatMap(g => g.players));
-    for (const p of A.state.players.filter(x => x.playing && !answered.has(x.id))) lanes += lane(p, 0, 0, '<b>No signal</b><small>stuck in orbit</small>', 'quiet');
-    const deep = res.nobody.length ? `<div class="ns-signals"><span>📡 Deep signals nobody picked up:</span>${res.nobody.map(a => `<i>${A.escape(a)}</i>`).join('')}</div>` : '';
+    for (const p of A.state.players.filter(x => x.playing && !answered.has(x.id))) lanes += lane(p, 0, 0, '<small>no answer</small>', 'quiet');
+    const deep = res.nobody.length ? `<div class="ns-signals">📡 ${res.nobody.map(a => A.escape(a)).join(' · ')}</div>` : '';
     return space(A.escape(res.prompt), lanes || '<p class="ns-empty">Nobody launched.</p>') .replace('<div class="ns-lanes">', deep + '<div class="ns-lanes">');
   }
 
@@ -87,7 +87,7 @@
     if (answering) {
       const waiting = A.serverNow() < d.qStart;
       $('nichePrompt').textContent = d.prompt.text;
-      $('nicheSub').textContent = waiting ? 'Decoding…' : `${d.prompt.count} possible answers. The more niche, the deeper you go.`;
+      $('nicheSub').textContent = waiting ? 'Decoding…' : '';
       const mine = local.answers[d.q];
       const editing = canPlay() && (local.editing || !mine);
       $('nicheForm').hidden = !editing;
@@ -133,7 +133,7 @@
     const lanes = players.map((p, i) => {
       const total = pts[p.id] || 0, depth = Math.min(1, total / Math.max(1, round().multiplier * 1000) / 0.85);
       const said = (d.results || []).map(r => (r.groups.find(g => g.players.includes(p.id)) || {}).answer).filter(Boolean);
-      return lane(p, depth, 0.5 + i * 0.9, `<b>${A.escape(p.id === A.myId() ? 'You' : p.name)} · ${total}</b><small>${said.map(A.escape).join(' · ') || 'no answers'}</small>${total === top && top > 0 ? '<em>👑 Deepest dive</em>' : ''}`, total === top && top > 0 ? 'best' : '');
+      return lane(p, depth, 0.5 + i * 0.9, `<b>${total === top && top > 0 ? '👑 ' : ''}${A.escape(p.id === A.myId() ? 'You' : p.name)}</b><small>${total}</small>`, total === top && top > 0 ? 'best' : '');
     }).join('');
     $('nicheResults').innerHTML = `<div class="ns-space">${space('Final depth', lanes)}</div>`;
   }
