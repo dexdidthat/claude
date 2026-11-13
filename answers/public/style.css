@@ -1416,9 +1416,6 @@ body[data-screen="game"][data-mode="faces"] { background: radial-gradient(900px 
 body[data-screen="game"][data-mode="faces"] #playerTray { display: none; }
 
 /* ---------- Face Mash intro: the lab ---------- */
-.intro-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 4px; }
-.intro-tags:empty { display: none; }
-.intro-tags span { padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: clamp(.85rem, 1.8vh, 1.05rem); background: rgba(12,18,24,.75); border: 1px solid rgba(125,255,176,.35); color: #d9ffe9; animation: fadeUp .4s calc(.5s + var(--i) * .12s) both; }
 body[data-screen="intro"][data-mode="faces"], .intro[data-mode="faces"] { background:
   radial-gradient(700px 420px at 50% 55%, rgba(125,255,176,.14), transparent 70%),
   linear-gradient(rgba(125,255,176,.05) 1px, transparent 1px) 0 0 / 40px 40px,
@@ -1427,3 +1424,8 @@ body[data-screen="intro"][data-mode="faces"], .intro[data-mode="faces"] { backgr
   background: repeating-linear-gradient(-45deg, #ffd23f 0 16px, #1d1a2e 16px 32px); opacity: .85; }
 .intro[data-mode="faces"] .intro-name { color: #ff7ac6; text-shadow: 0 0 22px rgba(255,122,198,.55), 0 0 2px #fff; letter-spacing: .02em; }
 .intro[data-mode="faces"] .intro-number::before { content: '⚗️ LAB SESSION · '; color: #7dffb0; }
+
+/* The one-line explanation: quiet text under the countdown, no box */
+.intro-foot { flex-direction: column; gap: 10px; }
+.intro-foot .intro-how { background: none; border: 0; box-shadow: none; padding: 0; max-width: 760px; text-align: center;
+  font-size: clamp(1rem, 2.1vh, 1.2rem); color: var(--muted); letter-spacing: .01em; }

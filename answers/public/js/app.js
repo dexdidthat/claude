@@ -145,11 +145,6 @@ window.A = (() => {
     $('waitHost').hidden = A.isHost();
   }
 
-  // Little badges under the title that sell each game in a glance
-  const INTRO_TAGS = {
-    faces: ['🧪 5 mashes', '🧬 2 famous faces in each', '🔍 Sharpens in seconds', '⚡ First to name one gets a bonus'],
-  };
-
   function renderIntro() {
     const r = A.state.round;
     A.showScreen('intro');
@@ -158,7 +153,6 @@ window.A = (() => {
     $('introBonus').hidden = !(r.multiplier > 1);
     $('introBonus').textContent = r.multiplier >= 2 ? '⚡ DOUBLE POINTS! ⚡' : `⚡ ${r.multiplier}× POINTS ⚡`;
     $('introHow').textContent = r.howTo;
-    $('introTags').innerHTML = (INTRO_TAGS[r.mode] || []).map((t, i) => `<span style="--i:${i}">${t}</span>`).join('');
     document.getElementById('intro').dataset.mode = r.mode;
     tick();
   }

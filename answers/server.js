@@ -34,7 +34,7 @@ const MODES = {
   // by drawing it, bet on how sure you are, then ride the real track and see who was closest.
   drawline: {
     name: 'Track Record',
-    howTo: 'Each real-world chart is a rollercoaster. The start of the track is built: draw the rest, bet on how sure you are, then ride the real track. Three tracks!',
+    howTo: 'Draw the rest of the track, bet on it, then ride the real one.',
     seconds: 40,
     rounds: 3, leadIn: 1500, max: [180, 180, 200],
     setup(room, round) {
@@ -98,7 +98,7 @@ const MODES = {
 
   oddone: {
     name: 'Odd One Out',
-    howTo: 'Everyone hunts in the same crowd. One face is totally different: be the first to tap it and you win the round! Wrong taps freeze you.',
+    howTo: "Find the one face that doesn't match. First click wins.",
     rounds: 3, hunt: 25, show: 4, leadIn: 2500, max: [330, 330, 340],
     seconds: 25,
     setup(room, round) {
@@ -172,7 +172,7 @@ const NICHE = { leadIn: 1800, answer: 30, show: 13 };
 
 MODES.niche = {
   name: 'Niche',
-  howTo: 'Three questions, one at a time. Name something that fits that nobody else will think of. The more obscure, the more points, and answers you share with someone get split.',
+  howTo: 'Name something nobody else will. Rarer goes deeper.',
   seconds: 60,
   max: [330, 330, 340],
   setup(room, round) {
@@ -290,7 +290,7 @@ const nicheTally = (() => {
 
 MODES.slice = {
   name: 'Fair Split',
-  howTo: 'Swipe to cut each object into two halves that WEIGH the same. Heavy parts (a hammer\'s steel head) count more than light ones (a pineapple\'s leaves), so the middle is rarely right. Then watch the scale!',
+  howTo: 'Cut it so both halves weigh the same.',
   seconds: 55,
   max: [330, 330, 340],
   setup(room, round) {
@@ -364,7 +364,7 @@ function prefetchFaces() {
 
 MODES.faces = {
   name: 'Face Mash',
-  howTo: 'Two famous faces have been blended into one. Type who they are: you can name either one, or both! The picture sharpens fast, so guess early: the first to name each person gets a bonus.',
+  howTo: 'Two famous faces, one picture. Name them.',
   seconds: MASH.look,
   setup(room, round) {
     // Pick merges this room hasn't seen yet
@@ -513,7 +513,7 @@ const hideWord = w => (typeof Buffer !== 'undefined' ? Buffer.from([...w].revers
 
 MODES.spell = {
   name: 'Spelling Bee',
-  howTo: 'One at a time, in the spotlight, with everyone watching. Hear the word, then type it before the clock runs out (about 5 seconds!). It starts at 3rd grade and gets harder every round. One mistake and you\'re out!',
+  howTo: "Hear the word. Spell it. One slip and you're out.",
   seconds: 10,
   setup(room, round) {
     round.alive = new Set(round.players);
@@ -652,7 +652,7 @@ const RACE = { countdown: 3600, limit: 90 };
 
 MODES.typerace = {
   name: 'Keyboard Derby',
-  howTo: 'Everyone types the same passage. Your blob races down the track as you type: first across the finish line wins the most points!',
+  howTo: 'Type the passage. Fastest fingers win.',
   seconds: RACE.limit,
   setup(room, round) {
     let choices = PASSAGES.map((text, i) => i).filter(i => !room.usedPassages.has(i));
@@ -729,7 +729,7 @@ const TUNE = { count: 5, listen: 20, answer: 5, leadIn: 1200 };
 
 MODES.tune = {
   name: 'Earworm',
-  howTo: 'A song starts playing. Type who it belongs to (the wrestler, the singer or the show) as fast as you can. First correct answer gets a bonus!',
+  howTo: 'Name who the song belongs to. Fastest wins.',
   seconds: TUNE.listen,
   setup(room, round) {
     // A mix of categories, with a few spares in case a song won't load.
@@ -964,7 +964,7 @@ const AIR = {
 
 MODES.hockey = {
   name: 'Air Hockey',
-  howTo: 'Two teams, one air hockey table. Move your mouse to slide your mallet around your half and smack the puck into the other team\'s slot. Most goals wins!',
+  howTo: 'Move with your mouse. Score in their goal.',
   seconds: AIR.match,
   setup(room, round) {
     const ids = shuffle(round.players);
@@ -1175,7 +1175,7 @@ const KR = {
 
 MODES.kickoff = {
   name: 'TO DA HOUSE!',
-  howTo: 'One at a time, you return the kick while everyone else tries to tackle you. WASD to run. The returner is faster, has a SPIN (Space) that breaks a tackle and a BURST (Shift). Tacklers can DIVE (Space). Everybody gets a turn: go the distance!',
+  howTo: 'WASD to run · Space to spin · Shift to burst. Everyone else tackles.',
   seconds: 60,
   setup(room, round) {
     round.order = shuffle(round.players);
@@ -1379,7 +1379,7 @@ const PITCH = { count: 3, shh: 3200, tone: 5000, answer: 16000, show: 6500, lo: 
 
 MODES.pitch = {
   name: 'Pitch Finder',
-  howTo: 'Shhh! A note plays for 5 seconds. Then slide the meter until it sounds the same and lock it in. The closer you are, the more points. Three notes.',
+  howTo: 'Listen, then match the note.',
   seconds: 30,
   setup(room, round) {
     // Somewhere between about D3 and G5, never two too close together
@@ -1477,7 +1477,7 @@ const BALL = { rounds: 4, leadIn: 1500, answer: 25, show: 9, win: 250, near: 100
 
 MODES.ballpark = {
   name: 'Ballpark',
-  howTo: 'A question with a number for an answer, like how many iPhones Apple has ever sold. Everyone types a guess. Whoever is closest wins the round, and everyone else gets a little for being in the ballpark. Four questions.',
+  howTo: 'Guess the number. Closest wins.',
   seconds: 60,
   setup(room, round) {
     room.usedBallpark = room.usedBallpark || new Set();
@@ -1629,7 +1629,7 @@ try { CLOUT = require('./clout-data'); } catch { CLOUT = null; }
 
 MODES.clout = {
   name: 'Clout',
-  howTo: 'Which gets looked up more? You see one topic\'s monthly views; call HIGHER or LOWER for the next. Miss and you\'re out, but everyone gets one lifeline. Last one standing wins!',
+  howTo: "More or fewer views? Miss and you're out.",
   seconds: CL.pick,
   setup(room, round) {
     const topics = (CLOUT && CLOUT.topics) || [];
