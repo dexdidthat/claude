@@ -1429,3 +1429,4 @@ body[data-screen="intro"][data-mode="faces"], .intro[data-mode="faces"] { backgr
 .intro-foot { flex-direction: column; gap: 10px; }
 .intro-foot .intro-how { background: none; border: 0; box-shadow: none; padding: 0; max-width: 760px; text-align: center;
   font-size: clamp(1rem, 2.1vh, 1.2rem); color: var(--muted); letter-spacing: .01em; }
+.intro-foot .intro-count { width: clamp(38px, 5.5vh, 50px); height: clamp(38px, 5.5vh, 50px); font-size: clamp(1.1rem, 2.6vh, 1.45rem); box-shadow: none; border-width: 2px; }
