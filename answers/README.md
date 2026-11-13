@@ -155,14 +155,11 @@ A real spelling bee on the theater stage from the lobby. Everyone still in stand
 
 ### Face Mash
 
-Two famous faces blended into one. Name either person (or both at once, like "keanu and momoa") as fast as you can.
+Two famous people merged into one face. Each round the **MASH-O-MATIC 3000** lab machine cooks it up: two glowing test tubes drain into it, the brew swirls in its round window, the needles jump, steam puffs, the lights chase and the whole machine rattles harder and harder for about 4 seconds. Then it flashes and the merged face appears in the window, starting blocky and sharpening over 15 seconds. Name either person (or both); first to name each gets a bonus. The reveal shows both original photos with their credits.
 
-- **5 mashes per show**, each up to 25 seconds. The picture starts blocky and sharpens over 15 seconds, so early guesses are harder and worth more.
-- **Points:** up to 75 per person, more the faster you are, plus 25 for being first to name them. First names alone don't count, but surnames, nicknames ("the rock", "shaq") and small typos do.
-- **The reveal** shows both original faces with their names and photo credits.
-- **New faces every week:** `people.js` lists 76 famous entertainers and athletes. Every Monday the list is reshuffled into new pairs, and each show picks 5 of that week's 12 pairs, avoiding ones the room has already seen.
-- **How the blend is made:** this is an automatic photo blend, not AI image generation. The server fetches each person's lead photo from Wikipedia (only freely licensed Wikimedia Commons photos, with the photographer and licence shown), and serves it from its own address so no file name gives the answer away. In the browser, a small face detector ([face-api](https://github.com/vladmandic/face-api), MIT licence, in `public/vendor/face-api/`) finds each face's eyes and mouth, both photos are warped so those line up exactly, and they're mixed 50/50.
-- The server looks up everyone in two batched requests at startup and downloads the week's photos in the background (Wikimedia rate-limits busy clients, so it's deliberately gentle). It needs to reach `en.wikipedia.org`, `commons.wikimedia.org` and `upload.wikimedia.org`. Lookups are remembered in `.face-cache.json` (not committed).
+- **The merges are made ahead of time** by `tools/make-merges.py` with real face morphing, not a see-through overlay: about 480 points are found on each face (MediaPipe Face Landmarker, free and offline), both faces are warped into the shape halfway between them, skin tones are matched, and the merged face is blended into one person's head. Heads turned opposite ways are mirrored to match, and any pair that wouldn't merge cleanly is skipped automatically.
+- 126 merges of 47 people are in `public/faces/` (about 5 MB). Each room works through them without repeats.
+- Photos are each person's lead Wikipedia photo (freely licensed). `tools/merge-skip.json` lists people whose photo doesn't merge well (sunglasses, a microphone, a hand, a turned head); give them a better photo to bring them back.
 
 ### Game 5: Earworm
 

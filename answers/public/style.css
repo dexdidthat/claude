@@ -1343,3 +1343,74 @@ body[data-mode="niche"] .hud-title { background: rgba(10, 16, 40, .8); border-co
 .ns-lane.best .ns-tag { box-shadow: none; color: #f2c14e; }
 .ns-tag small { font-size: .8rem; color: #7dffb0; }
 .ns-signals { color: rgba(200,160,255,.7); font-size: .85rem; animation: clPulse 3s ease-in-out infinite; }
+
+/* ---------- Face Mash: the MASH-O-MATIC 3000 lab machine ---------- */
+body[data-screen="game"][data-mode="faces"] { background: radial-gradient(900px 500px at 30% 45%, #10332e 0%, transparent 70%), #05080a; }
+#mode-faces .mash-main { grid-template-columns: auto minmax(0, 1fr); gap: 34px; }
+.lab { --k: 0; position: relative; display: flex; align-items: flex-end; gap: 0; height: min(68vh, 560px); }
+.lab-machine { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 18px 16px; border-radius: 26px 26px 14px 14px;
+  background: linear-gradient(180deg, #3b4656, #232a35 60%, #1a1f28); box-shadow: inset 0 2px 0 rgba(255,255,255,.15), inset 0 -4px 0 rgba(0,0,0,.4), 0 20px 50px rgba(0,0,0,.6); }
+.lab-sign { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 800; letter-spacing: .1em; font-size: .9rem; color: #7dffb0;
+  text-shadow: 0 0 10px rgba(125,255,176,.7); padding: 3px 14px; border-radius: 8px; background: #0b1410; border: 1px solid rgba(125,255,176,.3); }
+.lab-sign i { width: 8px; height: 8px; border-radius: 50%; background: #ff4d6d; box-shadow: 0 0 8px #ff4d6d; animation: nsLight .7s steps(2) infinite; }
+.lab-window { position: relative; width: min(52vh, 430px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: #0b1410;
+  border: 10px solid #8d97a6; box-shadow: 0 0 0 4px #4a5462, inset 0 0 40px rgba(0,0,0,.8), 0 0 30px rgba(125,255,176,.15); }
+.lab-window::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.22), transparent 35%), radial-gradient(circle, transparent 60%, rgba(0,0,0,.45)); }
+.lab-window canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* While cooking: a swirling green brew in the window */
+.lab-swirl { position: absolute; inset: -30%; opacity: 0; transition: opacity .4s;
+  background: conic-gradient(from 0deg, #2fd27e, #7a5cff, #ff2e88, #2ee6d6, #2fd27e); filter: blur(18px) saturate(1.3); animation: labSpin 1.4s linear infinite; }
+.lab.cooking .lab-swirl { opacity: .85; }
+@keyframes labSpin { to { transform: rotate(360deg); } }
+.lab-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.lab.ding .lab-flash { animation: labFlash .7s ease-out; }
+@keyframes labFlash { 0% { opacity: .95; } 100% { opacity: 0; } }
+.lab.ding .lab-window { animation: labPop .5s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes labPop { 40% { transform: scale(1.04); } }
+/* The whole machine rattles harder as it cooks */
+.lab.cooking .lab-machine { animation: labShake .12s linear infinite; }
+@keyframes labShake { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(calc(var(--k) * 3px), calc(var(--k) * -2px)) rotate(calc(var(--k) * .6deg)); }
+  50% { transform: translate(calc(var(--k) * -3px), calc(var(--k) * 1px)) rotate(calc(var(--k) * -.6deg)); } 75% { transform: translate(calc(var(--k) * 2px), calc(var(--k) * 2px)); } }
+.lab-panel { display: flex; align-items: center; gap: 14px; }
+.lab-gauge { position: relative; width: 44px; height: 44px; border-radius: 50%; background: #e8ecf2; border: 3px solid #4a5462; box-shadow: inset 0 0 6px rgba(0,0,0,.3); }
+.lab-gauge b { position: absolute; left: 50%; top: 50%; width: 2px; height: 17px; margin-left: -1px; background: #ff4d6d; transform-origin: 50% 100%; translate: 0 -100%;
+  rotate: calc(-110deg + var(--k) * 220deg); transition: rotate .2s; }
+.lab.cooking .lab-gauge b { animation: labNeedle .3s ease-in-out infinite alternate; }
+.lab.cooking .lab-gauge:last-child b { animation-duration: .23s; }
+@keyframes labNeedle { to { rotate: calc(-80deg + var(--k) * 200deg); } }
+.lab-readout { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 190px; }
+.lab-bar { width: 180px; height: 10px; border-radius: 6px; background: #0b1410; border: 1px solid rgba(125,255,176,.3); overflow: hidden; }
+.lab-bar div { height: 100%; width: calc(var(--k) * 100%); background: linear-gradient(90deg, #2fd27e, #7dffb0); box-shadow: 0 0 10px #7dffb0; }
+.lab-readout span { font-family: 'Press Start 2P', monospace; font-size: .55rem; color: #7dffb0; letter-spacing: .05em; }
+.lab-lights { display: flex; gap: 10px; }
+.lab-lights i { width: 9px; height: 9px; border-radius: 50%; background: #2a3340; }
+.lab.cooking .lab-lights i { animation: labChase .7s steps(1) infinite; }
+.lab-lights i:nth-child(2) { animation-delay: .1s !important; } .lab-lights i:nth-child(3) { animation-delay: .2s !important; } .lab-lights i:nth-child(4) { animation-delay: .3s !important; }
+.lab-lights i:nth-child(5) { animation-delay: .4s !important; } .lab-lights i:nth-child(6) { animation-delay: .5s !important; } .lab-lights i:nth-child(7) { animation-delay: .6s !important; }
+@keyframes labChase { 0% { background: #f2c14e; box-shadow: 0 0 8px #f2c14e; } 30% { background: #2a3340; box-shadow: none; } }
+.lab.done .lab-lights i { background: #7dffb0; box-shadow: 0 0 6px #7dffb0; }
+/* The two test tubes feeding the machine: they drain as it cooks */
+.lab-tube { position: relative; width: 58px; height: 62%; margin-bottom: 40px; border-radius: 10px 10px 30px 30px; border: 3px solid rgba(200,230,255,.6); border-top-width: 6px;
+  background: rgba(200,230,255,.08); overflow: hidden; box-shadow: inset 0 0 14px rgba(255,255,255,.08); }
+.lab-tube.a { margin-right: -8px; } .lab-tube.b { margin-left: -8px; }
+.lab-liquid { position: absolute; left: 0; right: 0; bottom: 0; height: calc((1 - var(--k)) * 82% + 6%); transition: height .2s; }
+.lab-tube.a .lab-liquid { background: linear-gradient(180deg, #ff6fa8, #c4126a); box-shadow: 0 0 18px #ff2e88; }
+.lab-tube.b .lab-liquid { background: linear-gradient(180deg, #5df2e2, #1a9c92); box-shadow: 0 0 18px #2ee6d6; }
+.lab.done .lab-liquid { height: 6%; }
+.lab-tube b { position: absolute; left: 50%; top: 32%; translate: -50% 0; font-family: var(--display); font-size: 1.8rem; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.5); z-index: 1; }
+.lab-tube > i { position: absolute; bottom: 8%; width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.7); opacity: 0; }
+.lab.cooking .lab-tube > i { animation: labBubble 1.1s ease-in infinite; }
+.lab-tube > i:nth-of-type(1) { left: 20%; } .lab-tube > i:nth-of-type(2) { left: 55%; animation-delay: .35s !important; } .lab-tube > i:nth-of-type(3) { left: 38%; animation-delay: .7s !important; }
+@keyframes labBubble { 0% { transform: translateY(0); opacity: .9; } 100% { transform: translateY(-160px); opacity: 0; } }
+/* Steam out of the top while cooking */
+.lab-steam { position: absolute; left: 50%; top: -10px; translate: -50% 0; width: 200px; height: 60px; pointer-events: none; }
+.lab-steam i { position: absolute; bottom: 0; width: 34px; height: 34px; border-radius: 50%; background: rgba(230,240,255,.35); filter: blur(4px); opacity: 0; }
+.lab.cooking .lab-steam i { animation: labSteam 1.4s ease-out infinite; }
+.lab-steam i:nth-child(1) { left: 20px; } .lab-steam i:nth-child(2) { left: 70px; animation-delay: .35s !important; }
+.lab-steam i:nth-child(3) { left: 120px; animation-delay: .7s !important; } .lab-steam i:nth-child(4) { left: 160px; animation-delay: 1.05s !important; }
+@keyframes labSteam { 0% { transform: translateY(0) scale(.5); opacity: .8; } 100% { transform: translateY(-70px) scale(1.6); opacity: 0; } }
+#mode-faces .mash-side { color: #e8f4ff; }
+#mode-faces .mash-reveal img { width: 100%; display: block; border-radius: 10px; }
+#mode-faces .mash-card img { width: 100%; display: block; border-radius: 12px; }
+body[data-screen="game"][data-mode="faces"] #playerTray { display: none; }

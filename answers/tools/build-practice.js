@@ -35,20 +35,11 @@ const PUB = path.join(ROOT, 'public');
   process.env.ANSWERS_WEEK = process.env.ANSWERS_WEEK || '';
   const server = require(path.join(ROOT, 'server.js'));
   const PEOPLE = require(path.join(ROOT, 'people.js'));
-  const wiki = require(path.join(ROOT, 'wiki.js'));
+  // Face Mash: the ready-made merges. The practice page takes the first 60 (plenty of games) and their faces.
+  const merges = JSON.parse(fs.readFileSync(path.join(PUB, 'faces', 'merges.json'), 'utf8')).slice(0, 60);
+  for (const m of merges) { copy('faces/merges/' + m.file); for (const p of m.people) if (!fs.existsSync(path.join(OUT, 'faces/people', p.face))) copy('faces/people/' + p.face); }
   const week = server.weekNumber();
-  await wiki.lookupAll(PEOPLE);
-  const faces = {};
-  for (const i of new Set(server.weeklyPairs(week).slice(0, 12 + 6).flat())) {
-    const p = PEOPLE[i], info = await wiki.find(p);
-    if (!info) continue;
-    try {
-      const { buf, type } = await wiki.photo(info.url);
-      faces[p.wiki] = { credit: info.credit, data: `data:${type};base64,${buf.toString('base64')}` };
-    } catch (e) { console.warn('skip', p.name, e.message); }
-  }
-  console.log('baked', Object.keys(faces).length, 'faces for week', week);
-
+  console.log('copied', merges.length, 'face merges');
   // Server modules, wrapped for the in-page loader. itunes and wiki are swapped for stand-ins.
   const mods = {};
   const wrap = src => `function (module, exports, require, process, setInterval) {\nconst __dirname = '.';\n${src}\n}`;
@@ -58,15 +49,9 @@ const PUB = path.join(ROOT, 'public');
   mods['public/js/shared/objects'] = fs.readFileSync(path.join(PUB, 'js/shared/objects.js'), 'utf8');
   mods['public/js/shared/looks'] = fs.readFileSync(path.join(PUB, 'js/shared/looks.js'), 'utf8');
   mods.itunes = 'module.exports = { find: async () => null, clip: async () => { throw new Error("no music in practice mode"); } };';
-  mods.wiki = `const F = window.PRACTICE_FACES;
-module.exports = {
-  find: async p => (F[p.wiki] ? { url: p.wiki, credit: F[p.wiki].credit } : null),
-  photo: async () => ({}),
-  ready: p => !!F[p.wiki],
-  lookupAll: async () => {},
-};`;
+  mods.wiki = 'module.exports = { find: async () => null, photo: async () => ({}), ready: () => false, lookupAll: async () => {} };';
   const data = `window.PRACTICE_LINEUP = 'drawline,oddone,niche,ballpark,clout,typerace,spell,pitch,hockey,kickoff,slice,faces';
-window.PRACTICE_FACES = ${JSON.stringify(faces)};
+window.PRACTICE_MERGES = ${JSON.stringify(merges)};
 window.PRACTICE_MODULES = {
 ${Object.entries(mods).map(([k, v]) => `  ${JSON.stringify(k)}: ${wrap(v)}`).join(',\n')}
 };

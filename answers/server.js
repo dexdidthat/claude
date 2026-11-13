@@ -332,7 +332,10 @@ MODES.slice = {
 
 // ---- Face Mash: two famous faces blended into one; name them both ----
 
-const MASH = { count: 5, look: 25, answer: 6, leadIn: 900, weekly: 12 };
+const MASH = { count: 5, look: 25, answer: 7, leadIn: 4200, weekly: 12 };
+// The ready-made merges (tools/make-merges.py): [{ file, people: [{ index, face, credit }, …] }]
+let MERGES = [];
+try { MERGES = typeof window !== 'undefined' && window.PRACTICE_MERGES ? window.PRACTICE_MERGES : JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'faces', 'merges.json'), 'utf8')); } catch { MERGES = []; }
 
 // This week's pairs: the whole list reshuffled every Monday, so the mashes keep changing.
 function weekNumber(now = Date.now()) {
@@ -364,33 +367,25 @@ MODES.faces = {
   howTo: 'Two famous faces have been blended into one. Type who they are: you can name either one, or both! The picture gets sharper over time, and the first to name each person gets a bonus.',
   seconds: MASH.look,
   setup(room, round) {
-    const week = weekNumber();
-    if (room.facesWeek !== week) { room.facesWeek = week; room.usedPairs = new Set(); }
-    const all = weeklyPairs(week);
-    let fresh = all.slice(0, MASH.weekly).map((pair, i) => i).filter(i => !room.usedPairs.has(i));
-    if (fresh.length < MASH.count) { room.usedPairs.clear(); fresh = all.slice(0, MASH.weekly).map((_, i) => i); }
-    // Spares from further down this week's list, in case a photo won't load
-    // Pairs whose photos are already downloaded go first, so the game starts right away.
-    const isReady = k => all[k].every(i => wiki.ready(PEOPLE[i]));
-    const mixed = shuffle(fresh);
-    const picks = mixed.filter(isReady).concat(mixed.filter(k => !isReady(k)), all.map((_, i) => i).slice(MASH.weekly, MASH.weekly + 6));
-    round.pairs = [];
-    round.solves = [];
+    // Pick merges this room hasn't seen yet
+    room.usedMerges = room.usedMerges || new Set();
+    let fresh = MERGES.map((_, i) => i).filter(i => !room.usedMerges.has(i));
+    if (fresh.length < MASH.count) { room.usedMerges.clear(); fresh = MERGES.map((_, i) => i); }
+    const picks = [], people = new Set();
+    for (const i of shuffle(fresh)) {
+      // Nobody shows up twice in one game
+      const ids = MERGES[i].people.map(p => p.index);
+      if (ids.some(x => people.has(x))) continue;
+      ids.forEach(x => people.add(x)); picks.push(i);
+      if (picks.length >= MASH.count) break;
+    }
+    picks.forEach(i => room.usedMerges.add(i));
+    round.pairs = picks.map(i => MERGES[i].people.map(p => ({ ...PEOPLE[p.index], credit: p.credit, face: p.face, img: MERGES[i].file })));
+    round.solves = round.pairs.map(() => [new Map(), new Map()]);
     round.current = -1;
     round.stage = 'loading';
     round.lastGuess = new Map();
-    round.ready = (async () => {
-      for (const k of picks) {
-        if (round.pairs.length >= MASH.count) break;
-        const people = all[k].map(i => PEOPLE[i]);
-        const infos = await Promise.all(people.map(p => wiki.find(p)));
-        if (infos.some(x => !x)) continue;
-        try { await Promise.all(infos.map(x => wiki.photo(x.url))); } catch { continue; }
-        if (k < MASH.weekly) room.usedPairs.add(k);
-        round.pairs.push(people.map((p, j) => ({ ...p, ...infos[j] })));
-        round.solves.push([new Map(), new Map()]);
-      }
-    })();
+    round.ready = Promise.resolve();
   },
   begin(room, round, ctx) {
     round.ctx = ctx;
@@ -398,7 +393,7 @@ MODES.faces = {
     const go = () => {
       if (room.round !== round || room.phase !== 'playing') return;
       if (!round.pairs.length) {
-        round.error = "Couldn't load the photos right now. Skipping this game.";
+        round.error = 'No merged faces yet. Run tools/make-merges.py. Skipping this game.';
         ctx.broadcast(room);
         ctx.setTimer(room, 4000, () => ctx.reveal(room));
         return;
@@ -419,7 +414,8 @@ MODES.faces = {
       pairs: round.pairs.map((pair, i) => {
         const known = revealed || i < round.current || (i === round.current && round.stage === 'answer');
         return {
-          people: known ? pair.map(p => ({ name: p.name, credit: p.credit })) : null,
+          img: pair[0].img,
+          people: known ? pair.map(p => ({ name: p.name, credit: p.credit, face: p.face })) : null,
           solved: round.solves[i].map(m => [...m].map(([id, v]) => ({ id, ...v }))),
           ...(process.env.ANSWERS_DEBUG ? { debug: pair.map(p => p.name) } : {}),
         };
@@ -1943,7 +1939,7 @@ function readBody(req) {
   });
 }
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.bin': 'application/octet-stream', '.png': 'image/png', '.mp3': 'audio/mpeg' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.bin': 'application/octet-stream', '.png': 'image/png', '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg' };
 
 function serveStatic(req, res, pathname) {
   const file = path.normalize(path.join(PUBLIC, pathname.endsWith('/') ? pathname + 'index.html' : pathname));
@@ -2167,8 +2163,7 @@ setInterval(() => {
 
 if (require.main === module) {
   server.listen(PORT, () => console.log(`Answers is running at http://localhost:${PORT}`));
-  prefetchFaces();
-  setInterval(prefetchFaces, 6 * 60 * 60 * 1000).unref(); // picks up next week's people
+  // Face Mash uses ready-made merges now (public/faces), so no photos are fetched while running
 }
 
 module.exports = { server, rooms, actions, drawlineScore, MODES, LINEUP, matchAnswer, tuneMatch, personMatch, weeklyPairs, weekNumber };

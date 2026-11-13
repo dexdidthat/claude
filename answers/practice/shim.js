@@ -97,13 +97,4 @@
   FakeEventSource.CONNECTING = 0; FakeEventSource.OPEN = 1; FakeEventSource.CLOSED = 2;
   window.EventSource = FakeEventSource;
 
-  // Face Mash photos are built into the page.
-  window.addEventListener('DOMContentLoaded', () => {
-    if (!window.A) return;
-    A.faceSrc = (n, w) => {
-      const room = engine.rooms.get(A.state.code);
-      const person = room.round.pairs[n][w];
-      return window.PRACTICE_FACES[person.wiki].data;
-    };
-  });
 })();
