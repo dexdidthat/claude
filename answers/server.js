@@ -168,7 +168,7 @@ function nextHunt(room, round) {
 }
 
 // One question at a time: everyone answers, then we see who went the most niche, then the next.
-const NICHE = { leadIn: 1800, answer: 30, show: 10 };
+const NICHE = { leadIn: 1800, answer: 30, show: 13 };
 
 MODES.niche = {
   name: 'Niche',

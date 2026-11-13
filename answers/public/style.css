@@ -1225,3 +1225,100 @@ body[data-screen="game"][data-mode="clout"] #playerTray { display: none; }
 .cl-chain span { font-size: .9rem; padding: 4px 10px; border-radius: 8px; background: var(--card2); border: 1px solid var(--line); }
 .cl-chain b { color: var(--accent); margin: 0 4px; }
 .intro[data-mode="clout"] .intro-name { color: #ff2e88; text-shadow: 0 0 24px rgba(255,46,136,.5); }
+
+/* ---------- Niche in space ---------- */
+body[data-screen="game"][data-mode="niche"] { background: radial-gradient(1000px 520px at 50% 0%, #142454 0%, transparent 70%), #04050d; }
+body[data-screen="game"][data-mode="niche"] #playerTray { display: none; }
+body[data-mode="niche"] .hud-timer .ring { stroke: #4de1ff; filter: drop-shadow(0 0 6px #4de1ff); }
+body[data-mode="niche"] .hud-title { background: rgba(10, 16, 40, .8); border-color: rgba(77, 225, 255, .35); box-shadow: 0 0 18px rgba(77,225,255,.15); }
+#mode-niche .niche-stage { padding: 0; gap: 10px; }
+.ns-steps { display: flex; align-items: center; gap: 10px; color: #8fa3c8; }
+.ns-steps span { display: flex; align-items: center; gap: 6px; font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; padding: 4px 12px; border-radius: 20px; border: 1px solid rgba(77,225,255,.15); }
+.ns-steps span b { font-size: 1rem; }
+.ns-steps span.now { color: #fff; border-color: #4de1ff; box-shadow: 0 0 14px rgba(77,225,255,.35); }
+.ns-steps span.done { color: #7dffb0; }
+.ns-steps i { width: 30px; height: 1px; background: linear-gradient(90deg, transparent, rgba(77,225,255,.5), transparent); }
+/* Answering: a glowing console with HUD corner brackets, the fleet waiting in orbit below */
+.ns-ask { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vh; }
+.ns-console { position: relative; width: min(860px, 100%); text-align: center; padding: 22px 34px 18px; border-radius: 18px; color: #e8f4ff;
+  background: linear-gradient(180deg, rgba(14, 26, 64, .85), rgba(8, 12, 30, .9)); border: 1px solid rgba(77,225,255,.25);
+  box-shadow: 0 0 40px rgba(77,225,255,.12), inset 0 0 30px rgba(77,225,255,.06); }
+.ns-console::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: repeating-linear-gradient(180deg, rgba(255,255,255,.025) 0 1px, transparent 1px 4px); }
+.ns-console .c { position: absolute; width: 22px; height: 22px; border: 2px solid #4de1ff; filter: drop-shadow(0 0 6px #4de1ff); }
+.ns-console .tl { top: -6px; left: -6px; border-right: 0; border-bottom: 0; } .ns-console .tr { top: -6px; right: -6px; border-left: 0; border-bottom: 0; }
+.ns-console .bl { bottom: -6px; left: -6px; border-right: 0; border-top: 0; } .ns-console .br { bottom: -6px; right: -6px; border-left: 0; border-top: 0; }
+.ns-label { font-size: .78rem; letter-spacing: .2em; text-transform: uppercase; color: #4de1ff; margin-bottom: 8px; animation: clPulse 1.6s ease-in-out infinite; }
+.ns-console h2 { font-size: clamp(2rem, 4.2vw, 3.2rem); margin: 0 0 6px; text-shadow: 0 0 22px rgba(77,225,255,.35); }
+.ns-console .niche-sub { color: #8fa3c8; margin: 0 0 18px; }
+.ns-console .niche-form input { background: rgba(4, 8, 22, .8); border: 1px solid rgba(77,225,255,.35); color: #fff; }
+.ns-console .niche-form input:focus { border-color: #4de1ff; box-shadow: 0 0 0 3px rgba(77,225,255,.2); }
+.ns-console .niche-locked { color: #8fa3c8; }
+.ns-console .niche-locked b { color: #7dffb0; text-shadow: 0 0 14px rgba(125,255,176,.5); }
+.ns-fleet { display: flex; justify-content: center; gap: 22px; flex-wrap: wrap; }
+.ns-pilot { display: flex; flex-direction: column; align-items: center; gap: 6px; color: #8fa3c8; font-size: .85rem; animation: nsBob 3s ease-in-out infinite; }
+.ns-pilot:nth-child(2n) { animation-delay: -1.1s; } .ns-pilot:nth-child(3n) { animation-delay: -2s; }
+.ns-pilot.in { color: #7dffb0; }
+.ns-pilot .ufo-beam { opacity: 0; }
+.ns-pilot.in .ufo-beam { opacity: 1; }
+@keyframes nsBob { 50% { transform: translateY(-8px); } }
+/* The UFO */
+.ufo { position: relative; width: 84px; height: 62px; }
+.ufo-dome { position: absolute; left: 50%; top: 0; translate: -50% 0; width: 46px; height: 40px; border-radius: 50% 50% 8px 8px; overflow: hidden;
+  background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.5), rgba(160,220,255,.18) 50%, rgba(80,140,200,.25)); border: 2px solid rgba(220,240,255,.7); }
+.ufo-dome .av { width: 44px; height: 44px; margin-top: 2px; }
+.ufo-saucer { position: absolute; left: 0; right: 0; top: 32px; height: 22px; border-radius: 50%;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 70%, #fff), var(--c) 45%, color-mix(in srgb, var(--c) 55%, #000));
+  box-shadow: 0 4px 0 rgba(0,0,0,.35), 0 0 18px color-mix(in srgb, var(--c) 50%, transparent); display: flex; justify-content: space-around; align-items: center; padding: 0 10px; }
+.ufo-saucer i { width: 5px; height: 5px; border-radius: 50%; background: #fff6a8; box-shadow: 0 0 6px #fff6a8; animation: nsLight 1s steps(2) infinite; }
+.ufo-saucer i:nth-child(2n) { animation-delay: .5s; }
+@keyframes nsLight { 50% { opacity: .25; } }
+.ufo-beam { position: absolute; left: 50%; top: 52px; translate: -50% 0; width: 70px; height: 70px; pointer-events: none; transition: opacity .3s;
+  background: linear-gradient(180deg, rgba(125,255,176,.45), transparent); clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%); animation: clPulse 1.4s ease-in-out infinite; }
+.ufo.best .ufo-saucer { box-shadow: 0 4px 0 rgba(0,0,0,.35), 0 0 30px #f2c14e; }
+/* The deep-space shaft */
+.ns-space { flex: 1; min-height: 0; position: relative; display: flex; align-self: stretch; width: 100%; }
+.ns-final { display: flex; flex-direction: column; padding: 0; }
+.ns-sky { position: relative; flex: 1; min-height: 360px; border-radius: 20px; overflow: hidden; color: #e8f4ff;
+  background: linear-gradient(180deg, #16357a 0%, #0b1840 14%, #070b22 45%, #0a0518 75%, #14052a 100%); border: 1px solid rgba(77,225,255,.25); box-shadow: 0 0 40px rgba(77,225,255,.1); }
+.ns-stars { position: absolute; inset: 0; background-repeat: repeat; opacity: .8; }
+.ns-stars.a { background-image: radial-gradient(1.2px 1.2px at 20px 30px, #fff, transparent), radial-gradient(1px 1px at 90px 110px, #cfe8ff, transparent), radial-gradient(1.4px 1.4px at 160px 60px, #fff, transparent); background-size: 200px 150px; animation: nsDrift 60s linear infinite; }
+.ns-stars.b { background-image: radial-gradient(1px 1px at 50px 80px, #fff6a8, transparent), radial-gradient(1px 1px at 140px 20px, #fff, transparent); background-size: 170px 190px; opacity: .5; animation: nsDrift 110s linear infinite reverse; }
+@keyframes nsDrift { to { background-position: 0 600px; } }
+.ns-earth { position: absolute; left: -10%; right: -10%; top: -260px; height: 300px; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 100%, #3fa3ff 0%, #1f5fbf 40%, #0d2a6b 70%); box-shadow: 0 0 60px 10px rgba(80,170,255,.45); }
+.ns-planet { position: absolute; right: 6%; border-radius: 50%; opacity: .55; }
+.ns-planet.moon { width: 46px; height: 46px; background: radial-gradient(circle at 35% 35%, #f2f2ea, #9a9a90); }
+.ns-planet.mars { width: 40px; height: 40px; right: 14%; background: radial-gradient(circle at 35% 35%, #ff8a5c, #a6361c); }
+.ns-planet.saturn { width: 56px; height: 56px; background: radial-gradient(circle at 35% 35%, #ffe2a0, #b88a3a); }
+.ns-planet.saturn::after { content: ''; position: absolute; left: -22px; right: -22px; top: 22px; height: 12px; border-radius: 50%; border: 3px solid rgba(255,226,160,.7); transform: rotate(-14deg); }
+.ns-planet.neptune { width: 44px; height: 44px; right: 12%; background: radial-gradient(circle at 35% 35%, #8fd3ff, #2a4fb8); }
+.ns-galaxy { position: absolute; left: 50%; bottom: -120px; width: 70%; height: 220px; translate: -50% 0; border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(200,120,255,.45), rgba(255,46,136,.18) 40%, transparent 70%); filter: blur(6px); animation: clPulse 6s ease-in-out infinite; }
+.ns-mark { position: absolute; left: 0; right: 0; top: calc(9% + var(--k) * 64% + 26px); border-top: 1px dashed rgba(143,163,200,.18); pointer-events: none; }
+.ns-mark span { position: absolute; left: 12px; top: -10px; font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: #8fa3c8; background: rgba(4,6,18,.6); padding: 1px 8px; border-radius: 10px; }
+.ns-title { position: absolute; left: 50%; top: 14px; translate: -50% 0; z-index: 2; font-family: var(--display); font-weight: 800; font-size: clamp(1.2rem, 2.6vh, 1.7rem);
+  padding: 4px 18px; border-radius: 12px; background: rgba(4,8,24,.7); border: 1px solid rgba(77,225,255,.3); text-shadow: 0 0 14px rgba(77,225,255,.4); white-space: nowrap; }
+.ns-lanes { position: absolute; inset: 0 120px 0 170px; display: flex; justify-content: center; }
+.ns-lane { position: relative; flex: 1; max-width: 200px; }
+.ns-ship { position: absolute; left: 50%; translate: -50% 0; top: calc(9% + var(--depth) * 64%); display: flex; flex-direction: column; align-items: center; z-index: 1;
+  animation: nsDive 1.5s var(--delay) cubic-bezier(.55, 0, .25, 1) backwards; }
+@keyframes nsDive { from { top: 9%; } }
+.ns-ship .ufo { animation: nsBob 3s ease-in-out infinite; }
+.ns-ship .ufo-beam { opacity: 0; }
+.ns-trail { position: absolute; left: 50%; top: calc(9% + 40px); width: 2px; translate: -1px 0; height: calc(var(--depth) * 64%);
+  background: linear-gradient(180deg, transparent, rgba(77,225,255,.6)); animation: nsTrail 1.5s var(--delay) cubic-bezier(.55, 0, .25, 1) backwards; }
+@keyframes nsTrail { from { height: 0; } }
+.ns-lane.best .ns-trail { background: linear-gradient(180deg, transparent, #f2c14e); width: 3px; box-shadow: 0 0 10px #f2c14e; }
+.ns-tag { margin-top: 2px; text-align: center; width: max-content; max-width: 210px; padding: 4px 10px; border-radius: 10px; background: rgba(4,8,24,.85); border: 1px solid rgba(77,225,255,.25);
+  animation: fadeUp .4s calc(var(--delay) + 1.3s) both; }
+.ns-tag b { display: block; font-size: 1rem; line-height: 1.15; }
+.ns-tag small { display: block; font-size: .72rem; color: #8fa3c8; }
+.ns-tag em { display: block; font-style: normal; font-size: .75rem; color: #f2c14e; font-family: var(--display); }
+.ns-lane.best .ns-tag { border-color: #f2c14e; box-shadow: 0 0 16px rgba(242,193,78,.35); }
+.ns-lane.quiet .ns-ship { opacity: .5; animation: none; }
+.ns-signal { position: absolute; z-index: 1; font-size: .78rem; color: rgba(200,160,255,.75); padding: 2px 8px; border-radius: 8px; border: 1px dashed rgba(200,160,255,.35); animation: clPulse 2.4s ease-in-out infinite; }
+.ns-empty { margin: auto; color: #8fa3c8; }
+.intro[data-mode="niche"] .intro-name { color: #4de1ff; text-shadow: 0 0 24px rgba(77,225,255,.5); }
+.ns-signals { position: absolute; left: 50%; bottom: 10px; translate: -50% 0; z-index: 2; display: flex; gap: 8px; align-items: center; white-space: nowrap; font-size: .78rem; color: #c8a0ff; }
+.ns-signals i { font-style: normal; padding: 2px 8px; border-radius: 8px; border: 1px dashed rgba(200,160,255,.45); background: rgba(10,5,24,.6); animation: clPulse 2.4s ease-in-out infinite; }
+.ns-signals i:nth-child(odd) { animation-delay: -1.2s; }

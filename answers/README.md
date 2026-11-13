@@ -63,10 +63,9 @@ The crowds are packed so tightly that faces pile on top of each other. The odd o
 
 The odd one is a completely different face: different eyes, mouth and accessory. A small picture shows what everyone else looks like. A wrong tap freezes you for 1.5 seconds. When someone finds it, everyone's crowd stops with a ring around the odd one and "Ava found it! 2.4s". If nobody finds it in 25 seconds, it shows where it was. The round winner gets up to 330 points (faster is more). The crowd is the same size on every screen, so everyone really is looking at the same board.
 
-### Game 3: Niche
+### Game 3: Niche (deep space)
 
-Three questions, **one at a time**, like "Name a country in Asia" or "Name a U.S. president". Everyone answers the same question with something that fits but nobody else will think of. When everyone has locked in (or 30 seconds run out), the answers appear one by one, from the most common to the most niche, and the most obscure pick gets the "Most niche" tag. Then on to the next question.
-
+Three questions, **one at a time**, like "Name a country in Asia" or "Name a U.S. president". The question arrives as an "incoming transmission" on a glowing console while everyone's UFO (your character in the glass dome, the saucer in your color) waits in orbit below, lighting its tractor beam when you lock in. When everyone has locked in (or 30 seconds run out), the UFOs dive into deep space one at a time, shallowest first: **the more niche your answer, the deeper you go**, past the Moon, Mars, Saturn and Neptune toward the edge of the galaxy. The deepest gets 👑 Most niche, shared answers say "split 2 ways", and "deep signals nobody picked up" show the obscure answers no one thought of. The final screen sends everyone diving to their total depth across all three missions.
 - Every valid answer earns 40% of the question's points, and the more obscure it is the more it earns, up to 100%.
 - Answers that more than one player gave are split between them.
 - Answers are checked against full lists (all 54 African countries, all 118 elements and so on). Other spellings, plurals, full names ("Abraham Lincoln") and small typos are accepted. Made-up answers are rejected right away so you can try again. You can change your answer until time is up.

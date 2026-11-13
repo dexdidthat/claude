@@ -177,24 +177,28 @@
         <!-- Niche -->
         <div id="mode-niche" class="mode" hidden>
           <div id="nicheStage" class="niche-stage">
-            <div id="nicheSteps" class="niche-steps"></div>
-            <div id="nicheAsk" class="niche-ask">
-              <h2 id="nichePrompt"></h2>
-              <p id="nicheSub" class="niche-sub"></p>
-              <form id="nicheForm" class="niche-form" autocomplete="off">
-                <input id="nicheInput" maxlength="60" spellcheck="false" placeholder="Something nobody else will say">
-                <button class="btn primary" type="submit">Lock it in</button>
-              </form>
-              <div id="nicheLocked" class="niche-locked" hidden>
-                <span>Locked in:</span> <b id="nicheMine"></b>
-                <button id="nicheChange" class="btn small ghost" type="button">Change</button>
+            <div id="nicheSteps" class="ns-steps"></div>
+            <div id="nicheAsk" class="ns-ask">
+              <div class="ns-console">
+                <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+                <div class="ns-label">📡 Incoming transmission</div>
+                <h2 id="nichePrompt"></h2>
+                <p id="nicheSub" class="niche-sub"></p>
+                <form id="nicheForm" class="niche-form" autocomplete="off">
+                  <input id="nicheInput" maxlength="60" spellcheck="false" placeholder="Something nobody else will say">
+                  <button class="btn primary" type="submit">🚀 Launch</button>
+                </form>
+                <div id="nicheLocked" class="niche-locked" hidden>
+                  <span>Locked in:</span> <b id="nicheMine"></b>
+                  <button id="nicheChange" class="btn small ghost" type="button">Change</button>
+                </div>
+                <p id="nicheMsg" class="niche-msg"></p>
               </div>
-              <p id="nicheMsg" class="niche-msg"></p>
-              <div id="nicheWho" class="niche-who"></div>
+              <div id="nicheWho" class="ns-fleet"></div>
             </div>
-            <div id="nicheShow" class="niche-show" hidden></div>
+            <div id="nicheShow" class="ns-space" hidden></div>
           </div>
-          <div id="nicheResults" class="niche-grid results" hidden></div>
+          <div id="nicheResults" class="results ns-final" hidden></div>
         </div>
 
         <!-- Fair Split -->
