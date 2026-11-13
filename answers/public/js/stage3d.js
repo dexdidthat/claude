@@ -1101,6 +1101,24 @@ props.ballpark = (() => {
   g.userData.tick = t => { g.rotation.y = t * 0.4; q.position.y = 3.2 + Math.sin(t * 2) * 0.2; q.rotation.y = -t * 0.4; };
   return g;
 })();
+props.clout = (() => {
+  // Two bars racing each other with up and down arrows
+  const g = new THREE.Group();
+  const a = outlined(new THREE.BoxGeometry(1.1, 1, 1.1), 0xff2e88, 0.05), b = outlined(new THREE.BoxGeometry(1.1, 1, 1.1), 0x2ee6d6, 0.05);
+  a.position.x = -1; b.position.x = 1;
+  const arrow = (color, up) => { const m = outlined(new THREE.ConeGeometry(0.45, 0.7, 4), color, 0.08); m.rotation.z = up ? 0 : Math.PI; return m; };
+  const up = arrow(0x7dffb0, true), down = arrow(0xff4d6d, false);
+  g.add(a, b, up, down);
+  g.userData.tick = t => {
+    const ha = 1.6 + Math.sin(t * 1.7) * 1.2, hb = 1.6 + Math.sin(t * 1.7 + 2.4) * 1.2;
+    a.scale.y = ha; a.position.y = ha / 2; b.scale.y = hb; b.position.y = hb / 2;
+    up.position.set(-1, ha + 0.7, 0); down.position.set(1, hb + 0.7, 0);
+    up.visible = ha > hb; down.visible = ha > hb;
+    if (ha <= hb) { up.visible = true; up.position.set(1, hb + 0.7, 0); down.visible = true; down.position.set(-1, ha + 0.7, 0); }
+    g.rotation.y = Math.sin(t * 0.5) * 0.4;
+  };
+  return g;
+})();
 props.typerace = (() => {
   const g = new THREE.Group();
   const base = outlined(new THREE.BoxGeometry(6.4, 0.45, 2.6), 0x3b3a48, 0.03);

@@ -52,7 +52,7 @@ const PUB = path.join(ROOT, 'public');
   // Server modules, wrapped for the in-page loader. itunes and wiki are swapped for stand-ins.
   const mods = {};
   const wrap = src => `function (module, exports, require, process, setInterval) {\nconst __dirname = '.';\n${src}\n}`;
-  for (const name of ['server', 'datasets', 'niche-prompts', 'passages', 'people', 'songs', 'spelling-words', 'ballpark-questions']) {
+  for (const name of ['server', 'datasets', 'niche-prompts', 'passages', 'people', 'songs', 'spelling-words', 'ballpark-questions', 'clout-data']) {
     mods[name] = fs.readFileSync(path.join(ROOT, name + '.js'), 'utf8');
   }
   mods['public/js/shared/objects'] = fs.readFileSync(path.join(PUB, 'js/shared/objects.js'), 'utf8');
@@ -65,7 +65,7 @@ module.exports = {
   ready: p => !!F[p.wiki],
   lookupAll: async () => {},
 };`;
-  const data = `window.PRACTICE_LINEUP = 'drawline,oddone,niche,ballpark,typerace,spell,pitch,hockey,kickoff,slice,faces';
+  const data = `window.PRACTICE_LINEUP = 'drawline,oddone,niche,ballpark,clout,typerace,spell,pitch,hockey,kickoff,slice,faces';
 window.PRACTICE_FACES = ${JSON.stringify(faces)};
 window.PRACTICE_MODULES = {
 ${Object.entries(mods).map(([k, v]) => `  ${JSON.stringify(k)}: ${wrap(v)}`).join(',\n')}

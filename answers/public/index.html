@@ -58,6 +58,7 @@
       <div class="game-chip"><i style="background:#ff9fbd">👀</i>Odd One Out</div>
       <div class="game-chip"><i style="background:#2ec4b6">💎</i>Niche</div>
       <div class="game-chip"><i style="background:#f2c14e">🎯</i>Ballpark</div>
+      <div class="game-chip"><i style="background:#ff2e88">📈</i>Clout</div>
       <div class="game-chip"><i style="background:#ff8c42">⌨️</i>Keyboard Derby</div>
       <div class="game-chip"><i style="background:#ffd23f">🐝</i>Spelling Bee</div>
       <div class="game-chip"><i style="background:#2ec4b6">🎵</i>Pitch Finder</div>
@@ -251,6 +252,38 @@
           <div id="bpResults" class="results" hidden></div>
         </div>
 
+        <div id="mode-clout" class="mode" hidden>
+          <div id="clStage" class="cl-stage">
+            <div class="cl-top">
+              <div class="cl-round"><b id="clRound"></b><span id="clHeat"></span></div>
+              <div id="clSurvivors" class="cl-survivors"></div>
+            </div>
+            <div class="cl-arena">
+              <div class="cl-side">
+                <div class="cl-meter"><div id="clMeterL"></div></div>
+                <div id="clLeft" class="cl-card champ"></div>
+              </div>
+              <div class="cl-vs"><span>VS</span></div>
+              <div class="cl-side">
+                <div id="clRight" class="cl-card challenger"></div>
+                <div class="cl-meter"><div id="clMeterR"></div></div>
+                <div class="cl-buttons">
+                  <button id="clHigher" class="cl-btn higher" type="button">▲ HIGHER <kbd>↑</kbd></button>
+                  <button id="clLower" class="cl-btn lower" type="button">▼ LOWER <kbd>↓</kbd></button>
+                </div>
+              </div>
+            </div>
+            <div class="cl-timebar"><div id="clTime"></div></div>
+            <p id="clStatus" class="cl-status"></p>
+            <div class="cl-calls">
+              <div class="cl-call higher"><b>▲ Called HIGHER</b><div id="clHigherCrowd"></div></div>
+              <div class="cl-call lower"><b>▼ Called LOWER</b><div id="clLowerCrowd"></div></div>
+            </div>
+            <p id="clSource" class="cl-source"></p>
+          </div>
+          <div id="clResults" class="results" hidden></div>
+        </div>
+
         <div id="mode-pitch" class="mode" hidden>
           <div id="pfStage" class="pf-stage">
             <div id="pfSteps" class="niche-steps"></div>
@@ -441,6 +474,7 @@
   <script src="/js/kickoff.js"></script>
   <script src="/js/pitch.js"></script>
   <script src="/js/ballpark.js"></script>
+  <script src="/js/clout.js"></script>
   <script src="/js/customize.js"></script>
   <script src="/js/boot.js"></script>
   <script type="module" src="/js/stage3d.js"></script>

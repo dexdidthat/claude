@@ -1,6 +1,6 @@
 # Answers
 
-A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, TO DA HOUSE!, Fair Split, Face Mash and Earworm. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
+A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, TO DA HOUSE!, Fair Split, Face Mash and Earworm. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
 
 ## Run it
 
@@ -83,6 +83,15 @@ Four questions with a number for an answer, one at a time, like "How many iPhone
 - Closeness is measured by ratio, so guessing 2 billion for 3 billion counts the same as 200 for 300.
 - The reveal shows the real answer big, where it comes from (with a link where there is one), everyone's guess on a number line, and how far off each person was ("81% too high", "3× too low").
 - 28 questions in `ballpark-questions.js`, each with a source and an "as of" date for numbers that change. Each room avoids repeats.
+
+### Clout (higher or lower, last one standing)
+
+Two cards face off: the **defending** topic shows how many people look it up each month, the **challenger's** number is hidden. Everyone calls ▲ HIGHER or ▼ LOWER at the same time (buttons or the ↑/↓ keys, 9 seconds, you can switch). Then the hidden number rolls up like a slot machine, the two "clout meters" fill, and everyone's face drops onto the side they picked.
+
+- Miss and you're out (💀), but everyone gets **one lifeline** (🛟) that saves them the first time. If everyone still in misses, nobody goes out.
+- The revealed topic then defends against the next challenger. Matchups start far apart (8× or more) and get closer every round: Warm-up, 🌶️ Spicy, 🌶️🌶️ Hot, then 🔥🔥🔥 Too close to call.
+- Points by finishing place, like the Spelling Bee: last one standing 1000, then 750, 550 and so on.
+- **The numbers** are free for now: monthly English Wikipedia page views (average day over the last 60 days, ×30), for about 200 topics in music, sports, movies, food, animals, tech, places and random stuff. The list is in `tools/clout-topics.js`; `tools/fetch-clout.js` refreshes the numbers into `clout-data.js`. Later this can switch to real Google search volumes from a paid keyword service by changing only how `fetch-clout.js` looks numbers up.
 
 ### Keyboard Derby (typing race)
 
@@ -219,13 +228,13 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 
 `node tools/build-practice.js` builds `practice/dist`: the same game with its server running inside the page, so it works as a plain static page (for example a Claude artifact). You play against three computer players (Robo Rita, Beep Boop Bob and Captain Byte, from sharp to sloppy) who play every game through the real rules.
 
-- Games: Track Record, Odd One Out, Niche, Ballpark, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, TO DA HOUSE!, Fair Split and Face Mash. Earworm is left out because a static page can't fetch the song previews.
+- Games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, TO DA HOUSE!, Fair Split and Face Mash. Earworm is left out because a static page can't fetch the song previews.
 - Face Mash uses the photos of the week the page was built, built into the page. Rebuild to get the next week's faces.
 - Files: `practice/shim.js` (the in-page server and request handling), `practice/bots.js` (the computer players), `tools/build-practice.js` (the build).
 
 ## Settings for testing
 
-- `ANSWERS_LINEUP=tune` (or any comma-separated list of `drawline,oddone,niche,ballpark,typerace,spell,pitch,hockey,kickoff,slice,faces,tune`) runs only those games.
+- `ANSWERS_LINEUP=tune` (or any comma-separated list of `drawline,oddone,niche,ballpark,clout,typerace,spell,pitch,hockey,kickoff,slice,faces,tune`) runs only those games.
 - `ANSWERS_DEBUG=1` puts Earworm and Face Mash answers into the live data so automated tests can type them. Never use it for a real game.
 
 ## Files
@@ -243,6 +252,7 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 - `passages.js`, `public/js/typerace.js`: Keyboard Derby's passages and race screen
 - `spelling-words.js`, `public/js/spell.js`: the Spelling Bee's words and screen
 - `ballpark-questions.js`, `public/js/ballpark.js`: Ballpark's questions (with sources) and screen
+- `clout-data.js`, `tools/clout-topics.js`, `tools/fetch-clout.js`, `public/js/clout.js`: Clout's numbers, topics, the refresh script and the screen
 - `public/js/pitch.js`: Pitch Finder's meter and sound
 - `public/js/kickoff.js`: TO DA HOUSE!'s field, players and keyboard controls (the play runs in `server.js`)
 - `public/js/hockey.js`: Air Hockey's table, smoothing and mouse controls (the physics lives in `server.js`)

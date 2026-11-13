@@ -1623,10 +1623,141 @@ function trackNext(room, round) {
   else { round.stage = 'done'; round.ctx.reveal(room); }
 }
 
+// ---- Clout: higher or lower, last one standing ----
+// Two topics: one shows how many people look it up each month, the other is hidden.
+// Everyone calls HIGHER or LOWER at once. Miss and you're out (everyone gets one lifeline).
+// The revealed topic then defends against the next challenger, and the gaps get closer every round.
+const CL = { leadIn: 1400, pick: 9, reveal: 4600, maxRounds: 25 };
+let CLOUT = null;
+try { CLOUT = require('./clout-data'); } catch { CLOUT = null; }
+
+MODES.clout = {
+  name: 'Clout',
+  howTo: 'Which gets looked up more? You see one topic\'s monthly views; call HIGHER or LOWER for the next. Miss and you\'re out, but everyone gets one lifeline. Last one standing wins!',
+  seconds: CL.pick,
+  setup(room, round) {
+    const topics = (CLOUT && CLOUT.topics) || [];
+    round.pool = shuffle(topics.slice());
+    round.alive = new Set(round.players);
+    round.out = new Map();       // id → round they went out on
+    round.lifeline = new Set(round.players); // still has their lifeline
+    round.history = [];          // { champ, challenger, answer, picks: {id: pick}, outs: [], saved: [] }
+    round.n = -1;
+    if (round.pool.length < 10) round.error = 'Clout needs its topic numbers. Run tools/fetch-clout.js first.';
+  },
+  begin(room, round, ctx) {
+    round.ctx = ctx;
+    if (round.error) { round.stage = 'done'; ctx.setTimer(room, 3000, () => ctx.reveal(room)); return; }
+    round.champ = round.pool.pop();
+    cloutNext(room, round);
+  },
+  publicData(round, revealed) {
+    const showing = round.stage === 'reveal' || round.stage === 'done' || revealed;
+    const pub = t => t && { label: t.label, emoji: t.emoji, wiki: t.wiki };
+    return {
+      stage: round.stage, n: round.n, error: round.error || null, pickStart: round.pickStart || 0, revealAt: round.revealAt || 0,
+      champ: round.champ ? { ...pub(round.champ), views: round.champ.views } : null,
+      challenger: round.challenger ? { ...pub(round.challenger), views: showing ? round.challenger.views : null } : null,
+      alive: [...round.alive], out: Object.fromEntries(round.out), lifeline: [...round.lifeline],
+      locked: round.stage === 'pick' ? [...round.picks.keys()] : [],
+      last: showing ? round.history[round.history.length - 1] || null : null,
+      history: round.history.map(h => ({ champ: h.champ, challenger: h.challenger, answer: h.answer })),
+      places: round.places ? Object.fromEntries(round.places) : null, winners: round.winners || null,
+      source: CLOUT ? { name: CLOUT.source, period: CLOUT.period } : null,
+    };
+  },
+  act(round, player, body, room) {
+    if (round.stage !== 'pick' || Number(body.n) !== round.n) return { error: 'Too late!' };
+    if (!round.alive.has(player.id)) return { error: 'You\'re out. Cheer them on!' };
+    if (body.pick !== 'higher' && body.pick !== 'lower') return { error: 'Pick higher or lower.' };
+    round.picks.set(player.id, body.pick);
+    const waiting = [...round.alive].filter(id => (room.players.get(id) || {}).connections && !round.picks.has(id));
+    if (!waiting.length) round.ctx.setTimer(room, 700, () => cloutReveal(room, round));
+    return { ok: true };
+  },
+  skip(room, round) {
+    if (round.stage === 'pick') cloutReveal(room, round);
+    else if (round.stage === 'reveal') cloutAfter(room, round);
+  },
+  score(round) {
+    const PLACE_POINTS = [1000, 750, 550, 400, 300, 220, 160, 120, 90, 70, 50, 40];
+    const lasted = id => (round.out.has(id) ? round.out.get(id) : Infinity);
+    round.places = new Map();
+    for (const id of round.players) {
+      const place = 1 + round.players.filter(o => lasted(o) > lasted(id)).length;
+      round.places.set(id, place);
+      round.points.set(id, round.error ? 0 : PLACE_POINTS[Math.min(place, PLACE_POINTS.length) - 1]);
+    }
+  },
+};
+
+// Pick the next challenger: far apart early on, closer and closer as the rounds go.
+function cloutPickChallenger(round) {
+  const champ = round.champ, k = Math.min(1, round.n / 14);
+  const want = 0.9 - 0.78 * k; // the gap we aim for, in powers of ten (0.9 ≈ 8× apart, 0.12 ≈ 1.3× apart)
+  let best = -1, bestErr = Infinity;
+  round.pool.forEach((t, i) => {
+    if (t.views === champ.views) return;
+    const gap = Math.abs(Math.log10(t.views / champ.views)), err = Math.abs(gap - want) + Math.random() * 0.12;
+    if (err < bestErr) { bestErr = err; best = i; }
+  });
+  return best < 0 ? null : round.pool.splice(best, 1)[0];
+}
+
+function cloutNext(room, round) {
+  if (room.round !== round) return;
+  round.n++;
+  const solo = round.players.length === 1;
+  if (round.n >= CL.maxRounds || (!solo && round.alive.size <= 1) || !round.alive.size) return cloutFinish(room, round);
+  round.challenger = cloutPickChallenger(round);
+  if (!round.challenger) return cloutFinish(room, round);
+  round.picks = new Map();
+  round.stage = 'pick';
+  round.pickStart = Date.now() + CL.leadIn;
+  round.deadline = round.pickStart + CL.pick * 1000;
+  round.ctx.setTimer(room, CL.leadIn + CL.pick * 1000 + 300, () => cloutReveal(room, round));
+  round.ctx.broadcast(room);
+}
+
+function cloutReveal(room, round) {
+  if (room.round !== round || round.stage !== 'pick') return;
+  const answer = round.challenger.views > round.champ.views ? 'higher' : 'lower';
+  const wrong = [...round.alive].filter(id => round.picks.get(id) !== answer);
+  const everyone = wrong.length === round.alive.size && round.alive.size > 1; // all missed: nobody goes out
+  const outs = [], saved = [];
+  if (!everyone) for (const id of wrong) {
+    if (round.lifeline.has(id)) { round.lifeline.delete(id); saved.push(id); }
+    else { round.alive.delete(id); round.out.set(id, round.n); outs.push(id); }
+  }
+  round.history.push({
+    champ: { label: round.champ.label, emoji: round.champ.emoji, views: round.champ.views },
+    challenger: { label: round.challenger.label, emoji: round.challenger.emoji, views: round.challenger.views },
+    answer, picks: Object.fromEntries(round.picks), outs, saved, everyone,
+  });
+  round.stage = 'reveal';
+  round.revealAt = Date.now();
+  round.deadline = round.revealAt + CL.reveal;
+  round.ctx.setTimer(room, CL.reveal, () => cloutAfter(room, round));
+  round.ctx.broadcast(room);
+}
+
+function cloutAfter(room, round) {
+  if (room.round !== round || round.stage !== 'reveal') return;
+  round.champ = round.challenger; // the revealed one defends against the next challenger
+  round.challenger = null;
+  cloutNext(room, round);
+}
+
+function cloutFinish(room, round) {
+  round.stage = 'done';
+  round.winners = [...round.alive];
+  round.ctx.reveal(room);
+}
+
 // The show always runs in this order.
 const LINEUP = process.env.ANSWERS_LINEUP
   ? process.env.ANSWERS_LINEUP.split(',').filter(id => MODES[id]) // for testing one game at a time
-  : ['drawline', 'oddone', 'niche', 'ballpark', 'typerace', 'spell', 'pitch', 'hockey', 'kickoff', 'slice', 'faces', 'tune'];
+  : ['drawline', 'oddone', 'niche', 'ballpark', 'clout', 'typerace', 'spell', 'pitch', 'hockey', 'kickoff', 'slice', 'faces', 'tune'];
 
 // Average distance from the real line as a share of the chart's height.
 // Off by 5% on average → 875 points, off by 40% or more → 0.

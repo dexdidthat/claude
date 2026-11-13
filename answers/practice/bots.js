@@ -192,6 +192,20 @@
           break;
         }
 
+        case 'clout': {
+          // Sharper bots usually know which is bigger; everyone gets shakier as the gaps close
+          if (r.stage !== 'pick' || !r.alive.has(bot.id)) break;
+          const n = r.n;
+          plan(bot, k + 'c' + n, (r.pickStart - now) + rand(1500, 6500), () => {
+            if (room.round !== r || r.n !== n || r.stage !== 'pick') return;
+            const truth = r.challenger.views > r.champ.views ? 'higher' : 'lower';
+            const gap = Math.abs(Math.log10(r.challenger.views / r.champ.views));
+            const right = Math.random() < 0.5 + Math.min(0.45, gap * (0.6 + s * 0.6));
+            act(bot, { n, pick: right ? truth : truth === 'higher' ? 'lower' : 'higher' });
+          });
+          break;
+        }
+
         case 'faces': {
           if (r.stage !== 'look' || r.current < 0) break;
           const i = r.current, pair = r.pairs[i];
