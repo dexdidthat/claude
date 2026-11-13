@@ -139,15 +139,14 @@ Everybody gets a turn as the **returner**, alone against everyone else. The ball
 
 ### Game 4: Fair Split
 
-Cut each object into two halves that **weigh** the same, then watch them land on a balance scale.
+One straight cut: make both sides **weigh** the same. A flat, dark, minimal screen: each object sits inside a big ring as a solid silhouette.
 
-- **Weight, not size:** every object is made of parts that weigh different amounts. A pineapple's leaves are light and its body is heavy, a hammer's steel head outweighs the whole wooden handle, a pumpkin's carved face and Swiss cheese's holes weigh nothing, and a wine bottle or honey jar is only part full. The fair cut is usually slanted and off-center.
-- **Lots of objects:** 37 kinds (fruit and veg, tools, sports gear, food, a trophy, a rocket and more). Each appearance is randomly varied in size, proportions, number of leaves or scoops, fill level, tilt and mirroring, so no two are the same. Every player gets the same three objects in a round, all different kinds. See them all at `/prototypes/objects.html`.
-- **Realistic look:** objects are painted with real materials (pineapple scales, wood grain, brushed steel, glossy fruit skin, see-through glass, a candle glowing in the jack-o'-lantern) and lit from one direction with soft shadows, while the text stays in the cartoon fonts. Each object is painted once and reused, so the detail doesn't slow anything down.
-- **The weigh-in:** swipe anywhere across the cutting mat. The halves come apart, a brass balance scale rises, each half drops into a pan, and the beam tips and wobbles toward the heavier side. Each pan shows a simple percentage ("54% heavier", "46% lighter"), with a verdict from "Perfect balance!" to "Way off!".
-- **Scoring:** a 50/50 split gets full points, 45/55 gets 70%, 40/60 gets 40%, and a third or worse gets 0. The server works out every cut itself from the swipe, using the same shapes the browser draws, so scores can't be faked. The results show everyone's cut lines across each object.
+- **Weight, not size:** every object is made of parts that weigh different amounts, and you can see it: heavy parts are drawn solid, light parts are faded (a pineapple's leaves, an avocado's flesh around the pit), and holes (a jack-o'-lantern's face, Swiss cheese) are cut out.
+- **Nothing is symmetrical:** every object is warped a little at random (one side fatter, one end taller, a gentle bend and a lump), so there's never a mirror line that gives a free perfect cut. Still recognizable, never the same twice. 37 kinds: fruit and veg, tools, sports gear, food, a trophy, a rocket and more. Everyone gets the same three objects in a round.
+- **The cut:** press and drag a line across. A dashed line runs edge to edge across the ring while you aim. Let go and a blade runs along it, the halves slide apart (the heavier one stays in color, the lighter one turns grey) and the split shows big underneath, like **52:48**, with a verdict and your points. Three objects; your splits stay at the top.
+- **Scoring rewards precision:** 50:50 gets full points, 51:49 about 82%, 52:48 about 67%, 55:45 about a third, and 58:42 or worse gets nothing. The server works out every cut itself from your line, using the same shapes the browser draws, so scores can't be faked. The results show each object with everyone's cut lines in their colors.
 
-Objects live in `public/js/shared/objects.js`. Each one is a short function that builds its parts (shapes with a density and a material) from a few shape helpers. The painting of materials, the mat and the scale is in `public/js/shared/draw-objects.js`.
+Objects live in `public/js/shared/objects.js`: each one is a short function that builds its parts (shapes with a density and a material). The screen is drawn in `public/js/slice.js`.
 
 ### Spelling Bee
 

@@ -1,11 +1,13 @@
-// Mini-game: Fair Split. Cut each object into two halves that WEIGH the same,
-// then watch both halves land on a balance scale.
+// Mini-game: Fair Split. One straight cut: make both halves WEIGH the same.
+// Flat and minimal: each object sits inside a ring as a solid silhouette (faded parts are light,
+// like a pineapple's leaves; holes weigh nothing). Drag a line across, a blade runs along it,
+// the halves slide apart and the split shows big, like 48:52.
 (() => {
   const { $ } = A;
-  const O = window.SplitObjects, D = window.DrawObjects;
-  const { FW, FH, CUTS } = O;
-  const SCALE = { cx: FW / 2, topY: 215, baseY: FH - 14, beam: 540, hang: 140 };
-  const SHOW_MS = 3900; // how long each weigh-in stays up before the next object
+  const O = window.SplitObjects;
+  const { FW, FH, CUTS, RING } = O;
+  const SHOW_MS = 2700; // how long each result stays up before the next object
+  const BG = '#121214', GREY = '#7a7a80', GREY_LINE = '#d9d9de';
 
   let s = null; // local state for the current round
   const round = () => A.state.round;
@@ -29,19 +31,9 @@
 
   // ---------- helpers ----------
   const ease = t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
-  const lerp = (a, b, t) => a + (b - a) * t;
-
-  function label(ctx, x, y, text, size = 32, color = '#fff', font = 'Bricolage Grotesque') {
-    ctx.font = `${font === 'Inter' ? 500 : 800} ${size}px "${font}", system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = size * 0.16;
-    ctx.strokeStyle = 'rgba(10, 12, 16, .85)';
-    ctx.strokeText(text, x, y);
-    ctx.fillStyle = color;
-    ctx.fillText(text, x, y);
-  }
+  const hex = c => { const m = /^#?([0-9a-f]{6})$/i.exec(c); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  const mix = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
+  const BGc = hex(BG);
 
   function fit(canvas, maxW) {
     const w = maxW || Math.max(280, canvas.parentElement.clientWidth - 12);
@@ -50,110 +42,106 @@
     const dpr = window.devicePixelRatio || 1;
     const cw = Math.round(FW * sc), ch = Math.round(FH * sc);
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
-      canvas.width = Math.round(cw * dpr);
-      canvas.height = Math.round(ch * dpr);
-      canvas.style.width = cw + 'px';
-      canvas.style.height = ch + 'px';
+      canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+      canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
     }
     return { sc, dpr };
   }
 
-  // Extend the swipe to a line across the whole mat.
-  function fullLine([x1, y1, x2, y2]) {
-    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
-    const k = 2000 / len;
-    return [x1 - dx * k, y1 - dy * k, x2 + dx * k, y2 + dy * k];
+  // Where a line through two points meets the ring
+  function ringLine([x1, y1, x2, y2]) {
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+    const fx = x1 - RING.x, fy = y1 - RING.y;
+    const b = fx * ux + fy * uy, c = fx * fx + fy * fy - RING.r * RING.r, disc = b * b - c;
+    if (disc <= 0) return null;
+    const t0 = -b - Math.sqrt(disc), t1 = -b + Math.sqrt(disc);
+    return [x1 + ux * t0, y1 + uy * t0, x1 + ux * t1, y1 + uy * t1];
+  }
+  const fullLine = ([x1, y1, x2, y2]) => { const dx = x2 - x1, dy = y2 - y1, k = 2000 / (Math.hypot(dx, dy) || 1); return [x1 - dx * k, y1 - dy * k, x2 + dx * k, y2 + dy * k]; };
+
+  // ---------- drawing ----------
+  function ring(ctx) {
+    ctx.beginPath(); ctx.arc(RING.x, RING.y, RING.r, 0, Math.PI * 2);
+    ctx.strokeStyle = '#3d3d44'; ctx.lineWidth = 7; ctx.stroke();
   }
 
-  // Where each half sits: its bounding box, centre and heaviness.
-  function halves(obj, line) {
-    const c = O.cut(obj, ...line);
-    const sides = [1, -1].map(side => {
-      const pts = [];
-      for (const p of obj.parts) if (p.density > 0) pts.push(...O.clip(p.world, ...line, side));
-      if (pts.length < 3) return null;
-      const b = D.bbox(pts);
-      return { side, b, cx: (b.x0 + b.x1) / 2, grams: side === 1 ? c.leftGrams : c.rightGrams, share: side === 1 ? c.leftShare : c.rightShare };
-    }).filter(Boolean);
-    sides.sort((a, b) => a.cx - b.cx); // the one further left goes on the left pan
-    return { c, sides };
+  // Flat silhouette: each part in its own colour; light parts fade toward the background,
+  // holes are cut out. grey = the "other half" after a cut.
+  function drawFlat(ctx, obj, grey) {
+    const dmax = Math.max(...obj.parts.map(p => p.density));
+    for (const p of obj.parts) {
+      ctx.beginPath();
+      p.world.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      // A negative layer with its own colour isn't a hole, just a lighter material on top (watermelon flesh)
+      const d = p.density > 0 ? p.density : p.style.hole ? 0 : dmax + p.density;
+      if (d <= 0) { ctx.fillStyle = BG; ctx.fill(); ctx.strokeStyle = grey ? '#55555b' : 'rgba(255,255,255,.18)'; ctx.lineWidth = 2; ctx.stroke(); continue; }
+      const base = grey ? hex(GREY) : (hex(p.style.fill) || [200, 200, 210]);
+      // how solid it looks = how heavy it is
+      const solid = 0.35 + 0.65 * Math.min(1, d / dmax);
+      ctx.fillStyle = mix(BGc, base, solid * (p.style.see ? 0.55 : 1));
+      ctx.fill();
+      ctx.strokeStyle = grey ? GREY_LINE : mix(base, [255, 255, 255], 0.45);
+      ctx.lineWidth = 3; ctx.lineJoin = 'round';
+      ctx.stroke();
+    }
   }
 
-  // ---------- the weigh-in animation ----------
-  function drawWeighIn(ctx, now) {
-    const a = s.anim, obj = s.objects[a.index];
-    const t = now - a.start;
-    const { c, sides } = a.h;
-    const [x1, y1, x2, y2] = a.line;
-    const len = Math.hypot(x2 - x1, y2 - y1) || 1;
-    const nx = -(y2 - y1) / len, ny = (x2 - x1) / len;
+  // One side of a cut: clip to the half-plane, nudged apart along the normal
+  function drawHalf(ctx, obj, line, side, push, grey) {
+    const [x1, y1, x2, y2] = line;
+    const len = Math.hypot(x2 - x1, y2 - y1) || 1, nx = -(y2 - y1) / len, ny = (x2 - x1) / len, ux = (x2 - x1) / len, uy = (y2 - y1) / len, K = 3000;
+    ctx.save();
+    ctx.translate(nx * side * push, ny * side * push);
+    ctx.beginPath();
+    ctx.moveTo(x1 - ux * K, y1 - uy * K); ctx.lineTo(x1 + ux * K, y1 + uy * K);
+    ctx.lineTo(x1 + ux * K + nx * side * K, y1 + uy * K + ny * side * K); ctx.lineTo(x1 - ux * K + nx * side * K, y1 - uy * K + ny * side * K);
+    ctx.closePath(); ctx.clip();
+    drawFlat(ctx, obj, grey);
+    ctx.restore();
+  }
 
-    // Fade the mat to paper so the scale stands out
-    const fade = ease((t - 350) / 500);
-    if (fade > 0) { ctx.fillStyle = `rgba(255, 243, 223, ${0.88 * fade})`; D.rr(ctx, 4, 4, FW - 8, FH - 8, 26); ctx.fill(); }
+  function dashed(ctx, seg, alpha = 0.8) {
+    ctx.save();
+    ctx.setLineDash([12, 10]); ctx.strokeStyle = `rgba(235,235,240,${alpha})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(seg[0], seg[1]); ctx.lineTo(seg[2], seg[3]); ctx.stroke();
+    ctx.setLineDash([]);
+    for (const [x, y] of [[seg[0], seg[1]], [seg[2], seg[3]]]) { ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fillStyle = '#2a2a30'; ctx.fill(); ctx.strokeStyle = `rgba(235,235,240,${alpha})`; ctx.lineWidth = 3; ctx.stroke(); }
+    ctx.restore();
+  }
 
-    if (sides.length < 2) {
-      // Missed: the object just sits there
-      D.drawObject(ctx, obj);
-      label(ctx, FW / 2, 60, 'Missed it! +0', 40, '#ff8a8a');
+  // A little blade that runs along the cut
+  function blade(ctx, x, y, ang) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+    ctx.beginPath(); ctx.moveTo(0, -22); ctx.quadraticCurveTo(9, 0, 0, 22); ctx.quadraticCurveTo(-5, 0, 0, -22); ctx.closePath();
+    ctx.fillStyle = '#f2f2f5'; ctx.shadowColor = 'rgba(255,255,255,.8)'; ctx.shadowBlur = 14; ctx.fill();
+    ctx.restore();
+  }
+
+  // ---------- the cut animation ----------
+  function drawCut(ctx, now) {
+    const a = s.anim, obj = s.objects[a.index], t = now - a.start;
+    const seg = a.seg || a.line;
+    const [x1, y1, x2, y2] = seg;
+    const c = a.c;
+    const run = ease(t / 380);
+    if (c.small < 0.001) {
+      // Missed the object entirely: it shakes, nothing happens
+      ctx.save(); ctx.translate(Math.sin(t / 25) * 6 * Math.max(0, 1 - t / 500), 0); drawFlat(ctx, obj); ctx.restore();
+      if (t < 380) dashed(ctx, seg, 1 - run);
       return;
     }
-
-    // Beam tilt: heavier side goes down, with a wobble as it settles
-    const L = sides[0].grams, R = sides[1].grams;
-    const target = Math.max(-0.32, Math.min(0.32, ((R - L) / (L + R)) * 2.2));
-    const tt = Math.max(0, (t - 1100) / 1000);
-    const tilt = t < 1100 ? 0 : target * (1 - Math.exp(-3.2 * tt) * Math.cos(9 * tt));
-    const rise = ease((t - 350) / 650);
-    ctx.save();
-    ctx.translate(0, (1 - rise) * (FH + 100));
-    const pans = D.scale(ctx, SCALE.cx, SCALE.baseY, SCALE.topY, SCALE.beam, tilt, { hang: SCALE.hang });
-    ctx.restore();
-    const lift = (1 - rise) * (FH + 100);
-    const shown = pans.map(p => ({ ...p, y: p.y + lift, ey: p.ey + lift }));
-
-    sides.forEach((h, k) => {
-      const split = 28 * ease(t / 350);
-      const fly = ease((t - 450) / 650);
-      const sc = Math.min(1, 190 / h.b.w, 150 / h.b.h);
-      const dirx = nx * h.side, diry = ny * h.side;
-      // Start: where it was cut, pushed apart. End: sitting in its pan.
-      const sx = split * dirx, sy = split * diry;
-      const pan = shown[k];
-      const panY = pan.y;
-      const ex = pan.x - h.cx, ey = panY + 30 - h.b.y1; // nestled into the dish
-      const ox = lerp(sx, ex, fly), oy = lerp(sy, ey, fly);
-      const k2 = lerp(1, sc, fly);
-      ctx.save();
-      // scale around the half's bottom-centre so it lands neatly in the pan
-      const px = h.cx + ox, py = h.b.y1 + oy;
-      ctx.translate(px, py);
-      ctx.scale(k2, k2);
-      ctx.translate(-px, -py);
-      ctx.translate(ox, oy);
-      D.drawHalf(ctx, obj, a.line, h.side);
-      ctx.restore();
-
-      if (k === sides.length - 1) D.pans(ctx, shown);
-      if (t > 1500) {
-        const o = ease((t - 1500) / 300);
-        ctx.globalAlpha = o;
-        const other = sides[1 - k].share;
-        label(ctx, pan.x, pan.y + 82, `${Math.round(h.share * 100)}%`, 40);
-        label(ctx, pan.x, pan.y + 118, Math.abs(h.share - other) < 0.02 ? 'even!' : h.share > other ? 'heavier' : 'lighter', 26, h.share > other ? '#ffd23f' : '#ffffff', 'Inter');
-        ctx.globalAlpha = 1;
-      }
-    });
-
-    if (t > 1800) {
-      const pts = a.points != null ? a.points : O.points(c.diff, s.max[a.index]);
-      const grade = c.diff < 0.01 ? 'Perfect balance!' : c.diff < 0.04 ? 'So close!' : c.diff < 0.1 ? 'Not bad!' : 'Way off!';
-      ctx.save();
-      const pop = ease((t - 1800) / 300);
-      ctx.translate(FW / 2, 70);
-      ctx.scale(pop, pop);
-      label(ctx, 0, 0, `${grade}  +${pts}`, 42, c.diff < 0.04 ? '#7dffb8' : '#ffd23f');
-      ctx.restore();
+    const push = 26 * ease((t - 330) / 450);
+    if (t < 330) drawFlat(ctx, obj);
+    else {
+      // The heavier half stays in colour, the lighter one goes grey
+      const heavy = c.leftShare >= c.rightShare ? 1 : -1;
+      drawHalf(ctx, obj, a.line, -heavy, push, true);
+      drawHalf(ctx, obj, a.line, heavy, push, false);
+    }
+    if (t < 420) {
+      dashed(ctx, seg, 1 - ease((t - 250) / 170));
+      blade(ctx, x1 + (x2 - x1) * run, y1 + (y2 - y1) * run, Math.atan2(y2 - y1, x2 - x1) + Math.PI / 2);
     }
   }
 
@@ -166,92 +154,73 @@
     const ctx = canvas.getContext('2d');
     ctx.setTransform(sc * dpr, 0, 0, sc * dpr, 0, 0);
     ctx.clearRect(0, 0, FW, FH);
-    D.mat(ctx, FW, FH);
-    renderHud();
+    ring(ctx);
     const now = performance.now();
+    renderHud(now);
 
-    if (s.index >= CUTS && !s.anim) {
-      ctx.fillStyle = 'rgba(255, 243, 223, 0.85)';
-      D.rr(ctx, 4, 4, FW - 8, FH - 8, 26); ctx.fill();
-      label(ctx, FW / 2, FH / 2 - 20, '⚖️ All weighed!', 48);
-      label(ctx, FW / 2, FH / 2 + 30, 'Waiting for everyone else…', 26, '#fff', 'Inter');
-      return;
-    }
-
+    if (s.index >= CUTS && !s.anim) { s.raf = requestAnimationFrame(frame); return; }
     if (s.anim) {
-      drawWeighIn(ctx, now);
+      drawCut(ctx, now);
       if (now - s.anim.start > SHOW_MS && !s.sending) { s.anim = null; s.index++; }
-    } else {
-      const obj = s.objects[s.index];
-      D.drawObject(ctx, obj);
-      if (!s.drag && s.index === 0 && !s.results.length) label(ctx, FW / 2, FH - 36, 'Swipe across to cut ✂️', 30);
-    }
+    } else drawFlat(ctx, s.objects[s.index]);
 
-    // Knife trail while swiping, with the cut line extended across the mat
-    if (s.drag && s.drag.pts.length > 1) {
-      const pts = s.drag.pts, a = pts[0], b = pts[pts.length - 1];
-      if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 30) {
-        const [x1, y1, x2, y2] = fullLine([...a, ...b]);
-        ctx.setLineDash([10, 10]);
-        ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-        ctx.setLineDash([]);
-      }
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 16;
-      ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+    // The cut line while dragging, running edge to edge of the ring
+    if (s.drag && s.drag.b) {
+      const seg = ringLine([...s.drag.a, ...s.drag.b]);
+      if (seg && Math.hypot(s.drag.b[0] - s.drag.a[0], s.drag.b[1] - s.drag.a[1]) > 20) dashed(ctx, seg);
     }
     s.raf = requestAnimationFrame(frame);
   }
 
-  function renderHud() {
-    const i = Math.min(s.index, CUTS - 1);
-    const obj = s.objects[i];
-    const title = s.index >= CUTS ? 'All weighed!' : `Split the ${obj.name.toLowerCase()} ${obj.emoji}`;
-    if ($('sliceTitle').textContent !== title) {
-      $('sliceTitle').textContent = title;
-      $('sliceSub').textContent = s.index >= CUTS ? '' : 'Cut it so both halves weigh the same. Heavy parts count more than light ones!';
-    }
-    const html = Array.from({ length: CUTS }, (_, k) => {
+  // The words under the ring: what to do, then the split, big
+  function renderHud(now) {
+    const i = Math.min(s.index, CUTS - 1), obj = s.objects[i];
+    let html;
+    if (s.anim && now - s.anim.start > 650) {
+      const c = s.anim.c, r = s.results[s.anim.index];
+      if (c.small < 0.001) html = `<div class="fs-ratio miss">Missed it</div><div class="fs-note">+0</div>`;
+      else {
+        const L = Math.round(Math.min(c.leftShare, c.rightShare) * 100), H = 100 - L;
+        const grade = c.diff < 0.01 ? 'Perfect!' : c.diff < 0.03 ? 'So close' : c.diff < 0.08 ? 'Not bad' : 'Way off';
+        html = `<div class="fs-ratio"><b>${H}</b><i>:</i><span>${L}</span></div><div class="fs-note">${grade}${r ? ` · +${r.points}` : ''}</div>`;
+      }
+    } else if (s.index >= CUTS) html = `<div class="fs-ask">All cut. Waiting for everyone else…</div>`;
+    else html = `<div class="fs-ask">Cut the <b>${A.escape(obj.name.toLowerCase())}</b> so both sides weigh the same</div><div class="fs-note">Faded parts are lighter · holes weigh nothing</div>`;
+    if ($('sliceSay').dataset.html !== html) { $('sliceSay').dataset.html = html; $('sliceSay').innerHTML = html; }
+    const dots = Array.from({ length: CUTS }, (_, k) => {
       const r = s.results[k];
-      const cls = r ? (r.diff < 0.04 ? 'ok' : 'meh') : k === s.index ? 'now' : '';
-      return `<span class="${cls}">${r ? Math.round(r.small * 100) + '%' : s.objects[k].emoji}</span>`;
+      return `<span class="${r ? (r.diff < 0.03 ? 'ok' : 'meh') : k === s.index ? 'now' : ''}">${r ? Math.round(50 + r.diff * 50) + ':' + Math.round(50 - r.diff * 50) : ''}</span>`;
     }).join('');
-    if ($('sliceCuts').innerHTML !== html) $('sliceCuts').innerHTML = html;
+    if ($('sliceCuts').innerHTML !== dots) $('sliceCuts').innerHTML = dots;
   }
 
-  // ---------- input ----------
+  // ---------- input: press, drag across, let go ----------
   function toField(e) {
     const rect = $('sliceCanvas').getBoundingClientRect();
     return [(e.clientX - rect.left) / rect.width * FW, (e.clientY - rect.top) / rect.height * FH];
   }
-  // Swipes can start anywhere around the mat, like a real slice that begins off the board.
   const area = $('mode-slice');
   area.addEventListener('pointerdown', e => {
     if (!canCut()) return;
     e.preventDefault();
     area.setPointerCapture(e.pointerId);
-    s.drag = { pts: [toField(e)] };
+    s.drag = { a: toField(e), b: null };
   });
-  area.addEventListener('pointermove', e => { if (s && s.drag) s.drag.pts.push(toField(e)); });
+  area.addEventListener('pointermove', e => { if (s && s.drag) s.drag.b = toField(e); });
   area.addEventListener('pointerup', async () => {
     if (!s || !s.drag) return;
-    const pts = s.drag.pts;
+    const { a, b } = s.drag;
     s.drag = null;
-    if (!canCut() || pts.length < 2) return;
-    const [a, b] = [pts[0], pts[pts.length - 1]];
-    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 60) { A.toast('Swipe all the way across'); return; }
+    if (!canCut() || !b) return;
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 40) { A.toast('Drag a line across the shape'); return; }
     const line = fullLine([...a, ...b]);
     const index = s.index, key = s.key;
-    s.anim = { index, line, start: performance.now(), points: null, h: halves(s.objects[index], line) };
+    s.anim = { index, line, seg: ringLine([...a, ...b]), start: performance.now(), c: O.cut(s.objects[index], ...line) };
     s.sending = true;
     try {
       const res = await A.api('act', { cut: index, line });
       if (s.key !== key) return;
       s.results[index] = res;
-      s.anim.points = res.points;
     } catch (err) {
       if (err.data && typeof err.data.cut === 'number') { s.index = err.data.cut; s.anim = null; }
       A.toast(err.message);
@@ -261,7 +230,7 @@
   });
   area.addEventListener('pointercancel', () => { if (s) s.drag = null; });
 
-  // ---------- reveal ----------
+  // ---------- reveal: every object with everyone's cut ----------
   function renderResults() {
     const r = round();
     const cuts = r.data.cuts || {};
@@ -273,35 +242,29 @@
     });
     const objs = Array.from({ length: CUTS }, (_, i) => O.make(r.data.seed, i));
     $('sliceResults').innerHTML = `<div class="slice-boards compare-row">${objs.map((o, i) => `
-      <div class="slice-board"><canvas data-i="${i}"></canvas><div class="muted small center">${o.emoji} ${A.escape(o.name)}</div></div>`).join('')}</div>
+      <div class="slice-board fs-board"><canvas data-i="${i}"></canvas><div class="muted small center">${A.escape(o.name)}</div></div>`).join('')}</div>
       ${A.resultCards(players.slice().sort((a, b) => (r.points[b.id] || 0) - (r.points[a.id] || 0)), r.points, p =>
         Array.from({ length: CUTS }, (_, i) => {
           const c = (cuts[p.id] || [])[i];
           if (!c) return '<span class="muted">—</span>';
           const pct = Math.round(c.small * 100);
-          return `<span class="${best[i] === p.id ? 'best' : ''}">${pct}/${100 - pct}${best[i] === p.id ? ' ⚖️' : ''}</span>`;
+          return `<span class="${best[i] === p.id ? 'best' : ''}">${100 - pct}:${pct}${best[i] === p.id ? ' 👑' : ''}</span>`;
         }))}`;
     $('sliceResults').querySelectorAll('canvas').forEach(cv => {
       const i = Number(cv.dataset.i), o = objs[i];
-      const { sc, dpr } = fit(cv, 340);
+      const { sc, dpr } = fit(cv, 360);
       const ctx = cv.getContext('2d');
       ctx.setTransform(sc * dpr, 0, 0, sc * dpr, 0, 0);
-      D.mat(ctx, FW, FH);
-      D.drawObject(ctx, o);
-      // Everyone's cut, clipped to the object
-      ctx.save();
-      ctx.beginPath();
-      for (const p of o.parts) if (p.density > 0) { p.world.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); }
-      ctx.clip('nonzero');
+      ctx.fillStyle = BG; ctx.fillRect(0, 0, FW, FH);
+      ring(ctx);
+      drawFlat(ctx, o);
       for (const p of players) {
         const c = (cuts[p.id] || [])[i];
-        if (!c) continue;
-        ctx.strokeStyle = '#1d1a2e'; ctx.lineWidth = 11;
-        ctx.beginPath(); ctx.moveTo(c.line[0], c.line[1]); ctx.lineTo(c.line[2], c.line[3]); ctx.stroke();
-        ctx.strokeStyle = p.color; ctx.lineWidth = 6;
-        ctx.beginPath(); ctx.moveTo(c.line[0], c.line[1]); ctx.lineTo(c.line[2], c.line[3]); ctx.stroke();
+        const seg = c && ringLine(c.line);
+        if (!seg) continue;
+        ctx.strokeStyle = p.color; ctx.lineWidth = 5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(seg[0], seg[1]); ctx.lineTo(seg[2], seg[3]); ctx.stroke();
       }
-      ctx.restore();
     });
   }
 
@@ -322,15 +285,16 @@
       const c = (round().data.cuts || {})[p.id];
       return `<small>${typeof c === 'number' ? c : 0}/${CUTS} cut</small>`;
     },
-    // For automated tests: the current object and its fair cut through the middle, in screen pixels.
+    // For automated tests: the current object's box in screen pixels.
     fruitBox() {
       if (!s || s.index >= CUTS || s.anim) return null;
       const o = s.objects[s.index];
       const rect = $('sliceCanvas').getBoundingClientRect();
       const k = rect.width / FW;
       const pts = o.parts.filter(p => p.density > 0).flatMap(p => p.world);
-      const b = D.bbox(pts);
-      return { x: rect.left + (b.x0 + b.w / 2) * k, y: rect.top + (b.y0 + b.h / 2) * k, w: b.w * k, h: b.h * k, index: s.index, name: o.name };
+      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      return { x: rect.left + (x0 + x1) / 2 * k, y: rect.top + (y0 + y1) / 2 * k, w: (x1 - x0) * k, h: (y1 - y0) * k, index: s.index, name: o.name };
     },
   };
 })();

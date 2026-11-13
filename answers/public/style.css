@@ -1430,3 +1430,25 @@ body[data-screen="intro"][data-mode="faces"], .intro[data-mode="faces"] { backgr
 .intro-foot .intro-how { background: none; border: 0; box-shadow: none; padding: 0; max-width: 760px; text-align: center;
   font-size: clamp(1rem, 2.1vh, 1.2rem); color: var(--muted); letter-spacing: .01em; }
 .intro-foot .intro-count { width: clamp(38px, 5.5vh, 50px); height: clamp(38px, 5.5vh, 50px); font-size: clamp(1.1rem, 2.6vh, 1.45rem); box-shadow: none; border-width: 2px; }
+
+/* ---------- Fair Split: flat, dark, one ring ---------- */
+body[data-screen="game"][data-mode="slice"] { background: #121214; }
+body[data-screen="game"][data-mode="slice"] #playerTray { display: none; }
+.fs-stage { align-items: center; gap: 6px; }
+.fs-stage .slice-wrap { width: 100%; margin-top: 0; }
+.fs-stage .slice-wrap canvas { filter: none; }
+.fs-cuts { display: flex; gap: 10px; justify-content: center; min-height: 26px; }
+.fs-cuts span { min-width: 56px; height: 24px; padding: 0 8px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; font-size: .85rem; color: #9a9aa4; background: #1f1f24; border: 2px solid #2c2c33; }
+.fs-cuts span.now { border-color: #c9c9d1; }
+.fs-cuts span.ok { color: #7dffb0; border-color: rgba(125,255,176,.4); }
+.fs-cuts span.meh { color: #f2c14e; border-color: rgba(242,193,78,.35); }
+.fs-say { min-height: 92px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; }
+.fs-ask { font-size: clamp(1.15rem, 2.6vh, 1.6rem); font-weight: 700; color: #ececf0; }
+.fs-ask b { color: #f2c14e; }
+.fs-note { font-size: .95rem; color: #8b8b95; }
+.fs-ratio { font-family: var(--display); font-weight: 800; font-size: clamp(2.6rem, 7vh, 4rem); line-height: 1; animation: popIn .35s cubic-bezier(.2, 1.6, .4, 1) both; }
+.fs-ratio b { color: #f2c14e; font-weight: 800; }
+.fs-ratio i { font-style: normal; color: #ececf0; margin: 0 4px; }
+.fs-ratio span { color: #b9b9c2; }
+.fs-ratio.miss { color: #ff7a8a; font-size: 2.4rem; }
+.fs-board canvas { border-radius: 14px; }

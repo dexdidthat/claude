@@ -9,6 +9,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   const FW = 900, FH = 600; // field size in game units
   const CUTS = 3;
+  const RING = { x: FW / 2, y: FH / 2, r: 280 }; // the cutting ring everything sits in
   const TAU = Math.PI * 2;
 
   function rng(seed) {
@@ -515,7 +516,24 @@
     for (let k = deck.length - 1; k > 0; k--) { const j = Math.floor(order() * (k + 1)); [deck[k], deck[j]] = [deck[j], deck[k]]; }
     const kind = kindOverride || deck[i % deck.length];
     const def = T[kind](r);
-    const parts = def.parts.filter(p => p[0].length > 2);
+    let parts = def.parts.filter(p => p[0].length > 2);
+
+    // Nothing gets to be symmetrical: a mirror line would be a free perfect cut. Every object is
+    // warped a little at random: one side fatter than the other, one end taller, and a gentle bend.
+    {
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const [poly, d] of parts) if (d > 0) for (const [x, y] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const wcx = (x0 + x1) / 2, wcy = (y0 + y1) / 2, hw = (x1 - x0) / 2 || 1, hh = (y1 - y0) / 2 || 1;
+      const sgn = () => (r() < 0.5 ? -1 : 1);
+      const lumpSide = sgn(), lumpAt = (r() - 0.5) * 1.2;
+      const fat = sgn() * (0.26 + r() * 0.12), tall = sgn() * (0.2 + r() * 0.12), bend = sgn() * (0.12 + r() * 0.12);
+      parts = parts.map(([poly, d, st]) => [poly.map(([x, y]) => {
+        const u = (x - wcx) / hw, v = (y - wcy) / hh;
+        // plus a lump on one side, so even round things have no easy middle
+        const lump = 1 + 0.22 * Math.max(0, u * lumpSide) * Math.max(0, 1 - Math.abs(v - lumpAt));
+        return [wcx + (x - wcx) * (1 + fat * v) * lump + hw * bend * (v * v - 0.33), wcy + (y - wcy) * (1 + tall * u)];
+      }), d, st]);
+    }
 
     // Random tilt (bigger for long thin things) and mirror
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -528,8 +546,10 @@
     const corners = [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]].map(([x, y]) => [(x - lcx) * mx * cos - (y - lcy) * sin, (x - lcx) * mx * sin + (y - lcy) * cos]);
     const bw = Math.max(...corners.map(c => c[0])) - Math.min(...corners.map(c => c[0]));
     const bh = Math.max(...corners.map(c => c[1])) - Math.min(...corners.map(c => c[1]));
-    const s = Math.min(FW * 0.62 / bw, FH * 0.8 / bh, 1.25) * (0.9 + r() * 0.1);
-    const cx = FW / 2 + (r() - 0.5) * 80, cy = FH / 2 + (r() - 0.5) * 30;
+    // Fit inside the cutting ring (a circle in the middle of the field)
+    const reach = Math.max(...parts.flatMap(([poly]) => poly.map(([x, y]) => { const px = (x - lcx) * mx, py = y - lcy; return Math.hypot(px, py); })));
+    const s = Math.min(RING.r * 0.86 / reach, 1.25) * (0.92 + r() * 0.08);
+    const cx = RING.x, cy = RING.y;
     // ctx.transform(a, b, c, d, e, f): x' = a·x + c·y + e, y' = b·x + d·y + f
     const a = s * cos * mx, b = s * sin * mx, c = -s * sin, d = s * cos;
     const e = cx - (a * lcx + c * lcy), f = cy - (b * lcx + d * lcy);
@@ -558,8 +578,8 @@
     };
   }
 
-  // 50/50 = full points, 45/55 = 70%, 40/60 = 40%, a third or worse (or a miss) = 0.
-  function points(diff, max) { return Math.round(max * Math.max(0, 1 - 3 * diff)); }
+  // Precision pays: 50/50 = full points, 49/51 ≈ 82%, 48/52 ≈ 67%, 45/55 ≈ 35%, 42/58 or worse = 0.
+  function points(diff, max) { return Math.round(max * Math.pow(Math.max(0, 1 - 6 * diff), 1.5)); }
 
-  return { FW, FH, CUTS, KINDS, make, cut, points, clip, area };
+  return { FW, FH, CUTS, RING, KINDS, make, cut, points, clip, area };
 });
