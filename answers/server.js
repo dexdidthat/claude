@@ -257,9 +257,23 @@ function nextNicheQuestion(room, round) {
   else { round.stage = 'done'; round.ctx.reveal(room); }
 }
 
-// What's niche? Every prompt starts with a hand-made list, ordered from the answer most people
-// would say first to the most obscure. As people play, the server keeps a tally of what players
-// really say (in .niche-tally.json), and that tally takes over more of the score as it grows.
+// What's niche? Every answer comes with how many people read its Wikipedia page each month
+// (tools/build-niche.js). The handful of most-read answers count as fully obvious; from there, every
+// time the views drop by the same factor the answer gets more niche, down to "nobody's heard of it".
+// As people play, the server also keeps a tally of what players really say (in .niche-tally.json),
+// and answers that keep coming up count as less niche over time.
+function viewObscurity(prompt, answer) {
+  if (!prompt.obscurity) {
+    const v = prompt.views || prompt.answers.map((_, i) => prompt.answers.length - i);
+    const n = v.length;
+    const top = v[Math.min(2, n - 1)], low = v[Math.min(n - 1, Math.max(25, Math.floor(n * 0.3)))];
+    const span = Math.log(Math.max(top, 1) / Math.max(low, 1)) || 1;
+    // The curve bends a little so well-known answers stay low and the real deep cuts pull away
+    prompt.obscurity = new Map(prompt.answers.map((a, i) => [a, Math.pow(Math.max(0, Math.min(1, Math.log(Math.max(top, 1) / Math.max(v[i], 1)) / span)), 1.3)]));
+  }
+  return prompt.obscurity.get(answer) ?? 1;
+}
+
 const nicheTally = (() => {
   const FILE = path.join(__dirname, '.niche-tally.json');
   let tally = {};
@@ -274,16 +288,14 @@ const nicheTally = (() => {
     },
     // 0 = everyone says it, 1 = nobody does
     obscurity(prompt, answer) {
-      const n = prompt.answers.length;
-      const listed = prompt.answers.indexOf(answer) / (n - 1);
+      const base = viewObscurity(prompt, answer);
       const t = tally[prompt.id] || {};
       const total = Object.values(t).reduce((a, b) => a + b, 0);
-      if (total < 20) return listed;
-      // Order by how often players really said it (ties keep the hand-made order)
-      const order = prompt.answers.slice().sort((a, b) => (t[b] || 0) - (t[a] || 0) || prompt.answers.indexOf(a) - prompt.answers.indexOf(b));
-      const seen = order.indexOf(answer) / (n - 1);
-      const w = Math.min(0.7, total / 300);
-      return (1 - w) * listed + w * seen;
+      if (total < 20) return base;
+      // Share of all answers given to this prompt: 10% or more of players saying it = obvious
+      const said = 1 - Math.min(1, (t[answer] || 0) / total / 0.1);
+      const w = Math.min(0.5, total / 400);
+      return (1 - w) * base + w * Math.min(base + 0.3, said);
     },
   };
 })();
@@ -868,7 +880,7 @@ function tuneMatch(song, guess) {
 // ---- Niche answer matching and scoring ----
 
 function normalize(s) {
-  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['\u2019]/g, '')
     .replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^the /, '');
 }
 
@@ -881,6 +893,8 @@ function indexFor(prompt) {
     if (prompt.nicknames) map.set(normalize(a.split(' ').slice(-1)[0]), a);
   }
   for (const [alias, a] of Object.entries(prompt.aliases || {})) map.set(normalize(alias), a);
+  // "kitkat" and "kit kat" are the same answer
+  for (const [k, a] of [...map]) { const squashed = k.replace(/ /g, ''); if (!map.has(squashed)) map.set(squashed, a); }
   promptIndex.set(prompt.id, map);
   return map;
 }
@@ -889,15 +903,16 @@ function matchAnswer(prompt, text) {
   const map = indexFor(prompt);
   const n = normalize(text).slice(0, 60);
   if (!n) return null;
-  const tries = [n, n.replace(/ies$/, 'y'), n.replace(/es$/, ''), n.replace(/s$/, '')];
+  const tries = [n, n.replace(/ies$/, 'y'), n.replace(/es$/, ''), n.replace(/s$/, ''), n.replace(/ /g, '')];
   if (prompt.lastWord) {
     const words = n.split(' ');
     for (let k = 1; k < words.length; k++) tries.push(words.slice(k).join(' '));
   }
   for (const t of tries) if (map.has(t)) return map.get(t);
   // Forgive small typos ("new yrok"), as long as only one answer is that close.
-  if (n.length < 5) return null;
-  const allowed = n.length >= 9 ? 2 : 1;
+  // (Only for longer answers: on big lists a short word is one letter away from too many things.)
+  if (n.length < 6) return null;
+  const allowed = n.length >= 10 ? 2 : 1;
   let best = null, bestD = Infinity, tie = false;
   for (const [key, a] of map) {
     if (Math.abs(key.length - n.length) > allowed) continue;
@@ -937,7 +952,8 @@ function nicheResults(round, prompt, i, max) {
   }).sort((a, b) => b.points - a.points);
   // A few deep cuts nobody thought of, for the reveal.
   const said = new Set(byAnswer.keys());
-  const deep = prompt.answers.slice(Math.floor(n * 0.6)).filter(a => !said.has(a));
+  // Deep cuts worth knowing: niche, but not so obscure that nobody could have heard of them
+  const deep = prompt.answers.filter(a => !said.has(a) && viewObscurity(prompt, a) >= 0.55 && viewObscurity(prompt, a) <= 0.8);
   const nobody = shuffle(deep).slice(0, 4);
   return { prompt: prompt.text, groups, nobody, total: n };
 }

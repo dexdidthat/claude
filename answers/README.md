@@ -65,12 +65,17 @@ The odd one is a completely different face: different eyes, mouth and accessory.
 
 ### Game 3: Niche (deep space)
 
-Three questions, **one at a time**, like "Name a country in Asia" or "Name a U.S. president". The question arrives as an "incoming transmission" on a glowing console while everyone's UFO (your character in the glass dome, the saucer in your color) waits in orbit below, lighting its tractor beam when you lock in. When everyone has locked in (or 30 seconds run out), the UFOs dive into deep space one at a time, shallowest first: **the more niche your answer, the deeper you go**, past the Moon, Mars, Saturn and Neptune toward the edge of the galaxy. The deepest gets 👑 Most niche, shared answers say "split 2 ways", and "deep signals nobody picked up" show the obscure answers no one thought of. The final screen sends everyone diving to their total depth across all three missions.
-- Every valid answer earns 40% of the question's points, and the more obscure it is the more it earns, up to 100%.
+Three questions, **one at a time**, with lots of possible answers so there's room to go deep: "Name a game you can play on PS5, Xbox Series X|S or Switch", "Name a rapper", "Name a fast food or restaurant chain", "Name a horror movie" and about 25 more. The question arrives as an "incoming transmission" on a glowing console while everyone's UFO (your character in the glass dome, the saucer in your color) waits in orbit below, lighting its tractor beam when you lock in. When everyone has locked in (or 30 seconds run out), the UFOs dive into deep space one at a time, shallowest first: **the more niche your answer, the deeper you go**, past the Moon, Mars, Saturn and Neptune toward the edge of the galaxy. The deepest gets 👑, shared answers are split, and a few "deep signals" show good deep cuts nobody thought of. The final screen sends everyone diving to their total depth across all three missions.
+- Every valid answer earns 40% of the question's points, and the more niche it is the more it earns, up to 100%.
 - Answers that more than one player gave are split between them.
-- Answers are checked against full lists (all 54 African countries, all 118 elements and so on). Other spellings, plurals, full names ("Abraham Lincoln") and small typos are accepted. Made-up answers are rejected right away so you can try again. You can change your answer until time is up.
+- Answers are checked against big lists (thousands of games, every rapper with a Wikipedia page, and so on). Nicknames and short forms count ("GTA 5", "Breath of the Wild", "Kendrick", "Chick fil a"), and so do small typos. Answers that aren't on the list are rejected right away so you can try again. You can change your answer until time is up.
 
-**Where "niche" comes from:** each list in `niche-prompts.js` is hand-ordered from the answer most people say first (China, California, Washington) to the deepest cut (Palestine, Wyoming, Chester Arthur). That order is an educated guess, not a survey. As you play, the server counts what players actually answer (saved in `.niche-tally.json`). Once a question has about 20 answers on record, those real counts start to blend in. They can count for up to 70% of the score, so over time "niche" means what your group really doesn't say.
+**Where the answers and "niche" come from:** `tools/niche-sources.js` says which Wikipedia categories and list pages each question uses (for games: Wikipedia's "PlayStation 5 games", "Xbox Series X and Series S games", "Nintendo Switch games" and "Nintendo Switch 2 games" categories). How niche an answer is comes from **how many people read its Wikipedia page in a month**: the few most-read answers (GTA V, Minecraft) count as fully obvious, and every time the views drop by the same factor, the answer counts as more niche. That's real data, free, and it covers everything on the list. As you play, the server also counts what players actually say (saved in `.niche-tally.json`); answers your group keeps giving slowly count as less niche.
+
+To rebuild the lists (for example a few months later, so new games show up):
+1. Download one month of English Wikipedia page views from Wikimedia (the free "pageview_complete" monthly "user" file, about 6 GB) and boil it down to one `Title<TAB>views` line per page:
+   `curl -s https://dumps.wikimedia.org/other/pageview_complete/monthly/2026/2026-10/pageviews-202610-user.bz2 | lbzip2 -dc | awk '$1=="en.wikipedia" {v[$2]+=$5} END {for (t in v) if (v[t]>=20) print t "\t" v[t]}' > views.tsv`
+2. `NODE_USE_ENV_PROXY=1 node tools/build-niche.js .niche-cache views.tsv` rewrites `niche-prompts.js`. Wikipedia limits how fast you can ask for the lists, so the first run takes a while; everything it fetched is cached.
 
 The final reveal shows all three questions side by side with everyone's answers and a few deep cuts nobody said.
 
@@ -242,7 +247,7 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 - `public/js/drawline.js`, `public/js/oddone.js`, `public/js/niche.js`, `public/js/slice.js`: the mini-games
 - `public/js/shared/objects.js`: Fair Split's objects and weighing maths, used by both the browser and the server
 - `public/js/shared/draw-objects.js`: drawing the objects, the cutting mat and the balance scale
-- `niche-prompts.js`: prompts and answer lists for Niche
+- `niche-prompts.js`: Niche questions, answers and page views (made by `tools/build-niche.js` from `tools/niche-sources.js`)
 - `songs.js`, `itunes.js`: Earworm's songs, and finding and streaming their previews
 - `public/js/tune.js`: Earworm's screen, audio and visualizer
 - `passages.js`, `public/js/typerace.js`: Keyboard Derby's passages and race screen

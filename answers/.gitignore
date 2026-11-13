@@ -3,3 +3,4 @@
 practice/dist/
 .niche-tally.json
 cloudflared.exe
+.niche-cache/
