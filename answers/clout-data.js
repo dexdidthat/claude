@@ -16,6 +16,24 @@ module.exports = {
    "wiki": "YouTube"
   },
   {
+   "label": "Jeff Bezos",
+   "emoji": "📦",
+   "views": 1303896,
+   "wiki": "Jeff_Bezos"
+  },
+  {
+   "label": "Wikipedia",
+   "emoji": "📚",
+   "views": 1082529,
+   "wiki": "Wikipedia"
+  },
+  {
+   "label": "Sydney Sweeney",
+   "emoji": "🎬",
+   "views": 831395,
+   "wiki": "Sydney_Sweeney"
+  },
+  {
    "label": "Instagram",
    "emoji": "📸",
    "views": 807475,
@@ -58,6 +76,12 @@ module.exports = {
    "wiki": "Google"
   },
   {
+   "label": "Barack Obama",
+   "emoji": "🇺🇸",
+   "views": 559507,
+   "wiki": "Barack_Obama"
+  },
+  {
    "label": "Tom Cruise",
    "emoji": "🛩️",
    "views": 553265,
@@ -82,6 +106,18 @@ module.exports = {
    "wiki": "Zendaya"
   },
   {
+   "label": "Cleopatra",
+   "emoji": "👑",
+   "views": 514329,
+   "wiki": "Cleopatra"
+  },
+  {
+   "label": "Artificial intelligence",
+   "emoji": "🤖",
+   "views": 514279,
+   "wiki": "Artificial_intelligence"
+  },
+  {
    "label": "Halloween",
    "emoji": "🎃",
    "views": 490788,
@@ -92,6 +128,24 @@ module.exports = {
    "emoji": "🎤",
    "views": 467776,
    "wiki": "Taylor_Swift"
+  },
+  {
+   "label": "Queen Elizabeth II",
+   "emoji": "👑",
+   "views": 462977,
+   "wiki": "Elizabeth_II"
+  },
+  {
+   "label": "Nicki Minaj",
+   "emoji": "🎤",
+   "views": 455817,
+   "wiki": "Nicki_Minaj"
+  },
+  {
+   "label": "Ed Sheeran",
+   "emoji": "🎸",
+   "views": 447826,
+   "wiki": "Ed_Sheeran"
   },
   {
    "label": "LeBron James",
@@ -106,10 +160,40 @@ module.exports = {
    "wiki": "Roblox"
   },
   {
+   "label": "Lewis Hamilton",
+   "emoji": "🏎️",
+   "views": 417478,
+   "wiki": "Lewis_Hamilton"
+  },
+  {
+   "label": "Brad Pitt",
+   "emoji": "🎬",
+   "views": 416392,
+   "wiki": "Brad_Pitt"
+  },
+  {
+   "label": "Madonna",
+   "emoji": "💃",
+   "views": 408188,
+   "wiki": "Madonna"
+  },
+  {
    "label": "Cat",
    "emoji": "🐈",
    "views": 379081,
    "wiki": "Cat"
+  },
+  {
+   "label": "Napoleon",
+   "emoji": "🎖️",
+   "views": 369662,
+   "wiki": "Napoleon"
+  },
+  {
+   "label": "Olivia Rodrigo",
+   "emoji": "🎤",
+   "views": 367877,
+   "wiki": "Olivia_Rodrigo"
   },
   {
    "label": "New York City",
@@ -130,10 +214,46 @@ module.exports = {
    "wiki": "Muhammad_Ali"
   },
   {
+   "label": "Johnny Depp",
+   "emoji": "🏴‍☠️",
+   "views": 343447,
+   "wiki": "Johnny_Depp"
+  },
+  {
+   "label": "Nvidia",
+   "emoji": "🟩",
+   "views": 340383,
+   "wiki": "Nvidia"
+  },
+  {
+   "label": "Aaron Rodgers",
+   "emoji": "🏈",
+   "views": 338217,
+   "wiki": "Aaron_Rodgers"
+  },
+  {
+   "label": "Princess Diana",
+   "emoji": "👑",
+   "views": 335413,
+   "wiki": "Diana,_Princess_of_Wales"
+  },
+  {
    "label": "Canada",
    "emoji": "🍁",
    "views": 329752,
    "wiki": "Canada"
+  },
+  {
+   "label": "Kylian Mbappé",
+   "emoji": "⚽",
+   "views": 327076,
+   "wiki": "Kylian_Mbappé"
+  },
+  {
+   "label": "Brazil",
+   "emoji": "🇧🇷",
+   "views": 325863,
+   "wiki": "Brazil"
   },
   {
    "label": "Tom Brady",
@@ -142,10 +262,28 @@ module.exports = {
    "wiki": "Tom_Brady"
   },
   {
+   "label": "Steve Jobs",
+   "emoji": "🍎",
+   "views": 316177,
+   "wiki": "Steve_Jobs"
+  },
+  {
+   "label": "Japan",
+   "emoji": "🗾",
+   "views": 305977,
+   "wiki": "Japan"
+  },
+  {
    "label": "Elvis Presley",
    "emoji": "🎸",
    "views": 304987,
    "wiki": "Elvis_Presley"
+  },
+  {
+   "label": "Lady Gaga",
+   "emoji": "🎤",
+   "views": 304472,
+   "wiki": "Lady_Gaga"
   },
   {
    "label": "Freddie Mercury",
@@ -166,6 +304,12 @@ module.exports = {
    "wiki": "Travis_Kelce"
   },
   {
+   "label": "Timothée Chalamet",
+   "emoji": "🎬",
+   "views": 296027,
+   "wiki": "Timothée_Chalamet"
+  },
+  {
    "label": "Australia",
    "emoji": "🦘",
    "views": 294913,
@@ -178,10 +322,22 @@ module.exports = {
    "wiki": "The_Beatles"
   },
   {
+   "label": "Albert Einstein",
+   "emoji": "🧠",
+   "views": 287978,
+   "wiki": "Albert_Einstein"
+  },
+  {
    "label": "Breaking Bad",
    "emoji": "🧪",
    "views": 283291,
    "wiki": "Breaking_Bad"
+  },
+  {
+   "label": "Abraham Lincoln",
+   "emoji": "🎩",
+   "views": 281230,
+   "wiki": "Abraham_Lincoln"
   },
   {
    "label": "Morgan Freeman",
@@ -196,10 +352,34 @@ module.exports = {
    "wiki": "Kanye_West"
   },
   {
+   "label": "George Washington",
+   "emoji": "🇺🇸",
+   "views": 275987,
+   "wiki": "George_Washington"
+  },
+  {
+   "label": "Ariana Grande",
+   "emoji": "🎤",
+   "views": 274889,
+   "wiki": "Ariana_Grande"
+  },
+  {
    "label": "Michael Jordan",
    "emoji": "🏀",
    "views": 269838,
    "wiki": "Michael_Jordan"
+  },
+  {
+   "label": "Bruno Mars",
+   "emoji": "🎤",
+   "views": 266309,
+   "wiki": "Bruno_Mars"
+  },
+  {
+   "label": "Ryan Reynolds",
+   "emoji": "🎬",
+   "views": 264402,
+   "wiki": "Ryan_Reynolds"
   },
   {
    "label": "MrBeast",
@@ -208,10 +388,34 @@ module.exports = {
    "wiki": "MrBeast"
   },
   {
+   "label": "Frank Sinatra",
+   "emoji": "🎙️",
+   "views": 263430,
+   "wiki": "Frank_Sinatra"
+  },
+  {
    "label": "Leonardo DiCaprio",
    "emoji": "🎬",
    "views": 262859,
    "wiki": "Leonardo_DiCaprio"
+  },
+  {
+   "label": "Jim Carrey",
+   "emoji": "🎭",
+   "views": 262031,
+   "wiki": "Jim_Carrey"
+  },
+  {
+   "label": "South Park",
+   "emoji": "🎒",
+   "views": 259147,
+   "wiki": "South_Park"
+  },
+  {
+   "label": "Marvel Cinematic Universe",
+   "emoji": "🦸",
+   "views": 257702,
+   "wiki": "Marvel_Cinematic_Universe"
   },
   {
    "label": "Patrick Mahomes",
@@ -238,10 +442,22 @@ module.exports = {
    "wiki": "Eminem"
   },
   {
+   "label": "Tupac Shakur",
+   "emoji": "🎤",
+   "views": 241545,
+   "wiki": "Tupac_Shakur"
+  },
+  {
    "label": "Grand Theft Auto V",
    "emoji": "🚓",
    "views": 239225,
    "wiki": "Grand_Theft_Auto_V"
+  },
+  {
+   "label": "Jennifer Lopez",
+   "emoji": "💃",
+   "views": 235907,
+   "wiki": "Jennifer_Lopez"
   },
   {
    "label": "John Cena",
@@ -250,10 +466,34 @@ module.exports = {
    "wiki": "John_Cena"
   },
   {
+   "label": "Mark Zuckerberg",
+   "emoji": "👍",
+   "views": 233111,
+   "wiki": "Mark_Zuckerberg"
+  },
+  {
+   "label": "North Korea",
+   "emoji": "🚀",
+   "views": 232875,
+   "wiki": "North_Korea"
+  },
+  {
+   "label": "Meryl Streep",
+   "emoji": "🎬",
+   "views": 232644,
+   "wiki": "Meryl_Streep"
+  },
+  {
    "label": "Amazon",
    "emoji": "📦",
    "views": 231531,
    "wiki": "Amazon_(company)"
+  },
+  {
+   "label": "Grey's Anatomy",
+   "emoji": "🩺",
+   "views": 231004,
+   "wiki": "Grey's_Anatomy"
   },
   {
    "label": "Mexico",
@@ -262,10 +502,40 @@ module.exports = {
    "wiki": "Mexico"
   },
   {
+   "label": "Jesus",
+   "emoji": "✝️",
+   "views": 230007,
+   "wiki": "Jesus"
+  },
+  {
    "label": "Call of Duty",
    "emoji": "🎖️",
    "views": 227990,
    "wiki": "Call_of_Duty"
+  },
+  {
+   "label": "Tom Hanks",
+   "emoji": "🏐",
+   "views": 226774,
+   "wiki": "Tom_Hanks"
+  },
+  {
+   "label": "The Sopranos",
+   "emoji": "🍝",
+   "views": 224354,
+   "wiki": "The_Sopranos"
+  },
+  {
+   "label": "Marilyn Monroe",
+   "emoji": "💋",
+   "views": 221753,
+   "wiki": "Marilyn_Monroe"
+  },
+  {
+   "label": "Peyton Manning",
+   "emoji": "🏈",
+   "views": 220935,
+   "wiki": "Peyton_Manning"
   },
   {
    "label": "Shaquille O'Neal",
@@ -280,10 +550,46 @@ module.exports = {
    "wiki": "TikTok"
   },
   {
+   "label": "California",
+   "emoji": "🌴",
+   "views": 217225,
+   "wiki": "California"
+  },
+  {
+   "label": "Los Angeles",
+   "emoji": "🎬",
+   "views": 209493,
+   "wiki": "Los_Angeles"
+  },
+  {
+   "label": "Rihanna",
+   "emoji": "🎤",
+   "views": 209341,
+   "wiki": "Rihanna"
+  },
+  {
+   "label": "London",
+   "emoji": "💂",
+   "views": 207426,
+   "wiki": "London"
+  },
+  {
    "label": "Texas",
    "emoji": "🤠",
    "views": 207388,
    "wiki": "Texas"
+  },
+  {
+   "label": "Denzel Washington",
+   "emoji": "🎬",
+   "views": 206546,
+   "wiki": "Denzel_Washington"
+  },
+  {
+   "label": "Adam Sandler",
+   "emoji": "🏌️",
+   "views": 203815,
+   "wiki": "Adam_Sandler"
   },
   {
    "label": "Dog",
@@ -304,16 +610,64 @@ module.exports = {
    "wiki": "Daylight_saving_time"
   },
   {
+   "label": "Britney Spears",
+   "emoji": "💃",
+   "views": 199037,
+   "wiki": "Britney_Spears"
+  },
+  {
+   "label": "Shakira",
+   "emoji": "💃",
+   "views": 197120,
+   "wiki": "Shakira"
+  },
+  {
+   "label": "Pedro Pascal",
+   "emoji": "🎬",
+   "views": 196161,
+   "wiki": "Pedro_Pascal"
+  },
+  {
+   "label": "Kobe Bryant",
+   "emoji": "🏀",
+   "views": 195461,
+   "wiki": "Kobe_Bryant"
+  },
+  {
+   "label": "Italy",
+   "emoji": "🍕",
+   "views": 195142,
+   "wiki": "Italy"
+  },
+  {
+   "label": "Led Zeppelin",
+   "emoji": "🎸",
+   "views": 194414,
+   "wiki": "Led_Zeppelin"
+  },
+  {
    "label": "Mount Everest",
    "emoji": "🏔️",
    "views": 194362,
    "wiki": "Mount_Everest"
   },
   {
+   "label": "Sabrina Carpenter",
+   "emoji": "🎤",
+   "views": 193710,
+   "wiki": "Sabrina_Carpenter"
+  },
+  {
    "label": "Black hole",
    "emoji": "🕳️",
    "views": 192591,
    "wiki": "Black_hole"
+  },
+  {
+   "label": "Jay-Z",
+   "emoji": "🎤",
+   "views": 191164,
+   "wiki": "Jay-Z"
   },
   {
    "label": "Stephen Curry",
@@ -334,6 +688,24 @@ module.exports = {
    "wiki": "Oppenheimer_(film)"
   },
   {
+   "label": "Will Smith",
+   "emoji": "🎬",
+   "views": 190364,
+   "wiki": "Will_Smith"
+  },
+  {
+   "label": "Egypt",
+   "emoji": "🐫",
+   "views": 187426,
+   "wiki": "Egypt"
+  },
+  {
+   "label": "Warren Buffett",
+   "emoji": "💵",
+   "views": 186786,
+   "wiki": "Warren_Buffett"
+  },
+  {
    "label": "Margot Robbie",
    "emoji": "🎬",
    "views": 186287,
@@ -352,10 +724,34 @@ module.exports = {
    "wiki": "Formula_One"
   },
   {
+   "label": "Justin Bieber",
+   "emoji": "🎤",
+   "views": 182698,
+   "wiki": "Justin_Bieber"
+  },
+  {
+   "label": "Charlie Chaplin",
+   "emoji": "🎩",
+   "views": 180901,
+   "wiki": "Charlie_Chaplin"
+  },
+  {
    "label": "Billie Eilish",
    "emoji": "🎤",
    "views": 179149,
    "wiki": "Billie_Eilish"
+  },
+  {
+   "label": "Apple Inc.",
+   "emoji": "🍎",
+   "views": 178721,
+   "wiki": "Apple_Inc."
+  },
+  {
+   "label": "Microsoft",
+   "emoji": "🪟",
+   "views": 177895,
+   "wiki": "Microsoft"
   },
   {
    "label": "Harry Potter",
@@ -382,6 +778,18 @@ module.exports = {
    "wiki": "Minecraft"
   },
   {
+   "label": "Neymar",
+   "emoji": "⚽",
+   "views": 174984,
+   "wiki": "Neymar"
+  },
+  {
+   "label": "Metallica",
+   "emoji": "🤘",
+   "views": 174228,
+   "wiki": "Metallica"
+  },
+  {
    "label": "The Godfather",
    "emoji": "🌹",
    "views": 174189,
@@ -394,10 +802,28 @@ module.exports = {
    "wiki": "Gordon_Ramsay"
   },
   {
+   "label": "Johnny Cash",
+   "emoji": "🖤",
+   "views": 171931,
+   "wiki": "Johnny_Cash"
+  },
+  {
    "label": "The Simpsons",
    "emoji": "🍩",
    "views": 171905,
    "wiki": "The_Simpsons"
+  },
+  {
+   "label": "Isaac Newton",
+   "emoji": "🍎",
+   "views": 171855,
+   "wiki": "Isaac_Newton"
+  },
+  {
+   "label": "Reddit",
+   "emoji": "👽",
+   "views": 171735,
+   "wiki": "Reddit"
   },
   {
    "label": "Stranger Things",
@@ -406,10 +832,58 @@ module.exports = {
    "wiki": "Stranger_Things"
   },
   {
+   "label": "Zelda",
+   "emoji": "🗡️",
+   "views": 171617,
+   "wiki": "The_Legend_of_Zelda"
+  },
+  {
+   "label": "Cardi B",
+   "emoji": "🎤",
+   "views": 171133,
+   "wiki": "Cardi_B"
+  },
+  {
+   "label": "Martin Luther King Jr.",
+   "emoji": "✊",
+   "views": 169891,
+   "wiki": "Martin_Luther_King_Jr."
+  },
+  {
+   "label": "Pink Floyd",
+   "emoji": "🌈",
+   "views": 168654,
+   "wiki": "Pink_Floyd"
+  },
+  {
    "label": "Titanic (the ship)",
    "emoji": "🧊",
    "views": 168198,
    "wiki": "Titanic"
+  },
+  {
+   "label": "Leonardo da Vinci",
+   "emoji": "🎨",
+   "views": 167024,
+   "wiki": "Leonardo_da_Vinci"
+  },
+  {
+   "label": "Novak Djokovic",
+   "emoji": "🎾",
+   "views": 163579,
+   "wiki": "Novak_Djokovic"
+  },
+  {
+   "label": "Rocky",
+   "emoji": "🥊",
+   "views": 163548,
+   "wiki": "Rocky"
+  },
+  {
+   "label": "Caitlin Clark",
+   "emoji": "🏀",
+   "views": 162631,
+   "wiki": "Caitlin_Clark"
   },
   {
    "label": "Nirvana",
@@ -418,10 +892,28 @@ module.exports = {
    "wiki": "Nirvana_(band)"
   },
   {
+   "label": "The Walking Dead",
+   "emoji": "🧟",
+   "views": 159309,
+   "wiki": "The_Walking_Dead_(TV_series)"
+  },
+  {
+   "label": "Alaska",
+   "emoji": "🐻",
+   "views": 159168,
+   "wiki": "Alaska"
+  },
+  {
    "label": "Paris",
    "emoji": "🗼",
    "views": 158615,
    "wiki": "Paris"
+  },
+  {
+   "label": "Fast & Furious",
+   "emoji": "🏎️",
+   "views": 157751,
+   "wiki": "Fast_&_Furious"
   },
   {
    "label": "The Sun",
@@ -430,16 +922,70 @@ module.exports = {
    "wiki": "Sun"
   },
   {
+   "label": "Shohei Ohtani",
+   "emoji": "⚾",
+   "views": 157474,
+   "wiki": "Shohei_Ohtani"
+  },
+  {
    "label": "Martha Stewart",
    "emoji": "🥧",
    "views": 156171,
    "wiki": "Martha_Stewart"
   },
   {
+   "label": "Chicago",
+   "emoji": "🌭",
+   "views": 154176,
+   "wiki": "Chicago"
+  },
+  {
    "label": "Friends",
    "emoji": "☕",
    "views": 153421,
    "wiki": "Friends"
+  },
+  {
+   "label": "Greenland",
+   "emoji": "🧊",
+   "views": 149252,
+   "wiki": "Greenland"
+  },
+  {
+   "label": "Bill Gates",
+   "emoji": "💻",
+   "views": 148361,
+   "wiki": "Bill_Gates"
+  },
+  {
+   "label": "Bob Marley",
+   "emoji": "🇯🇲",
+   "views": 147228,
+   "wiki": "Bob_Marley"
+  },
+  {
+   "label": "AC/DC",
+   "emoji": "⚡",
+   "views": 147108,
+   "wiki": "AC/DC"
+  },
+  {
+   "label": "Victor Wembanyama",
+   "emoji": "🏀",
+   "views": 146575,
+   "wiki": "Victor_Wembanyama"
+  },
+  {
+   "label": "Babe Ruth",
+   "emoji": "⚾",
+   "views": 145528,
+   "wiki": "Babe_Ruth"
+  },
+  {
+   "label": "David Beckham",
+   "emoji": "⚽",
+   "views": 145260,
+   "wiki": "David_Beckham"
   },
   {
    "label": "ABBA",
@@ -452,6 +998,12 @@ module.exports = {
    "emoji": "🎤",
    "views": 144334,
    "wiki": "BTS"
+  },
+  {
+   "label": "Adele",
+   "emoji": "🎤",
+   "views": 141908,
+   "wiki": "Adele"
   },
   {
    "label": "Spider-Man",
@@ -484,16 +1036,46 @@ module.exports = {
    "wiki": "FIFA_World_Cup"
   },
   {
+   "label": "Travis Scott",
+   "emoji": "🎤",
+   "views": 133734,
+   "wiki": "Travis_Scott"
+  },
+  {
+   "label": "Eiffel Tower",
+   "emoji": "🗼",
+   "views": 129044,
+   "wiki": "Eiffel_Tower"
+  },
+  {
    "label": "Tokyo",
    "emoji": "🗾",
    "views": 127807,
    "wiki": "Tokyo"
   },
   {
+   "label": "Statue of Liberty",
+   "emoji": "🗽",
+   "views": 126998,
+   "wiki": "Statue_of_Liberty"
+  },
+  {
+   "label": "Queen",
+   "emoji": "👑",
+   "views": 125896,
+   "wiki": "Queen_(band)"
+  },
+  {
    "label": "Titanic (the movie)",
    "emoji": "🚢",
    "views": 125330,
    "wiki": "Titanic_(1997_film)"
+  },
+  {
+   "label": "Avatar",
+   "emoji": "🌿",
+   "views": 125316,
+   "wiki": "Avatar_(2009_film)"
   },
   {
    "label": "Iceland",
@@ -508,10 +1090,22 @@ module.exports = {
    "wiki": "WWE"
   },
   {
+   "label": "The Matrix",
+   "emoji": "💊",
+   "views": 121942,
+   "wiki": "The_Matrix"
+  },
+  {
    "label": "PlayStation 5",
    "emoji": "🎮",
    "views": 120743,
    "wiki": "PlayStation_5"
+  },
+  {
+   "label": "Giannis Antetokounmpo",
+   "emoji": "🏀",
+   "views": 120510,
+   "wiki": "Giannis_Antetokounmpo"
   },
   {
    "label": "Axolotl",
@@ -524,6 +1118,36 @@ module.exports = {
    "emoji": "🐊",
    "views": 118962,
    "wiki": "Florida"
+  },
+  {
+   "label": "Kevin Durant",
+   "emoji": "🏀",
+   "views": 117610,
+   "wiki": "Kevin_Durant"
+  },
+  {
+   "label": "The Notorious B.I.G.",
+   "emoji": "🎤",
+   "views": 116502,
+   "wiki": "The_Notorious_B.I.G."
+  },
+  {
+   "label": "Diego Maradona",
+   "emoji": "⚽",
+   "views": 115896,
+   "wiki": "Diego_Maradona"
+  },
+  {
+   "label": "Ghostbusters",
+   "emoji": "👻",
+   "views": 114532,
+   "wiki": "Ghostbusters"
+  },
+  {
+   "label": "Great Wall of China",
+   "emoji": "🧱",
+   "views": 111812,
+   "wiki": "Great_Wall_of_China"
   },
   {
    "label": "SpongeBob SquarePants",
@@ -556,6 +1180,12 @@ module.exports = {
    "wiki": "Ohio"
   },
   {
+   "label": "Pelé",
+   "emoji": "⚽",
+   "views": 108812,
+   "wiki": "Pelé"
+  },
+  {
    "label": "Pokémon",
    "emoji": "⚡",
    "views": 107052,
@@ -568,10 +1198,40 @@ module.exports = {
    "wiki": "Oprah_Winfrey"
   },
   {
+   "label": "Derek Jeter",
+   "emoji": "⚾",
+   "views": 106507,
+   "wiki": "Derek_Jeter"
+  },
+  {
+   "label": "Conor McGregor",
+   "emoji": "🥊",
+   "views": 106418,
+   "wiki": "Conor_McGregor"
+  },
+  {
+   "label": "LinkedIn",
+   "emoji": "💼",
+   "views": 106102,
+   "wiki": "LinkedIn"
+  },
+  {
+   "label": "Rome",
+   "emoji": "🏛️",
+   "views": 105341,
+   "wiki": "Rome"
+  },
+  {
    "label": "Dallas Cowboys",
    "emoji": "🏈",
    "views": 105077,
    "wiki": "Dallas_Cowboys"
+  },
+  {
+   "label": "Family Guy",
+   "emoji": "🍺",
+   "views": 104960,
+   "wiki": "Family_Guy"
   },
   {
    "label": "Bad Bunny",
@@ -586,6 +1246,12 @@ module.exports = {
    "wiki": "McDonald's"
   },
   {
+   "label": "Lord of the Rings",
+   "emoji": "💍",
+   "views": 103115,
+   "wiki": "The_Lord_of_the_Rings"
+  },
+  {
    "label": "Bermuda Triangle",
    "emoji": "🔺",
    "views": 102029,
@@ -596,6 +1262,12 @@ module.exports = {
    "emoji": "🐶",
    "views": 101855,
    "wiki": "Scooby-Doo"
+  },
+  {
+   "label": "Horse",
+   "emoji": "🐎",
+   "views": 101742,
+   "wiki": "Horse"
   },
   {
    "label": "Dubai",
@@ -614,6 +1286,12 @@ module.exports = {
    "emoji": "₿",
    "views": 101206,
    "wiki": "Bitcoin"
+  },
+  {
+   "label": "James Bond",
+   "emoji": "🍸",
+   "views": 101140,
+   "wiki": "James_Bond"
   },
   {
    "label": "Tiger Woods",
@@ -640,10 +1318,28 @@ module.exports = {
    "wiki": "New_York_Yankees"
   },
   {
+   "label": "Panda",
+   "emoji": "🐼",
+   "views": 100155,
+   "wiki": "Giant_panda"
+  },
+  {
+   "label": "Jake Paul",
+   "emoji": "🥊",
+   "views": 99282,
+   "wiki": "Jake_Paul"
+  },
+  {
    "label": "Antarctica",
    "emoji": "🧊",
    "views": 98540,
    "wiki": "Antarctica"
+  },
+  {
+   "label": "Roger Federer",
+   "emoji": "🎾",
+   "views": 97584,
+   "wiki": "Roger_Federer"
   },
   {
    "label": "Lion",
@@ -658,6 +1354,30 @@ module.exports = {
    "wiki": "IPhone"
   },
   {
+   "label": "Discord",
+   "emoji": "🎮",
+   "views": 95541,
+   "wiki": "Discord"
+  },
+  {
+   "label": "Wayne Gretzky",
+   "emoji": "🏒",
+   "views": 95166,
+   "wiki": "Wayne_Gretzky"
+  },
+  {
+   "label": "The Avengers",
+   "emoji": "🛡️",
+   "views": 94915,
+   "wiki": "The_Avengers_(2012_film)"
+  },
+  {
+   "label": "Jamaica",
+   "emoji": "🇯🇲",
+   "views": 94854,
+   "wiki": "Jamaica"
+  },
+  {
    "label": "Morgan Wallen",
    "emoji": "🤠",
    "views": 94403,
@@ -670,10 +1390,34 @@ module.exports = {
    "wiki": "Usain_Bolt"
   },
   {
+   "label": "Walmart",
+   "emoji": "🛒",
+   "views": 93713,
+   "wiki": "Walmart"
+  },
+  {
    "label": "Moon landing",
    "emoji": "🌕",
    "views": 92656,
    "wiki": "Apollo_11"
+  },
+  {
+   "label": "Back to the Future",
+   "emoji": "⏰",
+   "views": 91897,
+   "wiki": "Back_to_the_Future"
+  },
+  {
+   "label": "The Pope",
+   "emoji": "⛪",
+   "views": 91537,
+   "wiki": "Pope"
+  },
+  {
+   "label": "Stonehenge",
+   "emoji": "🪨",
+   "views": 90836,
+   "wiki": "Stonehenge"
   },
   {
    "label": "Coffee",
@@ -682,10 +1426,22 @@ module.exports = {
    "wiki": "Coffee"
   },
   {
+   "label": "Jurassic Park",
+   "emoji": "🦖",
+   "views": 90670,
+   "wiki": "Jurassic_Park"
+  },
+  {
    "label": "Mars",
    "emoji": "🔴",
    "views": 90304,
    "wiki": "Mars"
+  },
+  {
+   "label": "Snapchat",
+   "emoji": "👻",
+   "views": 88754,
+   "wiki": "Snapchat"
   },
   {
    "label": "Batman",
@@ -700,6 +1456,18 @@ module.exports = {
    "wiki": "Seinfeld"
   },
   {
+   "label": "Floyd Mayweather",
+   "emoji": "🥊",
+   "views": 87844,
+   "wiki": "Floyd_Mayweather_Jr."
+  },
+  {
+   "label": "Rick and Morty",
+   "emoji": "🧪",
+   "views": 86800,
+   "wiki": "Rick_and_Morty"
+  },
+  {
    "label": "Fortnite",
    "emoji": "🪂",
    "views": 86403,
@@ -710,6 +1478,24 @@ module.exports = {
    "emoji": "🦃",
    "views": 84612,
    "wiki": "Thanksgiving"
+  },
+  {
+   "label": "Olympic Games",
+   "emoji": "🥇",
+   "views": 83294,
+   "wiki": "Olympic_Games"
+  },
+  {
+   "label": "The Lion King",
+   "emoji": "🦁",
+   "views": 82769,
+   "wiki": "The_Lion_King"
+  },
+  {
+   "label": "Toy Story",
+   "emoji": "🤠",
+   "views": 82511,
+   "wiki": "Toy_Story"
   },
   {
    "label": "Serena Williams",
@@ -724,16 +1510,46 @@ module.exports = {
    "wiki": "Tea"
   },
   {
+   "label": "Pyramid of Giza",
+   "emoji": "🔺",
+   "views": 80443,
+   "wiki": "Great_Pyramid_of_Giza"
+  },
+  {
    "label": "Las Vegas",
    "emoji": "🎰",
    "views": 80310,
    "wiki": "Las_Vegas"
   },
   {
+   "label": "Wolverine",
+   "emoji": "🐾",
+   "views": 80300,
+   "wiki": "Wolverine_(character)"
+  },
+  {
+   "label": "Jaws",
+   "emoji": "🦈",
+   "views": 80252,
+   "wiki": "Jaws_(film)"
+  },
+  {
    "label": "Barbie (the movie)",
    "emoji": "💅",
    "views": 79786,
    "wiki": "Barbie_(film)"
+  },
+  {
+   "label": "Vampire",
+   "emoji": "🧛",
+   "views": 78682,
+   "wiki": "Vampire"
+  },
+  {
+   "label": "Miami",
+   "emoji": "🌴",
+   "views": 78282,
+   "wiki": "Miami"
   },
   {
    "label": "Nintendo Switch",
@@ -754,6 +1570,12 @@ module.exports = {
    "wiki": "Hot_dog"
   },
   {
+   "label": "Wolf",
+   "emoji": "🐺",
+   "views": 77597,
+   "wiki": "Wolf"
+  },
+  {
    "label": "Super Bowl",
    "emoji": "🏈",
    "views": 76746,
@@ -772,6 +1594,12 @@ module.exports = {
    "wiki": "Coca-Cola"
   },
   {
+   "label": "SZA",
+   "emoji": "🎤",
+   "views": 75390,
+   "wiki": "SZA"
+  },
+  {
    "label": "UFC",
    "emoji": "🥊",
    "views": 75334,
@@ -782,6 +1610,12 @@ module.exports = {
    "emoji": "🦖",
    "views": 74734,
    "wiki": "Tyrannosaurus"
+  },
+  {
+   "label": "Nike",
+   "emoji": "✔️",
+   "views": 73670,
+   "wiki": "Nike,_Inc."
   },
   {
    "label": "Raccoon",
@@ -796,10 +1630,58 @@ module.exports = {
    "wiki": "Elephant"
   },
   {
+   "label": "Pickleball",
+   "emoji": "🏓",
+   "views": 72158,
+   "wiki": "Pickleball"
+  },
+  {
+   "label": "Indiana Jones",
+   "emoji": "🤠",
+   "views": 71281,
+   "wiki": "Indiana_Jones"
+  },
+  {
+   "label": "Survivor",
+   "emoji": "🏝️",
+   "views": 71128,
+   "wiki": "Survivor_(American_TV_series)"
+  },
+  {
    "label": "Platypus",
    "emoji": "🦆",
    "views": 70452,
    "wiki": "Platypus"
+  },
+  {
+   "label": "Spotify",
+   "emoji": "🎧",
+   "views": 70125,
+   "wiki": "Spotify"
+  },
+  {
+   "label": "Jerry Rice",
+   "emoji": "🏈",
+   "views": 69623,
+   "wiki": "Jerry_Rice"
+  },
+  {
+   "label": "Kenny Chesney",
+   "emoji": "🏝️",
+   "views": 69136,
+   "wiki": "Kenny_Chesney"
+  },
+  {
+   "label": "Simone Biles",
+   "emoji": "🤸",
+   "views": 69010,
+   "wiki": "Simone_Biles"
+  },
+  {
+   "label": "Post Malone",
+   "emoji": "🎤",
+   "views": 68950,
+   "wiki": "Post_Malone"
   },
   {
    "label": "Squid Game",
@@ -808,10 +1690,22 @@ module.exports = {
    "wiki": "Squid_Game"
   },
   {
+   "label": "Home Alone",
+   "emoji": "🏠",
+   "views": 68499,
+   "wiki": "Home_Alone"
+  },
+  {
    "label": "Superman",
    "emoji": "🦸",
    "views": 68239,
    "wiki": "Superman"
+  },
+  {
+   "label": "Blue whale",
+   "emoji": "🐋",
+   "views": 68170,
+   "wiki": "Blue_whale"
   },
   {
    "label": "Bigfoot",
@@ -826,10 +1720,82 @@ module.exports = {
    "wiki": "Ice_cream"
   },
   {
+   "label": "Michael Phelps",
+   "emoji": "🏊",
+   "views": 64069,
+   "wiki": "Michael_Phelps"
+  },
+  {
+   "label": "Garth Brooks",
+   "emoji": "🤠",
+   "views": 63924,
+   "wiki": "Garth_Brooks"
+  },
+  {
+   "label": "Snake",
+   "emoji": "🐍",
+   "views": 63605,
+   "wiki": "Snake"
+  },
+  {
+   "label": "Coldplay",
+   "emoji": "🎸",
+   "views": 63470,
+   "wiki": "Coldplay"
+  },
+  {
+   "label": "Gold",
+   "emoji": "🥇",
+   "views": 63008,
+   "wiki": "Gold"
+  },
+  {
+   "label": "Costco",
+   "emoji": "🛒",
+   "views": 62270,
+   "wiki": "Costco"
+  },
+  {
+   "label": "Twitch",
+   "emoji": "🟣",
+   "views": 62033,
+   "wiki": "Twitch_(service)"
+  },
+  {
+   "label": "Sonic the Hedgehog",
+   "emoji": "🦔",
+   "views": 61840,
+   "wiki": "Sonic_the_Hedgehog"
+  },
+  {
    "label": "Red Bull",
    "emoji": "🐂",
    "views": 61600,
    "wiki": "Red_Bull"
+  },
+  {
+   "label": "Samsung",
+   "emoji": "📱",
+   "views": 61098,
+   "wiki": "Samsung"
+  },
+  {
+   "label": "Frozen",
+   "emoji": "❄️",
+   "views": 60265,
+   "wiki": "Frozen_(2013_film)"
+  },
+  {
+   "label": "Chicken",
+   "emoji": "🐔",
+   "views": 60189,
+   "wiki": "Chicken"
+  },
+  {
+   "label": "Cow",
+   "emoji": "🐄",
+   "views": 59952,
+   "wiki": "Cattle"
   },
   {
    "label": "Octopus",
@@ -838,10 +1804,22 @@ module.exports = {
    "wiki": "Octopus"
   },
   {
+   "label": "Halo",
+   "emoji": "🪖",
+   "views": 59718,
+   "wiki": "Halo_(franchise)"
+  },
+  {
    "label": "Starbucks",
    "emoji": "☕",
    "views": 59648,
    "wiki": "Starbucks"
+  },
+  {
+   "label": "Tarot",
+   "emoji": "🔮",
+   "views": 59413,
+   "wiki": "Tarot"
   },
   {
    "label": "Christmas",
@@ -850,10 +1828,22 @@ module.exports = {
    "wiki": "Christmas"
   },
   {
+   "label": "Aurora",
+   "emoji": "🌌",
+   "views": 58738,
+   "wiki": "Aurora"
+  },
+  {
    "label": "Banana",
    "emoji": "🍌",
    "views": 58281,
    "wiki": "Banana"
+  },
+  {
+   "label": "Sesame Street",
+   "emoji": "🍪",
+   "views": 58235,
+   "wiki": "Sesame_Street"
   },
   {
    "label": "Loch Ness Monster",
@@ -874,10 +1864,22 @@ module.exports = {
    "wiki": "Mickey_Mouse"
   },
   {
+   "label": "Adidas",
+   "emoji": "👟",
+   "views": 55428,
+   "wiki": "Adidas"
+  },
+  {
    "label": "Chihuahua",
    "emoji": "🐕",
    "views": 54944,
    "wiki": "Chihuahua_(dog_breed)"
+  },
+  {
+   "label": "Gorilla",
+   "emoji": "🦍",
+   "views": 54861,
+   "wiki": "Gorilla"
   },
   {
    "label": "Golden Retriever",
@@ -892,10 +1894,28 @@ module.exports = {
    "wiki": "Penguin"
   },
   {
+   "label": "Dungeons & Dragons",
+   "emoji": "🎲",
+   "views": 53019,
+   "wiki": "Dungeons_&_Dragons"
+  },
+  {
    "label": "Lego",
    "emoji": "🧱",
    "views": 52382,
    "wiki": "Lego"
+  },
+  {
+   "label": "Bear",
+   "emoji": "🐻",
+   "views": 51464,
+   "wiki": "Bear"
+  },
+  {
+   "label": "Yellowstone National Park",
+   "emoji": "♨️",
+   "views": 51443,
+   "wiki": "Yellowstone_National_Park"
   },
   {
    "label": "Shark",
@@ -904,10 +1924,52 @@ module.exports = {
    "wiki": "Shark"
   },
   {
+   "label": "Tetris",
+   "emoji": "🧱",
+   "views": 50374,
+   "wiki": "Tetris"
+  },
+  {
    "label": "Bluetooth",
    "emoji": "🦷",
    "views": 50058,
    "wiki": "Bluetooth"
+  },
+  {
+   "label": "Santa Claus",
+   "emoji": "🎅",
+   "views": 49932,
+   "wiki": "Santa_Claus"
+  },
+  {
+   "label": "KFC",
+   "emoji": "🍗",
+   "views": 49567,
+   "wiki": "KFC"
+  },
+  {
+   "label": "Niagara Falls",
+   "emoji": "💦",
+   "views": 49333,
+   "wiki": "Niagara_Falls"
+  },
+  {
+   "label": "Dragon",
+   "emoji": "🐉",
+   "views": 49138,
+   "wiki": "Dragon"
+  },
+  {
+   "label": "Flat Earth",
+   "emoji": "🌍",
+   "views": 48908,
+   "wiki": "Flat_Earth"
+  },
+  {
+   "label": "Giraffe",
+   "emoji": "🦒",
+   "views": 48893,
+   "wiki": "Giraffe"
   },
   {
    "label": "Avocado",
@@ -922,10 +1984,40 @@ module.exports = {
    "wiki": "Pizza"
   },
   {
+   "label": "Darth Vader",
+   "emoji": "⚫",
+   "views": 46986,
+   "wiki": "Darth_Vader"
+  },
+  {
+   "label": "Atlantis",
+   "emoji": "🌊",
+   "views": 46894,
+   "wiki": "Atlantis"
+  },
+  {
+   "label": "League of Legends",
+   "emoji": "⚔️",
+   "views": 46520,
+   "wiki": "League_of_Legends"
+  },
+  {
+   "label": "Peppa Pig",
+   "emoji": "🐷",
+   "views": 44980,
+   "wiki": "Peppa_Pig"
+  },
+  {
    "label": "Bald eagle",
    "emoji": "🦅",
    "views": 44896,
    "wiki": "Bald_eagle"
+  },
+  {
+   "label": "Dr Pepper",
+   "emoji": "🥤",
+   "views": 44810,
+   "wiki": "Dr_Pepper"
   },
   {
    "label": "Goat",
@@ -934,10 +2026,46 @@ module.exports = {
    "wiki": "Goat"
   },
   {
+   "label": "Kangaroo",
+   "emoji": "🦘",
+   "views": 44321,
+   "wiki": "Kangaroo"
+  },
+  {
    "label": "Sushi",
    "emoji": "🍣",
    "views": 43925,
    "wiki": "Sushi"
+  },
+  {
+   "label": "Koala",
+   "emoji": "🐨",
+   "views": 43613,
+   "wiki": "Koala"
+  },
+  {
+   "label": "Pig",
+   "emoji": "🐖",
+   "views": 43530,
+   "wiki": "Pig"
+  },
+  {
+   "label": "Tornado",
+   "emoji": "🌪️",
+   "views": 43357,
+   "wiki": "Tornado"
+  },
+  {
+   "label": "IKEA",
+   "emoji": "🛋️",
+   "views": 43036,
+   "wiki": "IKEA"
+  },
+  {
+   "label": "Spider",
+   "emoji": "🕷️",
+   "views": 43028,
+   "wiki": "Spider"
   },
   {
    "label": "Yoga",
@@ -946,10 +2074,46 @@ module.exports = {
    "wiki": "Yoga"
   },
   {
+   "label": "Zodiac",
+   "emoji": "♈",
+   "views": 42942,
+   "wiki": "Astrological_sign"
+  },
+  {
+   "label": "Zombie",
+   "emoji": "🧟",
+   "views": 42923,
+   "wiki": "Zombie"
+  },
+  {
+   "label": "Pac-Man",
+   "emoji": "🟡",
+   "views": 42765,
+   "wiki": "Pac-Man"
+  },
+  {
+   "label": "Sudoku",
+   "emoji": "🔢",
+   "views": 42252,
+   "wiki": "Sudoku"
+  },
+  {
+   "label": "Joker",
+   "emoji": "🃏",
+   "views": 42065,
+   "wiki": "Joker_(character)"
+  },
+  {
    "label": "Hamburger",
    "emoji": "🍔",
    "views": 41996,
    "wiki": "Hamburger"
+  },
+  {
+   "label": "Iron Man",
+   "emoji": "🤖",
+   "views": 41975,
+   "wiki": "Iron_Man"
   },
   {
    "label": "Chick-fil-A",
@@ -962,6 +2126,12 @@ module.exports = {
    "emoji": "🎩",
    "views": 41827,
    "wiki": "Monopoly_(game)"
+  },
+  {
+   "label": "Uber",
+   "emoji": "🚕",
+   "views": 41710,
+   "wiki": "Uber"
   },
   {
    "label": "Super Mario",
@@ -982,10 +2152,28 @@ module.exports = {
    "wiki": "Emoji"
   },
   {
+   "label": "Mosquito",
+   "emoji": "🦟",
+   "views": 38922,
+   "wiki": "Mosquito"
+  },
+  {
    "label": "Rubik's Cube",
    "emoji": "🧊",
    "views": 38427,
    "wiki": "Rubik's_Cube"
+  },
+  {
+   "label": "Owl",
+   "emoji": "🦉",
+   "views": 37946,
+   "wiki": "Owl"
+  },
+  {
+   "label": "Hurricane",
+   "emoji": "🌀",
+   "views": 37625,
+   "wiki": "Tropical_cyclone"
   },
   {
    "label": "Grand Canyon",
@@ -994,16 +2182,88 @@ module.exports = {
    "wiki": "Grand_Canyon"
   },
   {
+   "label": "Burger King",
+   "emoji": "👑",
+   "views": 37528,
+   "wiki": "Burger_King"
+  },
+  {
+   "label": "Airbnb",
+   "emoji": "🏠",
+   "views": 37518,
+   "wiki": "Airbnb"
+  },
+  {
    "label": "Disneyland",
    "emoji": "🏰",
    "views": 37380,
    "wiki": "Disneyland"
   },
   {
+   "label": "Jeopardy!",
+   "emoji": "❓",
+   "views": 37287,
+   "wiki": "Jeopardy!"
+  },
+  {
+   "label": "Ouija",
+   "emoji": "👻",
+   "views": 37271,
+   "wiki": "Ouija"
+  },
+  {
+   "label": "Wheel of Fortune",
+   "emoji": "🎡",
+   "views": 37015,
+   "wiki": "Wheel_of_Fortune_(American_game_show)"
+  },
+  {
    "label": "Spam (food)",
    "emoji": "🥫",
    "views": 36945,
    "wiki": "Spam_(food)"
+  },
+  {
+   "label": "Volcano",
+   "emoji": "🌋",
+   "views": 36798,
+   "wiki": "Volcano"
+  },
+  {
+   "label": "Crocodile",
+   "emoji": "🐊",
+   "views": 35988,
+   "wiki": "Crocodile"
+  },
+  {
+   "label": "Cockroach",
+   "emoji": "🪳",
+   "views": 35554,
+   "wiki": "Cockroach"
+  },
+  {
+   "label": "Ghost",
+   "emoji": "👻",
+   "views": 35195,
+   "wiki": "Ghost"
+  },
+  {
+   "label": "Diamond",
+   "emoji": "💎",
+   "views": 35027,
+   "wiki": "Diamond"
+  },
+  {
+   "label": "Dolphin",
+   "emoji": "🐬",
+   "views": 34874,
+   "wiki": "Dolphin"
+  },
+  {
+   "label": "Luke Combs",
+   "emoji": "🤠",
+   "views": 34544,
+   "wiki": "Luke_Combs"
   },
   {
    "label": "Barbie (the doll)",
@@ -1024,10 +2284,70 @@ module.exports = {
    "wiki": "NASCAR"
   },
   {
+   "label": "Ramen",
+   "emoji": "🍜",
+   "views": 32830,
+   "wiki": "Ramen"
+  },
+  {
+   "label": "Sloth",
+   "emoji": "🦥",
+   "views": 32568,
+   "wiki": "Sloth"
+  },
+  {
+   "label": "Sriracha",
+   "emoji": "🌶️",
+   "views": 32338,
+   "wiki": "Sriracha"
+  },
+  {
+   "label": "French fries",
+   "emoji": "🍟",
+   "views": 32149,
+   "wiki": "French_fries"
+  },
+  {
+   "label": "Rainbow",
+   "emoji": "🌈",
+   "views": 31936,
+   "wiki": "Rainbow"
+  },
+  {
+   "label": "In-N-Out Burger",
+   "emoji": "🌴",
+   "views": 31917,
+   "wiki": "In-N-Out_Burger"
+  },
+  {
+   "label": "Target",
+   "emoji": "🎯",
+   "views": 31634,
+   "wiki": "Target_Corporation"
+  },
+  {
+   "label": "Unicorn",
+   "emoji": "🦄",
+   "views": 31470,
+   "wiki": "Unicorn"
+  },
+  {
    "label": "Taco Bell",
    "emoji": "🔔",
    "views": 31403,
    "wiki": "Taco_Bell"
+  },
+  {
+   "label": "Mermaid",
+   "emoji": "🧜",
+   "views": 31265,
+   "wiki": "Mermaid"
+  },
+  {
+   "label": "Wendy's",
+   "emoji": "🍔",
+   "views": 31238,
+   "wiki": "Wendy's"
   },
   {
    "label": "Déjà vu",
@@ -1036,16 +2356,70 @@ module.exports = {
    "wiki": "Déjà_vu"
   },
   {
+   "label": "Gucci",
+   "emoji": "👜",
+   "views": 30358,
+   "wiki": "Gucci"
+  },
+  {
+   "label": "Vodka",
+   "emoji": "🍸",
+   "views": 29793,
+   "wiki": "Vodka"
+  },
+  {
+   "label": "Earthquake",
+   "emoji": "🌎",
+   "views": 29792,
+   "wiki": "Earthquake"
+  },
+  {
+   "label": "Zebra",
+   "emoji": "🦓",
+   "views": 29519,
+   "wiki": "Zebra"
+  },
+  {
+   "label": "Drone",
+   "emoji": "🚁",
+   "views": 29192,
+   "wiki": "Unmanned_aerial_vehicle"
+  },
+  {
    "label": "Sleep paralysis",
    "emoji": "😱",
    "views": 29052,
    "wiki": "Sleep_paralysis"
   },
   {
+   "label": "Lottery",
+   "emoji": "🎟️",
+   "views": 28591,
+   "wiki": "Lottery"
+  },
+  {
    "label": "Poker",
    "emoji": "🃏",
    "views": 28414,
    "wiki": "Poker"
+  },
+  {
+   "label": "Rolex",
+   "emoji": "⌚",
+   "views": 27543,
+   "wiki": "Rolex"
+  },
+  {
+   "label": "Bee",
+   "emoji": "🐝",
+   "views": 27485,
+   "wiki": "Bee"
+  },
+  {
+   "label": "Flamingo",
+   "emoji": "🦩",
+   "views": 26592,
+   "wiki": "Flamingo"
   },
   {
    "label": "Pit bull",
@@ -1066,16 +2440,52 @@ module.exports = {
    "wiki": "Beer"
   },
   {
+   "label": "Ketchup",
+   "emoji": "🍅",
+   "views": 23397,
+   "wiki": "Ketchup"
+  },
+  {
+   "label": "Popcorn",
+   "emoji": "🍿",
+   "views": 23081,
+   "wiki": "Popcorn"
+  },
+  {
    "label": "Air Jordan",
    "emoji": "👟",
    "views": 22839,
    "wiki": "Air_Jordan"
   },
   {
+   "label": "Subway",
+   "emoji": "🥪",
+   "views": 22659,
+   "wiki": "Subway_(restaurant)"
+  },
+  {
    "label": "Ranch dressing",
    "emoji": "🥗",
    "views": 22230,
    "wiki": "Ranch_dressing"
+  },
+  {
+   "label": "Golf",
+   "emoji": "⛳",
+   "views": 21798,
+   "wiki": "Golf"
+  },
+  {
+   "label": "Donut",
+   "emoji": "🍩",
+   "views": 21795,
+   "wiki": "Doughnut"
+  },
+  {
+   "label": "Mountain Dew",
+   "emoji": "🟢",
+   "views": 21646,
+   "wiki": "Mountain_Dew"
   },
   {
    "label": "Taco",
@@ -1096,6 +2506,36 @@ module.exports = {
    "wiki": "Valentine's_Day"
   },
   {
+   "label": "The Sims",
+   "emoji": "💎",
+   "views": 19722,
+   "wiki": "The_Sims"
+  },
+  {
+   "label": "Rum",
+   "emoji": "🏴‍☠️",
+   "views": 19622,
+   "wiki": "Rum"
+  },
+  {
+   "label": "Animal Crossing",
+   "emoji": "🍃",
+   "views": 19484,
+   "wiki": "Animal_Crossing"
+  },
+  {
+   "label": "Lasagna",
+   "emoji": "🍝",
+   "views": 19448,
+   "wiki": "Lasagna"
+  },
+  {
+   "label": "Domino's",
+   "emoji": "🍕",
+   "views": 19084,
+   "wiki": "Domino's"
+  },
+  {
    "label": "Tequila",
    "emoji": "🥃",
    "views": 18930,
@@ -1108,10 +2548,22 @@ module.exports = {
    "wiki": "Pancake"
   },
   {
+   "label": "Gatorade",
+   "emoji": "⚡",
+   "views": 18835,
+   "wiki": "Gatorade"
+  },
+  {
    "label": "Doritos",
    "emoji": "🔺",
    "views": 18658,
    "wiki": "Doritos"
+  },
+  {
+   "label": "Tinder",
+   "emoji": "🔥",
+   "views": 18448,
+   "wiki": "Tinder_(app)"
   },
   {
    "label": "WD-40",
@@ -1126,10 +2578,64 @@ module.exports = {
    "wiki": "Bacon"
   },
   {
+   "label": "Margarita",
+   "emoji": "🍹",
+   "views": 17930,
+   "wiki": "Margarita"
+  },
+  {
+   "label": "Cruise ship",
+   "emoji": "🚢",
+   "views": 17878,
+   "wiki": "Cruise_ship"
+  },
+  {
+   "label": "Roller coaster",
+   "emoji": "🎢",
+   "views": 17664,
+   "wiki": "Roller_coaster"
+  },
+  {
+   "label": "Cheesecake",
+   "emoji": "🍰",
+   "views": 17521,
+   "wiki": "Cheesecake"
+  },
+  {
+   "label": "Peanut butter",
+   "emoji": "🥜",
+   "views": 17299,
+   "wiki": "Peanut_butter"
+  },
+  {
+   "label": "Burrito",
+   "emoji": "🌯",
+   "views": 16914,
+   "wiki": "Burrito"
+  },
+  {
+   "label": "Skyscraper",
+   "emoji": "🏙️",
+   "views": 16723,
+   "wiki": "Skyscraper"
+  },
+  {
    "label": "Mac and cheese",
    "emoji": "🧀",
    "views": 16336,
    "wiki": "Macaroni_and_cheese"
+  },
+  {
+   "label": "Eclipse",
+   "emoji": "🌑",
+   "views": 16246,
+   "wiki": "Solar_eclipse"
+  },
+  {
+   "label": "Fried chicken",
+   "emoji": "🍗",
+   "views": 16217,
+   "wiki": "Fried_chicken"
   },
   {
    "label": "Crocs",
@@ -1138,10 +2644,52 @@ module.exports = {
    "wiki": "Crocs"
   },
   {
+   "label": "Virtual reality",
+   "emoji": "🥽",
+   "views": 15697,
+   "wiki": "Virtual_reality"
+  },
+  {
+   "label": "Yoda",
+   "emoji": "🟢",
+   "views": 15312,
+   "wiki": "Yoda"
+  },
+  {
+   "label": "Barbecue",
+   "emoji": "🍖",
+   "views": 14660,
+   "wiki": "Barbecue"
+  },
+  {
+   "label": "March Madness",
+   "emoji": "🏀",
+   "views": 14403,
+   "wiki": "NCAA_Division_I_men's_basketball_tournament"
+  },
+  {
+   "label": "Hot air balloon",
+   "emoji": "🎈",
+   "views": 14394,
+   "wiki": "Hot_air_balloon"
+  },
+  {
    "label": "Tattoo",
    "emoji": "🖋️",
    "views": 14367,
    "wiki": "Tattoo"
+  },
+  {
+   "label": "Spaghetti",
+   "emoji": "🍝",
+   "views": 13948,
+   "wiki": "Spaghetti"
+  },
+  {
+   "label": "Mustache",
+   "emoji": "👨",
+   "views": 13533,
+   "wiki": "Moustache"
   },
   {
    "label": "Mullet",
@@ -1150,10 +2698,40 @@ module.exports = {
    "wiki": "Mullet_(haircut)"
   },
   {
+   "label": "Nachos",
+   "emoji": "🧀",
+   "views": 12844,
+   "wiki": "Nachos"
+  },
+  {
    "label": "Waffle House",
    "emoji": "🧇",
    "views": 12211,
    "wiki": "Waffle_House"
+  },
+  {
+   "label": "Procrastination",
+   "emoji": "⏳",
+   "views": 11810,
+   "wiki": "Procrastination"
+  },
+  {
+   "label": "Bingo",
+   "emoji": "🎱",
+   "views": 11780,
+   "wiki": "Bingo_(American_version)"
+  },
+  {
+   "label": "Steak",
+   "emoji": "🥩",
+   "views": 11737,
+   "wiki": "Steak"
+  },
+  {
+   "label": "Bowling",
+   "emoji": "🎳",
+   "views": 11120,
+   "wiki": "Bowling"
   },
   {
    "label": "Karaoke",
@@ -1162,10 +2740,28 @@ module.exports = {
    "wiki": "Karaoke"
   },
   {
+   "label": "Introvert",
+   "emoji": "🙈",
+   "views": 10347,
+   "wiki": "Extraversion_and_introversion"
+  },
+  {
    "label": "Duct tape",
    "emoji": "🩶",
    "views": 10297,
    "wiki": "Duct_tape"
+  },
+  {
+   "label": "Dogecoin",
+   "emoji": "🐕",
+   "views": 10293,
+   "wiki": "Dogecoin"
+  },
+  {
+   "label": "Cornhole",
+   "emoji": "🎯",
+   "views": 10106,
+   "wiki": "Cornhole"
   },
   {
    "label": "Hangover",
@@ -1180,10 +2776,106 @@ module.exports = {
    "wiki": "Hiccup"
   },
   {
+   "label": "Skateboarding",
+   "emoji": "🛹",
+   "views": 8999,
+   "wiki": "Skateboarding"
+  },
+  {
+   "label": "Coffee shop",
+   "emoji": "☕",
+   "views": 8791,
+   "wiki": "Coffeehouse"
+  },
+  {
+   "label": "Bald",
+   "emoji": "👨‍🦲",
+   "views": 8715,
+   "wiki": "Hair_loss"
+  },
+  {
+   "label": "Tooth fairy",
+   "emoji": "🦷",
+   "views": 8356,
+   "wiki": "Tooth_fairy"
+  },
+  {
+   "label": "Beard",
+   "emoji": "🧔",
+   "views": 7811,
+   "wiki": "Beard"
+  },
+  {
+   "label": "Fantasy football",
+   "emoji": "🏈",
+   "views": 7562,
+   "wiki": "Fantasy_football_(gridiron)"
+  },
+  {
+   "label": "Crossword",
+   "emoji": "✏️",
+   "views": 7382,
+   "wiki": "Crossword"
+  },
+  {
+   "label": "Sunscreen",
+   "emoji": "🧴",
+   "views": 6595,
+   "wiki": "Sunscreen"
+  },
+  {
+   "label": "Sneeze",
+   "emoji": "🤧",
+   "views": 5570,
+   "wiki": "Sneeze"
+  },
+  {
+   "label": "Easter Bunny",
+   "emoji": "🐰",
+   "views": 5451,
+   "wiki": "Easter_Bunny"
+  },
+  {
+   "label": "Hot sauce",
+   "emoji": "🌶️",
+   "views": 5039,
+   "wiki": "Hot_sauce"
+  },
+  {
+   "label": "Nap",
+   "emoji": "😴",
+   "views": 4376,
+   "wiki": "Nap"
+  },
+  {
+   "label": "Beer pong",
+   "emoji": "🍺",
+   "views": 3841,
+   "wiki": "Beer_pong"
+  },
+  {
    "label": "Bubble wrap",
    "emoji": "🫧",
    "views": 3743,
    "wiki": "Bubble_wrap"
+  },
+  {
+   "label": "Brain freeze",
+   "emoji": "🧊",
+   "views": 3593,
+   "wiki": "Cold-stimulus_headache"
+  },
+  {
+   "label": "Snoring",
+   "emoji": "😴",
+   "views": 2536,
+   "wiki": "Snoring"
+  },
+  {
+   "label": "Cat café",
+   "emoji": "☕",
+   "views": 2463,
+   "wiki": "Cat_café"
   }
  ]
 };

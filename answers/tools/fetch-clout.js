@@ -38,6 +38,12 @@ async function lookup(titles) {
     Object.assign(found, await lookup(TOPICS.slice(i, i + 50).map(t => t[1])));
     await sleep(2000);
   }
+  // Wikipedia sometimes leaves a few pages out of a big batch; ask again for those in small groups
+  for (let pass = 0; pass < 3; pass++) {
+    const missing = TOPICS.map(t => t[1]).filter(w => !found[w]);
+    if (!missing.length) break;
+    for (let i = 0; i < missing.length; i += 5) { Object.assign(found, await lookup(missing.slice(i, i + 5))); await sleep(1500); }
+  }
   const topics = [];
   for (const [label, wiki, emoji] of TOPICS) {
     const f = found[wiki];

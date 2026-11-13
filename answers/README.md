@@ -81,7 +81,7 @@ Four questions with a number for an answer, one at a time, like "How many iPhone
 - **Closest wins the round:** 250 points (ties share the win). Everyone else gets up to 100 for being in the ballpark, which runs out at 10× off.
 - Closeness is measured by ratio, so guessing 2 billion for 3 billion counts the same as 200 for 300.
 - The reveal shows the real answer big, where it comes from (with a link where there is one), everyone's guess on a number line, and how far off each person was ("81% too high", "3× too low").
-- 28 questions in `ballpark-questions.js`, each with a source and an "as of" date for numbers that change. Each room avoids repeats.
+- 60 questions in `ballpark-questions.js`, each with a source and an "as of" date for numbers that change. Each room avoids repeats.
 
 ### Clout (higher or lower, last one standing)
 
@@ -90,7 +90,7 @@ Two cards face off: the **defending** topic shows how many people look it up eac
 - Miss and you're out (💀), but everyone gets **one lifeline** (🛟) that saves them the first time. If everyone still in misses, nobody goes out.
 - The revealed topic then defends against the next challenger. Matchups start far apart (8× or more) and get closer every round: Warm-up, 🌶️ Spicy, 🌶️🌶️ Hot, then 🔥🔥🔥 Too close to call.
 - Points by finishing place, like the Spelling Bee: last one standing 1000, then 750, 550 and so on.
-- **The numbers** are free for now: monthly English Wikipedia page views (average day over the last 60 days, ×30), for about 200 topics in music, sports, movies, food, animals, tech, places and random stuff. The list is in `tools/clout-topics.js`; `tools/fetch-clout.js` refreshes the numbers into `clout-data.js`. Later this can switch to real Google search volumes from a paid keyword service by changing only how `fetch-clout.js` looks numbers up.
+- **The numbers** are free for now: monthly English Wikipedia page views (average day over the last 60 days, ×30), for about 480 topics in music, sports, movies, food, animals, tech, places and random stuff. The list is in `tools/clout-topics.js`; `tools/fetch-clout.js` refreshes the numbers into `clout-data.js`. Later this can switch to real Google search volumes from a paid keyword service by changing only how `fetch-clout.js` looks numbers up.
 
 ### Keyboard Derby (typing race)
 
@@ -149,7 +149,7 @@ Objects live in `public/js/shared/objects.js`. Each one is a short function that
 A real spelling bee on the theater stage from the lobby. Everyone still in stands in a row at the back of the stage. When it's your turn you walk up to the old-time microphone at the front, into the spotlight, while the others turn to watch. Get one wrong and you walk off into the wings.
 
 - **The pronouncer** is a natural British voice, recorded ahead of time (not the browser's robot voice): it says the word, uses it in a sentence, then says the word again. "Say it again" and "Use it in a sentence" replay either part. The judge then says "That is correct," "I'm sorry, that is incorrect," or "I'm sorry, time is up."
-- The recordings are in `public/audio/bee/` (163 small MP3s, 2.7 MB). They were made with Piper, a free open-source text-to-speech program, using its "Alan" British English voice, by `tools/make-bee-audio.py`. Run that script again after changing `spelling-words.js`. If a recording is missing, the browser's own voice reads it instead.
+- The recordings are in `public/audio/bee/` (323 small MP3s, about 5 MB). They were made with Piper, a free open-source text-to-speech program, using its "Alan" British English voice, by `tools/make-bee-audio.py`. Run that script again after changing `spelling-words.js`. If a recording is missing, the browser's own voice reads it instead.
 - One speller at a time, with a short clock: about 5 seconds for a short 3rd-grade word, a bit more for longer ones. Letters appear on everyone's screen as they're typed (no empty slots, so nothing gives away how long the word is), and Enter locks it in. A volume slider for the voice sits under the word and is remembered on each computer. Grades climb each round: 3rd → 8th, then Champion words.
 - **One life:** points go by finishing place: last one standing is 1st (1000), whoever went out last is 2nd (750), then 550, 400, 300, 220 and so on. If everyone still in misses in the same round, nobody goes out.
 
