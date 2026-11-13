@@ -1170,11 +1170,11 @@ function airCpu(round, m) {
 // Everyone gets one turn to catch the kick and run it back while the rest try to tackle them.
 // The field is 120 yards long (1 yard = 10 units): end zones from 0–100 and 1100–1200.
 const KR = {
-  w: 1200, h: 534, goal: [100, 1100], r: 21,
+  w: 1200, h: 760, goal: [100, 1100], r: 21, // 120 yards long and a wide field, so there's room to juke
   retSpeed: 255, defSpeed: 220, cpuSpeed: 195, accel: 2000,
   spinMs: 520, spinEvery: 2000, burstMs: 650, burstEvery: 3200, burstMul: 1.4,
   diveMs: 380, diveMul: 1.9, stunMs: 900, broken: 750,
-  ready: 2800, flight: 2300, runMax: 14000, down: 2800, tackle: 38, minDefenders: 3,
+  ready: 2800, flight: 2600, runMax: 16000, down: 2800, tackle: 38, minDefenders: 3,
 };
 
 MODES.kickoff = {
@@ -1251,11 +1251,12 @@ function krStartTurn(room, round, i) {
   const H = KR.h;
   round.ents.set(ret, { id: ret, role: 'ret', x: 60, y: H / 2, vx: 0, vy: 0, fx: 1, fy: 0, in: { x: 0, y: 0 }, spinAt: -1e9, burstAt: -1e9, stunUntil: 0 });
   round.defenders.forEach((id, k) => {
+    // The coverage team lines up back near the far end zone
     const y = H * (k + 1) / (round.defenders.length + 1);
-    round.ents.set(id, { id, role: 'def', cpu: id.startsWith('cpu'), x: 760 + (k % 2) * 30, y, vx: 0, vy: 0, fx: -1, fy: 0, in: { x: 0, y: 0 }, spinAt: -1e9, burstAt: -1e9, stunUntil: 0 });
+    round.ents.set(id, { id, role: 'def', cpu: id.startsWith('cpu'), x: 980 + (k % 2) * 30, y, vx: 0, vy: 0, fx: -1, fy: 0, in: { x: 0, y: 0 }, spinAt: -1e9, burstAt: -1e9, stunUntil: 0 });
   });
   const now = Date.now();
-  round.kick = { from: [750, H / 2], to: [55 + Math.random() * 70, H / 2 + (Math.random() - 0.5) * 220], at: now + KR.ready, flight: KR.flight };
+  round.kick = { from: [1000, H / 2], to: [55 + Math.random() * 70, H / 2 + (Math.random() - 0.5) * 320], at: now + KR.ready, flight: KR.flight };
   round.caught = false;
   round.stage = 'ready';
   round.stageUntil = round.kick.at;
@@ -1301,10 +1302,12 @@ function krStep(room, round, dt, now) {
   for (const e of ents) {
     if (e.cpu) krCpu(round, e, ret, now);
     const stunned = now < e.stunUntil;
-    const inp = stunned ? { x: 0, y: 0 } : e.in;
+    // The coverage team is held at their line until the ball is caught: the returner gets a head start
+    const held = e.role === 'def' && !round.caught;
+    const inp = stunned || held ? { x: 0, y: 0 } : e.in;
     if (inp.x || inp.y) { const m = Math.hypot(inp.x, inp.y); e.fx = inp.x / m; e.fy = inp.y / m; }
     // Moves: the returner spins and bursts; tacklers dive
-    if (e.wantSpin && !stunned) {
+    if (e.wantSpin && !stunned && !held) {
       if (e.role === 'ret' && now - e.spinAt > KR.spinEvery) e.spinAt = now;
       if (e.role === 'def' && now - e.burstAt > 1500) { e.burstAt = now; e.vx = e.fx * KR.defSpeed * KR.diveMul; e.vy = e.fy * KR.defSpeed * KR.diveMul; }
     }

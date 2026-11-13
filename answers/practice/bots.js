@@ -156,7 +156,7 @@
                 if (d < 55 && Math.random() < 0.3 + s * 0.5) act(bot, { type: 'spin' });
                 if (d < 160 && Math.random() < 0.05 + s * 0.1) act(bot, { type: 'burst' });
               }
-              ty = Math.max(40, Math.min(494, ty));
+              ty = Math.max(40, Math.min(720, ty));
             }
           } else {
             const lead = r.caught ? 0.2 + s * 0.3 : 0;

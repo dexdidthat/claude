@@ -152,6 +152,9 @@
   }
 
   let screen = null;
+  // The camera: shows the whole length of the field and slides up and down the wide field with the ball carrier
+  const VIEW = 1200;         // world units across the screen: the whole length, end zone to end zone
+  let cam = null;
   function frame() {
     raf = null;
     if (!active() || $('mode-kickoff').hidden) return;
@@ -159,19 +162,31 @@
     if (!F) return;
     if (!fieldImg) fieldImg = makeField(F);
     const LW = Math.round(F.w / PX), LH = Math.round(F.h / PX);
-    if (!screen) { screen = document.createElement('canvas'); screen.width = LW; screen.height = LH; }
+    const canvas = $('krCanvas'), wrap = canvas.parentElement;
+    const VW = Math.round(VIEW / PX), VH = Math.min(LH, Math.max(60, Math.round(VW * (wrap.clientHeight - 4) / Math.max(1, wrap.clientWidth - 4))));
+    if (!screen || screen.width !== VW || screen.height !== VH) { screen = document.createElement('canvas'); screen.width = VW; screen.height = VH; }
     const g = screen.getContext('2d');
     g.imageSmoothingEnabled = false;
-    g.drawImage(fieldImg, 0, 0);
-    g.font = `8px ${PIX}`; g.fillStyle = 'rgba(255,255,255,.5)'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (let yd = 10; yd < 100; yd += 10) { const n = yd <= 50 ? yd : 100 - yd; for (const yy of [14, LH - 13]) g.fillText(String(n), Math.round((F.goal[0] + yd * 10) / PX), yy); }
 
     const now = A.serverNow();
     const snap = sample(now - DELAY);
     last.caught = d.stage === 'run' || d.stage === 'down';
     let list = [];
+    if (snap) { const mine = ownNow(now); list = snap.s.map(x => (x[0] === A.myId() && mine ? mine : x)).sort((u, v) => u[2] - v[2]); }
+    const ret = list.find(x => x[0] === d.returner);
+    // Follow the returner, looking ahead toward the end zone they're running at
+    const fx = ret ? ret[1] / PX - VW * 0.38 : 0, fy = ret ? ret[2] / PX - VH / 2 : LH / 2 - VH / 2;
+    const tx = Math.max(0, Math.min(LW - VW, fx)), ty = Math.max(0, Math.min(LH - VH, fy));
+    if (!cam || cam.key !== key) cam = { x: tx, y: ty, key };
+    cam.x += (tx - cam.x) * 0.12; cam.y += (ty - cam.y) * 0.12;
+    const cx = Math.round(cam.x), cy = Math.round(cam.y);
+
+    g.save();
+    g.translate(-cx, -cy);
+    g.drawImage(fieldImg, 0, 0);
+    g.font = `8px ${PIX}`; g.fillStyle = 'rgba(255,255,255,.5)'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let yd = 10; yd < 100; yd += 10) { const n = yd <= 50 ? yd : 100 - yd; for (const yy of [14, LH - 13]) g.fillText(String(n), Math.round((F.goal[0] + yd * 10) / PX), yy); }
     if (snap) {
-      const mine = ownNow(now);
       if (d.kick && d.stage !== 'run' && d.stage !== 'down') {
         // Where the ball comes down: a blinking pixel target
         const lx = Math.round(d.kick.to[0] / PX), ly = Math.round(d.kick.to[1] / PX), on = Math.floor(now / 200) % 2;
@@ -179,32 +194,31 @@
         for (const [dx, dy] of [[-6, 0], [5, 0], [0, -6], [0, 5]]) g.fillRect(lx + dx, ly + dy, dx ? 2 : 1, dy ? 2 : 1);
         g.fillRect(lx - 4, ly - 4, 2, 1); g.fillRect(lx + 3, ly - 4, 2, 1); g.fillRect(lx - 4, ly + 4, 2, 1); g.fillRect(lx + 3, ly + 4, 2, 1);
       }
-      list = snap.s.map(x => (x[0] === A.myId() && mine ? mine : x)).sort((u, v) => u[2] - v[2]);
-      const ret = list.find(x => x[0] === d.returner);
       if (ret && d.stage === 'run') { g.fillStyle = 'rgba(242,193,78,.4)'; g.fillRect(Math.round(ret[1] / PX), 0, 1, LH); }
       for (const e of list) drawSprite(g, e, now, e[0] === d.returner);
       drawBall(g, snap.b);
     }
+    g.restore();
 
     // Blow the little screen up to fill the cabinet, sharp pixels and all
-    const canvas = $('krCanvas'), wrap = canvas.parentElement;
-    const k = Math.max(1, Math.min((wrap.clientWidth - 4) / LW, (wrap.clientHeight - 4) / LH)), dpr = window.devicePixelRatio || 1;
-    const cw = Math.round(LW * k), ch = Math.round(LH * k);
+    const k = Math.max(1, Math.min((wrap.clientWidth - 4) / VW, (wrap.clientHeight - 4) / VH)), dpr = window.devicePixelRatio || 1;
+    const cw = Math.round(VW * k), ch = Math.round(VH * k);
     if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px'; }
     const ctx = canvas.getContext('2d');
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(screen, 0, 0, canvas.width, canvas.height);
     // Name tags in the arcade font, at full sharpness
-    const u = k * dpr;
+    const u = (canvas.width / VW);
     ctx.font = `${Math.round(7 * dpr)}px ${PIX}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     for (const e of list) {
       const me = e[0] === A.myId(), label = me ? 'YOU' : nameOf(e[0]).toUpperCase().slice(0, 8);
-      const tx = (e[1] / PX) * u, ty = (e[2] / PX - 22) * u;
+      const tx2 = (e[1] / PX - cx) * u, ty2 = (e[2] / PX - 22 - cy) * u;
+      if (tx2 < -40 || tx2 > canvas.width + 40) continue;
       const tw = ctx.measureText(label).width + 6 * dpr;
-      ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(tx - tw / 2, ty - 11 * dpr, tw, 11 * dpr);
+      ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(tx2 - tw / 2, ty2 - 11 * dpr, tw, 11 * dpr);
       ctx.fillStyle = me ? '#7dffb0' : e[0] === d.returner ? '#f2c14e' : '#ffffff';
-      ctx.fillText(label, tx, ty - 1.5 * dpr);
+      ctx.fillText(label, tx2, ty2 - 1.5 * dpr);
     }
     overlay(now);
     raf = requestAnimationFrame(frame);
