@@ -1,6 +1,6 @@
 # Answers
 
-A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, TO DA HOUSE!, Fair Split, Face Mash and Earworm. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
+A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, TO DA HOUSE!, Fair Split, Face Mash and Earworm. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
 
 ## Run it
 
@@ -39,7 +39,7 @@ The host's screen gets a button at the bottom to skip the intro, end a game earl
 
 ### Scoring and comebacks
 
-Points add up across the whole show; the podium at the end shows the totals. To give players who are behind a chance to catch up, **the last two games are worth more**: the second-to-last pays **×1.5** and the final game pays **×2**. The multiplier shows on the lineup in the lobby, on the game's intro card ("⚡ DOUBLE POINTS! ⚡"), at the top of the screen during play, on the standings ("next up… double points!") and on each player's score bubble. It follows whatever games the host has switched on.
+Points add up across the whole show; the podium at the end shows the totals. To give players who are behind a chance to catch up, **the last two games are worth more**: the second-to-last pays **×1.5** and the final game pays **×3**. The multiplier shows on the lineup in the lobby, on the game's intro card ("⚡ TRIPLE POINTS! ⚡"), at the top of the screen during play, on the standings ("next up… TRIPLE points!") and on each player's score bubble. It follows whatever games the host has switched on.
 
 ### Game 1: Track Record (the rollercoaster chart game)
 
@@ -83,7 +83,7 @@ The final reveal shows all three questions side by side with everyone's answers 
 
 Four questions with a number for an answer, one at a time, like "How many iPhones has Apple sold since 2007?" or "How many McDonald's are there in the world?". Everyone types a guess (25 seconds). The box understands "3 billion", "3b", "43k" or "$2,077,618,725" and shows the number it read underneath, so nobody is off by a zero.
 
-- **Closest wins the round:** 250 points (ties share the win). Everyone else gets up to 100 for being in the ballpark, which runs out at 10× off.
+- **Points follow how close you were:** a perfect guess gets 260, and it slides down smoothly to 0 at 10× off, so two nearly identical guesses get nearly identical points. The closest guess gets a 40-point bonus on top (ties share it).
 - Closeness is measured by ratio, so guessing 2 billion for 3 billion counts the same as 200 for 300.
 - The reveal shows the real answer big, where it comes from (with a link where there is one), everyone's guess on a number line, and how far off each person was ("81% too high", "3× too low").
 - 60 questions in `ballpark-questions.js`, each with a source and an "as of" date for numbers that change. Each room avoids repeats.
@@ -112,11 +112,16 @@ Passages are in `passages.js`: 20 original ones, plain keyboard characters only.
 
 Three notes, one at a time. Everyone goes quiet ("Shhh…" with a soft shushing sound and a countdown), then a note plays on every device at the same moment for 5 seconds. Then a meter appears, colored from low to high: drag along it (or use ← →) and you hear the pitch under your finger. Find the note you heard and lock it in (16 seconds, and you can change your mind). The reveal shows the real note as a gold line with everyone's guess pinned under the meter, and plays the note again.
 
+- **A tuner-style meter:** a tick for every semitone with note names (C3, A4…) and Hz marks underneath. While you slide, the knob shows the note, how many cents sharp or flat, and the frequency ("G♯4 +7¢ · 417 Hz"). A studio LED level meter shows how loud it is in decibels while the note plays and while you slide. (There's deliberately no waveform or frequency picture, since that would give the answer away.)
+
 - Points by how close you got, measured in musical semitones: a quarter of a semitone or closer is full marks (330), and it drops off to nothing at 5 semitones away.
 - Notes are random, between about D3 and G5, and never close to each other in one game. The meter runs from 100 Hz to 1000 Hz with no numbers on it, so you have to use your ears.
 - Sound is made in the browser (Web Audio), so there's nothing to download. Browsers only allow sound after you've clicked something, which everyone has done by joining.
 
-### Air Hockey (team game)
+### Air Hockey (team game, currently out of the lineup)
+
+Removed from the show for now; the code is still here if it comes back.
+
 
 The room splits into two teams, Red and Blue (1v1, 2v2, 3v3 and up), around one air hockey table for 90 seconds. Every mallet is in your team's color with your face on the knob.
 
@@ -171,6 +176,8 @@ Two famous people merged into one face. Each round the **MASH-O-MATIC 3000** lab
 
 A song starts playing for everyone at the same moment, and you type who it belongs to as fast as you can:
 
+- **Volume slider** at the top (songs come in loud): it starts at half and is remembered on your computer.
+
 - **WWE entrance themes:** "Whose entrance theme is this?" (Big Show, The Undertaker, Stone Cold, John Cena and more)
 - **Pop hits:** "Who sings this?" (The Weeknd, Taylor Swift, Beyoncé, Michael Jackson and more)
 - **TV themes:** "What show is this theme from?" (Friends, Fresh Prince, SpongeBob, Stranger Things and more)
@@ -211,7 +218,7 @@ There's also a 🎲 "Surprise me" button. Changes show up on the 3D stage for ev
 - **Lobby:** everyone stands on a round stage with chasing lights, bobs, blinks and follows your mouse; click a character to make it jump and spin.
 - **Game intros:** a 3D prop for each game: a pencil drawing a chart, a crowd of blobs with one odd one, a spinning gem, a keyboard with a checkered flag, a rocking balance scale, and a spinning record.
 - **Standings:** 3D columns grow from each player's old score to their new one, with the player standing on top.
-- **Final:** a 1-2-3 podium with the winner bouncing and 3D confetti.
+- **Final:** an awards ceremony on the theater stage: round, fluted pedestals in gold, silver and bronze with gold trim and a medal (with ribbon) on the front of each, a spotlight beam on each of the top three, the sweeping theater lights and camera flashes, the winner bouncing and 3D confetti.
 
 If a browser can't do 3D, those screens fall back to flat versions.
 
@@ -230,7 +237,7 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 
 `node tools/build-practice.js` builds `practice/dist`: the same game with its server running inside the page, so it works as a plain static page (for example a Claude artifact). You play against three computer players (Robo Rita, Beep Boop Bob and Captain Byte, from sharp to sloppy) who play every game through the real rules.
 
-- Games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, Air Hockey, TO DA HOUSE!, Fair Split and Face Mash. Earworm is left out because a static page can't fetch the song previews.
+- Games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, TO DA HOUSE!, Fair Split and Face Mash. Earworm is left out because a static page can't fetch the song previews.
 - Face Mash uses the photos of the week the page was built, built into the page. Rebuild to get the next week's faces.
 - Files: `practice/shim.js` (the in-page server and request handling), `practice/bots.js` (the computer players), `tools/build-practice.js` (the build).
 

@@ -21,6 +21,14 @@
   }
 
   // ---------- sound ----------
+  // Your own volume (songs come in loud), remembered on this computer. Starts at half.
+  const vol = () => { const v = localStorage.getItem('answers-tune-volume'); return v !== null && isFinite(Number(v)) ? Number(v) : 0.5; };
+  const showVol = () => { $('tuneVolIcon').textContent = vol() === 0 ? '🔇' : vol() < 0.5 ? '🔉' : '🔊'; };
+  const applyVol = () => { const d = data(); t && t.audios.forEach(a => { if (a) a.volume = vol() * (d.stage === 'answer' ? 0.35 : 1); }); showVol(); };
+  $('tuneVolume').value = Math.round(vol() * 100);
+  $('tuneVolume').addEventListener('input', () => { localStorage.setItem('answers-tune-volume', String($('tuneVolume').value / 100)); applyVol(); });
+  $('tuneVolIcon').onclick = () => { const v = vol() ? 0 : 0.5; localStorage.setItem('answers-tune-volume', String(v)); $('tuneVolume').value = v * 100; applyVol(); };
+  showVol();
   function audioFor(i) {
     if (!t.audios[i]) {
       const a = new Audio(`/api/audio?code=${A.state.code}&r=${round().number}&n=${i}`);
@@ -73,7 +81,7 @@
     const i = d.current;
     t.audios.forEach((a, k) => { if (a && k !== i && !a.paused) a.pause(); });
     const a = audioFor(i);
-    a.volume = d.stage === 'answer' ? 0.35 : 1;
+    a.volume = vol() * (d.stage === 'answer' ? 0.35 : 1);
     if (t.playingIndex === i) {
       // Keep everyone roughly in sync.
       const want = (A.serverNow() - d.songStart) / 1000;

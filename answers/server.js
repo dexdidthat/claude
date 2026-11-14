@@ -1489,11 +1489,11 @@ function pitchNext(room, round) {
 }
 
 // ---- Ballpark: guess the number, closest wins ----
-const BALL = { rounds: 4, leadIn: 1500, answer: 25, show: 9, win: 250, near: 100 };
+const BALL = { rounds: 4, leadIn: 1500, answer: 25, show: 9, max: 260, closest: 40 };
 
 MODES.ballpark = {
   name: 'Ballpark',
-  howTo: 'Guess the number. Closest wins.',
+  howTo: 'Guess the number. The closer you are, the more points.',
   seconds: 60,
   setup(room, round) {
     room.usedBallpark = room.usedBallpark || new Set();
@@ -1560,7 +1560,9 @@ function ballEnd(room, round, i) {
   for (const [id, g] of round.guesses) {
     if (g[i] == null || !round.players.includes(id)) continue;
     const o = off(g[i]), win = o - best < 1e-9;
-    guesses[id] = { value: g[i], win, points: win ? BALL.win : Math.round(BALL.near * Math.max(0, 1 - o)) };
+    // Points follow how close you were (exact = 260, 10× off = 0), plus a small bonus for the closest,
+    // so two guesses that are nearly the same get nearly the same points.
+    guesses[id] = { value: g[i], win, points: Math.round(BALL.max * Math.max(0, 1 - o)) + (win ? BALL.closest : 0) };
   }
   round.shown[i] = { text: Q.text, unit: Q.unit, money: !!Q.money, answer: Q.answer, asOf: Q.asOf || null, source: Q.source, link: Q.link || null, guesses };
   round.stage = 'show';
@@ -1769,7 +1771,7 @@ function cloutFinish(room, round) {
 // The show always runs in this order.
 const LINEUP = process.env.ANSWERS_LINEUP
   ? process.env.ANSWERS_LINEUP.split(',').filter(id => MODES[id]) // for testing one game at a time
-  : ['drawline', 'oddone', 'niche', 'ballpark', 'clout', 'typerace', 'spell', 'pitch', 'hockey', 'kickoff', 'slice', 'faces', 'tune'];
+  : ['drawline', 'oddone', 'niche', 'ballpark', 'clout', 'typerace', 'spell', 'pitch', 'kickoff', 'slice', 'faces', 'tune'];
 
 // Average distance from the real line as a share of the chart's height.
 // Off by 5% on average → 875 points, off by 40% or more → 0.
@@ -1893,11 +1895,11 @@ function beginPlay(room) {
   broadcast(room);
 }
 
-// Comeback rounds: the last game is worth double and the one before it 1.5×,
+// Comeback rounds: the last game is worth TRIPLE and the one before it 1.5×,
 // so players who are behind can still catch up at the end.
 function multiplierFor(count, number) {
   if (count >= 3 && number === count - 1) return 1.5;
-  if (count >= 2 && number === count) return count >= 3 ? 2 : 1.5;
+  if (count >= 2 && number === count) return count >= 3 ? 3 : 2;
   return 1;
 }
 

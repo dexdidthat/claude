@@ -285,10 +285,12 @@
         <div id="mode-pitch" class="mode" hidden>
           <div id="pfStage" class="pf-stage">
             <div id="pfSteps" class="niche-steps"></div>
+            <div id="pfLevel" class="pf-level" title="How loud it is, in decibels"></div>
             <div id="pfShh" class="pf-shh" hidden><b id="pfShhBig"></b><span id="pfShhSub"></span><i></i><i></i><i></i></div>
             <div id="pfMeterWrap" class="pf-meter-wrap">
               <div class="pf-ends"><span>Low</span><span>High</span></div>
-              <div id="pfMeter" class="pf-meter"><div id="pfFill" class="pf-fill"></div><div id="pfKnob" class="pf-knob"></div><div id="pfPins" class="pf-pins"></div></div>
+              <div id="pfMeter" class="pf-meter"><div id="pfFill" class="pf-fill"></div><div id="pfTicks" class="pf-ticks"></div><div id="pfKnob" class="pf-knob"></div><div id="pfRead" class="pf-read"></div><div id="pfPins" class="pf-pins"></div></div>
+              <div id="pfHz" class="pf-hz"></div>
               <p id="pfVerdict" class="pf-verdict"></p>
             </div>
             <div id="pfControls" class="pf-controls" hidden>
@@ -416,6 +418,7 @@
             <div class="tune-top">
               <span id="tuneCount" class="tune-count"></span>
               <div id="tuneDots" class="waves songs"></div>
+              <label class="bee-volume tune-volume" title="Music volume"><button id="tuneVolIcon" type="button">🔉</button><input id="tuneVolume" type="range" min="0" max="100" step="5"></label>
             </div>
             <div class="tune-main">
               <div class="turntable">

@@ -151,7 +151,7 @@ window.A = (() => {
     $('introNumber').textContent = `Game ${r.number} of ${r.of}`;
     $('introName').textContent = r.name;
     $('introBonus').hidden = !(r.multiplier > 1);
-    $('introBonus').textContent = r.multiplier >= 2 ? '⚡ DOUBLE POINTS! ⚡' : `⚡ ${r.multiplier}× POINTS ⚡`;
+    $('introBonus').textContent = r.multiplier >= 3 ? '⚡ TRIPLE POINTS! ⚡' : r.multiplier >= 2 ? '⚡ DOUBLE POINTS! ⚡' : `⚡ ${r.multiplier}× POINTS ⚡`;
     $('introHow').textContent = r.howTo;
     document.getElementById('intro').dataset.mode = r.mode;
     tick();
@@ -218,7 +218,7 @@ window.A = (() => {
     const fresh = !prev || prev.phase !== 'standings';
     A.showScreen('standings');
     const upNext = s.lineup.filter(g => g.on)[r.number];
-    $('standingsSub').textContent = `After game ${r.number} of ${r.of} · next up: ${upNext.name}` + (upNext.multiplier >= 2 ? ' (double points!)' : upNext.multiplier > 1 ? ` (${upNext.multiplier}× points!)` : '');
+    $('standingsSub').textContent = `After game ${r.number} of ${r.of} · next up: ${upNext.name}` + (upNext.multiplier >= 3 ? ' (TRIPLE points!)' : upNext.multiplier >= 2 ? ' (double points!)' : upNext.multiplier > 1 ? ` (${upNext.multiplier}× points!)` : '');
     const list = ranked();
     const before = list.slice().sort((a, b) => b.prevTotal - a.prevTotal).map(p => p.id);
     const max = Math.max(1, ...list.map(p => p.total));

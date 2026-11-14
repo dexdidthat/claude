@@ -1354,35 +1354,76 @@ const confetti = (() => {
 })();
 groups.final.add(confetti.mesh);
 
-// ---------- podium ----------
-function numberTexture(n, color) {
+// ---------- podium: an awards ceremony on the theater stage ----------
+// Round tiered pedestals (dark marble base, a metal drum, a gold-trimmed top), a medal on the front
+// of each, and a spotlight beam on each of the top three. The lobby's theater (curtains, sweeping lights) is the backdrop.
+function medalTexture(n, c1, c2) {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const x = c.getContext('2d');
-  x.fillStyle = color; x.fillRect(0, 0, 256, 256);
-  x.font = '800 170px "Bricolage Grotesque", sans-serif';
+  const g = x.createRadialGradient(100, 90, 10, 128, 128, 128);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.25, c1); g.addColorStop(1, c2);
+  x.fillStyle = g; x.beginPath(); x.arc(128, 128, 124, 0, Math.PI * 2); x.fill();
+  x.lineWidth = 10; x.strokeStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.arc(128, 128, 104, 0, Math.PI * 2); x.stroke();
+  x.font = '800 140px "Bricolage Grotesque", sans-serif';
   x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillStyle = '#ffffff'; x.fillText(n, 128, 140);
+  x.lineWidth = 12; x.strokeStyle = 'rgba(40,24,0,.55)'; x.strokeText(n, 128, 140);
+  x.fillStyle = '#ffffff'; x.fillText(n, 128, 140);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-const podiumSpots = [{ x: 0, h: 2.3, c: '#d9ab3f' }, { x: -2.7, h: 1.6, c: '#aeb5c2' }, { x: 2.7, h: 1.1, c: '#b5794a' }]; // gold, silver, bronze
+const podiumSpots = [
+  { x: 0, h: 2.5, c: 0xe6b83f, c1: '#ffe48a', c2: '#b8861e', beam: 0xffe6a0 }, // gold
+  { x: -3.1, h: 1.75, c: 0xc3cad4, c1: '#ffffff', c2: '#8d96a3', beam: 0xdfe8ff }, // silver
+  { x: 3.1, h: 1.2, c: 0xc0814f, c1: '#ffd0a8', c2: '#8a4f24', beam: 0xffd9b8 }, // bronze
+];
+const podiumBeamTex = (() => {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 128;
+  const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 128);
+  gr.addColorStop(0, 'rgba(255,255,255,.15)'); gr.addColorStop(1, 'rgba(255,255,255,1)');
+  x.fillStyle = gr; x.fillRect(0, 0, 4, 128);
+  return new THREE.CanvasTexture(c);
+})();
 const podiumBlocks = podiumSpots.map((s, i) => {
-  const geo = new THREE.BoxGeometry(2.4, s.h, 2.2);
-  const side = new THREE.MeshToonMaterial({ color: s.c, gradientMap: gradient });
-  const front = new THREE.MeshToonMaterial({ map: numberTexture(i + 1, s.c), gradientMap: gradient });
-  const mesh = new THREE.Mesh(geo, [side, side, side, side, front, side]);
-  const out = new THREE.Mesh(geo, inkMat);
-  out.scale.set(1.03, 1.02, 1.03);
   const g = new THREE.Group();
-  g.add(out, mesh);
-  g.position.set(s.x, s.h / 2, 0);
+  const base = outlined(new THREE.CylinderGeometry(1.55, 1.7, 0.4, 48), 0x2b2632, 0.04);
+  base.position.y = 0.2;
+  const drumH = s.h - 0.62;
+  const drum = outlined(new THREE.CylinderGeometry(1.22, 1.3, drumH, 48), s.c, 0.04);
+  drum.position.y = 0.4 + drumH / 2;
+  // Fluting: thin darker ribs around the drum
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.06, drumH * 0.86, 0.06), toon(new THREE.Color(s.c).multiplyScalar(0.72).getHex()));
+    rib.position.set(Math.sin(a) * 1.27, 0.4 + drumH / 2, Math.cos(a) * 1.27);
+    g.add(rib);
+  }
+  const cap = outlined(new THREE.CylinderGeometry(1.45, 1.4, 0.22, 48), 0x2b2632, 0.04);
+  cap.position.y = s.h - 0.11;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.06, 8, 64), toon(0xf2c14e));
+  rim.rotation.x = Math.PI / 2; rim.position.y = s.h;
+  const medal = new THREE.Mesh(new THREE.CircleGeometry(0.62, 48), new THREE.MeshBasicMaterial({ map: medalTexture(i + 1, s.c1, s.c2), transparent: true }));
+  medal.position.set(0, 0.4 + drumH * 0.55, 1.32);
+  // Ribbon tails under the medal
+  for (const side of [-1, 1]) {
+    const tail = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.6), new THREE.MeshBasicMaterial({ color: [0xd33f49, 0x3a6ff7, 0x2fb67c][i], side: THREE.DoubleSide }));
+    tail.position.set(side * 0.2, 0.4 + drumH * 0.55 - 0.65, 1.3); tail.rotation.z = side * 0.25;
+    g.add(tail);
+  }
+  // A spotlight beam from the rig above, and a warm pool on the pedestal top
+  const LEN = 11 - s.h;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 1.55, LEN, 40, 1, true), new THREE.MeshBasicMaterial({
+    color: s.beam, alphaMap: podiumBeamTex, transparent: true, opacity: i === 0 ? 0.16 : 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+  }));
+  beam.position.y = s.h + LEN / 2;
+  g.userData.beam = beam;
+  g.add(base, drum, cap, rim, medal, beam);
+  g.position.set(s.x, 0, 0);
   g.userData.h = s.h;
   groups.final.add(g);
   return g;
 });
-
 // ---------- actors ----------
 const actors = new Map(); // playerId → { blob, label, color }
 function actorFor(p) {
@@ -1550,7 +1591,7 @@ function placeFinal(players) {
     } else {
       // Everyone else stands beside the podium, alternating left and right
       const k = i - 3, side = k % 2 ? 1 : -1, step = Math.floor(k / 2);
-      a.x = side * (4.6 + step * 1.3); a.z = 0.6 + step * 0.4; a.y = 0; a.scale = 0.7;
+      a.x = side * (5.6 + step * 1.3); a.z = 0.8 + step * 0.4; a.y = 0; a.scale = 0.7;
     }
     a.rank = i;
     a.labelText = `<b>${A.escape(p.name)}</b><span>${p.total}</span>`;
@@ -1568,7 +1609,7 @@ function sync(state, prev) {
   document.body.classList.toggle('has3d-scene', !!mode);
   canvas.style.display = mode ? 'block' : 'none';
   labelsEl.style.display = mode ? 'block' : 'none';
-  Object.entries(groups).forEach(([k, g]) => { g.visible = k === mode || (k === 'lobby' && mode === 'bee'); }); // the bee uses the lobby's theater
+  Object.entries(groups).forEach(([k, g]) => { g.visible = k === mode || (k === 'lobby' && (mode === 'bee' || mode === 'final')); }); // the bee and the finale use the lobby's theater // the bee uses the lobby's theater
   for (const a of actors.values()) a.placed = false;
   const tidy = () => {
     // Anyone not in this scene leaves the stage.
@@ -1658,7 +1699,10 @@ function loop() {
     groups.lobby.children.forEach(c => { if (c.userData.bulb != null) c.material.color.setHex(Math.floor(t * 4 + c.userData.bulb) % 3 ? 0xfff3c4 : 0xf2c14e); });
     theater.tick(t);
   }
-  if (mode === 'bee') theater.tick(t);
+  if (mode === 'bee' || mode === 'final') theater.tick(t);
+  if (mode === 'final') {
+    podiumBlocks.forEach((b, i) => { b.userData.beam.material.opacity = (i === 0 ? 0.16 : 0.1) * (0.85 + 0.15 * Math.sin(t * 2 + i)); });
+  }
   flashes.tick(t, mode === 'lobby' || mode === 'final');
   if (mode === 'intro') {
     Object.values(props).forEach(p => { if (p.visible) { p.userData.tick(t); const k = p.userData.fit * ease(since / 0.6); p.scale.setScalar(k); p.position.y = 0.5 - p.userData.cy * k; } });
