@@ -1,0 +1,12 @@
+# One-click hosting for the Answers game on Render's free plan (render.com → New → Blueprint).
+# Only the answers/ folder is used. Render gives it a public https address anyone can open.
+services:
+  - type: web
+    name: answers-game
+    runtime: node
+    plan: free
+    rootDir: answers
+    buildCommand: echo "no build step"
+    startCommand: node server.js
+    healthCheckPath: /
+    autoDeploy: true
