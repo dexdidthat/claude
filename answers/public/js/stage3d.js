@@ -1821,7 +1821,7 @@ const shot = (() => {
   };
 })();
 
-A.stage3d = { sync };
+A.stage3d = { sync, makeNoodle, animateNoodle }; // other 3D scenes (Niche) reuse the characters
 A.avatarURL = p => (shot ? shot(p.id, p.color, p.look, 'bust') : null);
 // Pictures of a look for the customise panel's option buttons.
 A.lookURL = (color, look, framing) => (shot ? shot('opt', color, look, framing) : null);

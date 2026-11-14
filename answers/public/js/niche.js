@@ -75,6 +75,26 @@
     return space(A.escape(res.prompt), lanes || '<p class="ns-empty">Nobody launched.</p>') .replace('<div class="ns-lanes">', deep + '<div class="ns-lanes">');
   }
 
+  // Lanes for the 3D space race (niche3d.js)
+  function lanes3d(res) {
+    const order = res.groups.slice().sort((a, b) => a.obscurity - b.obscurity); // shallowest launches first
+    const best = res.groups.length ? Math.max(...res.groups.map(g => g.obscurity)) : -1;
+    const out = [];
+    let k = 0;
+    for (const g of order) {
+      for (const id of g.players) {
+        const p = player(id); if (!p) continue;
+        out.push({ id, color: p.color, look: p.look || p.id, depth: g.obscurity, delay: k * 0.55,
+          title: `${g.obscurity === best ? '👑 ' : ''}${A.escape(g.answer)}`, sub: `${A.escape(id === A.myId() ? 'You' : p.name)} · +${g.points}${g.players.length > 1 ? ' · split' : ''}` });
+      }
+      k++;
+    }
+    const answered = new Set(res.groups.flatMap(g => g.players));
+    for (const p of A.state.players.filter(x => x.playing && !answered.has(x.id))) out.push({ id: p.id, color: p.color, look: p.look || p.id, depth: 0, delay: 0, quiet: true, title: A.escape(p.name), sub: 'no answer' });
+    // Spread the lanes so the launch order isn't left-to-right: deepest in the middle looks best
+    return out.sort((a, b) => a.depth - b.depth).reduce((acc, l, i) => (i % 2 ? acc.push(l) : acc.unshift(l), acc), []);
+  }
+
   function renderPlay() {
     const d = data();
     if (!d.prompt) return;
@@ -103,8 +123,11 @@
       if ($('nicheWho').dataset.html !== html) { $('nicheWho').dataset.html = html; $('nicheWho').innerHTML = html; }
     } else if ($('nicheShow').dataset.q !== String(d.q) && d.results[d.q]) {
       $('nicheShow').dataset.q = d.q;
-      $('nicheShow').innerHTML = showQuestion(d.results[d.q]);
+      const res = d.results[d.q];
+      const foot = res.nobody.length ? `📡 Deep signals nobody picked up: ${res.nobody.map(a => A.escape(a)).join(' · ')}` : '';
+      if (!(A.niche3d && A.niche3d.play($('nicheShow'), lanes3d(res), { title: A.escape(res.prompt), foot }))) $('nicheShow').innerHTML = showQuestion(res);
     }
+    if (answering && A.niche3d) A.niche3d.stop();
   }
 
   $('nicheForm').addEventListener('submit', async e => {
@@ -135,7 +158,13 @@
       const said = (d.results || []).map(r => (r.groups.find(g => g.players.includes(p.id)) || {}).answer).filter(Boolean);
       return lane(p, depth, 0.5 + i * 0.9, `<b>${total === top && top > 0 ? '👑 ' : ''}${A.escape(p.id === A.myId() ? 'You' : p.name)}</b><small>${total}</small>`, total === top && top > 0 ? 'best' : '');
     }).join('');
-    $('nicheResults').innerHTML = `<div class="ns-space">${space('Final depth', lanes)}</div>`;
+    const l3 = players.map((p, i) => {
+      const total = pts[p.id] || 0;
+      return { id: p.id, color: p.color, look: p.look || p.id, depth: Math.min(1, total / Math.max(1, round().multiplier * 1000) / 0.85), delay: i * 0.6,
+        title: `${total === top && top > 0 ? '👑 ' : ''}${A.escape(p.id === A.myId() ? 'You' : p.name)}`, sub: `${total} points` };
+    }).reduce((acc, l, i) => (i % 2 ? acc.push(l) : acc.unshift(l), acc), []);
+    $('nicheResults').innerHTML = '<div class="ns-space n3-host"></div>';
+    if (!(A.niche3d && A.niche3d.play($('nicheResults').firstChild, l3, { title: 'Final depth' }))) $('nicheResults').innerHTML = `<div class="ns-space">${space('Final depth', lanes)}</div>`;
   }
 
   function render() {
