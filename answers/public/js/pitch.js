@@ -192,24 +192,71 @@
     }));
   }
 
-  // ---------- the level meter: loudness in decibels, like a studio desk ----------
-  const SEGS = 28;
-  $('pfLevel').innerHTML = '<div class="pf-leds">' + Array.from({ length: SEGS }, (_, i) => `<i class="${i >= SEGS - 3 ? 'red' : i >= SEGS - 9 ? 'amber' : ''}"></i>`).join('') + '</div><b id="pfDb">−∞ dB</b>';
-  const leds = [...document.querySelectorAll('#pfLevel .pf-leds i')];
-  let buf = null, peak = -60, peakAt = 0, lastDb = '';
-  (function level() {
-    requestAnimationFrame(level);
-    if (!active() || !analyser || $('mode-pitch').hidden) return;
-    if (!buf) buf = new Float32Array(analyser.fftSize);
-    analyser.getFloatTimeDomainData(buf);
-    let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
-    const db = Math.max(-60, 20 * Math.log10(Math.sqrt(sum / buf.length) + 1e-9));
-    const now = performance.now();
-    if (db > peak || now - peakAt > 1200) { peak = db; peakAt = now; }
-    const lit = Math.round(((db + 60) / 60) * SEGS), pk = Math.min(SEGS - 1, Math.round(((peak + 60) / 60) * SEGS));
-    leds.forEach((el, i) => { el.classList.toggle('on', i < lit); el.classList.toggle('peak', i === pk && peak > -59); });
-    const txt = db <= -59 ? '−∞ dB' : `${db.toFixed(1)} dB`;
-    if (txt !== lastDb) { lastDb = txt; $('pfDb').textContent = txt; }
+  // ---------- the bar comes alive: a glowing wave and a piano under it ----------
+  // The wave only ever shows YOUR slider's pitch (never the note you heard): it tightens as you go
+  // higher, and swells around the knob while you're playing. The key under the knob lights up.
+  const wave = $('pfWave'), keys = $('pfKeys');
+  const sizeCanvas = (cv, cssW, cssH) => {
+    const dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(cssW * dpr) || cv.height !== Math.round(cssH * dpr)) { cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr); }
+    const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return x;
+  };
+  let energy = 0, phase = 0, lastT = performance.now();
+  (function animate() {
+    requestAnimationFrame(animate);
+    if (!active() || $('mode-pitch').hidden || $('pfMeterWrap').hidden || !data().lo) return;
+    const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    const W = meter.clientWidth, H = meter.clientHeight;
+    if (!W) return;
+    const playing = !!live || local.dragging;
+    energy += ((playing ? 1 : 0.18) - energy) * Math.min(1, dt * 6);
+    const hz = posToHz(local.pos), kx = local.pos * W;
+    phase += dt * (2 + hz / 60);
+    // The wave
+    const x = sizeCanvas(wave, W, H);
+    x.clearRect(0, 0, W, H);
+    const cycles = 3 + (Math.log(hz / data().lo) / Math.log(data().hi / data().lo)) * 26; // more waves higher up
+    const k = (cycles * Math.PI * 2) / W;
+    for (const [lw, alpha, blur] of [[7, 0.18, 0], [3.2, 0.5, 0], [1.6, 1, 8]]) {
+      x.beginPath();
+      for (let px = 0; px <= W; px += 2) {
+        const env = 0.12 + 0.88 * Math.exp(-Math.pow((px - kx) / (W * 0.18), 2));
+        const y = H / 2 + Math.sin(px * k - phase) * (H * 0.36) * env * (0.25 + 0.75 * energy);
+        px ? x.lineTo(px, y) : x.moveTo(px, y);
+      }
+      x.strokeStyle = `rgba(255,255,255,${alpha * (0.45 + 0.55 * energy)})`; x.lineWidth = lw; x.shadowColor = 'rgba(255,255,255,.9)'; x.shadowBlur = blur;
+      x.stroke();
+    }
+    x.shadowBlur = 0;
+    // Glow around the knob while playing
+    const g = x.createRadialGradient(kx, H / 2, 0, kx, H / 2, H * 1.2);
+    g.addColorStop(0, `rgba(255,255,255,${0.35 * energy})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    // The piano
+    const KH = 46, y = sizeCanvas(keys, W, KH), d = data();
+    y.clearRect(0, 0, W, KH);
+    const m0 = Math.ceil(69 + 12 * Math.log2(d.lo / 440)), m1 = Math.floor(69 + 12 * Math.log2(d.hi / 440));
+    const xOf = m => hzToPos(440 * Math.pow(2, (m - 69) / 12)) * W;
+    const black = m => [1, 3, 6, 8, 10].includes(((m % 12) + 12) % 12);
+    const near = noteOf(hz).midi;
+    // White keys reach halfway to the next white key on each side
+    const whites = []; for (let m = m0 - 1; m <= m1 + 1; m++) if (!black(m)) whites.push(m);
+    for (let i = 1; i < whites.length - 1; i++) {
+      const m = whites[i], l = (xOf(whites[i - 1]) + xOf(m)) / 2, r = (xOf(m) + xOf(whites[i + 1])) / 2;
+      const lit = m === near;
+      const gr = y.createLinearGradient(0, 0, 0, KH);
+      gr.addColorStop(0, lit ? '#ffe9a8' : '#f4f4f6'); gr.addColorStop(1, lit ? '#f2c14e' : '#cfd2da');
+      y.fillStyle = gr; y.fillRect(l + 0.5, 0, r - l - 1, KH - 2);
+      if (lit) { y.shadowColor = '#f2c14e'; y.shadowBlur = 14; y.fillRect(l + 0.5, 0, r - l - 1, KH - 2); y.shadowBlur = 0; }
+      y.fillStyle = 'rgba(0,0,0,.25)'; y.fillRect(l + 0.5, KH - 6, r - l - 1, 4);
+      const nm = noteOf(440 * Math.pow(2, (m - 69) / 12)).name;
+      if (nm.startsWith('C') || lit) { y.fillStyle = lit ? '#5a3a00' : '#6b6f7a'; y.font = '600 10px system-ui, sans-serif'; y.textAlign = 'center'; y.fillText(nm, (l + r) / 2, KH - 10); }
+    }
+    for (let m = m0; m <= m1; m++) if (black(m)) {
+      const cx = xOf(m), bw = Math.max(5, (xOf(m + 1) - xOf(m - 1)) * 0.32), lit = m === near;
+      y.fillStyle = lit ? '#f2c14e' : '#1b1d24'; y.fillRect(cx - bw / 2, 0, bw, KH * 0.6);
+      y.fillStyle = 'rgba(255,255,255,.12)'; y.fillRect(cx - bw / 2 + 1, 1, bw - 2, 3);
+    }
   })();
 
   A.modes.pitch = {

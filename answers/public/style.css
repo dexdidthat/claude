@@ -1499,3 +1499,8 @@ body[data-screen="game"][data-mode="slice"] #playerTray { display: none; }
 .n3-foot { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; font-size: .9rem; color: rgba(200,160,255,.85); text-shadow: 0 2px 8px #000; z-index: 2; pointer-events: none; }
 .n3-host { height: calc(100vh - 220px); min-height: 520px; }
 #nicheShow:has(.n3) { padding: 0; }
+
+.pf-wave { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; }
+.pf-keys { display: block; width: 100%; height: 46px; margin-top: 4px; border-radius: 0 0 8px 8px; }
+.pf-ticks em { display: none; }
+.pf-meter-wrap.show .pf-wave { opacity: .35; }
