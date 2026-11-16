@@ -83,7 +83,9 @@ The final reveal shows all three questions side by side with everyone's answers 
 
 ### Ballpark
 
-Four questions with a number for an answer, one at a time, like "How many iPhones has Apple sold since 2007?" or "How many McDonald's are there in the world?". Everyone types a guess (25 seconds). The box understands "3 billion", "3b", "43k" or "$2,077,618,725" and shows the number it read underneath, so nobody is off by a zero.
+Four questions with a number for an answer, one at a time, like "How many iPhones has Apple sold since 2007?" or "How many McDonald's are there in the world?". Everyone types a guess (25 seconds), then the 12-second reveal plays. The box understands "3 billion", "3b", "43k" or "$2,077,618,725" and shows the number it read underneath, so nobody is off by a zero.
+
+**The reveal is a night game at a 3D ballpark** (`public/js/ballpark3d.js`): a stadium with mowed grass, an infield, bases, an outfield wall, stands full of fans (with camera flashes) and light towers. Distance arcs on the grass are the number line (spaced by ratio). Every guess is a fly ball hit from home plate in the player's color, trailing a streak; it lands as far out as the guess is big, kicks up dirt, and the player's character pops up on the spot with their guess. Then a golden line sweeps across the field at the real answer and a glowing marker rises with the number. The closest player cheers under fireworks, and every label shows how far off it was and the points. The camera starts behind the plate, follows the hits and rises over the field.
 
 - **Points follow how close you were:** a perfect guess gets 260, and it slides down smoothly to 0 at 10× off, so two nearly identical guesses get nearly identical points. The closest guess gets a 40-point bonus on top (ties share it).
 - Closeness is measured by ratio, so guessing 2 billion for 3 billion counts the same as 200 for 300.

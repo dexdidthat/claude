@@ -1489,7 +1489,7 @@ function pitchNext(room, round) {
 }
 
 // ---- Ballpark: guess the number, closest wins ----
-const BALL = { rounds: 4, leadIn: 1500, answer: 25, show: 9, max: 260, closest: 40 };
+const BALL = { rounds: 4, leadIn: 1500, answer: 25, show: 12, max: 260, closest: 40 };
 
 MODES.ballpark = {
   name: 'Ballpark',

@@ -1504,3 +1504,26 @@ body[data-screen="game"][data-mode="slice"] #playerTray { display: none; }
 .pf-keys { display: block; width: 100%; height: 46px; margin-top: 4px; border-radius: 0 0 8px 8px; }
 .pf-ticks em { display: none; }
 .pf-meter-wrap.show .pf-wave { opacity: .35; }
+
+/* ---------- Ballpark in 3D: a night game ---------- */
+#bpShow:has(.b3) { width: 100%; max-width: none; align-self: stretch; flex: 1; display: flex; }
+.b3 { position: relative; flex: 1; width: 100%; min-height: 540px; height: calc(100vh - 210px); border-radius: 18px; overflow: hidden; background: #070a18; }
+.b3 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.b3-q { position: absolute; top: 14px; left: 16px; max-width: 34%; text-align: left; padding: 8px 14px; border-radius: 12px; background: rgba(8,12,22,.7); font-family: var(--display); font-weight: 800; font-size: clamp(1.2rem, 3vh, 1.8rem); color: #fff; text-shadow: 0 2px 12px #000; z-index: 2; }
+.b3-labels { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.b3-label { position: absolute; left: 0; top: 0; text-align: center; white-space: nowrap; padding: 4px 10px; border-radius: 10px; background: rgba(8,12,22,.78); border: 1px solid rgba(255,255,255,.12); opacity: 0; transition: opacity .3s; }
+.b3-label.in { opacity: 1; }
+.b3-label b { display: block; font-size: .85rem; color: #fff; }
+.b3-label span { display: block; font-family: var(--display); font-weight: 800; font-size: 1.05rem; color: #ffe08a; }
+.b3-label small { display: none; font-size: .78rem; color: #7dffb0; }
+.b3-label.scored small { display: block; }
+.b3-label.champ { border-color: #ffd23f; box-shadow: 0 0 20px rgba(255,210,63,.5); }
+.b3-answer { position: absolute; left: 0; top: 0; z-index: 3; text-align: center; padding: 8px 18px; border-radius: 14px; background: linear-gradient(180deg, #ffe08a, #f2a81e); color: #2a1600; box-shadow: 0 10px 30px rgba(0,0,0,.5), 0 0 40px rgba(255,190,60,.5); opacity: 0; transition: opacity .4s; white-space: nowrap; }
+.b3-answer.in { opacity: 1; }
+.b3-answer b { display: block; font-family: var(--display); font-weight: 800; font-size: clamp(1.4rem, 3.4vh, 2.2rem); }
+.b3-answer span { font-size: .85rem; font-weight: 600; }
+.b3-foot { position: absolute; bottom: 12px; left: 0; right: 0; text-align: center; font-size: .8rem; color: rgba(255,255,255,.6); z-index: 2; }
+.b3-foot a { color: #9fd0ff; }
+
+body[data-screen="game"][data-mode="ballpark"] #playerTray { display: none; }
+.b3-q { font-size: clamp(1rem, 2.4vh, 1.35rem) !important; }

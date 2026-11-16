@@ -62,7 +62,7 @@
     const revealed = A.state.phase !== 'playing';
     $('bpStage').hidden = revealed;
     $('bpResults').hidden = !revealed;
-    if (revealed) return renderResults();
+    if (revealed) { if (A.ballpark3d) A.ballpark3d.stop(); return renderResults(); }
     if (d.q < 0 || !d.prompt) return;
     steps(d);
     if (local.q !== d.q) { local.q = d.q; local.editing = true; $('bpInput').value = ''; preview(); }
@@ -83,8 +83,15 @@
       $('bpWho').innerHTML = A.state.players.filter(p => p.playing).map(p => `<span class="${locked.has(p.id) ? 'in' : ''}" style="--c:${p.color}">${A.escape(p.name)}</span>`).join('');
     } else if (local.shown !== d.q && d.results[d.q]) {
       local.shown = d.q;
-      $('bpShow').innerHTML = reveal(d.results[d.q], true);
+      const res = d.results[d.q];
+      const guesses = Object.entries(res.guesses).map(([id, g]) => { const p = player(id); return p && { id, color: p.color, look: p.look || p.id, value: g.value, win: g.win,
+        name: A.escape(id === A.myId() ? 'You' : p.name), text: money(g.value, res.money), sub: `${howFar(g.value, res.answer)} · ${g.win ? '🎯 ' : ''}+${g.points}` }; }).filter(Boolean);
+      const q3 = { answer: res.answer, guesses, questionHtml: A.escape(res.text),
+        answerText: money(res.answer, res.money), unitText: A.escape(res.unit) + (res.answer >= 1e6 ? ` · ${words(res.answer)}` : ''),
+        footHtml: `Source: ${res.link ? `<a href="${A.escape(res.link)}" target="_blank" rel="noopener">${A.escape(res.source)} ↗</a>` : A.escape(res.source)}${res.asOf ? ` · ${A.escape(res.asOf)}` : ''}` };
+      if (!(guesses.length && A.ballpark3d && A.ballpark3d.play($('bpShow'), q3))) $('bpShow').innerHTML = reveal(res, true);
     }
+    if (answering && A.ballpark3d) A.ballpark3d.stop();
   }
 
   function preview() {
