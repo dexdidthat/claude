@@ -307,5 +307,26 @@ window.A = (() => {
   }
   setInterval(tick, 200);
 
+  // ---------- master volume: one speaker in the corner for every sound in the game ----------
+  // (the spelling-bee voice, Earworm's songs, Pitch Finder's notes). Remembered on this computer.
+  const volKey = 'answers-volume';
+  const volListeners = [];
+  A.master = () => { const v = localStorage.getItem(volKey); return v !== null && isFinite(Number(v)) ? Math.max(0, Math.min(1, Number(v))) : 0.8; };
+  A.onMaster = fn => volListeners.push(fn);
+  (() => {
+    const box = document.createElement('div');
+    box.id = 'masterVol';
+    box.className = 'master-vol';
+    box.innerHTML = '<button type="button" aria-label="Mute"></button><input type="range" min="0" max="100" step="5" aria-label="Volume"><span></span>';
+    document.body.appendChild(box);
+    const [btn, range, pct] = [box.querySelector('button'), box.querySelector('input'), box.querySelector('span')];
+    let before = 0.8;
+    const show = () => { const v = A.master(); btn.textContent = v === 0 ? '🔇' : v < 0.4 ? '🔈' : v < 0.75 ? '🔉' : '🔊'; range.value = Math.round(v * 100); pct.textContent = Math.round(v * 100) + '%'; };
+    const set = v => { localStorage.setItem(volKey, String(v)); show(); volListeners.forEach(fn => { try { fn(v); } catch {} }); };
+    range.addEventListener('input', () => set(range.value / 100));
+    btn.onclick = () => { const v = A.master(); if (v) { before = v; set(0); } else set(before || 0.8); };
+    show();
+  })();
+
   return A;
 })();

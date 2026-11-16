@@ -1727,19 +1727,28 @@ function sync(state, prev) {
 function stepToward(a, b, tx, tz, dt, speed = 1.9) {
   if (a.wx == null) { a.wx = tx; a.wz = tz; }
   let dx = tx - a.wx, dz = tz - a.wz;
-  const d = Math.hypot(dx, dz), walking = d > 0.03;
-  if (walking) {
+  const d = Math.hypot(dx, dz);
+  let moved = 0;
+  if (d > 0.03) {
     const k = Math.min(1, (speed * Math.min(1, 0.35 + d) * dt) / d);
     let mx = dx * k, mz = dz * k;
-    // Step around other people
-    for (const o of actors.values()) {
-      if (o === a || o.wx == null || !o.blob.parent) continue;
+    // Step around other people on the same stage, but not on the last stretch to your own spot
+    // (otherwise "walk there" and "make room" can cancel out and leave you walking in place)
+    const room_ = Math.min(1, Math.max(0, (d - 0.4) / 0.8));
+    if (room_ > 0) for (const o of actors.values()) {
+      if (o === a || o.wx == null || o.blob.parent !== b.parent) continue;
       const ox = a.wx - o.wx, oz = a.wz - o.wz, dd = Math.hypot(ox, oz), room = 0.55 * (a.scale + o.scale);
-      if (dd < room && dd > 1e-4) { const push = (room - dd) / room * 3 * dt; mx += (ox / dd) * push; mz += (oz / dd) * push; }
+      if (dd < room && dd > 1e-4) { const push = (room - dd) / room * 3 * dt * room_; mx += (ox / dd) * push; mz += (oz / dd) * push; }
     }
     a.wx += mx; a.wz += mz;
-    b.userData.stride = (b.userData.stride || 0) + Math.hypot(mx, mz) / Math.max(0.2, 0.42 * a.scale) * Math.PI * 0.5;
+    moved = Math.hypot(mx, mz);
+    b.userData.stride = (b.userData.stride || 0) + moved / Math.max(0.2, 0.42 * a.scale) * Math.PI * 0.5;
+    // Stuck (pushed back as hard as you walk)? After a moment, just arrive.
+    if (moved < 0.15 * dt) { a.stuck = (a.stuck || 0) + dt; if (a.stuck > 0.6) { a.wx = tx; a.wz = tz; a.stuck = 0; moved = 0; } }
+    else a.stuck = 0;
   }
+  // The walk animation follows how fast you're really moving, so nobody marches in place
+  const walking = moved > 0.25 * dt;
   b.userData.walk = (b.userData.walk || 0) + ((walking ? 1 : 0) - (b.userData.walk || 0)) * Math.min(1, dt * 8);
   return walking ? Math.atan2(dx, dz) : null;
 }
@@ -1750,7 +1759,7 @@ function lobbyStep(a, b, t, dt) {
   const w = a.wander;
   if (w.tx == null && t > w.next) {
     // Pick a short trip (mostly a step or two toward the audience) to a spot nobody is standing in
-    const clear = (x, z) => [...actors.values()].every(o => o === a || !o.blob.parent ||
+    const clear = (x, z) => [...actors.values()].every(o => o === a || o.blob.parent !== a.blob.parent ||
       (Math.hypot((o.wx ?? o.x) - x, (o.wz ?? o.z) - z) > 1.25 * (a.scale + o.scale) / 1.6 && Math.hypot(o.x - x, o.z - z) > 0.9 * (a.scale + o.scale) / 1.6 &&
        !(o.wander && o.wander.tx != null && Math.hypot(o.wander.tx - x, o.wander.tz - z) < 1.2)));
     for (let tries = 0; tries < 8; tries++) {

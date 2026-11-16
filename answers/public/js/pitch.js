@@ -19,9 +19,10 @@
   // Everything plays through one bus with an analyser on it, so the level meter can show the loudness
   let bus = null, analyser = null;
   const out = c => {
-    if (!bus) { bus = c.createGain(); analyser = c.createAnalyser(); analyser.fftSize = 2048; bus.connect(analyser); analyser.connect(c.destination); }
+    if (!bus) { bus = c.createGain(); bus.gain.value = A.master ? A.master() : 1; analyser = c.createAnalyser(); analyser.fftSize = 2048; bus.connect(analyser); analyser.connect(c.destination); }
     return bus;
   };
+  if (A.onMaster) A.onMaster(v => { if (bus) bus.gain.setTargetAtTime(v, bus.context.currentTime, 0.05); });
   // Browsers only allow sound after a click or key press, so warm it up on the first one
   for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => audio(), { once: false, passive: true });
 

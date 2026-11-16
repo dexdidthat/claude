@@ -41,6 +41,8 @@ The host's screen gets a button at the bottom to skip the intro, end a game earl
 
 Points add up across the whole show; the podium at the end shows the totals. To give players who are behind a chance to catch up, **the last two games are worth more**: the second-to-last pays **×1.5** and the final game pays **×3**. The multiplier shows on the lineup in the lobby, on the game's intro card ("⚡ TRIPLE POINTS! ⚡"), at the top of the screen during play, on the standings ("next up… TRIPLE points!") and on each player's score bubble. It follows whatever games the host has switched on.
 
+**Volume:** a small speaker in the bottom-left corner of every screen controls all game sound (the Spelling Bee voice, Earworm's songs, Pitch Finder's notes). Hover to get a slider, click the speaker to mute. It's remembered on each computer, and the per-game sliders still work on top of it.
+
 ### Game 1: Track Record (the rollercoaster chart game)
 
 Every real-world chart is a rollercoaster at a theme park at night. Three tracks per game, one at a time.

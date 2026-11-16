@@ -1541,3 +1541,11 @@ body[data-screen="game"][data-mode="ballpark"] #playerTray { display: none; }
 .c3-ui .cl-btn { flex: none; width: 190px; max-width: none; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
 .c3-ui .cl-btn.hide { display: none; }
 body[data-screen="game"][data-mode="clout"] #playerTray { display: none; }
+
+/* Master volume: a small speaker in the bottom-left corner; hover to slide */
+.master-vol { position: fixed; left: 14px; bottom: 14px; z-index: 60; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 999px; background: rgba(12,14,22,.72); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(6px); box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+.master-vol button { background: none; border: 0; cursor: pointer; font-size: 1.15rem; line-height: 1; padding: 2px; }
+.master-vol input { width: 0; opacity: 0; margin: 0; padding: 0; accent-color: #f2c14e; transition: width .25s, opacity .2s; cursor: pointer; }
+.master-vol span { width: 0; overflow: hidden; font-size: .75rem; color: #aab; font-variant-numeric: tabular-nums; transition: width .25s; }
+.master-vol:hover input, .master-vol:focus-within input { width: 110px; opacity: 1; }
+.master-vol:hover span, .master-vol:focus-within span { width: 34px; }

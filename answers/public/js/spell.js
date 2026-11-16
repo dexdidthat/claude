@@ -70,16 +70,18 @@
   const saySentence = (w, sentence, gap) => ({ clip: hashWord(w) + '-s', text: sentence.replace('___', w), gap });
 
   // Voice volume, remembered on this computer
-  const volume = () => { const v = Number(localStorage.getItem('answers-bee-volume')); return isFinite(v) && localStorage.getItem('answers-bee-volume') !== null ? v : 0.9; };
-  $('beeVolume').value = Math.round(volume() * 100);
-  const showVol = () => { $('beeVolIcon').textContent = volume() === 0 ? '🔇' : volume() < 0.5 ? '🔉' : '🔊'; };
+  const beeVol = () => { const v = Number(localStorage.getItem('answers-bee-volume')); return isFinite(v) && localStorage.getItem('answers-bee-volume') !== null ? v : 0.9; };
+  const volume = () => beeVol() * (A.master ? A.master() : 1); // the corner volume scales everything
+  $('beeVolume').value = Math.round(beeVol() * 100);
+  const showVol = () => { $('beeVolIcon').textContent = beeVol() === 0 ? '🔇' : beeVol() < 0.5 ? '🔉' : '🔊'; };
+  if (A.onMaster) A.onMaster(() => { if (current) current.volume = volume(); });
   showVol();
   $('beeVolume').addEventListener('input', () => {
     localStorage.setItem('answers-bee-volume', String($('beeVolume').value / 100));
     if (current) current.volume = volume();
     showVol();
   });
-  $('beeVolIcon').onclick = () => { const v = volume() ? 0 : 0.9; localStorage.setItem('answers-bee-volume', String(v)); $('beeVolume').value = v * 100; if (current) current.volume = v; showVol(); };
+  $('beeVolIcon').onclick = () => { const v = beeVol() ? 0 : 0.9; localStorage.setItem('answers-bee-volume', String(v)); $('beeVolume').value = v * 100; if (current) current.volume = volume(); showVol(); };
 
   function ensure() {
     const key = A.state.code + ':' + round().number;
