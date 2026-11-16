@@ -96,6 +96,8 @@ Four questions with a number for an answer, one at a time, like "How many iPhone
 
 Two cards face off: the **defending** topic shows how many people look it up each month, the **challenger's** number is hidden. Everyone calls ▲ HIGHER or ▼ LOWER at the same time (buttons or the ↑/↓ keys, 9 seconds, you can switch). Then the hidden number rolls up like a slot machine, the two "clout meters" fill, and everyone's face drops onto the side they picked.
 
+**It's played on a 3D game-show set** (`public/js/clout3d.js`): an LED wall, a glossy stage with a neon rim, and two giant towers, each topped by a glowing screen with the topic and its monthly lookups (the challenger's says ? ? ? until the reveal, then rolls up like a slot machine while its tower rises). Everyone still in stands between two pads, ▲ HIGHER and ▼ LOWER. At the reveal they walk onto the pad they picked, the wrong pad's trapdoor swings open and those players drop through, spinning; a lifeline catches you and pulls you back up. The right side cheers under confetti. The HIGHER/LOWER buttons sit at the side of the set.
+
 - Miss and you're out (💀), but everyone gets **one lifeline** (🛟) that saves them the first time. If everyone still in misses, nobody goes out.
 - The revealed topic then defends against the next challenger. Matchups start far apart (8× or more) and get closer every round: Warm-up, 🌶️ Spicy, 🌶️🌶️ Hot, then 🔥🔥🔥 Too close to call.
 - Points by finishing place, like the Spelling Bee: last one standing 1000, then 750, 550 and so on.

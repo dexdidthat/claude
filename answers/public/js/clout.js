@@ -64,7 +64,7 @@
     const revealed = A.state.phase !== 'playing';
     $('clStage').hidden = revealed;
     $('clResults').hidden = !revealed;
-    if (revealed) return renderResults();
+    if (revealed) { if (A.clout3d) A.clout3d.stop(); document.getElementById('clStage').classList.remove('c3on'); const b = document.querySelector('#mode-clout .cl-buttons'), side = document.querySelectorAll('#mode-clout .cl-side')[1]; if (b && side && b.parentElement !== side) side.appendChild(b); return renderResults(); }
     if (d.error) { $('clStatus').textContent = d.error; return; }
     if (!d.champ) return;
     if (local.n !== d.n) { local.n = d.n; local.pick = null; document.getElementById('clStage').classList.remove('landed'); }
@@ -109,6 +109,21 @@
     $('clTime').classList.toggle('urgent', left < 3000);
     $('hudTimer').hidden = true;
     $('clSource').textContent = d.source ? `Monthly ${d.source.name.toLowerCase()}, ${d.source.period}` : '';
+    render3d(d, showing);
+  }
+
+  // The 3D game-show set (clout3d.js). The buttons, status and survivors row stay on top of it.
+  function render3d(d, showing) {
+    if (!A.clout3d) return;
+    const L = showing ? d.last : null, alive = new Set(d.alive || []), locked = new Set(d.locked || []);
+    const players = A.state.players.filter(p => p.playing).map(p => {
+      const pick = L ? L.picks[p.id] || null : (p.id === A.myId() ? local.pick : null);
+      const fate = L ? (L.outs.includes(p.id) ? 'out' : L.saved.includes(p.id) ? 'saved' : pick && pick === L.answer ? 'right' : null) : null;
+      return { id: p.id, color: p.color, look: p.look || p.id, name: p.id === A.myId() ? 'You' : p.name, alive: alive.has(p.id), locked: locked.has(p.id), pick, fate, lifeline: (d.lifeline || []).includes(p.id) };
+    });
+    const ok = A.clout3d.update($('cl3dHost'), { key: local.key, n: d.n, stage: d.stage, champ: d.champ, challenger: d.challenger, answer: L && L.answer, everyone: L && L.everyone, players, revealT0: local.rollKey || performance.now() });
+    const st = document.getElementById('clStage');
+    if (ok && !st.classList.contains('c3on')) { st.classList.add('c3on'); const ui = A.clout3d.ui(); if (ui) ui.appendChild(document.querySelector('#mode-clout .cl-buttons')); }
   }
 
   async function pick(s) {
