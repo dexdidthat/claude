@@ -28,7 +28,7 @@
   }
   if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.addEventListener('voiceschanged', pickVoice); }
 
-  // Say it like a bee host: the word, a beat, the sentence, a beat, the word again.
+  // The pronouncer says the word. "Use it in a sentence" and "Say it again" are on buttons.
   function say(parts, rate = 0.92) {
     if (!('speechSynthesis' in window)) return;
     try {
@@ -115,7 +115,7 @@
     if (b.spoken !== d.turnNo) {
       b.spoken = d.turnNo;
       const w = unhide(t.say);
-      setTimeout(() => { if (b.spoken === d.turnNo) speak([sayWord(w, 500), saySentence(w, t.sentence, 450), sayWord(w, 0)]); }, 900);
+      setTimeout(() => { if (b.spoken === d.turnNo) speak([sayWord(w, 0)]); }, 700); // just the word; the sentence is on the button
     }
 
     // The judge rules on it

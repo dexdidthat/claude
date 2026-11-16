@@ -516,7 +516,7 @@ function personMatch(person, guess) {
 
 // ---- Spelling Bee: one speller at a time, everyone watching; miss and you're out ----
 
-const BEE = { listen: 3600, result: 3000, grades: ['3', '4', '5', '6', '7', '8'], championRounds: 2 };
+const BEE = { listen: 2200, result: 3000, grades: ['3', '4', '5', '6', '7', '8'], championRounds: 2 };
 const GRADE_NAME = g => (g === 'champion' ? 'Champion' : g + (g === '3' ? 'rd' : 'th') + ' grade');
 // About 5 seconds for a short word, a little more for long ones: part spelling test, part typing race.
 const beeLimit = word => Math.round(Math.max(5, 2.8 + word.length * 0.42) * 10) / 10;
