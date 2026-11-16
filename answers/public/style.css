@@ -1549,3 +1549,6 @@ body[data-screen="game"][data-mode="clout"] #playerTray { display: none; }
 .master-vol span { width: 0; overflow: hidden; font-size: .75rem; color: #aab; font-variant-numeric: tabular-nums; transition: width .25s; }
 .master-vol:hover input, .master-vol:focus-within input { width: 110px; opacity: 1; }
 .master-vol:hover span, .master-vol:focus-within span { width: 34px; }
+.b3-label em { display: none; font-style: normal; font-family: var(--display); font-weight: 800; font-size: 1.1rem; color: #ffd23f; text-shadow: 0 0 12px rgba(255,190,60,.8); }
+.b3-label.homer em { display: block; }
+.b3-label.homer { border-color: #ffd23f; }

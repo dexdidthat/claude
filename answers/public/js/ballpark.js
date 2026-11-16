@@ -88,6 +88,7 @@
         name: A.escape(id === A.myId() ? 'You' : p.name), text: money(g.value, res.money), sub: `${howFar(g.value, res.answer)} · ${g.win ? '🎯 ' : ''}+${g.points}` }; }).filter(Boolean);
       const q3 = { answer: res.answer, guesses, questionHtml: A.escape(res.text),
         answerText: money(res.answer, res.money), unitText: A.escape(res.unit) + (res.answer >= 1e6 ? ` · ${words(res.answer)}` : ''),
+        answerPlain: money(res.answer, res.money), unitPlain: res.unit + (res.answer >= 1e6 ? ` · ${words(res.answer)}` : ''),
         footHtml: `Source: ${res.link ? `<a href="${A.escape(res.link)}" target="_blank" rel="noopener">${A.escape(res.source)} ↗</a>` : A.escape(res.source)}${res.asOf ? ` · ${A.escape(res.asOf)}` : ''}` };
       if (!(guesses.length && A.ballpark3d && A.ballpark3d.play($('bpShow'), q3))) $('bpShow').innerHTML = reveal(res, true);
     }

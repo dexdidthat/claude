@@ -81,12 +81,13 @@ function play(host, q) {
   const key = new THREE.DirectionalLight(0xfff4e0, 2.2); key.position.set(30, 80, 40); scene.add(key);
   scene.add(new THREE.HemisphereLight(0xbcd2ff, 0x1e3a1c, 0.7));
 
-  // The ratio scale: lo..hi from all guesses and the answer, with some room on each side
-  const vals = q.guesses.map(g => g.value).concat(q.answer);
-  let lo = Math.log10(Math.min(...vals)), hi = Math.log10(Math.max(...vals));
-  const pad = Math.max(0.2, (hi - lo) * 0.12); lo -= pad; hi += pad;
-  const R0 = 14, R1 = 92; // distance from home plate of the low and high ends
-  const dist = v => R0 + ((Math.log10(v) - lo) / (hi - lo)) * (R1 - R0);
+  // Distance is ACCURACY: how far the ball goes depends on how close the guess was to the answer
+  // (on the same ratio scale as the points). Way off = a dribble a few feet in front of the plate;
+  // within about 10% = over the wall for a home run, whatever size the answer is.
+  const R0 = 3, R1 = 92, WALL = R1 + 6, HR = 0.955;
+  const acc = v => Math.max(0, 1 - Math.abs(Math.log10(v / q.answer)));
+  const distAcc = k => R0 + Math.pow(Math.min(1, k / HR), 1.7) * (WALL - 3 - R0);
+  const dist = v => (acc(v) >= HR ? WALL + 14 + (acc(v) - HR) * 120 : distAcc(acc(v)));
   const SPAN = Math.PI / 2; // fair territory: 90 degrees, centred straight out (-z)
   const at = (r, a) => new THREE.Vector3(Math.sin(a) * r, 0, -Math.cos(a) * r);
 
@@ -149,26 +150,49 @@ function play(host, q) {
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
   scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ size: 1.4, color: 0xffffff, sizeAttenuation: false, fog: false })));
 
-  // Distance markers: an arc on the grass with the number at a few round values
-  const marks = [];
-  for (let e = Math.floor(lo); e <= Math.ceil(hi); e++) for (const m of [1, 2, 5]) {
-    const v = m * Math.pow(10, e);
-    if (Math.log10(v) < lo + 0.05 || Math.log10(v) > hi - 0.05) continue;
-    marks.push(v);
-  }
-  const keep = marks.length > 7 ? marks.filter((v, i) => /^1/.test(String(v)) || i % 3 === 0) : marks;
-  for (const v of keep) {
-    const r = dist(v);
-    const arc = new THREE.Mesh(new THREE.RingGeometry(r - 0.12, r + 0.12, 96, 1, Math.PI / 2 - SPAN / 2, SPAN), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 }));
+  // Accuracy markers on the grass: how far off a guess was to land here
+  for (const [k, text] of [[0.3, '5× off'], [0.7, '2× off'], [0.82, '1.5× off'], [0.9, '25% off']]) {
+    const r = distAcc(k);
+    const arc = new THREE.Mesh(new THREE.RingGeometry(r - 0.14, r + 0.14, 96, 1, Math.PI / 2 - SPAN / 2, SPAN), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 }));
     arc.rotation.x = -Math.PI / 2; arc.position.y = 0.08; scene.add(arc);
-    const label = textSprite(short(v), { size: 48, color: '#ffffff', bg: 'rgba(10,20,15,.55)' });
-    const p = at(r, SPAN / 2 + 0.05); label.position.set(p.x, 1.2, p.z); label.scale.set(2.6 * label.userData.aspect * 0.5, 1.3, 1); scene.add(label);
+    const label = textSprite(text, { size: 44, color: '#ffffff', bg: 'rgba(10,20,15,.55)' });
+    const p = at(r, SPAN / 2 + 0.06); label.position.set(p.x, 1.2, p.z); label.scale.set(2.8 * label.userData.aspect * 0.5, 1.4, 1); scene.add(label);
   }
+  // "HOME RUN" painted across the outfield wall
+  const hrSign = textSprite('HOME RUN ZONE', { size: 56, color: '#ffd23f', bg: 'rgba(10,30,20,.85)' });
+  hrSign.position.set(0, 6.3, -WALL); hrSign.scale.set(6 * hrSign.userData.aspect * 0.5, 3, 1); scene.add(hrSign);
+
+  // The scoreboard in center field: shows ? ? ? and then the real answer before anyone bats
+  const sbCanvas = document.createElement('canvas'); sbCanvas.width = 1024; sbCanvas.height = 400;
+  const sbTex = new THREE.CanvasTexture(sbCanvas); sbTex.colorSpace = THREE.SRGBColorSpace;
+  const drawBoard = shown => {
+    const x = sbCanvas.getContext('2d'), W = 1024, H = 400;
+    x.fillStyle = '#0b1a12'; x.fillRect(0, 0, W, H);
+    x.strokeStyle = '#f2c14e'; x.lineWidth = 14; x.strokeRect(7, 7, W - 14, H - 14);
+    x.fillStyle = 'rgba(255,255,255,.04)'; for (let i = 18; i < W; i += 12) for (let j = 18; j < H; j += 12) x.fillRect(i, j, 4, 4);
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = '700 46px system-ui, sans-serif'; x.fillStyle = '#9fe8bb'; x.fillText('THE ANSWER', W / 2, 70);
+    let fs = 150; x.font = `900 ${fs}px "Bricolage Grotesque", system-ui, sans-serif`;
+    const txt = shown ? q.answerPlain : '? ? ?';
+    while (x.measureText(txt).width > W - 80 && fs > 60) { fs -= 8; x.font = `900 ${fs}px "Bricolage Grotesque", system-ui, sans-serif`; }
+    x.fillStyle = shown ? '#ffe08a' : '#6b7a70'; x.shadowColor = '#ffb020'; x.shadowBlur = shown ? 30 : 0; x.fillText(txt, W / 2, 205); x.shadowBlur = 0;
+    x.font = '600 44px system-ui, sans-serif'; x.fillStyle = '#cfe9d8'; x.fillText(q.unitPlain || '', W / 2, 330);
+    sbTex.needsUpdate = true;
+  };
+  drawBoard(false);
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(46, 18), new THREE.MeshBasicMaterial({ map: sbTex }));
+  board.position.set(0, 44, -WALL - 44); scene.add(board);
+  const boardFrame = new THREE.Mesh(new THREE.BoxGeometry(48, 20, 1.5), new THREE.MeshStandardMaterial({ color: 0x1b1f2a, metalness: 0.5 }));
+  boardFrame.position.set(0, 44, -WALL - 45); scene.add(boardFrame);
+  for (const sx of [-14, 14]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(2, 36, 2), boardFrame.material); leg.position.set(sx, 17, -WALL - 45); scene.add(leg); }
 
   // ---- the hits ----
   const n = q.guesses.length;
-  const hits = q.guesses.map((g, i) => {
+  const ordered = q.guesses.slice().sort((x, y) => acc(x.value) - acc(y.value)); // worst bats first, best last
+  const hits = ordered.map((g, i) => {
     const a = n > 1 ? (-0.32 + (0.64 * i) / (n - 1)) * SPAN : 0, r = dist(g.value), land = at(r, a);
+    const homer = acc(g.value) >= HR;
+    if (homer) land.y = 6 + (r - WALL) * 0.45; // up in the bleachers
     const color = new THREE.Color(g.color);
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 14), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: color, emissiveIntensity: 0.6, roughness: 0.4 }));
     ball.visible = false; scene.add(ball);
@@ -182,26 +206,14 @@ function play(host, q) {
     if (A.stage3d && A.stage3d.makeNoodle) { try { who = A.stage3d.makeNoodle(g.color, g.look); who.position.copy(land); who.scale.setScalar(0.001); who.rotation.y = Math.atan2(-land.x, -land.z) + Math.PI; scene.add(who); } catch { who = null; } }
     const label = document.createElement('div');
     label.className = 'b3-label' + (g.win ? ' win' : '');
-    label.innerHTML = `<b>${g.name}</b><span>${g.text}</span><small>${g.sub}</small>`;
+    label.innerHTML = `<b>${g.name}</b><span>${g.text}</span><small>${g.sub}</small><em>HOME RUN!</em>`;
     wrap.querySelector('.b3-labels').appendChild(label);
-    return { g, a, r, land, ball, trail, tPos, TRAIL, ring, who, label, launch: 0.9 + i * 0.6, dur: 1.5 + r / 90, landed: false, hist: [] };
+    if (homer) label.classList.add('homer');
+    return { g, a, r, land, ball, trail, tPos, TRAIL, ring, who, label, homer, launch: 2.2 + i * 0.75, dur: 0.6 + Math.sqrt(r) * 0.22 + (homer ? 0.6 : 0), landed: false, hist: [] };
   });
   const lastLand = Math.max(1, ...hits.map(h => h.launch + h.dur));
 
-  // ---- the answer: a glowing arc sweeps across the field and a giant marker rises ----
-  const rA = dist(q.answer);
-  const answerArc = new THREE.Mesh(new THREE.RingGeometry(rA - 0.45, rA + 0.45, 128, 1, Math.PI / 2 - SPAN / 2, 0.0001), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.95, side: THREE.DoubleSide }));
-  answerArc.rotation.x = -Math.PI / 2; answerArc.position.y = 0.12; scene.add(answerArc);
-  const answerGlow = new THREE.Mesh(new THREE.RingGeometry(rA - 2.5, rA + 2.5, 128, 1, Math.PI / 2 - SPAN / 2, SPAN), new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  answerGlow.rotation.x = -Math.PI / 2; answerGlow.position.y = 0.1; scene.add(answerGlow);
-  const marker = new THREE.Group();
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 22, 16), new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffb020, emissiveIntensity: 0.8 }));
-  post.position.y = 11; marker.add(post);
-  const beacon = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.glow, color: 0xffe08a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); beacon.position.y = 22.5; beacon.scale.setScalar(10); marker.add(beacon);
-  const mp = at(rA, 0); marker.position.set(mp.x, -24, mp.z); scene.add(marker);
-  const ansStart = lastLand + 0.5;
-  const ansEl = wrap.querySelector('.b3-answer');
-  ansEl.innerHTML = `<b>${q.answerText}</b><span>${q.unitText}</span>`;
+  const ansStart = lastLand + 0.3;
 
   // Fireworks for the closest
   const MAXP = 900, pPos = new Float32Array(MAXP * 3), pCol = new Float32Array(MAXP * 3), pVel = new Float32Array(MAXP * 3), pLife = new Float32Array(MAXP);
@@ -213,7 +225,7 @@ function play(host, q) {
   // A little puff of dirt where a ball lands
   const puff = (x, z) => { for (let k = 0; k < 24; k++) { const i = pn; pn = (pn + 1) % MAXP; const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 3; pPos.set([x, 0.3, z], i * 3); pVel.set([Math.cos(a) * sp, 2 + Math.random() * 3, Math.sin(a) * sp], i * 3); pCol.set([0.55, 0.42, 0.3], i * 3); pLife[i] = 0.6 + Math.random() * 0.4; } };
   const winners = hits.filter(h => h.g.win);
-  let fired = false;
+  let fired = false, boardShown = false;
 
   const resize = () => { const w = wrap.clientWidth || 800, h = wrap.clientHeight || 500; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   const ro = new ResizeObserver(resize); ro.observe(wrap); resize();
@@ -233,35 +245,26 @@ function play(host, q) {
       if (k < 0) continue;
       const kk = Math.min(1, k);
       // A high fly ball: up and out, then down onto the grass
-      const p = new THREE.Vector3(h.land.x * kk, 1 + Math.sin(kk * Math.PI) * (6 + h.r * 0.35) - kk * 1, h.land.z * kk);
+      const p = new THREE.Vector3(h.land.x * kk, 1 + (h.land.y - 1) * kk + Math.sin(kk * Math.PI) * (0.4 + h.r * 0.38), h.land.z * kk);
       if (k < 1) { h.ball.visible = true; h.ball.position.copy(p); h.ball.rotation.x += dt * 20; follow = follow || p; h.hist.push(p.clone()); if (h.hist.length > h.TRAIL) h.hist.shift(); }
       h.trail.visible = h.hist.length > 1;
       for (let i = 0; i < h.TRAIL; i++) { const q2 = h.hist[Math.min(h.hist.length - 1, i)] || p; h.tPos.set([q2.x, q2.y, q2.z], i * 3); }
       h.trail.geometry.attributes.position.needsUpdate = true;
       h.trail.material.opacity = k < 1 ? 0.9 : Math.max(0.25, 0.9 - (k - 1) * 0.6);
-      if (k >= 1 && !h.landed) { h.landed = true; h.ball.visible = false; puff(h.land.x, h.land.z); h.label.classList.add('in'); }
+      if (k >= 1 && !h.landed) { h.landed = true; h.ball.visible = false; h.label.classList.add('in'); h.label.classList.add('scored'); if (h.homer) { burst(h.land.x, h.land.y + 6, h.land.z, 0.12); setTimeout(() => cur && burst(h.land.x - 5, h.land.y + 10, h.land.z, 0.55), 250); if (h.who) h.who.userData.mood = 'cheer'; } else puff(h.land.x, h.land.z); }
       if (h.landed) {
         const s = ease((t - h.launch - h.dur) / 0.35) * 0.9;
-        if (h.who) { h.who.scale.setScalar(Math.max(0.001, s)); A.stage3d.animateNoodle(h.who, t); }
-        h.ring.material.opacity = 0.75;
-        project(new THREE.Vector3(h.land.x, (h.who ? 2.8 : 1) , h.land.z), h.label);
+        if (h.who) { h.who.scale.setScalar(Math.max(0.001, s) * (h.homer ? 1.6 : 1)); h.who.position.y = h.land.y; A.stage3d.animateNoodle(h.who, t); }
+        h.ring.material.opacity = h.homer ? 0 : 0.75;
+        project(new THREE.Vector3(h.land.x, h.land.y + (h.who ? (h.homer ? 4.4 : 2.8) : 1), h.land.z), h.label);
       }
     }
-    // The answer arc sweeps across, the marker rises, the winner's spot lights up
-    const ak = (t - ansStart) / 1.1;
-    if (ak > 0) {
-      const sweep = Math.min(1, ak);
-      answerArc.geometry.dispose();
-      answerArc.geometry = new THREE.RingGeometry(rA - 0.45, rA + 0.45, 128, 1, Math.PI / 2 - SPAN / 2, Math.max(0.0001, SPAN * easeIO(sweep)));
-      answerGlow.material.opacity = 0.35 * easeIO(sweep) * (0.8 + 0.2 * Math.sin(t * 4));
-      marker.position.y = -24 + 24 * easeIO((t - ansStart - 0.4) / 1.0);
-      beacon.scale.setScalar(10 + Math.sin(t * 5) * 1.5);
-      if (marker.position.y > -2) { ansEl.classList.add('in'); project(new THREE.Vector3(mp.x, 23.5, mp.z), ansEl); }
-      if (!fired && ak > 1.4) {
-        fired = true;
-        for (const w of winners) { burst(w.land.x, 12, w.land.z, 0.1); setTimeout(() => cur && burst(w.land.x + 4, 16, w.land.z - 3, 0.85), 350); if (w.who) w.who.userData.mood = 'cheer'; w.label.classList.add('champ'); }
-        for (const h of hits) h.label.classList.add('scored');
-      }
+    // The scoreboard flips to the answer before anyone bats
+    if (!boardShown && t > 0.8) { boardShown = true; drawBoard(true); }
+    // After the last hit: the closest cheers under fireworks
+    if (!fired && t > ansStart) {
+      fired = true;
+      for (const w of winners) { if (!w.homer) burst(w.land.x, 12, w.land.z, 0.1); if (w.who) w.who.userData.mood = 'cheer'; w.label.classList.add('champ'); }
     }
     // Sparks
     for (let i = 0; i < MAXP; i++) {
@@ -276,10 +279,10 @@ function play(host, q) {
       flashes.geometry.setAttribute('position', new THREE.BufferAttribute(fp, 3));
     }
     // Camera: behind the plate, then following the hits, then up high over the whole field
-    const rise = easeIO((t - ansStart - 0.2) / 2.0);
-    const far = Math.max(rA, ...hits.map(h => h.r));
+    const rise = easeIO((t - ansStart) / 1.8);
+    const far = Math.max(40, ...hits.map(h => Math.min(h.r, WALL + 10)));
     let wantPos, wantLook;
-    if (t < 0.9) { wantPos = new THREE.Vector3(0, 4 + t, 15); wantLook = new THREE.Vector3(0, 3, -30); }
+    if (t < 2.1) { wantPos = new THREE.Vector3(0, 5 + t, 16); wantLook = new THREE.Vector3(0, 14 + t * 6, -60); }
     else { const f = follow || new THREE.Vector3(0, 0, -far * 0.6); wantPos = new THREE.Vector3(f.x * 0.25, 9 + f.y * 0.25, 14 + f.z * 0.25); wantLook = new THREE.Vector3(f.x * 0.6, f.y * 0.5, f.z); }
     const top = new THREE.Vector3(0, 30 + far * 0.55, 30), topLook = new THREE.Vector3(0, 0, -far * 0.58);
     wantPos.lerp(top, rise); wantLook.lerp(topLook, rise);
