@@ -599,15 +599,16 @@ function makeNoodle(color, lookIn) {
   // armSwing: -1..1 while walking (each arm swings opposite its leg). sit: hands rest on the knees.
   const pose = (t, phase, cheer, armSwing = 0, sit = false, isWalking = false) => {
     [-1, 1].forEach((s, i) => {
-      if (sit && !cheer) {
+      if (sit === true && !cheer) {
         const ex = s * 0.42, ey = hipY + 0.05, ez = legLen * 0.5;
         arms[i].userData.set([[s * sh[0], sh[1], 0], [s * 0.62, sh[1] - 0.45, 0.2], [ex, ey, ez]]);
         hands[i].position.set(ex, ey + 0.02, ez + 0.04); hands[i].rotation.z = s * 0.3;
         return;
       }
       const walking = isWalking || Math.abs(armSwing) > 0.01;
-      const waving = !walking && s > 0 && ((t * 0.22 + phase * 0.1) % 1) < 0.3;
-      let up = cheer ? 1 : waving ? 0.85 : 0.08 + 0.06 * Math.sin(t * 1.8 + phase + i);
+      const slump = sit === 'slump';
+      const waving = !walking && !slump && s > 0 && ((t * 0.22 + phase * 0.1) % 1) < 0.3;
+      let up = cheer ? 1 : slump ? -0.12 : waving ? 0.85 : 0.08 + 0.06 * Math.sin(t * 1.8 + phase + i);
       const wig = waving && !cheer ? Math.sin(t * 9) * 0.18 : 0;
       const fwd = walking && !cheer ? armSwing * (i ? 1 : -1) * 0.55 : 0; // hand forward (+) or back (-)
       const ex = s * (0.68 + up * 0.12 + wig - Math.abs(fwd) * 0.12), ey = sh[1] - 0.85 + up * 1.75 + Math.abs(fwd) * 0.12, ez = 0.15 + up * 0.08 + fwd;
@@ -626,7 +627,7 @@ function makeNoodle(color, lookIn) {
   root.add(shadow);
 
   root.userData = {
-    kind: 'noodle', body: char, eyes, look, shadow, hat, pose, legPose, hipY: hipY * NOODLE_SCALE,
+    kind: 'noodle', body: char, eyes, look, shadow, hat, pose, legPose, head, hipY: hipY * NOODLE_SCALE,
     walk: 0, stride: 0, sitting: false, // set walk 0..1 and advance stride (radians) to walk; sitting = seated pose
     headY: headY * NOODLE_SCALE, height: (headY + B.head[1] + 0.3) * NOODLE_SCALE,
     phase: Math.random() * 10, hopAt: -10, spinAt: -10, blinkAt: 2 + Math.random() * 4,
@@ -657,6 +658,9 @@ function animateNoodle(b, t) {
   else if (h >= 1 && h < 1.3) { sq = 1 - Math.sin((h - 1) / 0.3 * Math.PI) * 0.1; }
   // Walking: one foot in front of the other. The stride phase is advanced by distance travelled,
   // so feet don't slide; the body rises over each step and sways a little side to side.
+  // Moods: a cheer is a happy bounce every second or so; a slump hangs the head and the arms
+  if (u.mood === 'cheer' && t - u.hopAt > 1.25 + (u.phase % 0.4)) u.hopAt = t;
+  const slump = u.mood === 'slump';
   const w = u.walk, ph = u.stride;
   if (w > 0.01 && !jumping) {
     const swing = Math.sin(ph) * 0.48 * w;
@@ -667,10 +671,11 @@ function animateNoodle(b, t) {
   u.body.position.y = y;
   u.body.scale.set(NOODLE_SCALE / Math.sqrt(sq), NOODLE_SCALE * sq, NOODLE_SCALE / Math.sqrt(sq));
   u.body.rotation.z = Math.sin(t * 1.6 + u.phase) * 0.035 * (1 - w) + Math.sin(ph) * 0.05 * w;
-  u.body.rotation.x = 0.06 * w; // lean into the walk
+  u.body.rotation.x = 0.06 * w + (slump ? 0.16 : 0); // lean into the walk, or hunch when sad
+  if (u.head) u.head.rotation.x += ((slump ? 0.45 : 0) - u.head.rotation.x) * 0.1;
   const s = (t - u.spinAt) / 0.7;
   u.body.rotation.y = s >= 0 && s < 1 ? ease(s) * Math.PI * 2 : Math.sin(ph) * 0.08 * w;
-  u.pose(t, u.phase, jumping, w > 0.01 ? Math.sin(ph) * w : 0, false, w > 0.3);
+  u.pose(t, u.phase, jumping, w > 0.01 ? Math.sin(ph) * w : 0, slump && !jumping ? 'slump' : false, w > 0.3);
   if (t > u.blinkAt) { u.blinkAt = t + 2.5 + Math.random() * 3.5; u.blinkEnd = t + 0.12; }
   u.eyes.scale.y = t < (u.blinkEnd || 0) ? 0.15 : 1;
   if (u.hat && u.hat.userData.spin) u.hat.userData.spin.rotation.y = t * 9;
@@ -1552,6 +1557,7 @@ function placeLobby(players) {
     a.z = row ? -2.3 : 1.0;
     a.y = 0;
     a.scale = scale;
+    a.mood = null;
     a.labelText = `<b>${A.escape(p.name)}</b>${p.id === A.state.hostId ? '<span>👑 host</span>' : p.id === A.myId() ? '<span>you</span>' : ''}`;
     a.placed = true;
     groups.lobby.add(a.blob);
@@ -1627,6 +1633,8 @@ function placeStandings(players, max) {
     a.fromH = 0.2 + 3.4 * (p.prevTotal / max);
     a.toH = 0.2 + 3.4 * (p.total / max);
     const gain = p.total - p.prevTotal;
+    const bestGain = Math.max(...sorted.map(q => q.total - q.prevTotal));
+    a.mood = gain > 0 && gain === bestGain ? 'cheer' : (n >= 3 && i === n - 1) ? 'slump' : null;
     a.labelText = `<i>#${i + 1}</i><b>${A.escape(p.name)}</b><span>${p.total}${gain ? ` <em>+${gain}</em>` : ''}</span>`;
     if (!a.column) {
       a.column = outlined(new THREE.BoxGeometry(1, 1, 1), new THREE.Color(p.color).getHex(), 0.04);
@@ -1649,6 +1657,7 @@ function placeFinal(players) {
       a.x = side * (5.6 + step * 1.3); a.z = 0.8 + step * 0.4; a.y = 0; a.scale = 0.7;
     }
     a.rank = i;
+    a.mood = i === 0 ? 'cheer' : (sorted.length >= 3 && i === sorted.length - 1) ? 'slump' : null;
     a.labelText = `<b>${A.escape(p.name)}</b><span>${p.total}</span>`;
     a.placed = true;
     groups.final.add(a.blob);
@@ -1710,6 +1719,76 @@ function sync(state, prev) {
   tidy();
   for (const a of actors.values()) if (a.labelText) { a.label.innerHTML = a.labelText; a.label.style.setProperty('--c', a.color); }
   if (changed) for (const a of actors.values()) a.blob.userData.hopAt = performance.now() / 1000 + Math.random() * 0.6;
+}
+
+// ---------- walking around (lobby, podium) ----------
+// Walk an actor toward a spot at an easy pace; the stride is timed to the distance covered.
+// Returns the direction they're facing while walking, or null when they've arrived.
+function stepToward(a, b, tx, tz, dt, speed = 1.9) {
+  if (a.wx == null) { a.wx = tx; a.wz = tz; }
+  let dx = tx - a.wx, dz = tz - a.wz;
+  const d = Math.hypot(dx, dz), walking = d > 0.03;
+  if (walking) {
+    const k = Math.min(1, (speed * Math.min(1, 0.35 + d) * dt) / d);
+    let mx = dx * k, mz = dz * k;
+    // Step around other people
+    for (const o of actors.values()) {
+      if (o === a || o.wx == null || !o.blob.parent) continue;
+      const ox = a.wx - o.wx, oz = a.wz - o.wz, dd = Math.hypot(ox, oz), room = 0.55 * (a.scale + o.scale);
+      if (dd < room && dd > 1e-4) { const push = (room - dd) / room * 3 * dt; mx += (ox / dd) * push; mz += (oz / dd) * push; }
+    }
+    a.wx += mx; a.wz += mz;
+    b.userData.stride = (b.userData.stride || 0) + Math.hypot(mx, mz) / Math.max(0.2, 0.42 * a.scale) * Math.PI * 0.5;
+  }
+  b.userData.walk = (b.userData.walk || 0) + ((walking ? 1 : 0) - (b.userData.walk || 0)) * Math.min(1, dt * 8);
+  return walking ? Math.atan2(dx, dz) : null;
+}
+
+// Lobby: now and then someone wanders off to chat, then strolls back to their spot
+function lobbyStep(a, b, t, dt) {
+  if (!a.wander || a.wander.key !== startedAt) a.wander = { key: startedAt, next: t + 4 + Math.random() * 14, tx: null, tz: null, back: 0 };
+  const w = a.wander;
+  if (w.tx == null && t > w.next) {
+    // Pick a short trip (mostly a step or two toward the audience) to a spot nobody is standing in
+    const clear = (x, z) => [...actors.values()].every(o => o === a || !o.blob.parent ||
+      (Math.hypot((o.wx ?? o.x) - x, (o.wz ?? o.z) - z) > 1.25 * (a.scale + o.scale) / 1.6 && Math.hypot(o.x - x, o.z - z) > 0.9 * (a.scale + o.scale) / 1.6 &&
+       !(o.wander && o.wander.tx != null && Math.hypot(o.wander.tx - x, o.wander.tz - z) < 1.2)));
+    for (let tries = 0; tries < 8; tries++) {
+      const x = Math.max(-5.2, Math.min(5.2, a.x + (Math.random() - 0.5) * 1.2)), z = Math.max(-2.6, Math.min(2.0, a.z + 0.6 + Math.random() * 0.8));
+      if (clear(x, z)) { w.tx = x; w.tz = z; w.back = t + 3.5 + Math.random() * 3; break; }
+    }
+    if (w.tx == null) w.next = t + 4 + Math.random() * 6;
+  }
+  if (w.tx != null && t > w.back) { w.tx = null; w.next = t + 10 + Math.random() * 14; }
+  return stepToward(a, b, w.tx != null ? w.tx : a.x, w.tx != null ? w.tz : a.z, dt, 1.4);
+}
+
+// Podium: walk on from the wings in order (third, second, then the winner), then hop up onto the
+// pedestal and turn to the crowd. Everyone else walks in to stand beside it.
+function finalStep(a, b, t, dt) {
+  if (!a.fin || a.fin.key !== startedAt) {
+    const delay = a.rank === 2 ? 0 : a.rank === 1 ? 0.6 : a.rank === 0 ? 1.0 : 0.15 + (a.rank - 3) * 0.25;
+    const side = a.x < 0 || (a.x === 0 && a.rank % 2) ? -1 : 1;
+    a.fin = { key: startedAt, at: t + delay, state: 'wait', jumpAt: 0 };
+    a.wx = side * 9.5; a.wz = 2.4; // just off the edge of the screen
+  }
+  const f = a.fin, onPodium = a.rank < 3;
+  if (f.state === 'wait') { if (t > f.at) f.state = 'walk'; b.userData.walk = 0; return { x: a.wx, z: a.wz, y: 0, face: null, hidden: true }; }
+  if (f.state === 'walk') {
+    const face = stepToward(a, b, a.x, onPodium ? 2.1 : a.z, dt, a.rank === 0 ? 4.8 : 3.6); // the winner jogs in
+    if (face == null) { if (onPodium) { f.state = 'jump'; f.jumpAt = t; } else f.state = 'stand'; }
+    return { x: a.wx, z: a.wz, y: 0, face };
+  }
+  if (f.state === 'jump') {
+    // Crouch, spring up in an arc onto the top of the pedestal, then land
+    const k = Math.min(1, (t - f.jumpAt) / 0.7);
+    if (k === 1) f.state = 'stand';
+    b.userData.walk = 0;
+    const z = 2.1 + (0 - 2.1) * k, y = a.y * k + Math.sin(k * Math.PI) * 1.3;
+    return { x: a.x, z, y, face: k < 0.5 ? Math.PI : 0 };
+  }
+  b.userData.walk = 0;
+  return { x: a.x, z: onPodium ? 0 : a.z, y: a.y, face: null };
 }
 
 // ---------- loop ----------
@@ -1811,19 +1890,25 @@ function loop() {
       b.rotation.y += diff * 0.12;
       a.labelX = a.px; a.labelZ = a.pz;
     } else {
-      b.userData.walk = 0;
-    b.position.set(a.x, y + drop * drop * 8, a.z);
-    b.scale.setScalar(a.scale);
-    // Look toward the mouse
-    b.rotation.y += ((pointer.x * 0.7 - a.x * 0.04) - b.rotation.y) * 0.08;
-    a.labelX = a.x; a.labelZ = a.z; a.px = null;
+      let px = a.x, pz = a.z, face = null, dropY = drop * drop * 8;
+      if (mode === 'final') { const r = finalStep(a, b, t, dt); px = r.x; pz = r.z; y = r.y; face = r.face; dropY = 0; }
+      else if (mode === 'lobby') { face = lobbyStep(a, b, t, dt); px = a.wx; pz = a.wz; }
+      else { b.userData.walk = 0; a.wx = a.x; a.wz = a.z; }
+      b.position.set(px, y + dropY, pz);
+      b.scale.setScalar(a.scale);
+      // Face where you're walking; otherwise look toward the mouse (the winner faces the crowd)
+      const want = face != null ? face : pointer.x * 0.7 - px * 0.04;
+      let diff = want - b.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      b.rotation.y += diff * (face != null ? 0.15 : 0.08);
+      a.labelX = px; a.labelZ = pz; a.labelY = y; a.px = null;
     }
-    if (mode === 'final' && a.rank === 0 && (t - b.userData.hopAt) > 1.1) b.userData.hopAt = t;
+    b.userData.mood = mode === 'standings' || mode === 'final' ? a.mood : null;
+    if (mode === 'final' && a.fin && a.fin.state !== 'stand') b.userData.mood = null;
     (b.userData.kind === 'noodle' ? animateNoodle : animateBlob)(b, t);
 
     if (a.labelText) {
       v.set(a.labelX, y + (mode === 'standings' || mode === 'final' ? -0.15 : -0.2), a.labelZ + (mode === 'bee' ? 0.7 : 1.1)).project(camera);
-      if (mode === 'standings' || mode === 'final') v.set(a.x, y + (b.userData.height || 2.75) * a.scale + 0.15, a.z).project(camera);
+      if (mode === 'standings' || mode === 'final') v.set(a.labelX, (mode === 'final' ? a.labelY : y) + (b.userData.height || 2.75) * a.scale + 0.15, a.labelZ).project(camera);
       if (mode === 'bee') v.set(a.labelX, (b.userData.height || 2.75) * a.ps + 0.2, a.labelZ).project(camera);
       const x = (v.x + 1) / 2 * window.innerWidth, yy = (1 - v.y) / 2 * window.innerHeight;
       a.label.style.display = 'block';
