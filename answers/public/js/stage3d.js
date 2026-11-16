@@ -493,20 +493,18 @@ function glove() {
   return g;
 }
 
-function noodleFeet(kind, color) {
+// One shoe, centered on its own ankle, so each foot can move with its leg
+function noodleFoot(kind, color) {
   const g = new THREE.Group();
-  for (const s of [-1, 1]) {
-    const x = s * 0.22;
-    if (kind === 'sneakers') {
-      g.add(at(sph(0xffffff, 0.12), x, 0.12, 0.12, [0.2, 0.13, 0.3]));
-      g.add(at(outlined(new THREE.BoxGeometry(0.42, 0.06, 0.62), 0xff3b4e, 0.06), x, 0.03, 0.12));
-      g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 0.2), flatInk), x, 0.25, 0.16));
-    } else if (kind === 'boots') {
-      g.add(at(sph(0x7a4a24, 0.12), x, 0.12, 0.12, [0.2, 0.13, 0.3]));
-      g.add(at(outlined(new THREE.CylinderGeometry(0.15, 0.17, 0.32, 16), 0x7a4a24, 0.08), x, 0.3, 0.02));
-    } else {
-      g.add(at(sph(new THREE.Color(color).multiplyScalar(0.72).getHex(), 0.12), x, 0.1, 0.1, [0.19, 0.11, 0.28]));
-    }
+  if (kind === 'sneakers') {
+    g.add(at(sph(0xffffff, 0.12), 0, 0.12, 0.12, [0.2, 0.13, 0.3]));
+    g.add(at(outlined(new THREE.BoxGeometry(0.42, 0.06, 0.62), 0xff3b4e, 0.06), 0, 0.03, 0.12));
+    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 0.2), flatInk), 0, 0.25, 0.16));
+  } else if (kind === 'boots') {
+    g.add(at(sph(0x7a4a24, 0.12), 0, 0.12, 0.12, [0.2, 0.13, 0.3]));
+    g.add(at(outlined(new THREE.CylinderGeometry(0.15, 0.17, 0.32, 16), 0x7a4a24, 0.08), 0, 0.3, 0.02));
+  } else {
+    g.add(at(sph(new THREE.Color(color).multiplyScalar(0.72).getHex(), 0.12), 0, 0.1, 0.1, [0.19, 0.11, 0.28]));
   }
   return g;
 }
@@ -524,10 +522,33 @@ function makeNoodle(color, lookIn) {
   const body = new THREE.Group();
   char.add(body);
 
-  // Legs and feet
-  const hipY = B.leg + 0.14;
-  for (const s of [-1, 1]) body.add(hose([[s * 0.19, hipY + 0.1, 0], [s * 0.23, hipY * 0.55, 0.04], [s * 0.22, 0.2, 0.06]], 0.075, limb));
-  body.add(noodleFeet(look.shoes, color));
+  // Legs and feet: each leg is a bendy hose from the hip to the ankle, re-bent every frame by
+  // legPose() so the character can stand, walk heel-to-toe, or sit with knees bent.
+  const hipY = B.leg + 0.14, legLen = hipY + 0.1 - 0.2;
+  const legs = [-1, 1].map(s => {
+    const hose_ = hose([[s * 0.19, hipY + 0.1, 0], [s * 0.23, hipY * 0.55, 0.04], [s * 0.22, 0.2, 0.06]], 0.075, limb);
+    const foot = noodleFoot(look.shoes, color);
+    body.add(hose_, foot);
+    return { s, hose: hose_, foot };
+  });
+  // swing: radians the leg swings forward (+) or back (-) at the hip; bend 0..1 lifts and bends the knee
+  const legPose = (i, swing, bend, sit) => {
+    const L = legs[i], hx = L.s * 0.19, hy = hipY + 0.1;
+    let knee, ankle;
+    if (sit) {
+      // Thigh straight forward, shin hanging down, foot flat
+      knee = [L.s * 0.23, hy - 0.05, legLen * 0.55];
+      ankle = [L.s * 0.23, hy - legLen * 0.5, legLen * 0.6];
+    } else {
+      const thigh = legLen * 0.5, shin = legLen * 0.5, kneeAng = swing + bend * 0.9; // the shin trails behind the thigh
+      knee = [L.s * 0.22, hy - Math.cos(swing) * thigh, Math.sin(swing) * thigh];
+      ankle = [L.s * 0.22, knee[1] - Math.cos(swing - bend * 1.1) * shin, knee[2] + Math.sin(swing - bend * 1.1) * shin];
+    }
+    L.hose.userData.set([[hx, hy, 0], knee, ankle]);
+    L.foot.position.set(ankle[0], ankle[1] - 0.2 + 0.0, ankle[2] - 0.06);
+    L.foot.rotation.x = sit ? 0 : -(swing - bend * 1.1) * 0.6;
+  };
+  legPose(0, 0, 0); legPose(1, 0, 0);
 
   // Torso (a capsule), leaning a little for the bean build
   const torsoH = B.len + B.r * 2, torsoY = hipY - 0.08 + torsoH / 2, top = hipY - 0.08 + torsoH;
@@ -575,14 +596,23 @@ function makeNoodle(color, lookIn) {
   const hands = [-1, 1].map(s => { const h = glove(); h.scale.set(0.17 * s, 0.17, 0.17); body.add(h); return h; });
 
   // Arm pose: up = 0 hanging, 1 overhead. Waves now and then; both arms up while jumping.
-  const pose = (t, phase, cheer) => {
+  // armSwing: -1..1 while walking (each arm swings opposite its leg). sit: hands rest on the knees.
+  const pose = (t, phase, cheer, armSwing = 0, sit = false, isWalking = false) => {
     [-1, 1].forEach((s, i) => {
-      const waving = s > 0 && ((t * 0.22 + phase * 0.1) % 1) < 0.3;
+      if (sit && !cheer) {
+        const ex = s * 0.42, ey = hipY + 0.05, ez = legLen * 0.5;
+        arms[i].userData.set([[s * sh[0], sh[1], 0], [s * 0.62, sh[1] - 0.45, 0.2], [ex, ey, ez]]);
+        hands[i].position.set(ex, ey + 0.02, ez + 0.04); hands[i].rotation.z = s * 0.3;
+        return;
+      }
+      const walking = isWalking || Math.abs(armSwing) > 0.01;
+      const waving = !walking && s > 0 && ((t * 0.22 + phase * 0.1) % 1) < 0.3;
       let up = cheer ? 1 : waving ? 0.85 : 0.08 + 0.06 * Math.sin(t * 1.8 + phase + i);
       const wig = waving && !cheer ? Math.sin(t * 9) * 0.18 : 0;
-      const ex = s * (0.68 + up * 0.12 + wig), ey = sh[1] - 0.85 + up * 1.75, ez = 0.15 + up * 0.08;
+      const fwd = walking && !cheer ? armSwing * (i ? 1 : -1) * 0.55 : 0; // hand forward (+) or back (-)
+      const ex = s * (0.68 + up * 0.12 + wig - Math.abs(fwd) * 0.12), ey = sh[1] - 0.85 + up * 1.75 + Math.abs(fwd) * 0.12, ez = 0.15 + up * 0.08 + fwd;
       const mx = s * (0.72 + up * 0.25), my = sh[1] - 0.35 + up * 0.6 + Math.sin(t * 3.5 + i + phase) * 0.05;
-      arms[i].userData.set([[s * sh[0], sh[1], 0], [mx, my, 0.12], [ex, ey, ez]]);
+      arms[i].userData.set([[s * sh[0], sh[1], 0], [mx, my, 0.12 + fwd * 0.5], [ex, ey, ez]]);
       hands[i].position.set(ex, ey + 0.02, ez + 0.02);
       hands[i].rotation.z = s * (up > 0.5 ? 0 : 0.3);
     });
@@ -596,7 +626,8 @@ function makeNoodle(color, lookIn) {
   root.add(shadow);
 
   root.userData = {
-    kind: 'noodle', body: char, eyes, look, shadow, hat, pose,
+    kind: 'noodle', body: char, eyes, look, shadow, hat, pose, legPose, hipY: hipY * NOODLE_SCALE,
+    walk: 0, stride: 0, sitting: false, // set walk 0..1 and advance stride (radians) to walk; sitting = seated pose
     headY: headY * NOODLE_SCALE, height: (headY + B.head[1] + 0.3) * NOODLE_SCALE,
     phase: Math.random() * 10, hopAt: -10, spinAt: -10, blinkAt: 2 + Math.random() * 4,
   };
@@ -605,17 +636,41 @@ function makeNoodle(color, lookIn) {
 
 function animateNoodle(b, t) {
   const u = b.userData;
-  let y = Math.abs(Math.sin(t * 2.2 + u.phase)) * 0.03, sq = 1;
+  // Seated (in the UFO): hips stay on the seat, knees bent, hands on knees, the head still bobs
+  if (u.sitting) {
+    u.body.position.set(0, -u.hipY, 0);
+    u.body.scale.setScalar(NOODLE_SCALE);
+    u.body.rotation.set(0, 0, Math.sin(t * 1.6 + u.phase) * 0.03);
+    u.legPose(0, 0, 0, true); u.legPose(1, 0, 0, true);
+    u.pose(t, u.phase, false, 0, true);
+    if (t > u.blinkAt) { u.blinkAt = t + 2.5 + Math.random() * 3.5; u.blinkEnd = t + 0.12; }
+    u.eyes.scale.y = t < (u.blinkEnd || 0) ? 0.15 : 1;
+    u.shadow.visible = false;
+    return;
+  }
+  u.shadow.visible = true;
+  u.body.position.z = 0;
+  let y = Math.abs(Math.sin(t * 2.2 + u.phase)) * 0.03 * (1 - u.walk), sq = 1;
   const h = (t - u.hopAt) / 0.6;
   const jumping = h >= 0 && h < 1.2;
   if (h >= 0 && h < 1) { y += Math.sin(h * Math.PI) * 1.0; sq = 1 + Math.sin(h * Math.PI) * 0.06; }
   else if (h >= 1 && h < 1.3) { sq = 1 - Math.sin((h - 1) / 0.3 * Math.PI) * 0.1; }
+  // Walking: one foot in front of the other. The stride phase is advanced by distance travelled,
+  // so feet don't slide; the body rises over each step and sways a little side to side.
+  const w = u.walk, ph = u.stride;
+  if (w > 0.01 && !jumping) {
+    const swing = Math.sin(ph) * 0.48 * w;
+    u.legPose(0, swing, Math.max(0, -Math.cos(ph)) * 0.75 * w);
+    u.legPose(1, -swing, Math.max(0, Math.cos(ph)) * 0.75 * w);
+    y += Math.abs(Math.cos(ph)) * 0.06 * w;
+  } else { u.legPose(0, 0, 0); u.legPose(1, 0, 0); }
   u.body.position.y = y;
   u.body.scale.set(NOODLE_SCALE / Math.sqrt(sq), NOODLE_SCALE * sq, NOODLE_SCALE / Math.sqrt(sq));
-  u.body.rotation.z = Math.sin(t * 1.6 + u.phase) * 0.035;
+  u.body.rotation.z = Math.sin(t * 1.6 + u.phase) * 0.035 * (1 - w) + Math.sin(ph) * 0.05 * w;
+  u.body.rotation.x = 0.06 * w; // lean into the walk
   const s = (t - u.spinAt) / 0.7;
-  u.body.rotation.y = s >= 0 && s < 1 ? ease(s) * Math.PI * 2 : 0;
-  u.pose(t, u.phase, jumping);
+  u.body.rotation.y = s >= 0 && s < 1 ? ease(s) * Math.PI * 2 : Math.sin(ph) * 0.08 * w;
+  u.pose(t, u.phase, jumping, w > 0.01 ? Math.sin(ph) * w : 0, false, w > 0.3);
   if (t > u.blinkAt) { u.blinkAt = t + 2.5 + Math.random() * 3.5; u.blinkEnd = t + 0.12; }
   u.eyes.scale.y = t < (u.blinkEnd || 0) ? 0.15 : 1;
   if (u.hat && u.hat.userData.spin) u.hat.userData.spin.rotation.y = t * 9;
@@ -1724,12 +1779,30 @@ function loop() {
     if (mode === 'bee') {
       // Walk (not teleport) to the spot: a gentle stroll with a little bounce, facing where you're going
       if (a.px == null || a.beeKey !== startedAt) { a.px = a.x; a.pz = a.z; a.beeKey = startedAt; }
-      const dx = a.x - a.px, dz = a.z - a.pz, dist = Math.hypot(dx, dz), step = 2.6 * Math.min(0.25, t - (a.walkT || t)); a.walkT = t; // by the clock, not by frames
-      const walking = dist > 0.02;
-      if (walking) { const k = Math.min(1, step / dist); a.px += dx * k; a.pz += dz * k; }
+      const dtw = Math.min(0.1, t - (a.walkT || t)); a.walkT = t; // by the clock, not by frames
+      let dx = a.x - a.px, dz = a.z - a.pz;
+      const dist = Math.hypot(dx, dz);
+      const walking = dist > 0.03;
+      if (walking) {
+        // Walk toward the spot at an easy pace, slowing for the last step
+        const speed = 1.9 * Math.min(1, 0.35 + dist), k = Math.min(1, (speed * dtw) / dist);
+        let mx = dx * k, mz = dz * k;
+        // Step around anyone in the way instead of walking through them
+        for (const o of actors.values()) {
+          if (o === a || o.px == null || !o.blob.parent || o.beeGone) continue;
+          const ox = a.px - o.px, oz = a.pz - o.pz, d = Math.hypot(ox, oz), room = 0.55 * (a.scale + o.scale);
+          if (d < room && d > 1e-4) { const push = (room - d) / room * 3.2 * dtw; mx += (ox / d) * push; mz += (oz / d) * push; }
+        }
+        // Walking along the row? Take a slight curve forward so you pass in front, not through
+        if (Math.abs(dz) < 0.6 && Math.abs(dx) > 1) mz += 0.9 * dtw * Math.sign(1.5 - a.pz) * Math.min(1, Math.abs(dx) / 3);
+        a.px += mx; a.pz += mz;
+        const moved = Math.hypot(mx, mz);
+        b.userData.stride = (b.userData.stride || 0) + moved / Math.max(0.2, 0.42 * (a.ps || a.scale)) * Math.PI * 0.5;
+      }
       else if (a.walkOff) { a.beeGone = true; b.parent && b.parent.remove(b); a.label.style.display = 'none'; continue; }
+      b.userData.walk = (b.userData.walk || 0) + ((walking ? 1 : 0) - (b.userData.walk || 0)) * Math.min(1, dtw * 8);
       a.ps = (a.ps == null ? a.scale : a.ps) + (a.scale - (a.ps == null ? a.scale : a.ps)) * 0.06;
-      b.position.set(a.px, walking ? Math.abs(Math.sin(t * 9)) * 0.07 : 0, a.pz);
+      b.position.set(a.px, 0, a.pz);
       b.scale.setScalar(a.ps);
       // Face where you're walking; standing still, the back row turns a little toward the speller
       const sp = [...actors.values()].find(o => o.scale > 0.8 && o.blob.parent);
@@ -1738,6 +1811,7 @@ function loop() {
       b.rotation.y += diff * 0.12;
       a.labelX = a.px; a.labelZ = a.pz;
     } else {
+      b.userData.walk = 0;
     b.position.set(a.x, y + drop * drop * 8, a.z);
     b.scale.setScalar(a.scale);
     // Look toward the mouse
@@ -1821,7 +1895,7 @@ const shot = (() => {
   };
 })();
 
-A.stage3d = { sync, makeNoodle, animateNoodle }; // other 3D scenes (Niche) reuse the characters
+A.stage3d = { sync, makeNoodle, animateNoodle, THREE }; // other 3D scenes (Niche) reuse the characters
 A.avatarURL = p => (shot ? shot(p.id, p.color, p.look, 'bust') : null);
 // Pictures of a look for the customise panel's option buttons.
 A.lookURL = (color, look, framing) => (shot ? shot('opt', color, look, framing) : null);

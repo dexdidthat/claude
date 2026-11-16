@@ -121,13 +121,17 @@ function ufo(color, look, best) {
     l.position.set(Math.cos(a) * 1.42, 0.08, Math.sin(a) * 1.42);
     lights.push(l); g.add(l);
   }
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.95, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xbfefff, transparent: true, opacity: 0.28, metalness: 0.1, roughness: 0.05, depthWrite: false }));
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1.12, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xbfefff, transparent: true, opacity: 0.28, metalness: 0.1, roughness: 0.05, depthWrite: false }));
   dome.position.y = 0.18;
-  g.add(hull, belly, rim, glowRing, dome);
+  const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.12, 24), new THREE.MeshStandardMaterial({ color: 0x2a2d38, roughness: 0.6 }));
+  seat.position.set(0, 0.22, -0.12);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.08), seat.material);
+  back.position.set(0, 0.45, -0.5); back.rotation.x = -0.15;
+  g.add(hull, belly, rim, glowRing, dome, seat, back);
   // The pilot: the player's own character, sitting in the dome
   let pilot = null;
   if (A.stage3d && A.stage3d.makeNoodle) {
-    try { pilot = A.stage3d.makeNoodle(color, look); pilot.scale.setScalar(0.4); pilot.position.y = -0.05; g.add(pilot); } catch { pilot = null; }
+    try { pilot = A.stage3d.makeNoodle(color, look); pilot.userData.sitting = true; pilot.scale.setScalar(0.41); pilot.position.set(0, 0.2, -0.12); g.add(pilot); } catch { pilot = null; }
   }
   // Thruster: a flickering flame cone and a glow under the saucer
   const flame = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.6, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
