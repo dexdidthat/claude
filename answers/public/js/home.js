@@ -5,17 +5,17 @@
 (() => {
   const { $ } = A;
   const GAMES = [
-    { id: 'drawline', name: 'Track Record', desc: 'Draw the rest of the chart, then ride it.', color: '#ff5c7a' },
-    { id: 'oddone', name: 'Odd One Out', desc: 'Find the one face that doesn\'t match.', color: '#ff9fbd' },
-    { id: 'niche', name: 'Niche', desc: 'Name the thing nobody else would.', color: '#4de1ff' },
-    { id: 'ballpark', name: 'Ballpark', desc: 'Guess the number. Hit it out of the park.', color: '#f2c14e' },
-    { id: 'clout', name: 'Clout', desc: 'Higher or lower? How long can you last?', color: '#ff2e88' },
-    { id: 'typerace', name: 'Keyboard Derby', desc: 'Type the passage as fast as you can.', color: '#ff8c42' },
-    { id: 'spell', name: 'Spelling Bee', desc: 'Hear the word. Spell it. Don\'t slip.', color: '#ffd23f' },
-    { id: 'pitch', name: 'Pitch Finder', desc: 'Hear a note, then find it again.', color: '#2ec4b6' },
-    { id: 'slice', name: 'Fair Split', desc: 'Cut it so both sides weigh the same.', color: '#ffb627' },
-    { id: 'faces', name: 'Face Mash', desc: 'Two famous faces in one. Who are they?', color: '#ff7ac6' },
-    { id: 'tune', name: 'Earworm', desc: 'Name the song from a few seconds.', color: '#b88cff', server: true },
+    { id: 'drawline', long: 'Each chart stops halfway. Draw where you think the line goes, then ride your track and see how close you got.', name: 'Track Record', desc: 'Draw the rest of the chart, then ride it.', color: '#ff5c7a' },
+    { id: 'oddone', long: 'A crowd of faces that all look the same, except one. Spot it before the clock runs out. Three rounds, each one busier.', name: 'Odd One Out', desc: 'Find the one face that doesn\'t match.', color: '#ff9fbd' },
+    { id: 'niche', long: 'Name something in the category that nobody else would think of. The deeper the cut, the bigger the score.', name: 'Niche', desc: 'Name the thing nobody else would.', color: '#4de1ff' },
+    { id: 'ballpark', long: 'Four questions with a number for an answer. Get close and you hit it out of the park. Way off and it barely leaves the bat.', name: 'Ballpark', desc: 'Guess the number. Hit it out of the park.', color: '#f2c14e' },
+    { id: 'clout', long: 'Two things, one question: which gets looked up more? Call higher or lower and see how long your streak lasts.', name: 'Clout', desc: 'Higher or lower? How long can you last?', color: '#ff2e88' },
+    { id: 'typerace', long: 'One passage, one track. Type it fast and clean to cross the line first.', name: 'Keyboard Derby', desc: 'Type the passage as fast as you can.', color: '#ff8c42' },
+    { id: 'spell', long: 'Hear the word, then spell it. Ask for a sentence if you need one. One slip and you’re out.', name: 'Spelling Bee', desc: 'Hear the word. Spell it. Don\'t slip.', color: '#ffd23f' },
+    { id: 'pitch', long: 'Listen to a note, then slide along the keys to find it again. Closer is more points.', name: 'Pitch Finder', desc: 'Hear a note, then find it again.', color: '#2ec4b6' },
+    { id: 'slice', long: 'One cut through an odd-shaped thing. Make both sides weigh the same.', name: 'Fair Split', desc: 'Cut it so both sides weigh the same.', color: '#ffb627' },
+    { id: 'faces', long: 'Two famous faces blended into one. Name either of them as the picture sharpens.', name: 'Face Mash', desc: 'Two famous faces in one. Who are they?', color: '#ff7ac6' },
+    { id: 'tune', long: 'A few seconds of a song. Name it before everyone else does.', name: 'Earworm', desc: 'Name the song from a few seconds.', color: '#b88cff', server: true },
   ].filter(g => !(g.server && window.ANSWERS_PRACTICE)); // Earworm needs the real server for its songs
 
   // ---------- your scores (this computer) ----------
@@ -134,26 +134,71 @@
   $('hubBack').onclick = () => A.goHome();
   $('homeTheme').onclick = e => { e.stopPropagation(); A.toggleTheme(); };
 
-  // ---------- Daily Games ----------
-  function openHub() { if (A.state) A.leave(); A.showScreen('soloHub'); renderHub(); }
+  // ---------- Daily Games: a showcase ----------
+  // One game fills the top of the screen (today's pick, or whichever you point at below), and every
+  // game sits in a row of in-game pictures underneath. Click a picture to play it.
+  const pic = id => `img/daily/${id}.jpg`;
+  let featured = null, heroFlip = false;
+  // Today's pick: the next game you haven't played today, starting from a different one each day
+  function todaysPick() {
+    const s = load(), day = today(), n = GAMES.length;
+    const start = Math.floor(new Date(day + 'T12:00').getTime() / 864e5) % n;
+    for (let i = 0; i < n; i++) { const g = GAMES[(start + i) % n]; if (!(s[g.id] && s[g.id].days[day] != null)) return g.id; }
+    return GAMES[start].id;
+  }
+  function openHub() { if (A.state) A.leave(); A.showScreen('soloHub'); featured = null; renderHub(); }
+  function feature(id, instant) {
+    if (featured === id) return;
+    featured = id;
+    const g = GAMES.find(x => x.id === id), s = load(), day = today(), rec = s[id] || {}, t = rec.days ? rec.days[day] : null;
+    // Crossfade the big picture
+    const on = $(heroFlip ? 'hubHeroA' : 'hubHeroB'), off = $(heroFlip ? 'hubHeroB' : 'hubHeroA');
+    heroFlip = !heroFlip;
+    if (instant) { on.style.transition = off.style.transition = 'none'; requestAnimationFrame(() => requestAnimationFrame(() => { on.style.transition = off.style.transition = ''; })); }
+    on.src = pic(id); on.classList.add('on'); off.classList.remove('on');
+    const pick = id === todaysPick();
+    $('hubKick').textContent = (pick ? "Today's pick · " : '') + new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+    $('hubTitle').textContent = g.name;
+    $('hubBlurb').textContent = g.long || g.desc;
+    $('hubPlay').innerHTML = `${t != null ? 'Play again' : "Play today's"} <i>▶</i>`;
+    $('hubBest').textContent = fmt(t != null ? t : rec.best);
+    $('hubBestLabel').textContent = t != null ? 'today' : 'your best';
+    document.querySelectorAll('#hubGrid .hub-tile').forEach(el => el.classList.toggle('on', el.dataset.game === id));
+    const f = document.querySelector('.hub-feature'); f.classList.remove('swap'); void f.offsetWidth; f.classList.add('swap');
+  }
   function renderHub() {
     const s = load(), day = today();
-    $('hubDate').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + ' · new games every day';
-    $('hubStreak').textContent = streak();
-    $('hubPlayed').textContent = `${GAMES.filter(g => s[g.id] && s[g.id].days[day] != null).length}/${GAMES.length}`;
+    $('hubDate').textContent = 'New games at midnight';
+    const st = streak();
+    $('hubStreak').textContent = st ? `🔥 ${st}` : '0';
+    $('hubPlayed').textContent = `${GAMES.filter(g => s[g.id] && s[g.id].days[day] != null).length} / ${GAMES.length}`;
     $('hubName').value = localStorage.getItem('answers-name') || '';
     $('hubGrid').innerHTML = GAMES.map((g, i) => {
-      const rec = s[g.id] || {}, t = rec.days ? rec.days[day] : null, pic = A.propShot ? A.propShot(g.id) : null;
-      return `<button type="button" class="hub-card ${t != null ? 'played' : ''}" data-game="${g.id}" style="--c:${g.color}; --i:${i}">
-        <div class="hub-pic">${pic ? `<img src="${pic}" alt="">` : ''}${t != null ? '<span class="hub-done">✓ Played today</span>' : '<span class="hub-new">Today\'s is ready</span>'}</div>
-        <div class="hub-body"><b>${g.name}</b><p>${g.desc}</p>
-          <div class="hub-scores"><span>Today <b>${fmt(t)}</b></span><span>Best <b>${fmt(rec.best)}</b></span></div></div>
-        <span class="hub-play">${t != null ? 'Play again' : 'Play'} →</span>
+      const rec = s[g.id] || {}, t = rec.days ? rec.days[day] : null;
+      return `<button type="button" class="hub-tile" data-game="${g.id}" style="--i:${i}">
+        <span class="hub-shot"><img src="${pic(g.id)}" alt="" loading="lazy">${t != null ? `<span class="hub-done">✓ ${fmt(t)}</span>` : ''}</span>
+        <span class="hub-label"><b>${g.name}</b><span>${rec.best != null ? 'Best ' + fmt(rec.best) : 'New'}</span></span>
       </button>`;
     }).join('');
+    const keep = featured; featured = null;
+    feature(keep || todaysPick(), true);
+    arrows();
   }
   $('hubName').addEventListener('change', () => { const n = $('hubName').value.trim(); if (n) localStorage.setItem('answers-name', n); });
   $('hubGrid').addEventListener('click', e => { const c = e.target.closest('[data-game]'); if (c) startDaily(c.dataset.game); });
+  // Pointing at a picture shows it up top (after a moment, so sweeping across the row doesn't flicker)
+  let hoverT;
+  $('hubGrid').addEventListener('mouseover', e => { const c = e.target.closest('[data-game]'); if (!c) return; clearTimeout(hoverT); hoverT = setTimeout(() => feature(c.dataset.game), 140); });
+  $('hubGrid').addEventListener('focusin', e => { const c = e.target.closest('[data-game]'); if (c) feature(c.dataset.game); });
+  $('hubPlay').onclick = () => featured && startDaily(featured);
+  // The row scrolls sideways: the mouse wheel, or the arrows at each end
+  const row = $('hubGrid');
+  function arrows() { $('hubPrev').hidden = row.scrollLeft < 8; $('hubNext').hidden = row.scrollLeft + row.clientWidth > row.scrollWidth - 8; }
+  row.addEventListener('scroll', arrows, { passive: true });
+  row.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { row.scrollBy({ left: e.deltaY * 1.2 }); e.preventDefault(); } }, { passive: false });
+  $('hubPrev').onclick = () => row.scrollBy({ left: -row.clientWidth * 0.8, behavior: 'smooth' });
+  $('hubNext').onclick = () => row.scrollBy({ left: row.clientWidth * 0.8, behavior: 'smooth' });
+  addEventListener('resize', () => { if (!$('soloHub').hidden) arrows(); });
 
   async function startDaily(game) {
     const name = ($('hubName').value.trim() || localStorage.getItem('answers-name') || 'Player').slice(0, 16);
@@ -175,7 +220,7 @@
     const s = load()[game];
     A.showScreen('soloDone');
     document.querySelector('#soloDone .sd-card').style.setProperty('--c', g.color);
-    $('sdPic').innerHTML = A.propShot && A.propShot(game) ? `<img src="${A.propShot(game)}" alt="">` : '';
+    $('sdPic').innerHTML = `<img src="${pic(game)}" alt="">`;
     $('sdGame').textContent = `${g.name} · ${new Date(day + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`;
     $('sdScore').textContent = fmt(r.score);
     $('sdNote').textContent = r.was.best == null ? 'Your first score. Come back tomorrow for a new one!'

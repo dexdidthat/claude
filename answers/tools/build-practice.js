@@ -19,6 +19,8 @@ const PUB = path.join(ROOT, 'public');
   copy('vendor/three.module.min.js');
   fs.mkdirSync(path.join(OUT, 'audio/bee'), { recursive: true });
   for (const f of fs.readdirSync(path.join(PUB, 'audio/bee'))) copy('audio/bee/' + f); // the Spelling Bee pronouncer
+  fs.mkdirSync(path.join(OUT, 'img/daily'), { recursive: true });
+  for (const f of fs.readdirSync(path.join(PUB, 'img/daily'))) copy('img/daily/' + f); // the Daily Games pictures
   // Claude pages can't serve .bin files, so the face detector's weights travel inside a .js file
   // and shim.js hands them out when the detector asks for them.
   const models = {};
