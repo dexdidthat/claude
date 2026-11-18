@@ -1348,6 +1348,35 @@ props.faces = (() => {
   };
   return g;
 })();
+props.poker = (() => {
+  // A fanned royal flush over stacks of chips, slowly turning
+  const g = new THREE.Group();
+  const card = (label, red, i) => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 180;
+    const x = c.getContext('2d');
+    x.fillStyle = '#fbfaf6'; x.beginPath(); x.roundRect(2, 2, 124, 176, 12); x.fill();
+    x.fillStyle = red ? '#d3263b' : '#16171d'; x.font = '800 44px system-ui'; x.textBaseline = 'top'; x.fillText(label, 10, 8);
+    x.font = '84px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('♥', 64, 112);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.6), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }));
+    const piv = new THREE.Group(); piv.add(m); m.position.y = 0.9;
+    piv.rotation.z = (2 - i) * 0.22; piv.position.z = i * 0.02;
+    return piv;
+  };
+  const fan = new THREE.Group();
+  ['10', 'J', 'Q', 'K', 'A'].forEach((l, i) => fan.add(card(l, true, i)));
+  fan.position.y = 0.9;
+  g.add(fan);
+  const colors = [0xd8263a, 0x1f6b3a, 0x1d1a2e, 0xf2c14e];
+  colors.forEach((col, k) => {
+    const st = new THREE.Group();
+    for (let i = 0; i < 5 + k * 2; i++) { const c = outlined(new THREE.CylinderGeometry(0.42, 0.42, 0.13, 24), col, 0.06); c.position.y = i * 0.14; st.add(c); }
+    st.position.set((k - 1.5) * 1.05, -1.1, 0.6 - (k % 2) * 0.5);
+    g.add(st);
+  });
+  g.userData.tick = t => { g.rotation.y = Math.sin(t * 0.7) * 0.5; fan.rotation.z = Math.sin(t * 1.3) * 0.06; };
+  return g;
+})();
 props.spell = (() => {
   // A cartoon bee buzzing round a spelling-bee microphone
   const g = new THREE.Group();

@@ -48,9 +48,10 @@ const PUB = path.join(ROOT, 'public');
   }
   mods['public/js/shared/objects'] = fs.readFileSync(path.join(PUB, 'js/shared/objects.js'), 'utf8');
   mods['public/js/shared/looks'] = fs.readFileSync(path.join(PUB, 'js/shared/looks.js'), 'utf8');
+  mods['public/js/shared/poker'] = fs.readFileSync(path.join(PUB, 'js/shared/poker.js'), 'utf8');
   mods.itunes = 'module.exports = { find: async () => null, clip: async () => { throw new Error("no music in practice mode"); } };';
   mods.wiki = 'module.exports = { find: async () => null, photo: async () => ({}), ready: () => false, lookupAll: async () => {} };';
-  const data = `window.PRACTICE_LINEUP = 'drawline,oddone,niche,ballpark,clout,typerace,spell,pitch,kickoff,slice,faces';
+  const data = `window.PRACTICE_LINEUP = 'drawline,oddone,niche,ballpark,clout,typerace,spell,pitch,kickoff,slice,faces,poker';
 window.PRACTICE_MERGES = ${JSON.stringify(merges)};
 window.PRACTICE_MODULES = {
 ${Object.entries(mods).map(([k, v]) => `  ${JSON.stringify(k)}: ${wrap(v)}`).join(',\n')}

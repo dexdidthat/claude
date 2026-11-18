@@ -1552,3 +1552,56 @@ body[data-screen="game"][data-mode="clout"] #playerTray { display: none; }
 .b3-label em { display: none; font-style: normal; font-family: var(--display); font-weight: 800; font-size: 1.1rem; color: #ffd23f; text-shadow: 0 0 12px rgba(255,190,60,.8); }
 .b3-label.homer em { display: block; }
 .b3-label.homer { border-color: #ffd23f; }
+
+/* ---------- Final Hand: five-card draw at a 3D table ---------- */
+body[data-screen="game"][data-mode="poker"] #playerTray { display: none; }
+body[data-screen="game"][data-mode="poker"] { background: #0b0807; }
+.pk-stage { position: relative; flex: 1; min-height: 560px; width: 100%; }
+.pk-table { position: absolute; inset: 0; }
+.p3 { position: absolute; inset: 0; border-radius: 18px; overflow: hidden; background: #0b0807; }
+.p3 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.p3-labels { position: absolute; inset: 0; pointer-events: none; }
+.p3-label { position: absolute; left: 0; top: 0; text-align: center; white-space: nowrap; padding: 4px 10px; border-radius: 10px; background: rgba(12,8,6,.8); border: 1px solid var(--c, #fff); }
+.p3-label b { display: block; font-size: .85rem; color: #fff; }
+.p3-label span { display: block; font-size: .78rem; color: #f2c14e; font-variant-numeric: tabular-nums; }
+.p3-label small { display: block; font-size: .72rem; color: #a9b0c0; }
+.p3-label.win { box-shadow: 0 0 22px rgba(242,193,78,.7); border-color: #f2c14e; }
+.pk-top { position: absolute; top: 12px; left: 16px; z-index: 3; display: flex; gap: 14px; align-items: baseline; padding: 8px 14px; border-radius: 12px; background: rgba(12,8,6,.75); }
+.pk-top b { font-family: var(--display); font-size: 1.1rem; color: #fff; }
+.pk-top span { color: #cdb98a; }
+.pk-top span b { color: #f2c14e; font-size: 1.2rem; }
+.pk-status { margin: 0 0 4px; max-width: 720px; text-align: center; padding: 8px 16px; border-radius: 12px; background: rgba(12,8,6,.75); color: #f3ead8; font-weight: 600; }
+.pk-me { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.pk-cards { display: flex; gap: 10px; }
+.pk-card { position: relative; width: 84px; height: 118px; border-radius: 10px; border: 0; padding: 0; background: #fbfaf6; color: #16171d; box-shadow: 0 10px 24px rgba(0,0,0,.5); font-family: var(--display); cursor: default; transition: transform .18s, box-shadow .18s; animation: pkDeal .45s var(--d) cubic-bezier(.2,1.3,.4,1) both; }
+.pk-card.red { color: #d3263b; }
+.pk-card:not([disabled]) { cursor: pointer; }
+.pk-card:not([disabled]):hover { transform: translateY(-6px); }
+.pk-card.out { transform: translateY(-22px) rotate(-3deg); box-shadow: 0 0 0 3px #f2c14e, 0 16px 30px rgba(0,0,0,.55); opacity: .85; }
+.pk-card.fresh { animation: pkDeal .5s var(--d) cubic-bezier(.2,1.3,.4,1) both; box-shadow: 0 0 0 3px #7dffb0, 0 10px 24px rgba(0,0,0,.5); }
+.pk-card.back { background: repeating-linear-gradient(45deg, #8c1d2f 0 6px, #761728 6px 12px); box-shadow: inset 0 0 0 5px #fbfaf6, 0 10px 24px rgba(0,0,0,.5); }
+.pk-card .tl, .pk-card .br { position: absolute; display: flex; flex-direction: column; align-items: center; font-weight: 800; font-size: 1.15rem; line-height: 1; }
+.pk-card .tl { top: 7px; left: 8px; } .pk-card .br { bottom: 7px; right: 8px; transform: rotate(180deg); }
+.pk-card i { font-style: normal; font-size: .95rem; }
+.pk-card .mid { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.6rem; }
+.pk-card em { position: absolute; top: -26px; left: 50%; translate: -50% 0; font-style: normal; font-size: .72rem; font-weight: 800; color: #1a1300; background: #f2c14e; padding: 2px 8px; border-radius: 8px; }
+@keyframes pkDeal { from { transform: translateY(60px) rotate(8deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.pk-myhand { margin: 0; font-family: var(--display); font-weight: 800; color: #f2c14e; text-shadow: 0 2px 10px #000; min-height: 1.3em; }
+.pk-wager, .pk-draw { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: rgba(12,8,6,.85); border: 1px solid rgba(242,193,78,.3); }
+.pk-wager[hidden], .pk-draw[hidden] { display: none; }
+.pk-stack { font-size: .8rem; color: #cdb98a; display: flex; flex-direction: column; }
+.pk-stack b { color: #fff; font-size: 1rem; }
+.pk-bet { display: flex; align-items: center; gap: 6px; }
+.pk-bet b { min-width: 74px; text-align: center; font-family: var(--display); font-size: 1.4rem; color: #f2c14e; font-variant-numeric: tabular-nums; }
+.pk-bet button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #5a4a2a; background: #241a12; color: #fff; font-size: 1.1rem; cursor: pointer; }
+#pkSlider { width: 160px; accent-color: #f2c14e; }
+.pk-chips { display: flex; gap: 6px; }
+.pk-chips button { padding: 6px 10px; border-radius: 999px; border: 2px dashed rgba(255,255,255,.35); background: #1f6b3a; color: #fff; font-weight: 700; font-size: .8rem; cursor: pointer; }
+.pk-chips button.allin { background: #a3162c; }
+.pk-chips button:first-child { background: #3a3f4c; }
+.intro[data-mode="poker"] .intro-name { color: #f2c14e; text-shadow: 0 0 24px rgba(242,193,78,.45); }
+.pk-cards.settled .pk-card:not(.fresh) { animation: none; }
+#pkLock { white-space: nowrap; }
+.pk-stack em { font-style: normal; font-size: .7rem; color: #9fe8bb; }
+.pk-stack { min-width: 130px; }
+.pk-stack em { display: block; }

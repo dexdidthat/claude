@@ -414,6 +414,30 @@
         </div>
 
         <!-- Earworm -->
+        <!-- Final Hand: five-card draw for your points -->
+        <div id="mode-poker" class="mode" hidden>
+          <div id="pkStage" class="pk-stage">
+            <div id="pkTable" class="pk-table"></div>
+            <div class="pk-top"><b id="pkHandNo"></b><span id="pkPot"></span></div>
+            <div class="pk-me">
+              <p id="pkStatus" class="pk-status"></p>
+              <div id="pkCards" class="pk-cards"></div>
+              <p id="pkMyHand" class="pk-myhand"></p>
+              <div id="pkWager" class="pk-wager" hidden>
+                <div class="pk-stack">Your stack <b id="pkBank"></b></div>
+                <div class="pk-bet"><button id="pkMinus" type="button">−</button><b id="pkAmount">0</b><button id="pkPlus" type="button">+</button></div>
+                <input id="pkSlider" type="range" min="0" max="100" step="5">
+                <div class="pk-chips"><button data-f="0" type="button">Check</button><button data-f="0.1" type="button">10%</button><button data-f="0.25" type="button">25%</button><button data-f="0.5" type="button">Half</button><button data-f="1" type="button" class="allin">All in</button></div>
+                <button id="pkLock" class="btn primary" type="button">Bet it</button>
+              </div>
+              <div id="pkDraw" class="pk-draw" hidden>
+                <button id="pkSwap" class="btn primary" type="button">Keep all</button>
+              </div>
+            </div>
+          </div>
+          <div id="pkResults" class="results" hidden></div>
+        </div>
+
         <div id="mode-tune" class="mode" hidden>
           <div id="tuneStage" class="tune-stage">
             <div class="tune-top">
@@ -487,6 +511,8 @@
   <script src="/js/niche.js"></script>
   <script src="/js/slice.js"></script>
   <script src="/js/tune.js"></script>
+  <script src="/js/shared/poker.js"></script>
+  <script src="/js/poker.js"></script>
   <script src="/js/typerace.js"></script>
   <script src="/js/faces.js"></script>
   <script src="/js/spell.js"></script>
@@ -501,5 +527,6 @@
   <script type="module" src="/js/niche3d.js"></script>
   <script type="module" src="/js/ballpark3d.js"></script>
   <script type="module" src="/js/clout3d.js"></script>
+  <script type="module" src="/js/poker3d.js"></script>
 </body>
 </html>

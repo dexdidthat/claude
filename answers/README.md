@@ -1,6 +1,6 @@
 # Answers
 
-A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, TO DA HOUSE!, Fair Split, Face Mash and Earworm. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
+A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, TO DA HOUSE!, Fair Split, Face Mash and Earworm, and it always ends with Final Hand, a poker round where you bet the points you've made. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
 
 ## Run it
 
@@ -39,7 +39,7 @@ The host's screen gets a button at the bottom to skip the intro, end a game earl
 
 ### Scoring and comebacks
 
-Points add up across the whole show; the podium at the end shows the totals. To give players who are behind a chance to catch up, **the last two games are worth more**: the second-to-last pays **×1.5** and the final game pays **×3**. The multiplier shows on the lineup in the lobby, on the game's intro card ("⚡ TRIPLE POINTS! ⚡"), at the top of the screen during play, on the standings ("next up… TRIPLE points!") and on each player's score bubble. It follows whatever games the host has switched on.
+Points add up across the whole show; the podium at the end shows the totals. To give players who are behind a chance to catch up, **the last two games are worth more**: the second-to-last pays **×1.5** and the last regular game pays **×3** (then Final Hand, where you bet your own points, isn't multiplied). The multiplier shows on the lineup in the lobby, on the game's intro card ("⚡ TRIPLE POINTS! ⚡"), at the top of the screen during play, on the standings ("next up… TRIPLE points!") and on each player's score bubble. It follows whatever games the host has switched on.
 
 **Volume:** a small speaker in the bottom-left corner of every screen controls all game sound (the Spelling Bee voice, Earworm's songs, Pitch Finder's notes). Hover to get a slider, click the speaker to mute. It's remembered on each computer, and the per-game sliders still work on top of it.
 
@@ -179,6 +179,18 @@ Two famous people merged into one face. Each round the **MASH-O-MATIC 3000** lab
   2. `tools/make-ai-merges.py` turns that morph into **one seamless, photoreal portrait**, the way face-blend games do it: a face-recognition model (InsightFace) reads each person's face as an "identity", the two identities are averaged, and a free photoreal image model (Stable Diffusion 1.5 "Realistic Vision" with IP-Adapter FaceID) repaints the morph steered toward that blended identity. It only repaints part of the way (strength 0.45), so pose, hair and clothes still come from the real pair while the seams and ghosting disappear. Everything is free and runs on a normal computer, about 35 seconds a face.
 - 126 merges of 47 people are in `public/faces/` (about 5 MB). Each room works through them without repeats.
 - Photos are each person's lead Wikipedia photo (freely licensed). `tools/merge-skip.json` lists people whose photo doesn't merge well (sunglasses, a microphone, a hand, a turned head); give them a better photo to bring them back.
+
+### Final Hand (always last): five-card draw for your points
+
+The show always ends at a poker table, like Final Jeopardy: you bet the points you've made.
+
+- **Three hands of five-card draw.** Everyone sits around a 3D felt table under a hanging lamp, with a chip stack as tall as their points. You're dealt 5 cards that only you can see (they come privately from the server).
+- **Bet in secret:** wager any amount of your points (chip buttons for 10%, 25%, half or all in, or the slider). Nobody sees your bet until everyone's in; then all the bets slide into the pot. Betting nothing sits the hand out. Short on points? You can still bet up to 100: the house covers it, so you can win with it but a loss never takes you below zero.
+- **Draw:** tap up to 3 cards to swap (they lift and say SWAP), or keep all five. Everyone can see how many cards each player swapped.
+- **Showdown:** everyone's cards flip over on the table, the best hand takes the pot and the chips slide over to them. Side pots keep it fair: you can only win as much from each player as you bet yourself, and ties split.
+- What you won or lost across the three hands is added to your final score, so the leader can blow it and someone behind can steal the win. In practice mode the bots bet bigger on better hands (and bluff now and then).
+
+Hands are scored by `public/js/shared/poker.js` (shared by the server and the browser); the table is `public/js/poker3d.js`.
 
 ### Game 5: Earworm
 

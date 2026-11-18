@@ -2,7 +2,7 @@
 // each at a different skill level. They play through the real game rules.
 (() => {
   const { engine, load } = window.PracticeEngine;
-  const DATASETS = load('datasets'), PROMPTS = load('niche-prompts'), Split = load('public/js/shared/objects'), Looks = load('public/js/shared/looks');
+  const DATASETS = load('datasets'), PROMPTS = load('niche-prompts'), Split = load('public/js/shared/objects'), Looks = load('public/js/shared/looks'), Poker = load('public/js/shared/poker');
   const BOTS = [['Robo Rita', 0.8], ['Beep Boop Bob', 0.55], ['Captain Byte', 0.3]]; // name, skill 0–1
   const rand = (a, b) => a + Math.random() * (b - a);
   const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
@@ -192,6 +192,24 @@
           break;
         }
 
+        case 'poker': {
+          // Bet more on a stronger hand (better bots bet bolder), then draw like a sensible player
+          const h = r.h;
+          if (h == null || h < 0 || !r.cards || !r.cards.get(bot.id)) break;
+          if (r.stage === 'wager') plan(bot, k + 'pw' + h, (r.stageStart - now) + rand(2500, 9000), () => {
+            if (room.round !== r || r.h !== h || r.stage !== 'wager') return;
+            const e = Poker.evaluate(r.cards.get(bot.id)), bank = Math.max(r.bank.get(bot.id) || 0, 100);
+            const share = [0.05, 0.18, 0.35, 0.5, 0.65, 0.7, 0.8, 0.95, 1, 1][e.cat] * (0.6 + s * 0.6) * rand(0.6, 1.3);
+            const amount = Math.random() < 0.15 && e.cat === 0 ? Math.round(bank * 0.3) : Math.round(Math.min(bank, bank * share) / 5) * 5; // the odd bluff
+            act(bot, { type: 'wager', h, amount });
+          });
+          if (r.stage === 'draw') plan(bot, k + 'pd' + h, (r.stageStart - now) + rand(1500, 6000), () => {
+            if (room.round !== r || r.h !== h || r.stage !== 'draw') return;
+            const keep = new Set(Poker.suggestKeep(r.cards.get(bot.id)));
+            act(bot, { type: 'draw', h, discard: [0, 1, 2, 3, 4].filter(i => !keep.has(i)).slice(0, 3) });
+          });
+          break;
+        }
         case 'clout': {
           // Sharper bots usually know which is bigger; everyone gets shakier as the gaps close
           if (r.stage !== 'pick' || !r.alive.has(bot.id)) break;
