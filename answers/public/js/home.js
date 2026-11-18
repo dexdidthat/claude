@@ -42,15 +42,70 @@
   }
   const fmt = n => (n == null || !isFinite(n) ? '—' : Math.round(n).toLocaleString('en-US'));
 
-  // ---------- the title: letters that bob, catching the light ----------
-  // The neon sign: "Party" in pink script tubing, "NIGHT" in cyan block letters. Now and then a
-  // letter flickers like a real sign.
+  // ---------- the neon sign ----------
+  // "Party" in pink script tubing, "NIGHT" in cyan block letters, a yellow star. Each letter is a
+  // glass tube (dim, always there) with the lit gas inside it, so when a letter flickers you can
+  // see the dark tube for a moment, like a real sign.
+  const tubes = (word, cls) => `<span class="${cls}">${[...word].map(c => `<span class="l" data-c="${c}"><b>${c}</b></span>`).join('')}</span>`;
+  const STAR = '<span class="neon-star" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3 L24.5 15 L37 15.5 L27 23.5 L30.5 36 L20 28.8 L9.5 36 L13 23.5 L3 15.5 L15.5 15 Z"/></svg></span>';
   const title = el => {
-    el.innerHTML = `<span class="neon-party">${[...'Party'].map((c, i) => `<span>${c}</span>`).join('')}</span><span class="neon-night">${[...'NIGHT'].map((c, i) => `<span>${c}</span>`).join('')}</span>`;
-    const letters = [...el.querySelectorAll('.neon-party span, .neon-night span')];
-    const flick = () => { const l = letters[Math.floor(Math.random() * letters.length)]; l.classList.remove('flicker'); void l.offsetWidth; l.classList.add('flicker'); setTimeout(flick, 2500 + Math.random() * 5000); };
-    setTimeout(flick, 1800 + Math.random() * 2000);
+    el.innerHTML = tubes('Party', 'neon-party') + `<span class="neon-row">${tubes('NIGHT', 'neon-night')}${STAR}</span>`;
+    const letters = [...el.querySelectorAll('.l')];
+    // Now and then one letter stutters (rare, and only a little)
+    const flick = () => {
+      if (!el.offsetParent) return setTimeout(flick, 3000);
+      const l = letters[Math.floor(Math.random() * letters.length)];
+      l.classList.remove('flicker'); void l.offsetWidth; l.classList.add('flicker');
+      setTimeout(flick, 7000 + Math.random() * 9000);
+    };
+    setTimeout(flick, 4000 + Math.random() * 4000);
   };
+  // Marquee bulbs around the board's edge, spaced evenly whatever size the board is
+  function bulbs(board) {
+    const host = board.querySelector('.neon-bulbs');
+    if (!host || !board.offsetWidth) return;
+    const W = board.offsetWidth, H = board.offsetHeight, gap = 30, inset = 9;
+    if (host.dataset.size === W + 'x' + H) return;
+    host.dataset.size = W + 'x' + H;
+    const pts = [], nx = Math.max(2, Math.round((W - 2 * inset) / gap)), ny = Math.max(1, Math.round((H - 2 * inset) / gap));
+    for (let i = 0; i < nx; i++) pts.push([inset + (W - 2 * inset) * i / nx, inset]);
+    for (let i = 0; i < ny; i++) pts.push([W - inset, inset + (H - 2 * inset) * i / ny]);
+    for (let i = 0; i < nx; i++) pts.push([W - inset - (W - 2 * inset) * i / nx, H - inset]);
+    for (let i = 0; i < ny; i++) pts.push([inset, H - inset - (H - 2 * inset) * i / ny]);
+    host.innerHTML = pts.map(([x, y], i) => `<i style="left:${x}px; top:${y}px; --k:${i % 3}"></i>`).join('');
+  }
+  // The swing: a slow pendulum, smooth and never quite the same twice. When the page opens the sign
+  // has just been nudged, so it swings a bit wider and settles. The little OPEN LATE tag hanging
+  // underneath lags behind it. Every so often the whole sign flickers, just a little.
+  const hangs = () => [...document.querySelectorAll('.neon-hang')].filter(h => h.offsetParent);
+  let t0 = performance.now(), lastShown = null;
+  function swing(now) {
+    requestAnimationFrame(swing);
+    const shown = hangs();
+    if (!shown.length) { lastShown = null; return; }
+    if (lastShown !== shown[0]) { lastShown = shown[0]; t0 = now; }
+    const t = (now - t0) / 1000;
+    const w = Math.PI * 2 / 6.8;
+    const amp = 1.05 + 0.35 * Math.sin(t * 0.11) + 2.6 * Math.exp(-t / 3.2);
+    const a = amp * Math.sin(w * t) + 0.15 * Math.sin(t * 0.37);
+    const v = Math.cos(w * t); // swing speed, for the tag's lag and the shadow
+    const tag = amp * 1.6 * Math.sin(w * t - 0.9) - a;
+    for (const h of shown) {
+      h.style.transform = `rotate(${a.toFixed(3)}deg)`;
+      h.style.setProperty('--tag', `${tag.toFixed(3)}deg`);
+      h.style.setProperty('--sx', `${(-a * 6 - v * 2).toFixed(1)}px`);
+    }
+  }
+  requestAnimationFrame(swing);
+  (function signFlicker() {
+    setTimeout(() => {
+      hangs().forEach(h => { h.classList.remove('flick'); void h.offsetWidth; h.classList.add('flick'); });
+      signFlicker();
+    }, 6000 + Math.random() * 10000);
+  })();
+  // Re-space the bulbs whenever a board changes size (the window, or the fonts arriving)
+  const ro = new ResizeObserver(es => es.forEach(e => bulbs(e.target)));
+  document.querySelectorAll('.neon-board').forEach(b => ro.observe(b));
   title($('homeTitle')); title($('multiTitle'));
 
   // ---------- home ----------
