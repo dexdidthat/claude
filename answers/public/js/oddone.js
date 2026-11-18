@@ -236,8 +236,108 @@
     if (o.dataset.html !== html) { o.innerHTML = html; o.dataset.html = html; }
     o.className = 'odd-overlay ' + (cls || '');
     o.hidden = false;
+    if (!/odd-found/.test(cls || '')) o.style.left = o.style.top = '';
   }
   const nameOf = id => { const p = A.state.players.find(x => x.id === id); return p ? A.escape(p.name) : 'Someone'; };
+
+  const CHECK = '<svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23"/><path d="M15 27 l8 8 l15 -17"/></svg>';
+  const CROSS = '<svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23"/><path d="M18 18 L34 34 M34 18 L18 34"/></svg>';
+  // The badge sits just above the odd one (or below it, if it's near the top)
+  function placeBadge(x, y, r) {
+    const o = $('oddOverlay'), c = $('oddCanvas'), cr = c.getBoundingClientRect(), wr = c.parentElement.getBoundingClientRect();
+    const px = cr.left - wr.left + x * view.s, above = y * view.s > 150;
+    const py = cr.top - wr.top + (above ? y - r * 2.1 : y + r * 2.1) * view.s;
+    o.style.left = Math.max(170, Math.min(wr.width - 170, px)) + 'px';
+    o.style.top = py + 'px';
+    o.dataset.side = above ? 'above' : 'below';
+  }
+  // A burst of little sparks and streamers from the odd one
+  function sparks(x, y, r) {
+    const cols = ['#ffd23f', '#2ee59d', '#4de1ff', '#ff5d8f', '#ffffff', '#b88cff'];
+    return Array.from({ length: 34 }, (_, k) => {
+      const a = (k / 34) * Math.PI * 2 + Math.random() * 0.3, v = 180 + Math.random() * 260;
+      return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, c: cols[k % cols.length], s: 3 + Math.random() * 4, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 14, strip: k % 3 === 0, delay: Math.random() * 0.08 };
+    });
+  }
+  // Its silhouette in one colour, for the outline
+  function silhouette(img, color) {
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+  function drawFound(ctx, sp, x, y, r, now, won, fo, scale) {
+    const e = (now - g.foundAt) / 1000;
+    const col = won ? '#2ee59d' : '#ff5a5f';
+    // Spotlight: everything but the odd one sinks into shadow
+    const R = r * 2.3;
+    const vg = ctx.createRadialGradient(x, y, R * 0.7, x, y, R * 3.2);
+    vg.addColorStop(0, 'rgba(8,6,18,0)'); vg.addColorStop(1, `rgba(8,6,18,${0.62 * fo})`);
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, FW, FH);
+    // A soft halo behind it
+    const hg = ctx.createRadialGradient(x, y, 0, x, y, R * 1.25);
+    hg.addColorStop(0, won ? `rgba(46,229,157,${0.45 * fo})` : `rgba(255,90,95,${0.35 * fo})`); hg.addColorStop(1, 'rgba(46,229,157,0)');
+    ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(x, y, R * 1.25, 0, 7); ctx.fill();
+    // Shockwave rings
+    if (won) for (const d of [0, 0.14]) {
+      const k = (e - d) / 0.75;
+      if (k > 0 && k < 1) {
+        ctx.strokeStyle = `rgba(255,255,255,${(1 - k) * 0.8})`; ctx.lineWidth = 7 * (1 - k) + 1;
+        ctx.beginPath(); ctx.arc(x, y, r * (1.2 + k * 3.2), 0, 7); ctx.stroke();
+      }
+    }
+    // The odd one pops up big, with a little wobble, then breathes
+    const k = Math.min(1, e / 0.55);
+    const pop = k < 1 ? 1 + 0.45 * (1 - Math.pow(1 - k, 3)) + 0.22 * Math.sin(k * Math.PI * 2.5) * (1 - k) : 1.45 + 0.035 * Math.sin((e - 0.55) * 4);
+    const rr = r * pop;
+    if (!g.sil || g.sil.src !== sp.target || g.sil.col !== col) g.sil = { src: sp.target, col, img: silhouette(sp.target, col), white: silhouette(sp.target, '#ffffff') };
+    // Outline: the silhouette stamped all round it, white inside the colour, glowing
+    const ow = r * 0.13 * pop;
+    ctx.save();
+    ctx.shadowColor = col; ctx.shadowBlur = 22 * scale * fo;
+    for (let a = 0; a < 16; a++) stamp(ctx, g.sil.img, x + Math.cos(a / 16 * 6.283) * ow * 1.9, y + Math.sin(a / 16 * 6.283) * ow * 1.9, rr);
+    ctx.restore();
+    for (let a = 0; a < 12; a++) stamp(ctx, g.sil.white, x + Math.cos(a / 12 * 6.283) * ow, y + Math.sin(a / 12 * 6.283) * ow, rr);
+    stamp(ctx, sp.target, x, y, rr);
+    // A quick white flash over it as it pops
+    if (e < 0.25) { ctx.globalAlpha = (1 - e / 0.25) * 0.7; stamp(ctx, g.sil.white, x, y, rr); ctx.globalAlpha = 1; }
+    // Sparks fly out, slow down and fall
+    for (const p of g.sparks || []) {
+      const tt = e - p.delay; if (tt <= 0 || tt > 1.6) continue;
+      const drag = (1 - Math.exp(-2.4 * tt)) / 2.4;
+      const px = p.x + p.vx * drag, py = p.y + p.vy * drag + 160 * tt * tt;
+      ctx.globalAlpha = Math.max(0, 1 - tt / 1.6);
+      ctx.fillStyle = p.c;
+      ctx.save(); ctx.translate(px, py); ctx.rotate(p.rot + p.spin * tt);
+      if (p.strip) ctx.fillRect(-p.s, -p.s * 0.35, p.s * 2.4, p.s * 0.7);
+      else { ctx.beginPath(); for (let j = 0; j < 8; j++) { const rad = j % 2 ? p.s * 0.4 : p.s * 1.2, a = j / 8 * 6.283; ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); } ctx.fill(); }
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+  // A little rising chime (brighter when it's you who found it)
+  function chime(mine) {
+    try {
+      const ac = chime.ac || (chime.ac = new (window.AudioContext || window.webkitAudioContext)());
+      const vol = (A.master ? A.master() : 1) * (mine ? 0.22 : 0.12);
+      if (!vol) return;
+      const notes = mine ? [659.3, 830.6, 987.8, 1318.5] : [587.3, 740];
+      notes.forEach((f, j) => {
+        const o = ac.createOscillator(), gn = ac.createGain(), t0 = ac.currentTime + j * 0.075;
+        o.type = 'triangle'; o.frequency.value = f;
+        gn.gain.setValueAtTime(0, t0); gn.gain.linearRampToValueAtTime(vol, t0 + 0.012); gn.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.55);
+        o.connect(gn).connect(ac.destination); o.start(t0); o.stop(t0 + 0.6);
+      });
+    } catch {}
+  }
+
+  // Where the odd one is on the page right now (used by the automated tests)
+  A.oddTarget = () => {
+    if (!g || !playing()) return null;
+    const W = g.waves[data().current]; if (!W) return null;
+    const [x, y] = toScreen(...position(W.blobs[W.targetIndex], Math.max(0, huntT()))), r = $('oddCanvas').getBoundingClientRect();
+    return { x: r.left + x * view.s, y: r.top + y * view.s };
+  };
 
   function frame() {
     if (!g) return;
@@ -259,19 +359,39 @@
     const now = Date.now();
 
     if (d.stage === 'hunt' && huntT() < 0) overlay(`Round ${i + 1}: ${ROUND_INFO[i]}<small>Get ready… ${Math.ceil(-huntT())}</small>`, 'odd-intro');
-    else if (d.stage === 'found') overlay(hunt.winner ? `${hunt.winner === A.myId() ? '🎉 You found it!' : '👀 ' + nameOf(hunt.winner) + ' found it!'}<small>${hunt.time.toFixed(1)}s</small>` : '⏰ Nobody found it!<small>It was this one</small>', (hunt.winner === A.myId() ? 'good' : 'bad') + ' odd-top');
+    else if (d.stage === 'found') {
+      const mine = hunt.winner === A.myId();
+      overlay(`<span class="of-icon">${hunt.winner ? CHECK : CROSS}</span><span class="of-text"><b>${hunt.winner ? (mine ? 'You found it' : nameOf(hunt.winner) + ' found it') : 'Nobody spotted it'}</b><small>${hunt.winner ? hunt.time.toFixed(1) + ' seconds' : 'This was the odd one'}</small></span>`,
+        'odd-found ' + (hunt.winner ? (mine ? 'mine' : 'theirs') : 'none'));
+    }
     else if (now < g.frozenUntil) overlay('🧊 Frozen!<small>Not that one</small>', 'bad');
     else overlay(null);
 
     const sp = spritesFor(i, scale);
-    if (huntT() >= 0 || d.stage !== 'hunt') {
-      W.blobs.forEach((b, k) => { const [x, y] = toScreen(...position(b, t)); stamp(ctx, k === W.targetIndex ? sp.target : sp.decoy, x, y, b.r); });
+    const found = d.stage === 'found';
+    const tb = W.blobs[W.targetIndex];
+    const [tx, ty] = toScreen(...position(tb, t));
+    if (found && g.foundKey !== i) {
+      g.foundKey = i; g.foundAt = now; g.sparks = hunt.winner ? sparks(tx, ty, tb.r) : [];
+      if (hunt.winner) chime(hunt.winner === A.myId());
+      placeBadge(tx, ty, tb.r);
     }
-    if (d.stage === 'found') {
-      const [x, y] = toScreen(...position(W.blobs[W.targetIndex], t));
-      ctx.strokeStyle = hunt.winner ? '#2ee59d' : '#ff5a5f'; ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.arc(x, y, 38 + (now % 700) / 35, 0, 7); ctx.stroke();
+    // The moment it's found: the crowd steps back and dims, a spotlight lands on the odd one
+    const fe = found ? Math.min(1, (now - g.foundAt) / 650) : 0, fo = 1 - Math.pow(1 - fe, 3);
+    if (huntT() >= 0 || !found) {
+      W.blobs.forEach((b, k) => {
+        if (k === W.targetIndex && found) return;
+        let [x, y] = toScreen(...position(b, t));
+        if (fo) {
+          const dx = x - tx, dy = y - ty, dist = Math.hypot(dx, dy) || 1, push = fo * 46 * Math.exp(-dist / 220);
+          x += dx / dist * push; y += dy / dist * push;
+          ctx.globalAlpha = 1 - 0.7 * fo;
+        }
+        stamp(ctx, k === W.targetIndex ? sp.target : sp.decoy, x, y, b.r);
+      });
+      ctx.globalAlpha = 1;
     }
+    if (found) drawFound(ctx, sp, tx, ty, tb.r, now, !!hunt.winner, fo, scale);
     if (g.miss && now - g.miss.time < 600) {
       const [x, y] = toScreen(...g.miss.at);
       ctx.strokeStyle = '#ff5a5f'; ctx.lineWidth = 6;

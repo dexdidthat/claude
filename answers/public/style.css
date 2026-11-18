@@ -1809,3 +1809,24 @@ body[data-screen="home"] .practice-tag, body[data-screen="soloHub"] .practice-ta
 .home .neon-party { font-size: clamp(4.2rem, 8.5vw, 8rem); }
 .home .neon-night { font-size: clamp(2.5rem, 5vw, 4.6rem); }
 .home .neon-board { padding: 16px 44px 22px; }
+
+/* ---------- Odd One Out: the "found it" badge, springing up next to the odd one ---------- */
+.odd-overlay.odd-found { translate: -50% -100%; display: flex; align-items: center; gap: 12px; padding: 10px 22px 10px 12px; border-radius: 999px; text-align: left;
+  background: rgba(14,12,26,.82); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.14); color: #fff; font-size: 1.35rem;
+  box-shadow: 0 16px 40px rgba(0,0,0,.45), 0 0 0 1px rgba(0,0,0,.2); --c: #2ee59d;
+  animation: ofIn .6s .12s cubic-bezier(.2,1.5,.35,1) both; }
+.odd-overlay.odd-found[data-side="below"] { translate: -50% 0; }
+.odd-overlay.odd-found.none { --c: #ff5a5f; }
+.odd-overlay.odd-found.theirs { --c: #4de1ff; }
+.odd-overlay.odd-found::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 14px; height: 14px; translate: -50% 0; rotate: 45deg; background: inherit; border-right: 1px solid rgba(255,255,255,.14); border-bottom: 1px solid rgba(255,255,255,.14); }
+.odd-overlay.odd-found[data-side="below"]::after { bottom: auto; top: -7px; rotate: 225deg; }
+.of-icon { width: 40px; height: 40px; flex: none; }
+.of-icon svg { width: 100%; height: 100%; fill: none; stroke: var(--c); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 6px var(--c)); }
+.of-icon circle { stroke-dasharray: 145; stroke-dashoffset: 145; animation: ofDraw .45s .3s ease-out forwards; }
+.of-icon path { stroke-dasharray: 50; stroke-dashoffset: 50; animation: ofDraw .3s .62s ease-out forwards; }
+.of-text b { display: block; white-space: nowrap; font-family: var(--display); font-weight: 700; letter-spacing: -.01em; line-height: 1.05; }
+.of-text small { display: block; font-family: var(--body, inherit); font-size: .85rem; color: rgba(255,255,255,.62); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.odd-overlay.odd-found .of-text { animation: ofText .4s .35s ease-out both; }
+@keyframes ofIn { 0% { opacity: 0; transform: translateY(18px) scale(.6); filter: blur(6px); } 60% { opacity: 1; filter: blur(0); } 100% { opacity: 1; transform: none; } }
+@keyframes ofDraw { to { stroke-dashoffset: 0; } }
+@keyframes ofText { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
