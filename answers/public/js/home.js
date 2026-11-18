@@ -43,7 +43,14 @@
   const fmt = n => (n == null || !isFinite(n) ? '—' : Math.round(n).toLocaleString('en-US'));
 
   // ---------- the title: letters that bob, catching the light ----------
-  const title = el => { el.innerHTML = ['Party', 'Night'].map((w, k) => `<div class="pn-line">${[...w].map((c, i) => `<span style="--i:${i + k * 6}">${c}</span>`).join('')}</div>`).join(''); };
+  // The neon sign: "Party" in pink script tubing, "NIGHT" in cyan block letters. Now and then a
+  // letter flickers like a real sign.
+  const title = el => {
+    el.innerHTML = `<span class="neon-party">${[...'Party'].map((c, i) => `<span>${c}</span>`).join('')}</span><span class="neon-night">${[...'NIGHT'].map((c, i) => `<span>${c}</span>`).join('')}</span>`;
+    const letters = [...el.querySelectorAll('.neon-party span, .neon-night span')];
+    const flick = () => { const l = letters[Math.floor(Math.random() * letters.length)]; l.classList.remove('flicker'); void l.offsetWidth; l.classList.add('flicker'); setTimeout(flick, 2500 + Math.random() * 5000); };
+    setTimeout(flick, 1800 + Math.random() * 2000);
+  };
   title($('homeTitle')); title($('multiTitle'));
 
   // ---------- home ----------

@@ -1707,3 +1707,41 @@ body[data-screen="game"][data-mode="poker"] { background: #0b0807; }
 .logo { font-family: 'Fredoka', var(--display); font-weight: 700; font-size: 1.6rem; background: linear-gradient(90deg, #ffd23f, #ff8a3d, #ff4d8d); -webkit-background-clip: text; background-clip: text; color: transparent; border: 0; cursor: pointer; }
 /* Practice mode's "vs computer players" tag only belongs to the multiplayer screens */
 body[data-screen="home"] .practice-tag, body[data-screen="soloHub"] .practice-tag, body[data-screen="soloDone"] .practice-tag, body.solo-game .practice-tag { display: none; }
+
+/* ---------- The neon sign, hanging from the top of the page ---------- */
+.home { grid-template-rows: auto 1fr; align-items: start; }
+.home-title { grid-column: 1 / -1; grid-row: 1; display: flex; flex-direction: column; align-items: center; margin-top: -4vh; }
+.home-door.multi, .home-door.solo { grid-row: 2; align-self: center; }
+.home-door.multi { grid-column: 1; } .home-door.solo { grid-column: 3; }
+.neon-hang { position: relative; padding-top: 16vh; transform-origin: 50% 0; animation: neonSwing 7s ease-in-out infinite; }
+@keyframes neonSwing { 0%, 100% { transform: rotate(-1.1deg); } 50% { transform: rotate(1.1deg); } }
+/* Two chains from the ceiling down to the board */
+.neon-chain { position: absolute; top: 0; height: calc(16vh + 14px); width: 8px; z-index: 0;
+  background: repeating-linear-gradient(180deg, #8d93a3 0 7px, #3a3f4c 7px 9px, #b8bdca 9px 14px, #2a2e38 14px 16px); border-radius: 4px; box-shadow: 0 0 6px rgba(0,0,0,.5); }
+.neon-chain.left { left: 14%; } .neon-chain.right { right: 14%; }
+.neon-board { position: relative; z-index: 1; padding: 22px 54px 30px; border-radius: 26px;
+  background: linear-gradient(160deg, rgba(30,24,44,.85), rgba(12,10,20,.92)); border: 2px solid rgba(255,255,255,.08);
+  box-shadow: 0 30px 70px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08), 0 0 120px rgba(255,46,136,.25), 0 0 220px rgba(46,214,255,.15); }
+.screw { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #e9ecf2, #6b7080 70%); box-shadow: 0 1px 2px #000; }
+.screw::after { content: ''; position: absolute; left: 2px; right: 2px; top: 5px; height: 2px; background: #3b3f4a; transform: rotate(35deg); }
+.screw.tl { top: 12px; left: 12px; } .screw.tr { top: 12px; right: 12px; } .screw.bl { bottom: 12px; left: 12px; } .screw.br { bottom: 12px; right: 12px; }
+/* Glowing tubes: a hot white core and colored light around it */
+.neon-sign { margin: 0; display: flex; flex-direction: column; align-items: center; line-height: .85; white-space: nowrap; }
+.neon-party { font-family: 'Neonderthaw', cursive; font-weight: 400; font-size: clamp(5.5rem, 12vw, 10.5rem); color: #ffe6f2; transform: rotate(-6deg); margin: 0 0 -.12em -.3em;
+  text-shadow: 0 0 2px #fff, 0 0 6px #ff7ab6, 0 0 14px #ff2e88, 0 0 28px #ff2e88, 0 0 52px #ff1a75, 0 0 90px #ff1a75; }
+.neon-night { font-family: 'Tilt Neon', sans-serif; font-size: clamp(3.2rem, 7vw, 6rem); letter-spacing: .14em; color: #e6fbff; margin-left: .7em;
+  text-shadow: 0 0 2px #fff, 0 0 6px #7ef2ff, 0 0 14px #2ed6ff, 0 0 28px #2ed6ff, 0 0 52px #10a8ff, 0 0 90px #10a8ff; }
+.neon-sign > span > span { display: inline-block; animation: neonHum 4s ease-in-out infinite; }
+.neon-sign span.flicker { animation: neonFlicker .9s linear 1; }
+@keyframes neonHum { 0%, 100% { opacity: 1; } 50% { opacity: .93; } }
+@keyframes neonFlicker { 0% { opacity: 1; } 8% { opacity: .15; } 12% { opacity: 1; } 18% { opacity: .3; } 22% { opacity: 1; } 60% { opacity: .85; } 100% { opacity: 1; } }
+.neon-sign.small .neon-party { font-size: clamp(3.6rem, 7vw, 6rem); }
+.neon-sign.small .neon-night { font-size: clamp(2.2rem, 4.2vw, 3.6rem); }
+.home-sub { margin-top: 22px; }
+.neon-hang { padding-top: 11vh; }
+.neon-chain { height: calc(11vh + 14px); }
+.neon-party { margin-bottom: -.04em; }
+.home-door { min-height: 0; padding: 24px 26px; }
+.home-cast { height: 96px; } .home-cast img { width: 92px; height: 92px; }
+.home-cal { margin-bottom: 8px; } .home-cal b { font-size: 2.3rem !important; padding: 4px 0 6px; }
+.home { padding-top: 0; padding-bottom: 3vh; }
