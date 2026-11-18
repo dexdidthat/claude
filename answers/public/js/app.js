@@ -71,6 +71,16 @@ window.A = (() => {
     else sessionStorage.removeItem('answers');
   };
 
+  // Leave the room you're in (back to the menus)
+  A.leave = () => {
+    if (source) source.close();
+    source = null;
+    A.save(null);
+    A.state = null;
+    if (!window.ANSWERS_PRACTICE) history.replaceState(null, '', '/');
+    if (A.stage3d) A.stage3d.sync(null, null);
+  };
+
   A.connect = () => {
     if (source) source.close();
     source = new EventSource(`/api/events?code=${A.session.code}&playerId=${A.session.playerId}`);
@@ -88,21 +98,22 @@ window.A = (() => {
       if (source.readyState === EventSource.CLOSED) {
         A.save(null);
         A.state = null;
-        A.showScreen('splash');
+        A.showScreen(A.goHome ? 'home' : 'splash');
         A.homeError('That room has closed. Host a new game!');
       }
     };
   };
 
   // ---------- screens ----------
-  const SCREENS = ['splash', 'lobby', 'intro', 'game', 'standings', 'final'];
+  const SCREENS = ['home', 'soloHub', 'soloDone', 'splash', 'lobby', 'intro', 'game', 'standings', 'final'];
   A.showScreen = name => {
     for (const s of SCREENS) $(s).hidden = s !== name;
-    $('topBar').hidden = name === 'splash';
+    $('topBar').hidden = ['home', 'splash', 'soloHub', 'soloDone'].includes(name);
     $('roomBadge').hidden = !A.state;
     if (A.state) $('roomBadge').textContent = 'Room ' + A.state.code;
     if (document.body.dataset.screen !== name) window.scrollTo(0, 0);
     document.body.dataset.screen = name;
+    document.body.classList.toggle('solo-game', !!(A.state && A.state.solo));
   };
 
   A.homeError = msg => {
@@ -114,7 +125,7 @@ window.A = (() => {
     const s = A.state;
     if (!s) return;
     switch (s.phase) {
-      case 'lobby': renderLobby(); break;
+      case 'lobby': if (!s.solo) renderLobby(); break; // a daily starts by itself
       case 'intro': renderIntro(); break;
       case 'playing':
       case 'reveal': renderGame(prev); break;
@@ -241,6 +252,7 @@ window.A = (() => {
   }
 
   function renderFinal(prev) {
+    if (A.state.solo && A.soloFinished) return A.soloFinished(A.state, prev); // a daily game: your score card
     A.showScreen('final');
     const list = ranked();
     const order = [1, 0, 2]; // 2nd, 1st, 3rd
@@ -279,7 +291,7 @@ window.A = (() => {
     const s = A.state;
     const labels = {
       intro: 'Skip intro', playing: s.round && s.round.mode === 'tune' ? 'Skip song ⏭' : 'Reveal now',
-      reveal: s.round && s.round.number >= s.round.of ? 'Final results 🏆' : 'Show standings →',
+      reveal: s.solo ? 'See my score →' : s.round && s.round.number >= s.round.of ? 'Final results 🏆' : 'Show standings →',
       standings: 'Next game →',
     };
     const label = labels[s.phase];

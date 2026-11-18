@@ -1695,7 +1695,8 @@ function placeFinal(players) {
 
 function sync(state, prev) {
   const phase = state ? state.phase : null;
-  const next = phase === 'playing' && state.round && state.round.mode === 'spell' ? 'bee'
+  const next = state && state.solo && (phase === 'final' || phase === 'lobby') ? null // daily solo: no lobby, no podium
+    : phase === 'playing' && state.round && state.round.mode === 'spell' ? 'bee'
     : ({ lobby: 'lobby', intro: 'intro', standings: 'standings', final: 'final' })[phase] || null;
   const changed = next !== mode;
   mode = next;
@@ -2018,9 +2019,40 @@ const shot = (() => {
   };
 })();
 
-A.stage3d = { sync, makeNoodle, animateNoodle, THREE }; // other 3D scenes (Niche) reuse the characters
+A.stage3d = { sync, makeNoodle, animateNoodle, THREE };
+
+// Pictures of each game's intro prop, for the Daily Games cards
+A.propShot = (() => {
+  let r3;
+  try { r3 = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch { return null; }
+  r3.setSize(400, 260); r3.setPixelRatio(1);
+  const s3 = new THREE.Scene();
+  s3.add(new THREE.HemisphereLight(0xffffff, 0xffe2c0, 1.7));
+  const l = new THREE.DirectionalLight(0xffffff, 2.3); l.position.set(4, 9, 7); s3.add(l);
+  const cam = new THREE.PerspectiveCamera(32, 400 / 260, 0.1, 100);
+  cam.position.set(0, 1.4, 12.5); cam.lookAt(0, 0.75, 0);
+  const cache = new Map();
+  return mode => {
+    if (cache.has(mode)) return cache.get(mode);
+    const p = props[mode];
+    if (!p) return null;
+    const parent = p.parent, vis = p.visible, pos = p.position.clone(), sc = p.scale.clone(), rot = p.rotation.clone();
+    s3.add(p); p.visible = true;
+    p.userData.tick(1.3);
+    const k = p.userData.fit * 1.5; p.scale.setScalar(k); p.position.set(0, 0.75 - p.userData.cy * k, 0);
+    p.rotation.y += 0.35;
+    r3.render(s3, cam);
+    const url = r3.domElement.toDataURL('image/png');
+    s3.remove(p); if (parent) parent.add(p);
+    p.visible = vis; p.position.copy(pos); p.scale.copy(sc); p.rotation.copy(rot);
+    cache.set(mode, url);
+    return url;
+  };
+})();
+// other 3D scenes (Niche) reuse the characters
 A.avatarURL = p => (shot ? shot(p.id, p.color, p.look, 'bust') : null);
 // Pictures of a look for the customise panel's option buttons.
 A.lookURL = (color, look, framing) => (shot ? shot('opt', color, look, framing) : null);
 document.body.classList.add('has3d');
 if (A.state) A.render();
+if (A.onStage3d) A.onStage3d(); // tell the menus the 3D pictures are ready

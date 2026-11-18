@@ -31,6 +31,7 @@
     if (!window.A || !A.session) return;
     const room = engine.rooms.get(A.session.code);
     if (!room) return;
+    if (room.solo) return; // daily solo games are just you
     if (code !== room.code) addBots(room);
     const r = room.round;
     if (room.phase !== 'playing' || !r) return;

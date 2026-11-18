@@ -1,6 +1,19 @@
-# Answers
+# Party Night
 
-A live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, TO DA HOUSE!, Fair Split, Face Mash and Earworm, and it always ends with Final Hand, a poker round where you bet the points you've made. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
+Game night, every night. The home page is the name, big in the middle, with two doors: **Multiplayer** on the left and **Daily Games** on the right.
+
+**Multiplayer** is a live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, TO DA HOUSE!, Fair Split, Face Mash and Earworm, and it always ends with Final Hand, a poker round where you bet the points you've made. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
+
+## Daily Games (single player)
+
+The right-hand door leads to every game on its own, as a daily: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, Fair Split, Face Mash and Earworm (TO DA HOUSE! and Final Hand need other people, so they're multiplayer only).
+
+- **The same game for everyone each day.** A daily room has its own random-number generator seeded from the date and the game, so everyone who plays Ballpark on November 18 gets the same four questions, and tomorrow's are new. (Every random pick a game makes goes through that generator; multiplayer rooms stay truly random.)
+- **Each game is a card** with a 3D picture of the game (its intro prop), the title, a one-liner, and your **today** and **best** scores. Played games are marked "✓ Played today"; the top shows your **day streak** and how many of today's games you've played.
+- **Scoring alone:** each game's normal points, except the last-one-standing games: Spelling Bee gives 100 per word you spell right, Clout 100 per right call, until you miss.
+- **After a game**, a score card shows today's score, today's best, your all-time best and your streak ("🏆 New all-time best!"), with Play again or More games.
+- Scores are kept on each computer (in the browser). A shared daily leaderboard would need a database; that's a good next step.
+- The logo in the top corner takes you home from a daily at any time.
 
 ## Run it
 

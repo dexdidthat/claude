@@ -103,7 +103,7 @@ const MODES = {
     rounds: 3, hunt: 25, show: 4, leadIn: 2500, max: [330, 330, 340],
     seconds: 25,
     setup(room, round) {
-      round.seed = crypto.randomInt(1, 2 ** 31);
+      round.seed = 1 + rndInt(2 ** 31 - 1);
       round.hunts = [];   // per round: { winner, time }
       round.current = -1;
       round.stage = 'loading';
@@ -307,7 +307,7 @@ MODES.slice = {
   seconds: 55,
   max: [330, 330, 340],
   setup(room, round) {
-    round.seed = crypto.randomInt(1, 2 ** 31);
+    round.seed = 1 + rndInt(2 ** 31 - 1);
     round.cuts = new Map(); // playerId → [{ line, small, diff }]
   },
   publicData(round, revealed) {
@@ -582,6 +582,13 @@ MODES.spell = {
     else if (round.stage === 'result') nextTurn(room, round);
   },
   score(round) {
+    // Playing alone (a daily): 100 for every word you spelled right, so the score is how far you got
+    if (round.players.length === 1) {
+      const id = round.players[0];
+      round.places = new Map([[id, 1]]);
+      round.points.set(id, 100 * round.turns.filter(t => t.player === id && t.ok).length);
+      return;
+    }
     // Points by finishing place: last one standing is 1st; whoever went out last is 2nd, and so on.
     const PLACE_POINTS = [1000, 750, 550, 400, 300, 220, 160, 120, 90, 70, 50, 40];
     const lasted = id => (round.out.has(id) ? round.out.get(id) : Infinity);
@@ -615,7 +622,7 @@ function nextTurn(room, round) {
   const player = round.queue.shift();
   let list = WORDS[round.grade].filter(w => !round.used.has(w[0]));
   if (!list.length) { WORDS[round.grade].forEach(w => round.used.delete(w[0])); list = WORDS[round.grade]; }
-  const [word, def, sentence] = list[crypto.randomInt(list.length)];
+  const [word, def, sentence] = list[rndInt(list.length)];
   round.used.add(word);
   const limit = beeLimit(word);
   const t = { player, grade: round.grade, word, def, sentence, limit, live: '', spellStart: Date.now() + BEE.listen };
@@ -670,7 +677,7 @@ MODES.typerace = {
   setup(room, round) {
     let choices = PASSAGES.map((text, i) => i).filter(i => !room.usedPassages.has(i));
     if (!choices.length) { room.usedPassages.clear(); choices = PASSAGES.map((_, i) => i); }
-    const i = choices[crypto.randomInt(choices.length)];
+    const i = choices[rndInt(choices.length)];
     room.usedPassages.add(i);
     round.passage = PASSAGES[i];
     round.racers = new Map(); // playerId → { pos, errors, at, finishTime, place, wpm }
@@ -959,10 +966,25 @@ function nicheResults(round, prompt, i, max) {
   return { prompt: prompt.text, groups, nobody, total: n };
 }
 
+// ---- Randomness ----
+// Normally truly random. A daily solo room has its own generator seeded from the date and the game,
+// so everyone who plays that game on that day gets the same content. Every entry point for a room
+// (round start, timers, actions) switches to that room's generator first: see enterRoom().
+let ACTIVE_RNG = null;
+const rnd = () => (ACTIVE_RNG ? ACTIVE_RNG() : crypto.randomInt(1e9) / 1e9);
+const rndInt = n => Math.floor(rnd() * n);
+function enterRoom(room) { ACTIVE_RNG = (room && room.rng) || null; }
+function seededRng(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+  let a = h >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
 function shuffle(arr) {
   const a = arr.slice();
   for (let i = a.length - 1; i > 0; i--) {
-    const j = crypto.randomInt(i + 1);
+    const j = rndInt(i + 1);
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
@@ -1402,7 +1424,7 @@ MODES.pitch = {
     // Somewhere between about D3 and G5, never two too close together
     round.pitches = [];
     while (round.pitches.length < PITCH.count) {
-      const hz = Math.round(140 * Math.pow(780 / 140, Math.random()) * 10) / 10;
+      const hz = Math.round(140 * Math.pow(780 / 140, rnd()) * 10) / 10;
       if (round.pitches.every(p => Math.abs(12 * Math.log2(p / hz)) > 3)) round.pitches.push(hz);
     }
     round.guesses = new Map(); // playerId → [hz or null] ×3
@@ -1695,6 +1717,13 @@ MODES.clout = {
     else if (round.stage === 'reveal') cloutAfter(room, round);
   },
   score(round) {
+    // Playing alone (a daily): 100 for every right call before you miss
+    if (round.players.length === 1) {
+      const id = round.players[0];
+      round.places = new Map([[id, 1]]);
+      round.points.set(id, round.error ? 0 : 100 * round.history.filter(h => h.picks && h.picks[id] === h.answer).length);
+      return;
+    }
     const PLACE_POINTS = [1000, 750, 550, 400, 300, 220, 160, 120, 90, 70, 50, 40];
     const lasted = id => (round.out.has(id) ? round.out.get(id) : Infinity);
     round.places = new Map();
@@ -1713,7 +1742,7 @@ function cloutPickChallenger(round) {
   let best = -1, bestErr = Infinity;
   round.pool.forEach((t, i) => {
     if (t.views === champ.views) return;
-    const gap = Math.abs(Math.log10(t.views / champ.views)), err = Math.abs(gap - want) + Math.random() * 0.12;
+    const gap = Math.abs(Math.log10(t.views / champ.views)), err = Math.abs(gap - want) + rnd() * 0.12;
     if (err < bestErr) { bestErr = err; best = i; }
   });
   return best < 0 ? null : round.pool.splice(best, 1)[0];
@@ -1847,7 +1876,7 @@ MODES.poker = {
 
 function pokerDeal(room, round, h) {
   round.h = h;
-  round.deck = Poker.deck(() => crypto.randomInt(1e9) / 1e9);
+  round.deck = Poker.deck(rnd);
   round.cards = new Map(round.players.map(id => [id, [round.deck.pop(), round.deck.pop(), round.deck.pop(), round.deck.pop(), round.deck.pop()]]));
   round.wagers = new Map();
   round.drawn = new Map();
@@ -1908,6 +1937,9 @@ function pokerNext(room, round) {
   else { round.stage = 'done'; round.ctx.reveal(room); }
 }
 
+// Games you can play alone as a daily (the others need people to play against)
+const SOLO_GAMES = ['drawline', 'oddone', 'niche', 'ballpark', 'clout', 'typerace', 'spell', 'pitch', 'slice', 'faces', 'tune'];
+
 // The show always runs in this order.
 const LINEUP = process.env.ANSWERS_LINEUP
   ? process.env.ANSWERS_LINEUP.split(',').filter(id => MODES[id]) // for testing one game at a time
@@ -1963,6 +1995,7 @@ function publicState(room) {
   return {
     code: room.code,
     phase: room.phase,
+    solo: room.solo || null,
     hostId: room.hostId,
     serverNow: Date.now(),
     lineup: LINEUP.map(id => ({ id, name: MODES[id].name, on: room.lineup.includes(id), multiplier: room.lineup.includes(id) ? multiplierFor(room.lineup, room.lineup.indexOf(id) + 1) : 1 })),
@@ -2001,10 +2034,11 @@ function broadcast(room) {
 
 function setTimer(room, ms, fn) {
   clearTimeout(room.timer);
-  room.timer = setTimeout(fn, ms);
+  room.timer = setTimeout(() => { enterRoom(room); fn(); }, ms);
 }
 
 function startRound(room, number) {
+  enterRoom(room);
   const modeId = room.lineup[number - 1];
   const round = {
     number, mode: modeId, players: connectedIds(room),
@@ -2019,6 +2053,7 @@ function startRound(room, number) {
 }
 
 function beginPlay(room) {
+  enterRoom(room);
   const r = room.round;
   const seconds = MODES[r.mode].seconds;
   r.startedAt = Date.now();
@@ -2143,6 +2178,19 @@ const actions = {
     return { code, playerId };
   },
 
+  // Daily solo: one player, one game, the same content for everyone that day
+  solo(body) {
+    const game = String(body.game || '');
+    if (!SOLO_GAMES.includes(game) || !MODES[game]) return { error: 'That game isn\'t a daily yet.' };
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(String(body.day)) ? String(body.day) : new Date().toISOString().slice(0, 10);
+    const made = actions.create(body);
+    const room = rooms.get(made.code);
+    room.solo = { game, day };
+    room.lineup = [game];
+    room.rng = seededRng(`daily:${day}:${game}`);
+    return made;
+  },
+
   join(body) {
     const room = rooms.get(String(body.code || '').toUpperCase());
     if (!room) return { error: 'No room with that code. Check the letters and try again.' };
@@ -2164,6 +2212,7 @@ const actions = {
   act(body) {
     const { room, player, error } = getRoomAndPlayer(body);
     if (error) return { error };
+    enterRoom(room);
     const r = room.round;
     if (room.phase !== 'playing') return { error: 'Time is up.' };
     if (!r.players.includes(player.id)) return { error: 'You join in from the next game.' };
@@ -2178,6 +2227,7 @@ const actions = {
   next(body) {
     const { room, error } = hostOnly(body);
     if (error) return { error };
+    enterRoom(room);
     const r = room.round;
     if (room.phase === 'intro') { beginPlay(room); return { ok: true }; }
     if (room.phase === 'playing' && MODES[r.mode].skip) { MODES[r.mode].skip(room, r); return { ok: true }; }
@@ -2278,6 +2328,8 @@ function openStream(req, res, url) {
   room.streams.add(res);
   player.connections++;
   pickHost(room);
+  // A daily solo game starts as soon as its one player is connected
+  if (room.solo && room.phase === 'lobby') startRound(room, 1);
   broadcast(room);
   const ping = setInterval(() => res.write(': ping\n\n'), 20000);
   req.on('close', () => {

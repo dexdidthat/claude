@@ -6,7 +6,7 @@
   $('themeBtn').onclick = A.toggleTheme;
   $('splashTheme').onclick = e => { e.stopPropagation(); A.toggleTheme(); };
 
-  $('logoBtn').onclick = () => { if (!A.state) A.showScreen('splash'); };
+  $('logoBtn').onclick = () => { if (!A.state || A.state.solo) A.goHome(); }; // in a daily, the logo takes you home
 
   // Menu
   const nameInput = $('nameInput');
@@ -72,7 +72,7 @@
     A.connect();
   } else {
     A.save(null);
-    if (validPath) $('codeInput').value = pathCode;
-    A.showScreen('splash');
+    if (validPath) { $('codeInput').value = pathCode; A.showScreen('splash'); } // an invite link goes straight to joining
+    else A.goHome();
   }
 })();

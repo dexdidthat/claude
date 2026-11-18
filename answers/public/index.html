@@ -4,28 +4,77 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d0f14">
-  <title>Answers</title>
+  <title>Party Night</title>
   <script>
     // Apply the saved theme before anything draws, so there's no flash.
     document.documentElement.dataset.theme = localStorage.getItem('answers-theme') || 'dark';
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Fredoka:wght@600;700&family=Inter:wght@400;500;600&family=Press+Start+2P&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header class="top" id="topBar" hidden>
-    <button class="logo" id="logoBtn" title="Answers"><span>A</span><span>n</span><span>s</span><span>w</span><span>e</span><span>r</span><span>s</span></button>
+    <button class="logo" id="logoBtn" title="Party Night">Party Night</button>
     <div class="top-right">
       <div id="roomBadge" class="room-badge" hidden></div>
       <button id="themeBtn" class="icon-btn" aria-label="Switch light and dark"></button>
     </div>
   </header>
 
-  <!-- Title screen with the host / join form -->
+  <!-- Home: the name big in the middle, the party on the left, the dailies on the right -->
+  <section id="home" class="home" hidden>
+    <div class="home-glow a"></div><div class="home-glow b"></div><div class="home-glow c"></div>
+    <div class="home-lights"></div>
+    <button id="homeTheme" class="icon-btn splash-theme" aria-label="Switch light and dark"></button>
+    <button id="homeMulti" class="home-door multi" type="button">
+      <div id="homeCast" class="home-cast"></div>
+      <span class="home-kicker">With friends</span>
+      <b>Multiplayer</b>
+      <p>Host a party or join with a code. 12 games, one winner, a poker table at the end.</p>
+      <span class="home-go">Let's party <i>→</i></span>
+    </button>
+    <div class="home-title">
+      <h1 id="homeTitle" class="pn-title" aria-label="Party Night"></h1>
+      <p class="home-sub">Game night, every night.</p>
+    </div>
+    <button id="homeSolo" class="home-door solo" type="button">
+      <div class="home-cal"><span id="homeMonth"></span><b id="homeDay"></b></div>
+      <span class="home-kicker">On your own</span>
+      <b>Daily Games</b>
+      <p>Every game on its own. New puzzles every day. Beat your best.</p>
+      <span id="homeStreak" class="home-streak"></span>
+      <span class="home-go">Play today's <i>→</i></span>
+    </button>
+  </section>
+
+  <!-- Daily Games: every game as its own card -->
+  <section id="soloHub" class="solo-hub" hidden>
+    <header class="hub-head">
+      <button id="hubBack" class="hub-back" type="button">← Home</button>
+      <div class="hub-title"><h2>Daily Games</h2><p id="hubDate"></p></div>
+      <div class="hub-stats"><div><b id="hubStreak">0</b><span>day streak</span></div><div><b id="hubPlayed">0</b><span>played today</span></div><label class="hub-name">Playing as <input id="hubName" maxlength="16" placeholder="Your name"></label></div>
+    </header>
+    <div id="hubGrid" class="hub-grid"></div>
+  </section>
+
+  <!-- After a daily game: your score card -->
+  <section id="soloDone" class="solo-done" hidden>
+    <div class="sd-card">
+      <div id="sdPic" class="sd-pic"></div>
+      <p id="sdGame" class="sd-game"></p>
+      <div class="sd-score"><span>Today</span><b id="sdScore">0</b></div>
+      <p id="sdNote" class="sd-note"></p>
+      <div class="sd-row"><div><span>Today's best</span><b id="sdToday">0</b></div><div><span>All-time best</span><b id="sdBest">0</b></div><div><span>Day streak</span><b id="sdStreak">0</b></div></div>
+      <div class="sd-actions"><button id="sdAgain" class="btn ghost" type="button">Play again</button><button id="sdHub" class="btn primary" type="button">More games</button></div>
+    </div>
+  </section>
+
+  <!-- Multiplayer: host / join -->
   <section id="splash" class="splash" hidden>
     <button id="splashTheme" class="icon-btn splash-theme" aria-label="Switch light and dark"></button>
+    <button id="multiBack" class="hub-back splash-back" type="button">← Home</button>
   <!-- Sticker cast, scattered around the edges -->
     <div class="sticker" style="left:7%; top:12%; --r2:-6deg; transform: rotate(-8deg)">
       <svg width="120" height="130" viewBox="0 0 120 130"><g stroke="#1d1a2e" stroke-width="5" stroke-linejoin="round"><circle cx="60" cy="72" r="50" fill="#ffd23f" stroke="#fff" stroke-width="14"/><circle cx="60" cy="72" r="50" fill="#ffd23f"/><path d="M60 22 q14 -18 4 -20" fill="none"/><circle cx="64" cy="4" r="7" fill="#ff5d8f"/></g><circle cx="44" cy="66" r="7" fill="#1d1a2e"/><circle cx="76" cy="66" r="7" fill="#1d1a2e"/><path d="M42 88 q18 18 36 0" fill="none" stroke="#1d1a2e" stroke-width="5" stroke-linecap="round"/></svg>
@@ -42,8 +91,8 @@
     <div class="sticker" style="left:28%; top:6%; animation-delay:-.8s"><svg width="60" height="60" viewBox="0 0 60 60"><path d="M30 3 l7 18 l20 2 l-15 13 l5 20 l-17 -11 l-17 11 l5 -20 l-15 -13 l20 -2z" fill="#ffd23f" stroke="#1d1a2e" stroke-width="4" stroke-linejoin="round"/></svg></div>
     <div class="sticker" style="right:28%; top:14%; animation-delay:-2s"><svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="#ff5d8f" stroke="#1d1a2e" stroke-width="4"/><text x="32" y="44" text-anchor="middle" font-family="Lilita One" font-size="34" fill="#fff" stroke="#1d1a2e" stroke-width="2" paint-order="stroke">?</text></svg></div>
     <div class="splash-center">
-      <h1 class="splash-logo"><span>A</span><span>n</span><span>s</span><span>w</span><span>e</span><span>r</span><span>s</span></h1>
-      <div class="splash-tag">A game show for you and your friends. Bring drinks.</div>
+      <h1 id="multiTitle" class="pn-title small" aria-label="Party Night"></h1>
+      <div class="splash-tag">Host a game night, or join your friends with their 4-letter code.</div>
       <form id="homeForm" class="splash-panel" autocomplete="off">
         <input id="nameInput" maxlength="16" placeholder="Your name" autocomplete="nickname">
         <button id="createBtn" class="btn host" type="button">Host</button>
@@ -62,11 +111,11 @@
       <div class="game-chip"><i style="background:#ff8c42">⌨️</i>Keyboard Derby</div>
       <div class="game-chip"><i style="background:#ffd23f">🐝</i>Spelling Bee</div>
       <div class="game-chip"><i style="background:#2ec4b6">🎵</i>Pitch Finder</div>
-      <div class="game-chip"><i style="background:#5b8cff">🥅</i>Air Hockey</div>
       <div class="game-chip"><i style="background:#2f8a3a">🏈</i>TO DA HOUSE!</div>
       <div class="game-chip"><i style="background:#ff7ac6">🎭</i>Face Mash</div>
       <div class="game-chip"><i style="background:#b88cff">🎵</i>Earworm</div>
       <div class="game-chip"><i style="background:#ffb627">⚖️</i>Fair Split</div>
+      <div class="game-chip"><i style="background:#1f6b3a">🃏</i>Final Hand</div>
     </div>
   </section>
 
@@ -522,6 +571,7 @@
   <script src="/js/ballpark.js"></script>
   <script src="/js/clout.js"></script>
   <script src="/js/customize.js"></script>
+  <script src="/js/home.js"></script>
   <script src="/js/boot.js"></script>
   <script type="module" src="/js/stage3d.js"></script>
   <script type="module" src="/js/niche3d.js"></script>
