@@ -1,5 +1,5 @@
-// Party Night's front door: the name big in the middle, Multiplayer on the left, Daily Games on the
-// right. Daily Games is every game on its own, with the same content for everyone that day (the
+// Party Night's front door: the neon sign up top, the room split down the middle. Click the left
+// half for Multiplayer, the right half for Daily Games. Daily Games is every game on its own, with the same content for everyone that day (the
 // server seeds it from the date) and your scores kept on this computer: today's best, all-time
 // best and a day streak.
 (() => {
@@ -61,17 +61,18 @@
     $('homeMonth').textContent = d.toLocaleString('en-US', { month: 'short' }).toUpperCase();
     $('homeDay').textContent = d.getDate();
     const st = streak();
-    $('homeStreak').textContent = st ? `🔥 ${st}-day streak` : '';
-    cast();
+    $('homeStreak').textContent = st ? `· 🔥 ${st}-day streak` : '';
+    show3d();
   };
-  // Three random characters for the Multiplayer door (pictures from the 3D renderer)
-  function cast() {
-    if (!A.lookURL || $('homeCast').dataset.done) return;
-    $('homeCast').dataset.done = '1';
-    const colors = ['#ff5d8f', '#2ec4b6', '#ffd23f'];
-    $('homeCast').innerHTML = colors.map((c, i) => `<img src="${A.lookURL(c, window.Looks ? Looks.random(1000 + i * 77) : {}, 'bust')}" alt="" style="--i:${i}">`).join('');
-  }
-  A.onStage3d = () => { cast(); if (!$('soloHub').hidden) renderHub(); };
+  A.homeGames = GAMES;
+  // The 3D room behind the two halves (home3d.js); it may load after this runs
+  const show3d = () => { if (A.home3d && !$('home').hidden) A.home3d.start($('home')); };
+  A.onHome3d = show3d;
+  A.onStage3d = () => { show3d(); if (!$('soloHub').hidden) renderHub(); };
+  ['homeMulti', 'homeSolo'].forEach(id => {
+    $(id).addEventListener('mouseenter', () => A.home3d && A.home3d.hover(id === 'homeMulti' ? 'left' : 'right'));
+    $(id).addEventListener('mouseleave', () => A.home3d && A.home3d.hover(null));
+  });
   $('homeMulti').onclick = () => { A.showScreen('splash'); A.homeError(''); };
   $('homeSolo').onclick = () => openHub();
   $('multiBack').onclick = () => A.goHome();

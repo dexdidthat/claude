@@ -1,6 +1,6 @@
 # Party Night
 
-Game night, every night. The home page is a neon "Party Night" sign hanging on chains from the top of the page (pink script "Party", cyan block "NIGHT", the odd flicker), with two doors: **Multiplayer** on the left and **Daily Games** on the right.
+Game night, every night. The home page is a neon "Party Night" sign hanging on chains from the top of the page (pink script "Party", cyan block "NIGHT", the odd flicker), hung on a brick wall over a wood floor. The room is split down the middle and you click either half: **Multiplayer** on the left (a crowd dancing on a light-up floor under a disco ball) and **Daily Games** on the right (your own character alone in a spotlight, the games circling them). Hovering a half turns its lights up and dims the other. The room is a live 3D scene (`public/js/home3d.js`).
 
 **Multiplayer** is a live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, TO DA HOUSE!, Fair Split, Face Mash and Earworm, and it always ends with Final Hand, a poker round where you bet the points you've made. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
 

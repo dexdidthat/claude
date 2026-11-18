@@ -25,16 +25,25 @@
 
   <!-- Home: the name big in the middle, the party on the left, the dailies on the right -->
   <section id="home" class="home" hidden>
-    <div class="home-glow a"></div><div class="home-glow b"></div><div class="home-glow c"></div>
-    <div class="home-lights"></div>
+    <div class="home-wall"></div>
     <button id="homeTheme" class="icon-btn splash-theme" aria-label="Switch light and dark"></button>
-    <button id="homeMulti" class="home-door multi" type="button">
-      <div id="homeCast" class="home-cast"></div>
-      <span class="home-kicker">With friends</span>
-      <b>Multiplayer</b>
-      <p>Host a party or join with a code. 12 games, one winner, a poker table at the end.</p>
-      <span class="home-go">Let's party <i>→</i></span>
+    <button id="homeMulti" class="home-half left" type="button">
+      <span class="home-label">
+        <span class="home-kicker">With friends</span>
+        <b>Multiplayer</b>
+        <span class="home-line">Host a party or join with a code</span>
+        <span class="home-go">Click anywhere to party <i>→</i></span>
+      </span>
     </button>
+    <button id="homeSolo" class="home-half right" type="button">
+      <span class="home-label">
+        <span class="home-kicker">On your own · <span id="homeMonth"></span> <span id="homeDay"></span></span>
+        <b>Daily Games</b>
+        <span class="home-line">New puzzles every day <span id="homeStreak" class="home-streak"></span></span>
+        <span class="home-go">Click anywhere to play <i>→</i></span>
+      </span>
+    </button>
+    <div class="home-seam"></div>
     <div class="home-title">
       <div class="neon-hang">
         <i class="neon-chain left"></i><i class="neon-chain right"></i>
@@ -43,16 +52,7 @@
           <h1 id="homeTitle" class="neon-sign" aria-label="Party Night"></h1>
         </div>
       </div>
-      <p class="home-sub">Game night, every night.</p>
     </div>
-    <button id="homeSolo" class="home-door solo" type="button">
-      <div class="home-cal"><span id="homeMonth"></span><b id="homeDay"></b></div>
-      <span class="home-kicker">On your own</span>
-      <b>Daily Games</b>
-      <p>Every game on its own. New puzzles every day. Beat your best.</p>
-      <span id="homeStreak" class="home-streak"></span>
-      <span class="home-go">Play today's <i>→</i></span>
-    </button>
   </section>
 
   <!-- Daily Games: every game as its own card -->
@@ -584,5 +584,6 @@
   <script type="module" src="/js/ballpark3d.js"></script>
   <script type="module" src="/js/clout3d.js"></script>
   <script type="module" src="/js/poker3d.js"></script>
+  <script type="module" src="/js/home3d.js"></script>
 </body>
 </html>
