@@ -153,7 +153,7 @@ def describe(wikis, who):
     t = [SKIN.get(w) for w in wikis]
     if None in t: return who
     a = sum(t) / 2
-    tone = 'fair' if a <= 1.4 else 'light' if a <= 2.2 else 'tan' if a <= 3 else 'light brown' if a <= 3.8 else 'brown' if a <= 4.8 else 'dark brown'
+    tone = 'fair' if a <= 1.4 else 'light' if a <= 2.2 else 'tan' if a <= 2.7 else 'light brown' if a <= 3.6 else 'brown' if a <= 4.8 else 'dark brown'
     return f'{who} with {tone} skin'
 
 def paint(init, emb, who, seed):
@@ -179,7 +179,7 @@ for n, m in enumerate(MERGES):
     cv2.imwrite(os.path.join(MORPHS, m['file']), base, [cv2.IMWRITE_JPEG_QUALITY, 90])
     init = Image.fromarray(cv2.cvtColor(base, cv2.COLOR_BGR2RGB))
     eA, eB = fA.normed_embedding, fB.normed_embedding
-    sexes = {fA.sex, fB.sex}
+    sexes = {('F' if w in SKIN.get('_women', []) else 'M') for w in wikis}  # not the detector's guess, which can be wrong
     who = describe(wikis, 'man' if sexes == {'M'} else 'woman' if sexes == {'F'} else 'androgynous person')
     w, best = 0.5, None
     for k in range(TRIES):
