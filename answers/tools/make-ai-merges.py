@@ -32,10 +32,10 @@ MODELS, SRC = sys.argv[1], sys.argv[2]
 ONLY = [int(x) for x in sys.argv[3:]]
 MERGES = json.load(open(os.path.join(ROOT, 'public/faces/merges.json')))
 PEOPLE = json.loads(subprocess.check_output(['node', '-e', 'console.log(JSON.stringify(require("./people.js")))'], cwd=ROOT))
-STRENGTH = float(os.environ.get('STRENGTH', '0.55'))
-ID_SCALE = float(os.environ.get('ID_SCALE', '1.0'))
+STRENGTH = float(os.environ.get('STRENGTH', '0.42'))
+ID_SCALE = float(os.environ.get('ID_SCALE', '0.85'))
 TRIES = int(os.environ.get('TRIES', '3'))
-STEPS = int(os.environ.get('STEPS', '24'))
+STEPS = int(os.environ.get('STEPS', '30'))
 OUTDIR = os.environ.get('OUTDIR', os.path.join(ROOT, 'public/faces/merges'))
 MORPHS = os.path.join(ROOT, 'public/faces/morphs')
 torch.set_num_threads(os.cpu_count())
@@ -115,7 +115,7 @@ else:
 pipe.set_ip_adapter_scale(ID_SCALE)
 pipe.set_progress_bar_config(disable=True)
 
-NEG = 'blurry, deformed face, two faces, double exposure, ghosting, extra eyes, cartoon, painting, drawing, 3d render, text, watermark, frame, lowres, jpeg artifacts, bad teeth, cross-eyed, hat, sunglasses'
+NEG = 'blurry, deformed face, two faces, double exposure, ghosting, extra eyes, cartoon, bitmoji, illustration, painting, drawing, 3d render, cgi, airbrushed, smooth plastic skin, doll, text, watermark, frame, lowres, jpeg artifacts, bad teeth, cross-eyed'
 cos = lambda a, b: float(np.dot(a, b))
 
 def skin_region(bgr):
@@ -153,12 +153,13 @@ def describe(wikis, who):
     t = [SKIN.get(w) for w in wikis]
     if None in t: return who
     a = sum(t) / 2
+    if abs(t[0] - t[1]) < 2: return who  # similar colouring: the photo already carries it
     tone = 'fair' if a <= 1.4 else 'light' if a <= 2.2 else 'tan' if a <= 2.7 else 'light brown' if a <= 3.6 else 'brown' if a <= 4.8 else 'dark brown'
     return f'{who} with {tone} skin'
 
 def paint(init, emb, who, seed):
     pos = torch.from_numpy(emb).float().reshape(1, 1, 1, 512)
-    prompt = f'close-up portrait photo of a {who}, face centered, looking at camera, natural skin texture, sharp focus, soft studio light, dark plain background, high detail, photorealistic, 85mm'
+    prompt = f'candid photo of a {who}, real skin texture with pores and fine lines, natural lighting, sharp focus, raw photo, dslr, photorealistic'
     g = torch.Generator().manual_seed(seed)
     if LCM: return pipe(prompt=prompt, image=init, strength=STRENGTH, num_inference_steps=max(STEPS, int(round(6 / STRENGTH))), guidance_scale=1.5,
                 ip_adapter_image_embeds=[torch.cat([torch.zeros_like(pos), pos])], generator=g).images[0]
@@ -174,7 +175,11 @@ for n, m in enumerate(MERGES):
     if pa is None or pb is None: print('skip (no face)', m['file'], wikis); continue
     fA, fB = face_of(A), face_of(B)
     if fA is None or fB is None: print('skip (no identity)', m['file'], wikis); continue
-    base = balanced_morph(A, pa, B, pb)
+    # The real-photo morph (one star's hair, lighting and backdrop, the face blended 50/50 and the whole
+    # picture shifted to the in-between skin tone), so the result stays a real-looking photo
+    base = mm.merge(A, pa, B, pb) if os.environ.get('BASE') != 'studio' else None
+    if base is None and os.environ.get('BASE') != 'studio': base = mm.merge(B, pb, A, pa)  # the other star's head
+    if base is None: base = balanced_morph(A, pa, B, pb)
     if base is None: print('skip (no morph)', m['file'], wikis); continue
     cv2.imwrite(os.path.join(MORPHS, m['file']), base, [cv2.IMWRITE_JPEG_QUALITY, 90])
     init = Image.fromarray(cv2.cvtColor(base, cv2.COLOR_BGR2RGB))
