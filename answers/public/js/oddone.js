@@ -412,9 +412,9 @@
       const W = g.waves[i];
       $('oddWanted').dataset.w = i;
       $('oddWanted').innerHTML = '';
-      $('oddWanted').append(thumb(W.decoy, W.color, 26));
+      $('oddWanted').append(thumb(W.target, W.color, 26)); // the one to find, so you know what you're looking for
       const label = document.createElement('div');
-      label.innerHTML = `<b>Round ${i + 1} of 3 · ${ROUND_INFO[i]}</b><span>Everyone looks like this, except one. First to tap the odd one wins!</span>`;
+      label.innerHTML = `<b>Round ${i + 1} of 3 · ${ROUND_INFO[i]}</b><span>Find this face hiding in the crowd. First to tap it wins!</span>`;
       $('oddWanted').append(label);
     }
   }
