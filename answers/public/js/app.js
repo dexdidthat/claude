@@ -127,8 +127,11 @@ window.A = (() => {
     switch (s.phase) {
       case 'lobby': if (!s.solo) renderLobby(); break; // a daily starts by itself
       case 'intro': renderIntro(); break;
-      case 'playing':
-      case 'reveal': renderGame(prev); break;
+      case 'playing': renderGame(prev); break;
+      case 'reveal':
+        // A daily skips the end-of-game summary and goes straight to the score card
+        if (s.solo) { if (A.soloSkipped !== s.code) { A.soloSkipped = s.code; A.api('next').catch(() => {}); } break; }
+        renderGame(prev); break;
       case 'standings': renderStandings(prev); break;
       case 'final': renderFinal(prev); break;
     }

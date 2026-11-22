@@ -85,7 +85,7 @@
       local.shown = d.q;
       const res = d.results[d.q];
       const guesses = Object.entries(res.guesses).map(([id, g]) => { const p = player(id); return p && { id, color: p.color, look: p.look || p.id, value: g.value, win: g.win,
-        name: A.escape(id === A.myId() ? 'You' : p.name), text: money(g.value, res.money), sub: `${howFar(g.value, res.answer)} · ${g.win ? '🎯 ' : ''}+${g.points}` }; }).filter(Boolean);
+        name: A.escape(id === A.myId() ? 'You' : p.name), text: money(g.value, res.money), sub: `${g.win ? '🎯 ' : ''}+${g.points} points` }; }).filter(Boolean);
       const q3 = { answer: res.answer, guesses, questionHtml: A.escape(res.text),
         answerText: money(res.answer, res.money), unitText: A.escape(res.unit) + (res.answer >= 1e6 ? ` · ${words(res.answer)}` : ''),
         answerPlain: money(res.answer, res.money), unitPlain: res.unit + (res.answer >= 1e6 ? ` · ${words(res.answer)}` : ''),
@@ -115,7 +115,7 @@
     $('bpResults').innerHTML = A.resultCards(players, pts, p => {
       const wins = d.results.filter(r => r.guesses[p.id] && r.guesses[p.id].win).length;
       return [wins ? `<span class="best">🎯 closest ${wins}×</span>` : '<span>never closest</span>'];
-    }) + `<div class="bp-recap">${d.results.map(r => `<div><small>${A.escape(r.text)}</small><b>${money(r.answer, r.money)} ${A.escape(r.unit)}</b></div>`).join('')}</div>`;
+    });
   }
 
   A.modes.ballpark = {

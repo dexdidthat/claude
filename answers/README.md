@@ -11,7 +11,7 @@ The right-hand door leads to every game on its own, as a daily: Track Record, Od
 - **The same game for everyone each day.** A daily room has its own random-number generator seeded from the date and the game, so everyone who plays Ballpark on November 18 gets the same four questions, and tomorrow's are new. (Every random pick a game makes goes through that generator; multiplayer rooms stay truly random.)
 - **A showcase, not a grid of cards.** One game fills the top of the screen with a real in-game picture, its name, a couple of lines on how it plays, a Play button, and your streak, games played today and best score. It starts on today's pick (the next one you haven't played, from a different starting game each day); pointing at any game in the row below crossfades it in. Underneath, every game sits in one sideways-scrolling row of in-game pictures (mouse wheel or the arrows at each end), with your score on the ones you've played. Click a picture to play it. The pictures are screenshots from the games themselves, in `public/img/daily/`.
 - **Scoring alone:** each game's normal points, except the last-one-standing games: Spelling Bee gives 100 per word you spell right, Clout 100 per right call, until you miss.
-- **After a game**, a score card shows today's score, today's best, your all-time best and your streak ("🏆 New all-time best!"), with Play again or More games.
+- **After a game** it goes straight to a score card (no summary of the questions), showing today's score, today's best, your all-time best and your streak ("🏆 New all-time best!"), with Play again or More games.
 - Scores are kept on each computer (in the browser). A shared daily leaderboard would need a database; that's a good next step.
 - The logo in the top corner takes you home from a daily at any time.
 
@@ -104,7 +104,7 @@ Four questions with a number for an answer, one at a time, like "How many iPhone
 
 - **Points follow how close you were:** a perfect guess gets 260, and it slides down smoothly to 0 at 10× off, so two nearly identical guesses get nearly identical points. The closest guess gets a 40-point bonus on top (ties share it).
 - Closeness is measured by ratio, so guessing 2 billion for 3 billion counts the same as 200 for 300.
-- The reveal shows the real answer big, where it comes from (with a link where there is one), everyone's guess on a number line, and how far off each person was ("81% too high", "3× too low").
+- The reveal shows the real answer on the scoreboard, where it comes from (with a link where there is one), and each player's guess with the points it earned. There's no "how far off" or distance markers: players learn the scale by playing.
 - 60 questions in `ballpark-questions.js`, each with a source and an "as of" date for numbers that change. Each room avoids repeats.
 
 ### Clout (higher or lower, last one standing)

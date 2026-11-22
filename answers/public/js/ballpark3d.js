@@ -222,14 +222,6 @@ function play(host, q) {
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
   scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ size: 1.4, color: 0xffffff, sizeAttenuation: false, fog: false })));
 
-  // Accuracy markers on the grass: how far off a guess was to land here
-  for (const [k, text] of [[0.3, '5× off'], [0.7, '2× off'], [0.82, '1.5× off'], [0.9, '25% off']]) {
-    const r = distAcc(k);
-    const arc = new THREE.Mesh(new THREE.RingGeometry(r - 0.14, r + 0.14, 96, 1, Math.PI / 2 - SPAN / 2, SPAN), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 }));
-    arc.rotation.x = -Math.PI / 2; arc.position.y = 0.08; scene.add(arc);
-    const label = textSprite(text, { size: 44, color: '#ffffff', bg: 'rgba(10,20,15,.55)' });
-    const p = at(r, SPAN / 2 + 0.06); label.position.set(p.x, 1.2, p.z); label.scale.set(2.8 * label.userData.aspect * 0.5, 1.4, 1); scene.add(label);
-  }
   // "HOME RUN" painted across the outfield wall
   const hrSign = textSprite('HOME RUN ZONE', { size: 56, color: '#ffd23f', bg: 'rgba(10,30,20,.85)' });
   hrSign.position.set(0, 6.3, -WALL); hrSign.scale.set(6 * hrSign.userData.aspect * 0.5, 3, 1); scene.add(hrSign);
