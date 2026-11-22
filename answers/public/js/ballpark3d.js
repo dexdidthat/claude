@@ -1,8 +1,9 @@
-// Ballpark in 3D: the reveal is a night game at a ballpark. Every guess is a ball hit from home plate
-// in the player's color; it lands as far out as the guess is big (on a ratio scale, like the number
-// line it replaces), and that player's character pops up where it landed. Then a glowing line sweeps
-// across the field at the real answer, a giant marker rises with the number, and whoever landed
-// closest cheers under fireworks. The camera starts behind the plate, follows the hits, then rises.
+// Ballpark in 3D: the reveal is a night game. Every guess is an at-bat: the player's character steps
+// up with a bat, takes a pitch and swings, CRACK, and the ball flies as far as the guess was close
+// (a wild guess dribbles a few feet; within about 10% clears the wall). Worst guess bats first,
+// closest last. The camera chases the big hits, home runs go into slow motion over the wall, and the
+// closest cheers under fireworks. Daily Games use a real-looking baseball; multiplayer balls are
+// each player's color.
 //   A.ballpark3d.play(host, { answer, label, unit, guesses: [{ id, color, look, value, name, text, sub, win }] }) · stop()
 import * as THREE from '../vendor/three.module.min.js';
 
@@ -55,6 +56,77 @@ function textSprite(text, { size = 64, color = '#ffffff', bg = null, pad = 18 } 
   return s;
 }
 
+// A baseball: leather with the figure-eight seam and its red double stitching (white stitches on a
+// colored ball). Drawn once per color onto a canvas wrapped around the sphere.
+const BALLS = {};
+function ballTex(color) {
+  const key = color || 'real';
+  if (BALLS[key]) return BALLS[key];
+  const t = canvasTex(1024, 512, (x, W, H) => {
+    const base = color ? new THREE.Color(color) : new THREE.Color(0xf3efe4);
+    x.fillStyle = '#' + base.getHexString(); x.fillRect(0, 0, W, H);
+    const r = rng(11);
+    for (let i = 0; i < 9000; i++) { x.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${0.03 + r() * 0.05})`; x.fillRect(r() * W, r() * H, 2, 2); } // leather grain
+    // The seam: a curve on the sphere (like a tennis ball's), sampled and mapped to longitude/latitude
+    const A_ = 0.75, B_ = 0.25, C_ = 2 * Math.sqrt(A_ * B_), N = 1400;
+    const pts = [];
+    for (let i = 0; i <= N; i++) {
+      const s = (i / N) * Math.PI * 2;
+      let px = A_ * Math.cos(s) + B_ * Math.cos(3 * s), py = A_ * Math.sin(s) - B_ * Math.sin(3 * s), pz = C_ * Math.sin(2 * s);
+      const l = Math.hypot(px, py, pz); px /= l; py /= l; pz /= l;
+      pts.push([(Math.atan2(pz, px) / (Math.PI * 2) + 0.5) * W, (0.5 - Math.asin(py) / Math.PI) * H]);
+    }
+    const seam = color ? 'rgba(255,255,255,.5)' : 'rgba(150,40,40,.35)';
+    const stitch = color ? '#ffffff' : '#c8102e';
+    x.lineCap = 'round';
+    x.strokeStyle = seam; x.lineWidth = 6; x.beginPath();
+    pts.forEach(([u, v], i) => { if (i && Math.abs(u - pts[i - 1][0]) > W / 2) x.moveTo(u, v); else if (i) x.lineTo(u, v); else x.moveTo(u, v); });
+    x.stroke();
+    // Stitches: little angled ticks on both sides of the seam, like a V pointing along it
+    x.strokeStyle = stitch; x.lineWidth = 3.2;
+    for (let i = 0; i < N; i += 9) {
+      const [u, v] = pts[i], [u2, v2] = pts[i + 1];
+      if (Math.abs(u2 - u) > W / 2) continue;
+      const dx = u2 - u, dy = v2 - v, l = Math.hypot(dx, dy) || 1, tx = dx / l, ty = dy / l, nx = -ty, ny = tx;
+      for (const side of [-1, 1]) { x.beginPath(); x.moveTo(u + nx * side * 3, v + ny * side * 3); x.lineTo(u + nx * side * 13 - tx * 6, v + ny * side * 13 - ty * 6); x.stroke(); }
+    }
+  });
+  BALLS[key] = t;
+  return t;
+}
+
+// Ballpark sounds, made on the spot: the crack of the bat, a thud on the grass, the crowd going up
+let AC = null;
+const sound = (() => {
+  const ctx = () => { try { return AC || (AC = new (window.AudioContext || window.webkitAudioContext)()); } catch { return null; } };
+  const vol = () => (A.master ? A.master() : 0.8);
+  const noise = (ac, secs) => { const b = ac.createBuffer(1, Math.ceil(ac.sampleRate * secs), ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(); s.buffer = b; return s; };
+  return {
+    // A sharp wooden crack: a click, a bright noise burst and a short hollow tone (louder for better hits)
+    crack(q) {
+      const ac = ctx(); if (!ac || !vol()) return; const t = ac.currentTime, v = vol() * (0.35 + 0.5 * q);
+      const n = noise(ac, 0.12), bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.9;
+      const g = ac.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+      n.connect(bp).connect(g).connect(ac.destination); n.start(t);
+      const o = ac.createOscillator(), og = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(380, t + 0.08);
+      og.gain.setValueAtTime(v * 0.6, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.1); o.connect(og).connect(ac.destination); o.start(t); o.stop(t + 0.12);
+    },
+    thud() {
+      const ac = ctx(); if (!ac || !vol()) return; const t = ac.currentTime;
+      const n = noise(ac, 0.15), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300;
+      const g = ac.createGain(); g.gain.setValueAtTime(vol() * 0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      n.connect(lp).connect(g).connect(ac.destination); n.start(t);
+    },
+    // The crowd rising: filtered noise swelling up and fading out
+    roar() {
+      const ac = ctx(); if (!ac || !vol()) return; const t = ac.currentTime;
+      const n = noise(ac, 3.2), bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.5;
+      const g = ac.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(vol() * 0.22, t + 0.6); g.gain.exponentialRampToValueAtTime(0.001, t + 3.1);
+      n.connect(bp).connect(g).connect(ac.destination); n.start(t);
+    },
+  };
+})();
+
 let cur = null;
 function stop() {
   if (!cur) return;
@@ -70,7 +142,7 @@ function play(host, q) {
   host.innerHTML = ''; host.appendChild(wrap);
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: wrap.querySelector('canvas'), antialias: true }); } catch { wrap.remove(); return false; }
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1)); // sharper than 1, much smoother than 2
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();
@@ -186,113 +258,215 @@ function play(host, q) {
   boardFrame.position.set(0, 44, -WALL - 45); scene.add(boardFrame);
   for (const sx of [-14, 14]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(2, 36, 2), boardFrame.material); leg.position.set(sx, 17, -WALL - 45); scene.add(leg); }
 
-  // ---- the hits ----
+  // ---- the at-bats ----
+  // Each guess is one at-bat, worst first and closest last: the player's character steps up to the
+  // plate with a bat, a pitch comes in, they swing, CRACK (a flash, a shake, a split-second freeze),
+  // and the ball flies as far as the guess was good. The camera chases the big hits. In a Daily Game
+  // the ball is a real-looking baseball; in multiplayer each player's ball is their own color.
+  const solo = !!(A.state && A.state.solo);
   const n = q.guesses.length;
-  const ordered = q.guesses.slice().sort((x, y) => acc(x.value) - acc(y.value)); // worst bats first, best last
+  const ordered = q.guesses.slice().sort((x, y) => acc(x.value) - acc(y.value));
+  const MOUND = new THREE.Vector3(0, 1.7, -13.4), CONTACT = new THREE.Vector3(0.15, 1.05, -0.2);
+  const PITCH = 0.5;
+  let clock = 1.6; // first pitch, after the scoreboard shows the answer
   const hits = ordered.map((g, i) => {
-    const a = n > 1 ? (-0.32 + (0.64 * i) / (n - 1)) * SPAN : 0, r = dist(g.value), land = at(r, a);
-    const homer = acc(g.value) >= HR;
+    const a = n > 1 ? (-0.32 + (0.64 * i) / (n - 1)) * SPAN : (acc(g.value) > 0.5 ? -0.08 : 0.12) * SPAN;
+    const r = dist(g.value), land = at(r, a), homer = acc(g.value) >= HR;
     if (homer) land.y = 6 + (r - WALL) * 0.45; // up in the bleachers
+    const feature = solo || homer || i >= n - 2; // the closest two (and every homer) get the full treatment
+    const dur = 0.55 + Math.sqrt(r) * 0.24 + (homer ? 0.5 : 0);
+    const apex = homer ? 26 + (r - WALL) * 0.2 : 0.5 + r * 0.3;
+    const pitchAt = clock, contact = clock + PITCH;
+    clock = contact + (feature ? dur + 1.1 : Math.min(dur, 0.85) + 0.35);
     const color = new THREE.Color(g.color);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 14), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: color, emissiveIntensity: 0.6, roughness: 0.4 }));
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.32, 32, 20), new THREE.MeshStandardMaterial({ map: ballTex(solo ? null : g.color), roughness: 0.55 }));
     ball.visible = false; scene.add(ball);
-    const TRAIL = 40, tPos = new Float32Array(TRAIL * 3);
-    const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
-    const trail = new THREE.Line(tg, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 }));
-    trail.visible = false; trail.frustumCulled = false; scene.add(trail);
+    // A soft glow so the ball reads from far away
+    const glowS = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.glow, color: solo ? 0xfff6e0 : color, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glowS.scale.setScalar(1.6); ball.add(glowS);
+    // The trail: soft dots along the ball's own path a moment ago (smooth at any frame rate)
+    const trail = [];
+    for (let k = 0; k < 26; k++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.glow, color: solo ? 0xffffff : color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      s.visible = false; scene.add(s); trail.push(s);
+    }
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.5, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(land.x, 0.1, land.z); scene.add(ring);
-    let who = null;
-    if (A.stage3d && A.stage3d.makeNoodle) { try { who = A.stage3d.makeNoodle(g.color, g.look); who.position.copy(land); who.scale.setScalar(0.001); who.rotation.y = Math.atan2(-land.x, -land.z) + Math.PI; scene.add(who); } catch { who = null; } }
+    let who = null, bat = null;
+    if (A.stage3d && A.stage3d.makeNoodle) {
+      try {
+        who = A.stage3d.makeNoodle(g.color, g.look); who.visible = false; scene.add(who);
+        // The bat: a tapered wooden club on a pivot at the batter's hands
+        bat = new THREE.Group();
+        const club = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.04, 1.6, 14), new THREE.MeshStandardMaterial({ color: 0xc8925a, roughness: 0.45 }));
+        club.rotation.z = -Math.PI / 2; club.position.x = 0.72; bat.add(club);
+        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), club.material); knob.position.x = -0.05; bat.add(knob);
+        bat.visible = false; scene.add(bat);
+      } catch { who = null; }
+    }
     const label = document.createElement('div');
     label.className = 'b3-label' + (g.win ? ' win' : '');
     label.innerHTML = `<b>${g.name}</b><span>${g.text}</span><small>${g.sub}</small><em>HOME RUN!</em>`;
     wrap.querySelector('.b3-labels').appendChild(label);
     if (homer) label.classList.add('homer');
-    return { g, a, r, land, ball, trail, tPos, TRAIL, ring, who, label, homer, launch: 2.2 + i * 0.75, dur: 0.6 + Math.sqrt(r) * 0.22 + (homer ? 0.6 : 0), landed: false, hist: [] };
+    return { g, a, r, land, homer, feature, dur, apex, pitchAt, contact, ball, trail, ring, who, bat, label, stage: 0 };
   });
-  const lastLand = Math.max(1, ...hits.map(h => h.launch + h.dur));
+  const lastLand = Math.max(2, ...hits.map(h => h.contact + h.dur));
+  const ansStart = lastLand + 0.6;
 
-  const ansStart = lastLand + 0.3;
+  // Where the ball is s seconds after contact: straight out along the ground, up in an arc and down
+  const flight = (h, s, out) => {
+    const k = Math.min(1, Math.max(0, s / h.dur));
+    return out.set(CONTACT.x + (h.land.x - CONTACT.x) * k, CONTACT.y + (h.land.y - CONTACT.y) * k + 4 * h.apex * k * (1 - k), CONTACT.z + (h.land.z - CONTACT.z) * k);
+  };
 
-  // Fireworks for the closest
+  // Fireworks, dirt puffs
   const MAXP = 900, pPos = new Float32Array(MAXP * 3), pCol = new Float32Array(MAXP * 3), pVel = new Float32Array(MAXP * 3), pLife = new Float32Array(MAXP);
   const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
   const sparks = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 1.2, map: T.glow, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   sparks.frustumCulled = false; scene.add(sparks);
   let pn = 0;
-  const burst = (x, y, z, hue) => { for (let k = 0; k < 160; k++) { const i = pn; pn = (pn + 1) % MAXP; const a = Math.random() * Math.PI * 2, b = Math.acos(2 * Math.random() - 1), sp = 8 + Math.random() * 8; pPos.set([x, y, z], i * 3); pVel.set([Math.sin(b) * Math.cos(a) * sp, Math.cos(b) * sp, Math.sin(b) * Math.sin(a) * sp], i * 3); const c = new THREE.Color().setHSL(hue + Math.random() * 0.08, 1, 0.6); pCol.set([c.r, c.g, c.b], i * 3); pLife[i] = 1.5 + Math.random(); } };
-  // A little puff of dirt where a ball lands
+  const burst = (x, y, z, hue, count = 160, speed = 8) => { for (let k = 0; k < count; k++) { const i = pn; pn = (pn + 1) % MAXP; const a = Math.random() * Math.PI * 2, b = Math.acos(2 * Math.random() - 1), sp = speed + Math.random() * speed; pPos.set([x, y, z], i * 3); pVel.set([Math.sin(b) * Math.cos(a) * sp, Math.cos(b) * sp, Math.sin(b) * Math.sin(a) * sp], i * 3); const c = new THREE.Color().setHSL(hue + Math.random() * 0.08, 1, 0.6); pCol.set([c.r, c.g, c.b], i * 3); pLife[i] = 1.5 + Math.random(); } };
   const puff = (x, z) => { for (let k = 0; k < 24; k++) { const i = pn; pn = (pn + 1) % MAXP; const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 3; pPos.set([x, 0.3, z], i * 3); pVel.set([Math.cos(a) * sp, 2 + Math.random() * 3, Math.sin(a) * sp], i * 3); pCol.set([0.55, 0.42, 0.3], i * 3); pLife[i] = 0.6 + Math.random() * 0.4; } };
+  // The flash of contact at the plate
+  const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.glow, color: 0xfff4d0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  flash.position.copy(CONTACT); scene.add(flash);
   const winners = hits.filter(h => h.g.win);
   let fired = false, boardShown = false;
 
   const resize = () => { const w = wrap.clientWidth || 800, h = wrap.clientHeight || 500; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   const ro = new ResizeObserver(resize); ro.observe(wrap); resize();
 
-  const start = performance.now() / 1000;
-  let prev = start;
-  const v = new THREE.Vector3();
-  const camPos = new THREE.Vector3(0, 5, 16), camLook = new THREE.Vector3(0, 3, -30);
+  // Time: the show runs on its own clock, so a hit can freeze for a split second and a home run can
+  // go into slow motion as it clears the wall
+  let simT = 0, prev = performance.now() / 1000, shake = 0;
+  const v = new THREE.Vector3(), bp = new THREE.Vector3(), tp = new THREE.Vector3();
+  const batDir = new THREE.Vector3(), X_AXIS = new THREE.Vector3(1, 0, 0);
+  const HOME_CAM = new THREE.Vector3(1.2, 4.2, 13), HOME_LOOK = new THREE.Vector3(-0.4, 1.4, -14);
+  const camPos = HOME_CAM.clone(), camLook = HOME_LOOK.clone(), camVel = new THREE.Vector3(), lookVel = new THREE.Vector3();
+  // A smooth spring toward a target (no jerks when the target jumps)
+  const spring = (pos, vel, target, dt, k) => { const w = k, x = pos.clone().sub(target); const a = x.multiplyScalar(-w * w).sub(vel.clone().multiplyScalar(2 * w)); vel.addScaledVector(a, dt); pos.addScaledVector(vel, dt); };
   const project = (p, el, dy = 0) => { v.copy(p); v.y += dy; v.project(camera); const vis = v.z < 1; el.style.opacity = vis ? '' : 0; el.style.transform = `translate(${(v.x * 0.5 + 0.5) * wrap.clientWidth}px, ${(-v.y * 0.5 + 0.5) * wrap.clientHeight}px) translate(-50%, -100%)`; };
+  const flashPos = new Float32Array(9 * 3); flashes.geometry.setAttribute('position', new THREE.BufferAttribute(flashPos, 3));
 
   const frame = () => {
     cur.raf = requestAnimationFrame(frame);
-    const now = performance.now() / 1000, t = now - start, dt = Math.min(0.05, now - prev); prev = now;
-    let follow = null;
+    const now = performance.now() / 1000, rdt = Math.min(0.05, now - prev); prev = now;
+    // Hit-stop right after contact, slow motion as a feature home run clears the wall
+    let speed = 1;
     for (const h of hits) {
-      const k = (t - h.launch) / h.dur;
-      if (k < 0) continue;
-      const kk = Math.min(1, k);
-      // A high fly ball: up and out, then down onto the grass
-      const p = new THREE.Vector3(h.land.x * kk, 1 + (h.land.y - 1) * kk + Math.sin(kk * Math.PI) * (0.4 + h.r * 0.38), h.land.z * kk);
-      if (k < 1) { h.ball.visible = true; h.ball.position.copy(p); h.ball.rotation.x += dt * 20; follow = follow || p; h.hist.push(p.clone()); if (h.hist.length > h.TRAIL) h.hist.shift(); }
-      h.trail.visible = h.hist.length > 1;
-      for (let i = 0; i < h.TRAIL; i++) { const q2 = h.hist[Math.min(h.hist.length - 1, i)] || p; h.tPos.set([q2.x, q2.y, q2.z], i * 3); }
-      h.trail.geometry.attributes.position.needsUpdate = true;
-      h.trail.material.opacity = k < 1 ? 0.9 : Math.max(0.25, 0.9 - (k - 1) * 0.6);
-      if (k >= 1 && !h.landed) { h.landed = true; h.ball.visible = false; h.label.classList.add('in'); h.label.classList.add('scored'); if (h.homer) { burst(h.land.x, h.land.y + 6, h.land.z, 0.12); setTimeout(() => cur && burst(h.land.x - 5, h.land.y + 10, h.land.z, 0.55), 250); if (h.who) h.who.userData.mood = 'cheer'; } else puff(h.land.x, h.land.z); }
-      if (h.landed) {
-        const s = ease((t - h.launch - h.dur) / 0.35) * 0.9;
-        if (h.who) { h.who.scale.setScalar(Math.max(0.001, s) * (h.homer ? 1.6 : 1)); h.who.position.y = h.land.y; A.stage3d.animateNoodle(h.who, t); }
+      const s = simT - h.contact;
+      if (s >= 0 && s < 0.09) speed = Math.min(speed, 0.12);
+      if (h.homer && h.feature) { const k = s / h.dur; if (k > 0.62 && k < 0.9) speed = Math.min(speed, 0.4); }
+    }
+    const dt = cur.hold != null ? 0 : rdt * speed; if (cur.hold != null) simT = cur.hold; simT += dt;
+    const t = simT;
+    let focus = null;
+    for (const h of hits) {
+      const s = t - h.contact;
+      // Batter steps in, waits, swings
+      if (h.who) {
+        const up = t > h.pitchAt - 0.7 && s < 0.7;
+        h.who.visible = up || h.stage >= 2; h.bat.visible = up;
+        if (up) {
+          h.who.position.set(-1.25, 0.04, 0.15); h.who.scale.setScalar(0.85);
+          const sw = Math.min(1, Math.max(0, (t - (h.contact - 0.14)) / 0.3)); // the swing, centred on contact
+          const swing = sw < 1 ? sw * sw * (3 - 2 * sw) : 1;
+          h.who.rotation.set(0, Math.PI / 2 + 0.35 - swing * 1.6, 0); // turn the hips through the ball
+          // The bat starts up over the back shoulder, whips flat through the zone over the plate at
+          // contact and wraps round in the follow-through
+          h.bat.position.set(-0.95, 1.15 + 0.1 * (1 - swing), 0.2);
+          const wiggle = sw === 0 ? Math.sin(t * 9) * 0.12 : 0; // a waggle while waiting
+          const yaw = -2.3 + swing * 4.7 + wiggle, el = swing < 0.5 ? 1.25 * (1 - swing * 2) + 0.05 : 0.05 + (swing - 0.5) * 1.4;
+          batDir.set(Math.cos(yaw) * Math.cos(el), Math.sin(el), -Math.sin(yaw) * Math.cos(el));
+          h.bat.quaternion.setFromUnitVectors(X_AXIS, batDir);
+          A.stage3d.animateNoodle(h.who, t);
+        }
+      }
+      // The pitch
+      const pk = (t - h.pitchAt) / PITCH;
+      if (pk >= 0 && pk < 1) { h.ball.visible = true; h.ball.position.lerpVectors(MOUND, CONTACT, pk); h.ball.position.y += Math.sin(pk * Math.PI) * 0.25; h.ball.rotation.x -= dt * 40; }
+      // Contact!
+      if (s >= 0 && h.stage === 0) {
+        h.stage = 1; flash.material.opacity = 1; flash.scale.setScalar(h.homer ? 9 : 5);
+        shake = h.homer ? 0.6 : h.feature ? 0.35 : 0.15;
+        sound.crack(acc(h.g.value)); if (h.homer) sound.roar();
+        burst(CONTACT.x, CONTACT.y, CONTACT.z, 0.12, 30, 3);
+      }
+      // In flight
+      if (h.stage === 1) {
+        flight(h, s, bp);
+        h.ball.visible = true; h.ball.position.copy(bp);
+        h.ball.rotation.x += dt * 30; h.ball.rotation.y += dt * 11;
+        h.trail.forEach((sp, k) => {
+          const back = (k + 1) * 0.028, s2 = s - back;
+          sp.visible = s2 > 0;
+          if (s2 > 0) { flight(h, s2, sp.position); sp.material.opacity = 0.5 * (1 - k / h.trail.length); sp.scale.setScalar(0.75 * (1 - k / h.trail.length * 0.7)); }
+        });
+        if (!focus || h.feature) focus = h;
+        if (s >= h.dur) {
+          h.stage = 2; h.ball.visible = false; h.trail.forEach(sp => (sp.visible = false));
+          h.label.classList.add('in', 'scored');
+          if (h.homer) { burst(h.land.x, h.land.y + 6, h.land.z, 0.12); setTimeout(() => cur && burst(h.land.x - 5, h.land.y + 10, h.land.z, 0.55), 250); if (h.who) h.who.userData.mood = 'cheer'; }
+          else { puff(h.land.x, h.land.z); sound.thud(); }
+          h.landedAt = t;
+        }
+      }
+      // Landed: the batter pops up where the ball came down
+      if (h.stage >= 2) {
+        const k = ease((t - h.landedAt) / 0.35) * 0.9;
+        if (h.who) { h.who.visible = true; h.who.position.set(h.land.x, h.land.y, h.land.z); h.who.rotation.set(0, Math.atan2(-h.land.x, -h.land.z) + Math.PI, 0); h.who.scale.setScalar(Math.max(0.001, k) * (h.homer ? 1.6 : 1)); A.stage3d.animateNoodle(h.who, t); }
         h.ring.material.opacity = h.homer ? 0 : 0.75;
         project(new THREE.Vector3(h.land.x, h.land.y + (h.who ? (h.homer ? 4.4 : 2.8) : 1), h.land.z), h.label);
+        if (t - h.landedAt < 0.9 && h.feature && !focus) focus = { landed: h };
       }
     }
+    flash.material.opacity = Math.max(0, flash.material.opacity - rdt * 6);
     // The scoreboard flips to the answer before anyone bats
     if (!boardShown && t > 0.8) { boardShown = true; drawBoard(true); }
-    // After the last hit: the closest cheers under fireworks
     if (!fired && t > ansStart) {
       fired = true;
       for (const w of winners) { if (!w.homer) burst(w.land.x, 12, w.land.z, 0.1); if (w.who) w.who.userData.mood = 'cheer'; w.label.classList.add('champ'); }
     }
-    // Sparks
     for (let i = 0; i < MAXP; i++) {
       if (pLife[i] <= 0) { pPos[i * 3 + 1] = -999; continue; }
       pLife[i] -= dt; pVel[i * 3 + 1] -= 9 * dt;
       pPos[i * 3] += pVel[i * 3] * dt; pPos[i * 3 + 1] += pVel[i * 3 + 1] * dt; pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt;
     }
     pGeo.attributes.position.needsUpdate = true;
-    // Camera flashes in the stands
-    if (Math.random() < 0.3) {
-      const fp = new Float32Array(9 * 3); for (let i = 0; i < 9; i++) { const k = (Math.random() * CN) | 0; fp.set([cPos[k * 3], cPos[k * 3 + 1], cPos[k * 3 + 2]], i * 3); }
-      flashes.geometry.setAttribute('position', new THREE.BufferAttribute(fp, 3));
-    }
-    // Camera: behind the plate, then following the hits, then up high over the whole field
-    const rise = easeIO((t - ansStart) / 1.8);
+    if (Math.random() < 0.3) { for (let i = 0; i < 9; i++) { const k = (Math.random() * CN) | 0; flashPos.set([cPos[k * 3], cPos[k * 3 + 1], cPos[k * 3 + 2]], i * 3); } flashes.geometry.attributes.position.needsUpdate = true; }
+
+    // Camera: a broadcast view behind the plate; it chases the big hits from behind and above the
+    // ball, holds on where they land, and at the end rises over the whole field
+    const rise = easeIO((t - ansStart) / 2);
     const far = Math.max(40, ...hits.map(h => Math.min(h.r, WALL + 10)));
-    let wantPos, wantLook;
-    if (t < 2.1) { wantPos = new THREE.Vector3(0, 5 + t, 16); wantLook = new THREE.Vector3(0, 14 + t * 6, -60); }
-    else { const f = follow || new THREE.Vector3(0, 0, -far * 0.6); wantPos = new THREE.Vector3(f.x * 0.25, 9 + f.y * 0.25, 14 + f.z * 0.25); wantLook = new THREE.Vector3(f.x * 0.6, f.y * 0.5, f.z); }
+    let wantPos = HOME_CAM.clone(), wantLook = HOME_LOOK.clone(), stiff = 3;
+    if (focus && focus.ball) {
+      const h = focus, b = h.ball.position, dir = tp.set(h.land.x, 0, h.land.z).normalize();
+      if (h.feature && h.r > 20) {
+        // Chase: behind the ball and above it, looking where it's heading
+        // riding just above and behind it, looking past it toward where it will come down
+        wantPos = new THREE.Vector3(b.x - dir.x * 12, b.y + 3.5, b.z - dir.z * 12 + 1);
+        wantLook = new THREE.Vector3().lerpVectors(b, h.land, 0.4);
+        stiff = 4.5;
+      } else { wantPos = new THREE.Vector3(b.x * 0.15, 4 + b.y * 0.3, 10 + b.z * 0.12); wantLook = b.clone(); stiff = 3.5; }
+    } else if (focus && focus.landed) {
+      const h = focus.landed;
+      wantPos = new THREE.Vector3(h.land.x * 0.8, h.land.y + 6, h.land.z * 0.8 + 14); wantLook = new THREE.Vector3(h.land.x, h.land.y + 1.5, h.land.z); stiff = 3;
+    }
     const top = new THREE.Vector3(0, 30 + far * 0.55, 30), topLook = new THREE.Vector3(0, 0, -far * 0.58);
     wantPos.lerp(top, rise); wantLook.lerp(topLook, rise);
-    camPos.lerp(wantPos, Math.min(1, dt * 2.2)); camLook.lerp(wantLook, Math.min(1, dt * 2.6));
-    camera.position.copy(camPos); camera.lookAt(camLook);
+    spring(camPos, camVel, wantPos, rdt, stiff); spring(camLook, lookVel, wantLook, rdt, stiff * 1.4);
+    shake = Math.max(0, shake - rdt * 1.6);
+    const sx = (Math.random() - 0.5) * shake * shake, sy = (Math.random() - 0.5) * shake * shake;
+    camera.position.set(camPos.x + sx, camPos.y + sy, camPos.z);
+    camera.lookAt(camLook);
     renderer.render(scene, camera);
   };
-  cur = { wrap, renderer, ro, raf: 0 };
+  cur = { wrap, renderer, ro, raf: 0, hold: null, info: () => ({ hits: hits.map(h => ({ contact: h.contact, dur: h.dur, homer: h.homer })), ansStart }) };
   frame();
   return true;
 }
 
-A.ballpark3d = { play, stop };
+// hold(t): freeze the show at t seconds (for checking frames in automated tests); hold(null) resumes
+A.ballpark3d = { play, stop, hold: t => cur && (cur.hold = t), info: () => cur && cur.info() };

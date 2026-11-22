@@ -1513,6 +1513,7 @@ function pitchNext(room, round) {
 
 // ---- Ballpark: guess the number, closest wins ----
 const BALL = { rounds: 4, leadIn: 1500, answer: 25, show: 12, max: 260, closest: 40 };
+if (process.env.BALL_SHOW) BALL.show = Number(process.env.BALL_SHOW); // longer reveals, for checking the animation in tests
 
 MODES.ballpark = {
   name: 'Ballpark',
@@ -1589,8 +1590,10 @@ function ballEnd(room, round, i) {
   }
   round.shown[i] = { text: Q.text, unit: Q.unit, money: !!Q.money, answer: Q.answer, asOf: Q.asOf || null, source: Q.source, link: Q.link || null, guesses };
   round.stage = 'show';
-  round.deadline = Date.now() + BALL.show * 1000;
-  round.ctx.setTimer(room, BALL.show * 1000, () => ballNext(room, round));
+  // Every guess gets its own at-bat in the 3D reveal, so the show runs longer with more players
+  const showMs = Math.min(Math.max(30, BALL.show), BALL.show - 2 + 2.1 * Object.keys(guesses).length) * 1000;
+  round.deadline = Date.now() + showMs;
+  round.ctx.setTimer(room, showMs, () => ballNext(room, round));
   round.ctx.broadcast(room);
 }
 
