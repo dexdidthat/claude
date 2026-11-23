@@ -9,12 +9,45 @@
     // Apply the saved theme before anything draws, so there's no flash.
     document.documentElement.dataset.theme = localStorage.getItem('answers-theme') || 'dark';
   </script>
+  <script>
+    // Phones get the exact PC layout, scaled down to fit (like a zoomed-out desktop page). There is
+    // no separate phone layout, so nothing on PC changes. Held upright, a phone is asked to turn
+    // sideways; html.phone switches on the few phone-only extras (touch controls, rotate hint).
+    (function () {
+      var phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 760;
+      if (!phone) return;
+      document.documentElement.classList.add('phone');
+      document.querySelector('meta[name=viewport]').setAttribute('content', 'width=1280, viewport-fit=cover');
+      // Draw 3D scenes at a sensible sharpness for a phone's GPU (the page is scaled down anyway)
+      try { Object.defineProperty(window, 'devicePixelRatio', { get: function () { return 1.25; } }); } catch (e) {}
+      // Inside a frame (like a shared page) the phone ignores that viewport setting. Then the page
+      // loads itself again in a nested frame that really is 1280 wide, shrunk to fit the screen:
+      // inside it everything (layout, heights, taps) works exactly as on a PC.
+      var inner = /[?&]pnframe=1/.test(location.search);
+      if (window.top !== window && !inner) {
+        var src = location.href.replace(/#.*$/, '');
+        src += (src.indexOf('?') < 0 ? '?' : '&') + 'pnframe=1' + location.hash;
+        var size = function () {
+          var f = document.getElementById('pnShell'), w = innerWidth || document.documentElement.clientWidth, h = innerHeight || document.documentElement.clientHeight;
+          if (!f || !w || !h) return;
+          var k = Math.min(1, w / 1280);
+          f.style.width = '1280px'; f.style.height = Math.round(h / k) + 'px'; f.style.transform = 'scale(' + k + ')';
+        };
+        addEventListener('resize', size); addEventListener('load', size); addEventListener('orientationchange', function () { setTimeout(size, 300); });
+        document.write('<style>html,body{margin:0;height:100%;overflow:hidden;background:#0b0712}#pnShell{position:absolute;left:0;top:0;border:0;transform-origin:0 0}</style>' +
+          '<iframe id="pnShell" allow="autoplay; fullscreen" src="' + src.replace(/"/g, '&quot;') + '"></iframe>');
+        setTimeout(size, 0);
+        document.write('<plaintext style="display:none">'); // the rest of this page is not used: the frame is the game
+      }
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Fredoka:wght@600;700&family=Neonderthaw&family=Tilt+Neon&family=Inter:wght@400;500;600&family=Press+Start+2P&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+  <div id="rotateHint" class="rotate-hint"><div><b>↻</b><p>Turn your phone sideways</p><small>Party Night plays in landscape</small></div></div>
   <header class="top" id="topBar" hidden>
     <button class="logo" id="logoBtn" title="Party Night">Party Night</button>
     <div class="top-right">
@@ -383,6 +416,7 @@
         </div>
 
         <div id="mode-kickoff" class="mode" hidden>
+          <div id="khPad" class="kh-pad" hidden><div id="khStick" class="kh-stick"><i></i></div><div class="kh-btns"><button id="khSpin" type="button" class="kh-red">SPIN</button><button id="khBurst" type="button" class="kh-blue">BURST</button></div></div>
           <div class="kr-play">
             <div class="kr-main">
               <div class="arcade">

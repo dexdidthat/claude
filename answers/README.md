@@ -4,6 +4,10 @@ Game night, every night. The home page is a neon "Party Night" sign hanging on c
 
 **Multiplayer** is a live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, TO DA HOUSE!, Fair Split, Face Mash and Earworm, and it always ends with Final Hand, a poker round where you bet the points you've made. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
 
+## Phones
+
+Party Night is built for a PC screen, and a phone gets **exactly the PC layout, scaled down to fit** (like a zoomed-out desktop page), so there's no separate phone design to drift out of step. Turn the phone sideways (held upright it asks you to). Taps work everywhere a mouse does; TO DA HOUSE! gets an on-screen thumb-stick with SPIN and BURST buttons. Opened directly, the page tells the phone to lay out 1280 wide; inside another page's frame (like a shared Claude link), where phones ignore that, it loads itself in a 1280-wide inner frame shrunk to fit. All of this only switches on for phones (`html.phone`); PC is untouched.
+
 ## Daily Games (single player)
 
 The right-hand door leads to every game on its own, as a daily: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, Fair Split, Face Mash and Earworm (TO DA HOUSE! and Final Hand need other people, so they're multiplayer only).

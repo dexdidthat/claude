@@ -1856,3 +1856,35 @@ body[data-screen="home"] .practice-tag, body[data-screen="soloHub"] .practice-ta
 .hub-arrow.prev { left: 0; background: linear-gradient(90deg, #0c0a12 30%, rgba(12,10,18,0)); text-align: left; padding-left: 14px; }
 .hub-arrow.next { right: 0; background: linear-gradient(270deg, #0c0a12 30%, rgba(12,10,18,0)); text-align: right; padding-right: 14px; }
 @media (max-height: 720px) { .hub-feature { top: 11vh; } .hub-meta { margin-top: 18px; } .hub-cta { margin-top: 18px; } }
+
+/* ---------- Phones: the PC layout scaled down (see index.html); only these extras are phone-only ---------- */
+.rotate-hint { display: none; }
+html.phone { touch-action: manipulation; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+html.phone input, html.phone textarea { font-size: max(16px, 1em); } /* stops the phone zooming in when you tap a text box */
+@media (orientation: portrait) {
+  html.phone .rotate-hint { display: flex; position: fixed; inset: 0; z-index: 9999; align-items: center; justify-content: center; text-align: center; background: #0b0712; color: #fff; }
+  html.phone .rotate-hint b { display: block; font-size: 180px; line-height: 1; color: #ff9fbd; animation: rotHint 2.4s ease-in-out infinite; }
+  html.phone .rotate-hint p { margin: 30px 0 10px; font: 800 72px var(--display); }
+  html.phone .rotate-hint small { font-size: 40px; color: rgba(255,255,255,.6); }
+}
+@keyframes rotHint { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(90deg); } }
+/* TO DA HOUSE! on a phone: a thumb-stick on the left, SPIN and BURST on the right */
+.kh-pad { position: fixed; left: 0; right: 0; bottom: 18px; z-index: 50; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 40px; pointer-events: none; }
+.kh-pad[hidden] { display: none; }
+.kh-stick { pointer-events: auto; width: 190px; height: 190px; border-radius: 50%; background: rgba(255,255,255,.08); border: 3px solid rgba(255,255,255,.25); display: grid; place-items: center; touch-action: none; }
+.kh-stick i { width: 80px; height: 80px; border-radius: 50%; background: rgba(255,255,255,.55); box-shadow: 0 4px 14px rgba(0,0,0,.4); transition: transform .05s; }
+.kh-btns { pointer-events: auto; display: flex; gap: 22px; }
+.kh-btns button { width: 120px; height: 120px; border-radius: 50%; border: 0; font: 800 22px var(--display); color: #fff; touch-action: none; }
+.kh-btns .kh-red { background: #e5304f; box-shadow: 0 8px 0 #8d1529; } .kh-btns .kh-blue { background: #3a6cf0; box-shadow: 0 8px 0 #1c3a8c; }
+.kh-btns button:active { transform: translateY(6px); box-shadow: none; }
+/* Short screens (a phone on its side, a small laptop window): a more compact Daily Games showcase */
+@media (max-height: 640px) {
+  .hub-feature { top: 9vh; }
+  .hub-kick { font-size: .7rem; }
+  .hub-h1 { font-size: 2.6rem; margin: 6px 0 8px; }
+  .hub-blurb { font-size: .92rem; line-height: 1.4; max-width: 28em; }
+  .hub-cta { margin-top: 12px; padding: 10px 20px; font-size: .95rem; }
+  .hub-meta { margin-top: 12px; gap: 24px; }
+  .hub-meta b { font-size: 1.15rem; } .hub-meta span { font-size: .75rem; }
+}
+@media (max-height: 540px) { .hub-rowhead { display: none; } .hub-feature { top: 64px; } .hub-blurb { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } }

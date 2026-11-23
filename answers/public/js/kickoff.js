@@ -259,6 +259,27 @@
   window.addEventListener('keyup', e => { if (KEYS[e.code]) { held.delete(KEYS[e.code]); sendMove(); } });
   window.addEventListener('blur', () => { held.clear(); sendMove(); });
 
+  // ---------- phone controls: a thumb-stick and two buttons (phones have no arrow keys) ----------
+  if (document.documentElement.classList.contains('phone')) {
+    const stick = $('khStick'), knob = stick.querySelector('i');
+    let sid = null;
+    const steer = e => {
+      const r = stick.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+      const m = Math.hypot(dx, dy), lim = r.width / 2, k = m > lim ? lim / m : 1;
+      knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+      held.clear();
+      if (m > r.width * 0.18) { if (dx > m * 0.38) held.add('right'); if (dx < -m * 0.38) held.add('left'); if (dy > m * 0.38) held.add('down'); if (dy < -m * 0.38) held.add('up'); }
+      sendMove();
+    };
+    stick.addEventListener('pointerdown', e => { sid = e.pointerId; stick.setPointerCapture(sid); steer(e); e.preventDefault(); });
+    stick.addEventListener('pointermove', e => { if (e.pointerId === sid) steer(e); });
+    const release = e => { if (e.pointerId !== sid) return; sid = null; knob.style.transform = ''; held.clear(); sendMove(); };
+    stick.addEventListener('pointerup', release); stick.addEventListener('pointercancel', release);
+    $('khSpin').addEventListener('pointerdown', e => { e.preventDefault(); A.api('act', { type: 'spin' }).catch(() => {}); });
+    $('khBurst').addEventListener('pointerdown', e => { e.preventDefault(); A.api('act', { type: 'burst' }).catch(() => {}); });
+    setInterval(() => { $('khPad').hidden = !(active() && inPlay()); }, 300);
+  }
+
   // ---------- screens ----------
   function renderBoard() {
     const d = data();
