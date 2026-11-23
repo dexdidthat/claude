@@ -10,6 +10,7 @@ The right-hand door leads to every game on its own, as a daily: Track Record, Od
 
 - **The same game for everyone each day.** A daily room has its own random-number generator seeded from the date and the game, so everyone who plays Ballpark on November 18 gets the same four questions, and tomorrow's are new. (Every random pick a game makes goes through that generator; multiplayer rooms stay truly random.)
 - **A showcase, not a grid of cards.** One game fills the top of the screen with a real in-game picture, its name, a couple of lines on how it plays, a Play button, and your streak, games played today and best score. It starts on today's pick (the next one you haven't played, from a different starting game each day); pointing at any game in the row below crossfades it in. Underneath, every game sits in one sideways-scrolling row of in-game pictures (mouse wheel or the arrows at each end), with your score on the ones you've played. Click a picture to play it. The pictures are screenshots from the games themselves, in `public/img/daily/`.
+- **No waiting on other people.** As soon as you've answered, the game moves to the next step (the reveal, the next question), instead of running down the clock.
 - **Scoring alone:** each game's normal points, except the last-one-standing games: Spelling Bee gives 100 per word you spell right, Clout 100 per right call, until you miss.
 - **After a game** it goes straight to a score card (no summary of the questions), showing today's score, today's best, your all-time best and your streak ("🏆 New all-time best!"), with Play again or More games.
 - Scores are kept on each computer (in the browser). A shared daily leaderboard would need a database; that's a good next step.
@@ -48,7 +49,7 @@ Every game has the same format:
 4. **Standings**: animated scoreboard bars showing who moved up.
 5. Next mini-game, and after the last one a **podium** with confetti.
 
-The host's screen gets a button at the bottom to skip the intro, end a game early or move on.
+Each game opens on a short title card (3 seconds) and a quick "get ready" beat, then play starts. The host's screen gets a button at the bottom to skip the intro, end a game early or move on.
 
 ### Scoring and comebacks
 

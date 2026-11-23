@@ -23,7 +23,9 @@ const Poker = require('./public/js/shared/poker');
 const COLORS = Looks.COLORS;
 const MAX_PLAYERS = 12;
 const ROOM_IDLE_MS = 2 * 60 * 60 * 1000;
-const INTRO_MS = 6000;
+// In a Daily Game there's nobody else to wait for: once you've answered, the next step comes right away
+const quick = (room, ms) => (room.solo ? 150 : ms);
+const INTRO_MS = 3000; // the game's title card: a glance, then straight in
 const MAX_POINTS = 1000; // per mini-game
 const WAVE_PAUSE_MS = 1400;
 
@@ -37,7 +39,7 @@ const MODES = {
     name: 'Track Record',
     howTo: 'Draw the rest of the track, bet on it, then ride the real one.',
     seconds: 40,
-    rounds: 3, leadIn: 1500, max: [180, 180, 200],
+    rounds: 3, leadIn: 800, max: [180, 180, 200],
     setup(room, round) {
       const used = room.usedCharts;
       let choices = DATASETS.filter(d => !used.has(d.id));
@@ -84,7 +86,7 @@ const MODES = {
       const bet = TRACK_BETS[body.bet] ? body.bet : 'safe';
       round.guesses[q].set(player.id, { values: values.map(v => Math.min(ds.yMax, Math.max(ds.yMin, v))), bet });
       const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !round.guesses[q].has(id); });
-      if (!waiting.length) round.ctx.setTimer(room, 900, () => trackRide(room, round, q));
+      if (!waiting.length) round.ctx.setTimer(room, quick(room, 900), () => trackRide(room, round, q));
       return { ok: true };
     },
     skip(room, round) {
@@ -100,7 +102,7 @@ const MODES = {
   oddone: {
     name: 'Odd One Out',
     howTo: "Find the one face that doesn't match. First click wins.",
-    rounds: 3, hunt: 25, show: 4, leadIn: 2500, max: [330, 330, 340],
+    rounds: 3, hunt: 25, show: 4, leadIn: 1300, max: [330, 330, 340],
     seconds: 25,
     setup(room, round) {
       round.seed = 1 + rndInt(2 ** 31 - 1);
@@ -169,7 +171,7 @@ function nextHunt(room, round) {
 }
 
 // One question at a time: everyone answers, then we see who went the most niche, then the next.
-const NICHE = { leadIn: 1800, answer: 30, show: 13 };
+const NICHE = { leadIn: 900, answer: 30, show: 13 };
 
 MODES.niche = {
   name: 'Niche',
@@ -214,7 +216,7 @@ MODES.niche = {
     round.answers.set(player.id, list);
     // Everyone's in: no need to wait out the clock.
     const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !(round.answers.get(id) || [])[i]; });
-    if (!waiting.length) round.ctx.setTimer(room, 1200, () => endNicheQuestion(room, round, i));
+    if (!waiting.length) round.ctx.setTimer(room, quick(room, 1200), () => endNicheQuestion(room, round, i));
     return { ok: true, answer };
   },
   skip(room, round) {
@@ -345,7 +347,7 @@ MODES.slice = {
 
 // ---- Face Mash: two famous faces blended into one; name them both ----
 
-const MASH = { count: 5, look: 25, answer: 7, leadIn: 4200, weekly: 12 };
+const MASH = { count: 5, look: 25, answer: 7, leadIn: 2100, weekly: 12 };
 // The ready-made merges (tools/make-merges.py): [{ file, people: [{ index, face, credit }, …] }]
 let MERGES = [];
 try { MERGES = typeof window !== 'undefined' && window.PRACTICE_MERGES ? window.PRACTICE_MERGES : JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'faces', 'merges.json'), 'utf8')); } catch { MERGES = []; }
@@ -453,7 +455,7 @@ MODES.faces = {
     if (!got.length) return { ok: false, wrong: true };
     // Everyone still here has named both: move on.
     const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !(solves[0].has(id) && solves[1].has(id)); });
-    if (!waiting.length) { const i = round.current; round.ctx.setTimer(room, 1500, () => endPair(room, round, i)); }
+    if (!waiting.length) { const i = round.current; round.ctx.setTimer(room, quick(room, 1500), () => endPair(room, round, i)); }
     return { ok: true, got };
   },
   skip(room, round) {
@@ -668,7 +670,7 @@ function finishBee(room, round) {
 
 // ---- Keyboard Derby: a typing race ----
 
-const RACE = { countdown: 3600, limit: 90 };
+const RACE = { countdown: 2000, limit: 90 };
 
 MODES.typerace = {
   name: 'Keyboard Derby',
@@ -728,7 +730,7 @@ MODES.typerace = {
     round.racers.set(player.id, r);
     // Everyone still connected has crossed the line: wrap up.
     const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !round.done.has(id); });
-    if (!waiting.length) round.ctx.setTimer(room, 2500, () => round.ctx.reveal(room));
+    if (!waiting.length) round.ctx.setTimer(room, quick(room, 2500), () => round.ctx.reveal(room));
     return { ok: true, place: r.place || null, wpm: r.wpm || null };
   },
   score(round) {
@@ -745,7 +747,7 @@ MODES.typerace = {
 
 // ---- Earworm: name the song's singer, wrestler or show ----
 
-const TUNE = { count: 5, listen: 20, answer: 5, leadIn: 1200 };
+const TUNE = { count: 5, listen: 20, answer: 5, leadIn: 800 };
 
 MODES.tune = {
   name: 'Earworm',
@@ -831,7 +833,7 @@ MODES.tune = {
     solves.set(player.id, { time: Math.round(time * 10) / 10, points, first });
     // Everyone still here got it: move on.
     const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !solves.has(id); });
-    if (!waiting.length) { const i = round.current; round.ctx.setTimer(room, 1500, () => endSong(room, round, i)); }
+    if (!waiting.length) { const i = round.current; round.ctx.setTimer(room, quick(room, 1500), () => endSong(room, round, i)); }
     return { ok: true, points, first, answer: song.answer };
   },
   // The host's button skips just the current song.
@@ -1414,7 +1416,7 @@ function krCpu(round, e, ret, now) {
 }
 
 // ---- Pitch Finder: hear a note, then find it on the meter ----
-const PITCH = { count: 3, shh: 3200, tone: 5000, answer: 16000, show: 6500, lo: 100, hi: 1000, max: [330, 330, 340] };
+const PITCH = { count: 3, shh: 1600, tone: 5000, answer: 16000, show: 6500, lo: 100, hi: 1000, max: [330, 330, 340] };
 
 MODES.pitch = {
   name: 'Pitch Finder',
@@ -1454,7 +1456,7 @@ MODES.pitch = {
     list[i] = Math.round(hz * 10) / 10;
     round.guesses.set(player.id, list);
     const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && (round.guesses.get(id) || [])[i] == null; });
-    if (!waiting.length) round.ctx.setTimer(room, 1200, () => pitchEnd(room, round, i));
+    if (!waiting.length) round.ctx.setTimer(room, quick(room, 1200), () => pitchEnd(room, round, i));
     return { ok: true };
   },
   skip(room, round) {
@@ -1512,7 +1514,7 @@ function pitchNext(room, round) {
 }
 
 // ---- Ballpark: guess the number, closest wins ----
-const BALL = { rounds: 4, leadIn: 1500, answer: 25, show: 12, max: 260, closest: 40 };
+const BALL = { rounds: 4, leadIn: 800, answer: 25, show: 12, max: 260, closest: 40 };
 if (process.env.BALL_SHOW) BALL.show = Number(process.env.BALL_SHOW); // longer reveals, for checking the animation in tests
 
 MODES.ballpark = {
@@ -1551,7 +1553,7 @@ MODES.ballpark = {
     list[i] = n;
     round.guesses.set(player.id, list);
     const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && (round.guesses.get(id) || [])[i] == null; });
-    if (!waiting.length) round.ctx.setTimer(room, 1200, () => ballEnd(room, round, i));
+    if (!waiting.length) round.ctx.setTimer(room, quick(room, 1200), () => ballEnd(room, round, i));
     return { ok: true };
   },
   skip(room, round) {
@@ -1667,7 +1669,7 @@ function trackNext(room, round) {
 // Two topics: one shows how many people look it up each month, the other is hidden.
 // Everyone calls HIGHER or LOWER at once. Miss and you're out (everyone gets one lifeline).
 // The revealed topic then defends against the next challenger, and the gaps get closer every round.
-const CL = { leadIn: 1400, pick: 9, reveal: 4600, maxRounds: 25 };
+const CL = { leadIn: 700, pick: 9, reveal: 4600, maxRounds: 25 };
 let CLOUT = null;
 try { CLOUT = require('./clout-data'); } catch { CLOUT = null; }
 
@@ -1712,7 +1714,7 @@ MODES.clout = {
     if (body.pick !== 'higher' && body.pick !== 'lower') return { error: 'Pick higher or lower.' };
     round.picks.set(player.id, body.pick);
     const waiting = [...round.alive].filter(id => (room.players.get(id) || {}).connections && !round.picks.has(id));
-    if (!waiting.length) round.ctx.setTimer(room, 700, () => cloutReveal(room, round));
+    if (!waiting.length) round.ctx.setTimer(room, quick(room, 700), () => cloutReveal(room, round));
     return { ok: true };
   },
   skip(room, round) {
@@ -1807,7 +1809,7 @@ function cloutFinish(room, round) {
 // the best hand takes the pot. Side pots keep it fair: you can only win as much from each player as
 // you put in yourself. Players with fewer than 100 points can still wager up to 100 (the house covers
 // it: you can win with it, but a loss never takes you below zero).
-const POKER = { hands: 3, deal: 2200, wager: 22, draw: 15, show: 9500, maxDiscard: 3, floor: 100 };
+const POKER = { hands: 3, deal: 1300, wager: 22, draw: 15, show: 9500, maxDiscard: 3, floor: 100 };
 
 MODES.poker = {
   name: 'Final Hand',
@@ -1849,7 +1851,7 @@ MODES.poker = {
       if (!(amount >= 0 && amount <= limit)) return { error: `Wager between 0 and ${limit}.` };
       round.wagers.set(player.id, amount);
       const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !round.wagers.has(id); });
-      if (!waiting.length) round.ctx.setTimer(room, 900, () => pokerDraw(room, round, h));
+      if (!waiting.length) round.ctx.setTimer(room, quick(room, 900), () => pokerDraw(room, round, h));
       return { ok: true, amount };
     }
     if (body.type === 'draw') {
@@ -1861,7 +1863,7 @@ MODES.poker = {
       round.cards.set(player.id, cards);
       round.drawn.set(player.id, idx.length);
       const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !round.drawn.has(id); });
-      if (!waiting.length) round.ctx.setTimer(room, 900, () => pokerShow(room, round, h));
+      if (!waiting.length) round.ctx.setTimer(room, quick(room, 900), () => pokerShow(room, round, h));
       return { ok: true, cards };
     }
     return { error: 'Unknown move.' };
@@ -2108,7 +2110,7 @@ function maybeRevealEarly(room) {
     const p = room.players.get(id);
     return p && p.connections > 0 && !r.done.has(id);
   });
-  if (waiting.length === 0) setTimer(room, 1200, () => reveal(room));
+  if (waiting.length === 0) setTimer(room, quick(room, 1200), () => reveal(room));
 }
 
 function pickHost(room) {
