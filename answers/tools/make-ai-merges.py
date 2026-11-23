@@ -88,6 +88,17 @@ def balanced_morph(A, pa, B, pb):
     bg = np.full_like(out, 0); bg[:] = (34, 30, 30)
     return np.clip(out * head + bg * (1 - head), 0, 255).astype(np.uint8)
 
+def relaxed_merge(A, pa, B, pb):
+    """make-merges.py's real-photo merge without its strict checks on head angle and folds, for
+    pairs whose photos are turned differently (the AI repaint smooths over small misalignments)."""
+    old_folds, old_yaw = mm.folds, mm.yaw
+    try:
+        mm.folds = lambda *a: 0
+        mm.yaw = lambda pts: 0.0
+        return mm.merge(A, pa, B, pb)
+    finally:
+        mm.folds, mm.yaw = old_folds, old_yaw
+
 from insightface.app import FaceAnalysis
 fa = FaceAnalysis(name='buffalo_l', providers=['CPUExecutionProvider'])
 fa.prepare(ctx_id=-1, det_size=(640, 640))
@@ -142,9 +153,10 @@ def match_skin(out_rgb, base_bgr):
     lo = cv2.cvtColor(out, cv2.COLOR_BGR2LAB).astype(np.float32); lb = cv2.cvtColor(base, cv2.COLOR_BGR2LAB).astype(np.float32)
     # Inner face only for measuring (no hair, no shadows at the edge)
     ho = cv2.erode(ho, np.ones((25, 25), np.uint8)); hb = cv2.erode(hb, np.ones((25, 25), np.uint8))
-    for ch, k in ((0, 0.85), (1, 0.9), (2, 0.9)):
+    # Shift the whole picture evenly (not just the face), so there are no blotches or edges
+    for ch, k in ((0, 0.75), (1, 0.85), (2, 0.85)):
         d = cv2.mean(lb[:, :, ch], mask=hb)[0] - cv2.mean(lo[:, :, ch], mask=ho)[0]
-        lo[:, :, ch] += d * k * so
+        lo[:, :, ch] += d * k
     return Image.fromarray(cv2.cvtColor(cv2.cvtColor(np.clip(lo, 0, 255).astype(np.uint8), cv2.COLOR_LAB2BGR), cv2.COLOR_BGR2RGB))
 
 SKIN = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'merge-skin.json')))
@@ -179,6 +191,7 @@ for n, m in enumerate(MERGES):
     # picture shifted to the in-between skin tone), so the result stays a real-looking photo
     base = mm.merge(A, pa, B, pb) if os.environ.get('BASE') != 'studio' else None
     if base is None and os.environ.get('BASE') != 'studio': base = mm.merge(B, pb, A, pa)  # the other star's head
+    if base is None and os.environ.get('BASE') != 'studio': base = relaxed_merge(A, pa, B, pb)
     if base is None: base = balanced_morph(A, pa, B, pb)
     if base is None: print('skip (no morph)', m['file'], wikis); continue
     cv2.imwrite(os.path.join(MORPHS, m['file']), base, [cv2.IMWRITE_JPEG_QUALITY, 90])
