@@ -1,5 +1,5 @@
-// Mini-game: Niche, in space. Everyone's UFO waits in orbit above Earth while you answer.
-// Then the UFOs dive one at a time: the more niche your answer, the deeper into space you go.
+// Mini-game: Niche, a rocket launch. Everyone's rocket waits on the pad while you answer; then they
+// launch (niche3d.js): the rarer your answer, the higher your rocket flies.
 // Three questions; the final screen sends everyone diving to their total depth.
 (() => {
   const { $ } = A;
@@ -19,12 +19,13 @@
     if (local.key !== key) local = { key, answers: [null, null, null], editing: true, rejected: null, q: -1 };
   }
 
-  // A UFO: your character in the glass dome, a saucer in your color, blinking lights
+  // A rocket on the pad in your color, your character in the porthole (it lights up once you've answered)
   function ufo(p, extra = '') {
-    return `<div class="ufo ${extra}" style="--c:${p.color}">
-      <div class="ufo-dome">${A.avatar(p)}</div>
-      <div class="ufo-saucer"><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="ufo-beam"></div>
+    return `<div class="pad-rocket ${extra}" style="--c:${p.color}">
+      <svg viewBox="0 0 40 90" aria-hidden="true"><path d="M20 2 C29 12 31 26 31 40 L31 70 L9 70 L9 40 C9 26 11 12 20 2Z" fill="#f2f3f5" stroke="#1b1e26" stroke-width="2"/>
+      <path d="M9 52 L1 72 L9 70Z M31 52 L39 72 L31 70Z" fill="var(--c)" stroke="#1b1e26" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="9" y="28" width="22" height="5" fill="var(--c)"/><path d="M13 70 L15 78 L25 78 L27 70Z" fill="#30333c"/></svg>
+      <div class="pad-port">${A.avatar(p)}</div><i class="pad-flame"></i>
     </div>`;
   }
 
@@ -164,7 +165,7 @@
         title: `${total === top && top > 0 ? '👑 ' : ''}${A.escape(p.id === A.myId() ? 'You' : p.name)}`, sub: `${total} points` };
     }).reduce((acc, l, i) => (i % 2 ? acc.push(l) : acc.unshift(l), acc), []);
     $('nicheResults').innerHTML = '<div class="ns-space n3-host"></div>';
-    if (!(A.niche3d && A.niche3d.play($('nicheResults').firstChild, l3, { title: 'Final depth' }))) $('nicheResults').innerHTML = `<div class="ns-space">${space('Final depth', lanes)}</div>`;
+    if (!(A.niche3d && A.niche3d.play($('nicheResults').firstChild, l3, { title: 'Final altitude', final: true }))) $('nicheResults').innerHTML = `<div class="ns-space">${space('Final depth', lanes)}</div>`;
   }
 
   function render() {

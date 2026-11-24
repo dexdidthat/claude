@@ -135,8 +135,8 @@
   $('homeTheme').onclick = e => { e.stopPropagation(); A.toggleTheme(); };
 
   // ---------- Daily Games: a showcase ----------
-  // One game fills the top of the screen (today's pick, or whichever you point at below), and every
-  // game sits in a row of in-game pictures underneath. Click a picture to play it.
+  // One game fills the top of the screen (today's pick, or whichever you click below), and every game
+  // sits in one strip of in-game pictures underneath, all visible at once.
   const pic = id => `img/daily/${id}.jpg`;
   let featured = null, heroFlip = false;
   // Today's pick: the next game you haven't played today, starting from a different one each day
@@ -182,23 +182,13 @@
     }).join('');
     const keep = featured; featured = null;
     feature(keep || todaysPick(), true);
-    arrows();
   }
   $('hubName').addEventListener('change', () => { const n = $('hubName').value.trim(); if (n) localStorage.setItem('answers-name', n); });
-  $('hubGrid').addEventListener('click', e => { const c = e.target.closest('[data-game]'); if (c) startDaily(c.dataset.game); });
-  // Pointing at a picture shows it up top (after a moment, so sweeping across the row doesn't flicker)
-  let hoverT;
-  $('hubGrid').addEventListener('mouseover', e => { const c = e.target.closest('[data-game]'); if (!c) return; clearTimeout(hoverT); hoverT = setTimeout(() => feature(c.dataset.game), 140); });
-  $('hubGrid').addEventListener('focusin', e => { const c = e.target.closest('[data-game]'); if (c) feature(c.dataset.game); });
+  // Clicking a game shows it up top (picture, what it is, your scores); "Play" starts it. Clicking the
+  // one that's already showing starts it too.
+  $('hubGrid').addEventListener('click', e => { const c = e.target.closest('[data-game]'); if (!c) return; if (featured === c.dataset.game) startDaily(c.dataset.game); else feature(c.dataset.game); });
   $('hubPlay').onclick = () => featured && startDaily(featured);
-  // The row scrolls sideways: the mouse wheel, or the arrows at each end
-  const row = $('hubGrid');
-  function arrows() { $('hubPrev').hidden = row.scrollLeft < 8; $('hubNext').hidden = row.scrollLeft + row.clientWidth > row.scrollWidth - 8; }
-  row.addEventListener('scroll', arrows, { passive: true });
-  row.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { row.scrollBy({ left: e.deltaY * 1.2 }); e.preventDefault(); } }, { passive: false });
-  $('hubPrev').onclick = () => row.scrollBy({ left: -row.clientWidth * 0.8, behavior: 'smooth' });
-  $('hubNext').onclick = () => row.scrollBy({ left: row.clientWidth * 0.8, behavior: 'smooth' });
-  addEventListener('resize', () => { if (!$('soloHub').hidden) arrows(); });
+
 
   async function startDaily(game) {
     const name = ($('hubName').value.trim() || localStorage.getItem('answers-name') || 'Player').slice(0, 16);

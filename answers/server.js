@@ -171,7 +171,8 @@ function nextHunt(room, round) {
 }
 
 // One question at a time: everyone answers, then we see who went the most niche, then the next.
-const NICHE = { leadIn: 900, answer: 30, show: 13 };
+const NICHE = { leadIn: 900, answer: 30, show: 17 }; // show: the rocket launch reveal (deep answers fly for ~8 s)
+if (process.env.NICHE_SHOW) NICHE.show = Number(process.env.NICHE_SHOW); // longer reveals, for checking the animation in tests
 
 MODES.niche = {
   name: 'Niche',
