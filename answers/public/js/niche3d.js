@@ -9,7 +9,8 @@
 //   OVER THE MOON       very rare: black space, past the Moon
 //   ONE IN A MILKY WAY  one in a million: all the way up to the galaxy
 // The camera rides the rockets, then settles on the highest; a board lists everyone's result.
-//   A.niche3d.play(hostElement, lanes, { title, foot, final }) · A.niche3d.stop()
+//   A.niche3d.waiting(host, players, key) while answering · A.niche3d.launch(host, lanes, { title, foot, key }) to
+//   launch in the same scene · A.niche3d.play(host, lanes, { title, foot, final }) · A.niche3d.stop()
 // lanes: [{ id, color, look, depth 0..1, delay seconds, title html, sub html, quiet }]
 import * as THREE from '../vendor/three.module.min.js';
 
@@ -216,25 +217,37 @@ function play(host, lanes, opts = {}) {
   const fireworks = (x, y) => { for (let k = 0; k < 240; k++) { const a = Math.random() * Math.PI * 2, b = Math.acos(2 * Math.random() - 1), sp = 7 + Math.random() * 10; emit(fire, x, y, 0, Math.sin(b) * Math.cos(a) * sp, Math.cos(b) * sp, Math.sin(b) * Math.sin(a) * sp, new THREE.Color().setHSL(Math.random(), 1, 0.65), 1.6 + Math.random()); } };
 
   // The rockets: shallowest launches first, the rarest last
-  const best = Math.max(-1, ...lanes.map(l => (l.quiet ? -1 : l.depth)));
+  // Each rocket is built once; setup() gives it its answer (or, while everyone's still answering, just
+  // the player's name and an endless wait on the pad)
+  let idle = !!opts.idle, lastDone = Infinity, highest = null;
+  const setup = (s, l) => {
+    const tier = idle || opts.final ? null : tierOf(l.depth, l.quiet);
+    s.l = l; s.tier = tier; s.bad = !!tier && tier.key === 'bad';
+    s.target = idle ? 0 : opts.final ? (l.quiet ? 0 : 20 + l.depth * 400) : altitude(l.depth, l.quiet);
+    s.launchAt = idle ? Infinity : 2.0 + l.delay;
+    // Higher = longer flight, so a deep answer really goes on a journey
+    s.dur = s.bad ? (l.quiet ? 0 : 1.1) : 1.6 + Math.sqrt(s.target / 430) * 6.2;
+    s.done = false; s.boomed = false; s.r.visible = true;
+    s.label.className = 'n3-label' + (idle ? ' idle in' : '') + (s.bad ? ' bad' : '') + (tier ? ' t-' + tier.key : '');
+    s.label.innerHTML = idle ? `<b>${l.title || ''}</b>` : `${tier ? `<em>${tier.name}</em>` : ''}<b>${l.title || ''}</b><small>${l.sub || ''}</small>`;
+  };
   const ships = lanes.map((l, i) => {
-    const x = xOf(i), tier = opts.final ? null : tierOf(l.depth, l.quiet);
-    const bad = !opts.final && tier.key === 'bad';
-    const target = opts.final ? (l.quiet ? 0 : 20 + l.depth * 400) : altitude(l.depth, l.quiet);
+    const x = xOf(i);
     const r = rocket(l.color); r.position.set(x, 0.3, 0); scene.add(r);
     const tw = tower(); tw.position.set(x - 1.9, 0.3, -0.2); scene.add(tw);
     const label = document.createElement('div');
-    const isBest = !l.quiet && l.depth === best && best > 0;
-    label.className = 'n3-label' + (isBest ? ' best' : '') + (bad ? ' bad' : '') + (tier ? ' t-' + tier.key : '');
-    label.innerHTML = `${tier ? `<em>${tier.name}</em>` : ''}<b>${l.title || ''}</b><small>${l.sub || ''}</small>`;
     wrap.querySelector('.n3-labels').appendChild(label);
-    const launchAt = 2.0 + l.delay;
-    // Higher = longer flight, so a deep answer really goes on a journey
-    const dur = bad ? (l.quiet ? 0 : 1.1) : 1.6 + Math.sqrt(target / 430) * 6.2;
-    return { l, i, x, r, tw, label, tier, bad, target, launchAt, dur, isBest, done: false, boomed: false };
+    const s = { i, x, r, tw, label, id: l.id };
+    setup(s, l);
+    return s;
   });
-  const lastDone = Math.max(3, ...ships.map(s => s.launchAt + s.dur));
-  const highest = ships.reduce((a, s) => (s.target > (a ? a.target : -1) ? s : a), null);
+  const finishSetup = () => {
+    const best = Math.max(-1, ...ships.map(s => (s.l.quiet ? -1 : s.l.depth)));
+    for (const s of ships) { s.isBest = !idle && !s.l.quiet && s.l.depth === best && best > 0; s.label.classList.toggle('best', s.isBest); }
+    lastDone = idle ? Infinity : Math.max(3, ...ships.map(s => s.launchAt + s.dur));
+    highest = idle ? null : ships.reduce((a, s) => (s.target > (a ? a.target : -1) ? s : a), null);
+  };
+  finishSetup();
 
   // Tier names on the side of the climb
   const markEls = opts.final ? [] : TIERS.slice(1).map(t => { const el = document.createElement('span'); el.textContent = t.name; wrap.querySelector('.n3-marks').appendChild(el); return { y: t.y[0], el }; });
@@ -252,18 +265,19 @@ function play(host, lanes, opts = {}) {
   const frame = () => {
     cur.raf = requestAnimationFrame(frame);
     const now = performance.now() / 1000, dt = Math.min(0.05, now - prev); prev = now;
+    if (!wrap.offsetParent) return; // not on screen (another game is showing): don't draw
     simT = cur.hold != null ? cur.hold : simT + dt;
     const t = simT;
-    // Countdown
-    const cd = 2.0 - t;
-    const cdText = cd > 1.4 ? '3' : cd > 0.8 ? '2' : cd > 0.2 ? '1' : cd > -0.7 ? 'LIFTOFF!' : '';
+    // Countdown (only once the answers are in)
+    const cd = idle ? 99 : 2.0 - t;
+    const cdText = idle ? '' : cd > 1.4 ? '3' : cd > 0.8 ? '2' : cd > 0.2 ? '1' : cd > -0.7 ? 'LIFTOFF!' : '';
     if (countEl.textContent !== cdText) { countEl.textContent = cdText; countEl.classList.remove('pop'); void countEl.offsetWidth; if (cdText) countEl.classList.add('pop'); }
 
     let focus = null;
     for (const s of ships) {
       const k = (t - s.launchAt) / Math.max(0.01, s.dur), d = s.r.userData;
       // Engines light a moment before release; smoke billows from the pad
-      const lit = k > -0.35 && !s.boomed && !(s.l.quiet && opts.final);
+      const lit = (k > -0.35 && !s.boomed && !(s.l.quiet && opts.final)) || (idle && s.locked);
       const flying = k > 0 && k < 1 && !s.boomed;
       // Climb: slow off the pad, fast through the middle, easing in at the top
       const p = k <= 0 ? 0 : k >= 1 ? 1 : (k < 0.25 ? 0.5 * Math.pow(k / 0.25, 2) * 0.25 : 0.125 + (1 - 0.125) * ease((k - 0.25) / 0.75));
@@ -278,7 +292,10 @@ function play(host, lanes, opts = {}) {
       const fl = thrust * (0.85 + Math.random() * 0.3);
       d.flame.scale.set(1, fl, 1); d.core.scale.set(1, fl, 1); d.flame.position.y = -1.6 * fl; d.core.position.y = -1.0 * fl;
       d.glow.material.opacity = 0.6 + Math.random() * 0.3;
-      if (lit && k < 1) {
+      if (idle) { // waiting on the pad: a wisp of vapor now and then; locked-in rockets idle their engines
+        if (Math.random() < (s.locked ? 0.5 : 0.04)) emit(smoke, s.x + (Math.random() - 0.5) * 1.5, 0.8, (Math.random() - 0.5), (Math.random() - 0.5) * 2, 0.4 + Math.random() * 0.6, (Math.random() - 0.5) * 1.5, new THREE.Color(0xf0f0f0), 1.5 + Math.random());
+        d.flame.scale.set(0.5, 0.35, 0.5); d.core.scale.set(0.5, 0.35, 0.5); d.flame.position.y = -0.55; d.core.position.y = -0.35;
+      } else if (lit && k < 1) {
         // Exhaust: fire right under the bell, smoke billowing (sideways along the ground at liftoff)
         for (let n = 0; n < 4; n++) emit(fire, s.r.position.x + (Math.random() - 0.5) * 0.5, y - 1.5, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 1.5, -8 - Math.random() * 6, (Math.random() - 0.5) * 1.5, FIRE[n % 3], 0.25 + Math.random() * 0.25);
         if (Math.random() < (y < 12 ? 0.9 : 0.35)) {
@@ -316,7 +333,8 @@ function play(host, lanes, opts = {}) {
     // settling beside the rocket that went highest
     const fovY = camera.fov * Math.PI / 180, fitZ = Math.max(22, (W / 2 + 8) / (Math.tan(fovY / 2) * camera.aspect));
     let wantPos, wantLook, stiff = 2.2;
-    if (t < 2.3) { wantPos = new THREE.Vector3(0, 5, fitZ); wantLook = new THREE.Vector3(0, 6, 0); }
+    if (idle) { wantPos = new THREE.Vector3(Math.sin(t * 0.15) * 4, 4.5 + Math.sin(t * 0.21) * 0.8, fitZ * 1.05); wantLook = new THREE.Vector3(0, 7, 0); }
+    else if (t < 2.3) { wantPos = new THREE.Vector3(0, 5, fitZ); wantLook = new THREE.Vector3(0, 6, 0); }
     else if (focus) { wantPos = new THREE.Vector3(focus.x * 0.6, focus.y + 3, Math.max(18, fitZ * 0.7)); wantLook = new THREE.Vector3(focus.x * 0.8, focus.y + 4, 0); stiff = 3.2; }
     else if (highest) { const hy = highest.bad ? 4 : highest.target; wantPos = new THREE.Vector3(highest.x * 0.6 + Math.sin(t * 0.2) * 3, hy + 2, Math.max(18, fitZ * 0.7)); wantLook = new THREE.Vector3(highest.x * 0.8, hy + 4, 0); }
     else { wantPos = new THREE.Vector3(0, 5, fitZ); wantLook = new THREE.Vector3(0, 6, 0); }
@@ -349,10 +367,33 @@ function play(host, lanes, opts = {}) {
     }
     renderer.render(scene, camera);
   };
-  cur = { wrap, renderer, ro, raf: 0, hold: null, info: () => ({ lastDone, ships: ships.map(s => ({ tier: s.tier && s.tier.name, target: s.target, launchAt: s.launchAt, dur: s.dur })) }) };
+  cur = { wrap, renderer, ro, raf: 0, hold: null, key: opts.key, idle: () => idle,
+    info: () => ({ lastDone, ships: ships.map(s => ({ tier: s.tier && s.tier.name, target: s.target, launchAt: s.launchAt, dur: s.dur })) }),
+    // Who has locked in (their engines fire up on the pad)
+    locked: ids => { for (const s of ships) s.locked = ids.has(s.id); },
+    // The answers are in: give every rocket its answer and launch, right here in the same scene
+    launch: (lanes2, o = {}) => {
+      idle = false; simT = 0; boardShown = false; board.hidden = true;
+      for (const s of ships) { const l = lanes2.find(x => x.id === s.id) || { ...s.l, quiet: true, depth: 0, delay: 0, sub: 'no answer' }; setup(s, l); }
+      finishSetup();
+      if (o.title != null) wrap.querySelector('.n3-title').innerHTML = o.title;
+      if (o.foot) { let f = wrap.querySelector('.n3-foot'); if (!f) { f = document.createElement('div'); f.className = 'n3-foot'; wrap.appendChild(f); } f.innerHTML = o.foot; }
+      wrap.classList.remove('waiting');
+    } };
+  if (idle) wrap.classList.add('waiting');
   frame();
   return true;
 }
 
 // hold(t): freeze the show at t seconds (for checking frames in automated tests); hold(null) resumes
-A.niche3d = { play, stop, hold: t => cur && (cur.hold = t), info: () => cur && cur.info() };
+// While everyone answers: the launch site with each player's rocket waiting (key: which question)
+function waiting(host, players, key) {
+  if (cur && cur.key === key && cur.wrap.isConnected) return true;
+  return play(host, players.map(p => ({ id: p.id, color: p.color, look: p.look, depth: 0, delay: 0, title: p.title })), { idle: true, key });
+}
+// Launch: in the waiting scene if it's the same question, otherwise a fresh scene
+function launch(host, lanes, opts = {}) {
+  if (cur && cur.key === opts.key && cur.wrap.isConnected && cur.idle()) { cur.launch(lanes, opts); return true; }
+  return play(host, lanes, opts);
+}
+A.niche3d = { play, stop, waiting, launch, locked: ids => cur && cur.locked && cur.locked(ids), hold: t => cur && (cur.hold = t), info: () => cur && cur.info() };

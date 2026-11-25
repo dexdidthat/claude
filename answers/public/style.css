@@ -1934,3 +1934,29 @@ html.phone input, html.phone textarea { font-size: max(16px, 1em); } /* stops th
 @keyframes padFlicker { 50% { height: 13px; } }
 .ns-pilot.in .pad-rocket { animation: padRumble .1s linear infinite; }
 @keyframes padRumble { 50% { transform: translateX(1px); } }
+
+/* ---------- One screen per question: the 3D scene stays up, the question floats over it ---------- */
+.niche-stage.n3-on, .bp-one { position: relative; }
+.niche-stage.n3-on #nicheShow, .bp-one #bpShow { position: absolute; inset: 34px 20px 0; display: block; }
+.niche-stage.n3-on #nicheShow > .n3, .bp-one #bpShow > .b3 { height: 100%; }
+.niche-stage.n3-on #nicheWho { display: none; }
+.niche-stage.n3-on #nicheAsk, .bp-one #bpAsk { position: absolute; top: 52px; left: 50%; z-index: 6; width: min(660px, 88%); flex: none; gap: 0; transform: translateX(-50%); transition: opacity .5s ease, transform .6s cubic-bezier(.5,0,.2,1); }
+.niche-stage.n3-on #nicheAsk.gone, .bp-one #bpAsk.gone { opacity: 0; transform: translate(-50%, -40px); pointer-events: none; }
+.niche-stage.n3-on .ns-console, .bp-one #bpAsk { padding: 14px 22px 12px; border-radius: 18px; background: rgba(8,12,30,.62); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 16px 40px rgba(0,0,0,.35); }
+.niche-stage.n3-on .ns-console h2, .bp-one #bpPrompt { font-size: clamp(1.3rem, 2.2vw, 1.75rem); margin: 0 0 4px; line-height: 1.2; }
+.niche-stage.n3-on .ns-label { display: none; }
+.niche-stage.n3-on .ns-console .niche-sub { margin-bottom: 4px; min-height: 0; }
+.niche-stage.n3-on .ns-console .niche-form input { font-size: 1.3rem; padding: 8px 12px; }
+.n3.waiting .n3-title { opacity: 0; }
+.n3-title { transition: opacity .6s; }
+.n3-label.idle { text-align: center; translate: -40% 0; }
+.n3-label.idle b { font-size: .9rem; }
+.bp-one #bpWho { display: none; }
+.bp-one #bpAsk { text-align: center; }
+.bp-one .bp-form { justify-content: center; }
+.bp-one .bp-field input { font-size: 1.3rem; padding: 8px 12px; }
+.b3.waiting .b3-q { opacity: 0; }
+.b3-label.idle { padding: 3px 9px; }
+.b3-label.idle b { font-size: .8rem; }
+.b3-label.idle.locked { border-color: #7dffb0; }
+.b3-label.idle.locked b::after { content: ' ✓'; color: #7dffb0; }

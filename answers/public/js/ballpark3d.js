@@ -134,6 +134,7 @@ function stop() {
 }
 
 function play(host, q) {
+  let Q = q; // the question being shown (while everyone's guessing it has no answer yet)
   stop();
   const T = textures();
   const wrap = document.createElement('div');
@@ -157,7 +158,7 @@ function play(host, q) {
   // (on the same ratio scale as the points). Way off = a dribble a few feet in front of the plate;
   // within about 10% = over the wall for a home run, whatever size the answer is.
   const R0 = 3, R1 = 92, WALL = R1 + 6, HR = 0.955;
-  const acc = v => Math.max(0, 1 - Math.abs(Math.log10(v / q.answer)));
+  const acc = v => Math.max(0, 1 - Math.abs(Math.log10(v / Q.answer)));
   const distAcc = k => R0 + Math.pow(Math.min(1, k / HR), 1.7) * (WALL - 3 - R0);
   const dist = v => (acc(v) >= HR ? WALL + 14 + (acc(v) - HR) * 120 : distAcc(acc(v)));
   const SPAN = Math.PI / 2; // fair territory: 90 degrees, centred straight out (-z)
@@ -237,10 +238,10 @@ function play(host, q) {
     x.textAlign = 'center'; x.textBaseline = 'middle';
     x.font = '700 46px system-ui, sans-serif'; x.fillStyle = '#9fe8bb'; x.fillText('THE ANSWER', W / 2, 70);
     let fs = 150; x.font = `900 ${fs}px "Bricolage Grotesque", system-ui, sans-serif`;
-    const txt = shown ? q.answerPlain : '? ? ?';
+    const txt = shown ? Q.answerPlain : '? ? ?';
     while (x.measureText(txt).width > W - 80 && fs > 60) { fs -= 8; x.font = `900 ${fs}px "Bricolage Grotesque", system-ui, sans-serif`; }
     x.fillStyle = shown ? '#ffe08a' : '#6b7a70'; x.shadowColor = '#ffb020'; x.shadowBlur = shown ? 30 : 0; x.fillText(txt, W / 2, 205); x.shadowBlur = 0;
-    x.font = '600 44px system-ui, sans-serif'; x.fillStyle = '#cfe9d8'; x.fillText(q.unitPlain || '', W / 2, 330);
+    x.font = '600 44px system-ui, sans-serif'; x.fillStyle = '#cfe9d8'; x.fillText(shown ? Q.unitPlain || '' : '', W / 2, 330);
     sbTex.needsUpdate = true;
   };
   drawBoard(false);
@@ -256,12 +257,15 @@ function play(host, q) {
   // and the ball flies as far as the guess was good. The camera chases the big hits. In a Daily Game
   // the ball is a real-looking baseball; in multiplayer each player's ball is their own color.
   const solo = !!(A.state && A.state.solo);
-  const n = q.guesses.length;
-  const ordered = q.guesses.slice().sort((x, y) => acc(x.value) - acc(y.value));
   const MOUND = new THREE.Vector3(0, 1.7, -13.4), CONTACT = new THREE.Vector3(0.15, 1.05, -0.2);
   const PITCH = 0.5;
+  let hits = [], lastLand = Infinity, ansStart = Infinity, winners = [];
+  const buildHits = () => {
+  const q = Q;
+  const n = q.guesses.length;
+  const ordered = q.guesses.slice().sort((x, y) => acc(x.value) - acc(y.value));
   let clock = 1.6; // first pitch, after the scoreboard shows the answer
-  const hits = ordered.map((g, i) => {
+  hits = ordered.map((g, i) => {
     const a = n > 1 ? (-0.32 + (0.64 * i) / (n - 1)) * SPAN : (acc(g.value) > 0.5 ? -0.08 : 0.12) * SPAN;
     const r = dist(g.value), land = at(r, a), homer = acc(g.value) >= HR;
     if (homer) land.y = 6 + (r - WALL) * 0.45; // up in the bleachers
@@ -303,8 +307,29 @@ function play(host, q) {
     if (homer) label.classList.add('homer');
     return { g, a, r, land, homer, feature, dur, apex, pitchAt, contact, ball, trail, ring, who, bat, label, stage: 0 };
   });
-  const lastLand = Math.max(2, ...hits.map(h => h.contact + h.dur));
-  const ansStart = lastLand + 0.6;
+  lastLand = Math.max(2, ...hits.map(h => h.contact + h.dur));
+  ansStart = lastLand + 0.6;
+  winners = hits.filter(h => h.g.win);
+  };
+
+  // While everyone's guessing: the players wait side by side by the first-base line, hopping once they've
+  // locked in a guess; the scoreboard shows ? ? ?
+  const lineup = [];
+  if (q.idle && A.stage3d && A.stage3d.makeNoodle) {
+    (q.players || []).forEach((p, i) => {
+      try {
+        const nd = A.stage3d.makeNoodle(p.color, p.look);
+        // side by side in foul territory on the first-base side, facing the camera (two rows if many)
+        nd.position.set(3.6 + (i % 6) * 2.1, 0.04, 2.6 - Math.floor(i / 6) * 2.6);
+        nd.rotation.y = -0.25; // facing the camera nd.scale.setScalar(0.9); nd.userData.phase = i * 1.3;
+        scene.add(nd);
+        const label = document.createElement('div'); label.className = 'b3-label in idle'; label.innerHTML = `<b>${p.name}</b>`;
+        wrap.querySelector('.b3-labels').appendChild(label);
+        lineup.push({ id: p.id, nd, label, locked: false });
+      } catch {}
+    });
+  }
+  if (!q.idle) buildHits();
 
   // Where the ball is s seconds after contact: straight out along the ground, up in an arc and down
   const flight = (h, s, out) => {
@@ -323,7 +348,6 @@ function play(host, q) {
   // The flash of contact at the plate
   const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.glow, color: 0xfff4d0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   flash.position.copy(CONTACT); scene.add(flash);
-  const winners = hits.filter(h => h.g.win);
   let fired = false, boardShown = false;
 
   const resize = () => { const w = wrap.clientWidth || 800, h = wrap.clientHeight || 500; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
@@ -344,6 +368,7 @@ function play(host, q) {
   const frame = () => {
     cur.raf = requestAnimationFrame(frame);
     const now = performance.now() / 1000, rdt = Math.min(0.05, now - prev); prev = now;
+    if (!wrap.offsetParent) return; // not on screen: don't draw
     // Hit-stop right after contact, slow motion as a feature home run clears the wall
     let speed = 1;
     for (const h of hits) {
@@ -413,9 +438,15 @@ function play(host, q) {
         if (t - h.landedAt < 0.9 && h.feature && !focus) focus = { landed: h };
       }
     }
+    for (const m of lineup) {
+      m.nd.userData.mood = m.locked ? 'cheer' : null;
+      A.stage3d.animateNoodle(m.nd, t);
+      project(new THREE.Vector3(m.nd.position.x, 2.9, m.nd.position.z), m.label);
+      m.label.classList.toggle('locked', m.locked);
+    }
     flash.material.opacity = Math.max(0, flash.material.opacity - rdt * 6);
     // The scoreboard flips to the answer before anyone bats
-    if (!boardShown && t > 0.8) { boardShown = true; drawBoard(true); }
+    if (!boardShown && t > 0.8 && hits.length) { boardShown = true; drawBoard(true); }
     if (!fired && t > ansStart) {
       fired = true;
       for (const w of winners) { if (!w.homer) burst(w.land.x, 12, w.land.z, 0.1); if (w.who) w.who.userData.mood = 'cheer'; w.label.classList.add('champ'); }
@@ -433,6 +464,7 @@ function play(host, q) {
     const rise = easeIO((t - ansStart) / 2);
     const far = Math.max(40, ...hits.map(h => Math.min(h.r, WALL + 10)));
     let wantPos = HOME_CAM.clone(), wantLook = HOME_LOOK.clone(), stiff = 3;
+    if (lineup.length || !hits.length) { wantPos.x += Math.sin(t * 0.18) * 2; wantPos.y += Math.sin(t * 0.25) * 0.4; wantLook.x += 3; } // waiting: a slow drift
     if (focus && focus.ball) {
       const h = focus, b = h.ball.position, dir = tp.set(h.land.x, 0, h.land.z).normalize();
       if (h.feature && h.r > 20) {
@@ -455,10 +487,32 @@ function play(host, q) {
     camera.lookAt(camLook);
     renderer.render(scene, camera);
   };
-  cur = { wrap, renderer, ro, raf: 0, hold: null, info: () => ({ hits: hits.map(h => ({ contact: h.contact, dur: h.dur, homer: h.homer })), ansStart }) };
+  cur = { wrap, renderer, ro, raf: 0, hold: null, key: q.key, idle: () => !!lineup.length || !hits.length,
+    info: () => ({ hits: hits.map(h => ({ contact: h.contact, dur: h.dur, homer: h.homer })), ansStart }),
+    locked: ids => { for (const m of lineup) m.locked = ids.has(m.id); },
+    // The guesses are in: the warm-up clears and the at-bats start, in the same stadium
+    reveal: q2 => {
+      for (const m of lineup) { scene.remove(m.nd); m.label.remove(); }
+      lineup.length = 0;
+      Q = q2; buildHits(); simT = 0; boardShown = false; fired = false; drawBoard(false);
+      wrap.querySelector('.b3-q').innerHTML = q2.questionHtml || '';
+      if (q2.footHtml && !wrap.querySelector('.b3-foot')) { const f = document.createElement('div'); f.className = 'b3-foot'; f.innerHTML = q2.footHtml; wrap.appendChild(f); }
+      wrap.classList.remove('waiting');
+    } };
+  if (q.idle) wrap.classList.add('waiting');
   frame();
   return true;
 }
 
 // hold(t): freeze the show at t seconds (for checking frames in automated tests); hold(null) resumes
-A.ballpark3d = { play, stop, hold: t => cur && (cur.hold = t), info: () => cur && cur.info() };
+// While everyone guesses: the stadium with the players warming up (key: which question)
+function waiting(host, players, key) {
+  if (cur && cur.key === key && cur.wrap.isConnected) return true;
+  return play(host, { idle: true, players, key, guesses: [] });
+}
+// The reveal: in the waiting stadium if it's the same question, otherwise a fresh one
+function reveal(host, q, key) {
+  if (cur && cur.key === key && cur.wrap.isConnected && cur.idle()) { cur.reveal(q); return true; }
+  return play(host, { ...q, key });
+}
+A.ballpark3d = { play, stop, waiting, reveal, locked: ids => cur && cur.locked && cur.locked(ids), hold: t => cur && (cur.hold = t), info: () => cur && cur.info() };

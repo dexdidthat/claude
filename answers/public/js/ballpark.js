@@ -67,9 +67,19 @@
     steps(d);
     if (local.q !== d.q) { local.q = d.q; local.editing = true; $('bpInput').value = ''; preview(); }
     const answering = d.stage === 'answer';
-    $('bpAsk').hidden = !answering;
-    $('bpShow').hidden = answering;
+    // One screen for the whole question: the stadium stays up behind a small question card, and when
+    // the guesses are in the card slides away and the at-bats start in the same stadium
+    const key = `${A.state.code}:${round().number}:${d.q}`;
+    const has3d = !!(A.ballpark3d && A.ballpark3d.waiting);
+    $('bpStage').classList.toggle('bp-one', has3d);
+    $('bpAsk').classList.toggle('gone', has3d && !answering);
+    $('bpAsk').hidden = !has3d && !answering;
+    $('bpShow').hidden = !has3d && answering;
     $('hudTimer').hidden = !answering;
+    if (answering && has3d) {
+      const players = A.state.players.filter(p => p.playing).map(p => ({ id: p.id, color: p.color, look: p.look || p.id, name: A.escape(p.id === A.myId() ? 'You' : p.name) }));
+      if (A.ballpark3d.waiting($('bpShow'), players, key)) A.ballpark3d.locked(new Set(d.locked || []));
+    }
     if (answering) {
       $('bpPrompt').textContent = d.prompt.text;
       $('bpUnit').textContent = d.prompt.unit;
@@ -90,9 +100,8 @@
         answerText: money(res.answer, res.money), unitText: A.escape(res.unit) + (res.answer >= 1e6 ? ` · ${words(res.answer)}` : ''),
         answerPlain: money(res.answer, res.money), unitPlain: res.unit + (res.answer >= 1e6 ? ` · ${words(res.answer)}` : ''),
         footHtml: `Source: ${res.link ? `<a href="${A.escape(res.link)}" target="_blank" rel="noopener">${A.escape(res.source)} ↗</a>` : A.escape(res.source)}${res.asOf ? ` · ${A.escape(res.asOf)}` : ''}` };
-      if (!(guesses.length && A.ballpark3d && A.ballpark3d.play($('bpShow'), q3))) $('bpShow').innerHTML = reveal(res, true);
+      if (!(guesses.length && has3d && A.ballpark3d.reveal($('bpShow'), q3, key))) { if (A.ballpark3d) A.ballpark3d.stop(); $('bpShow').innerHTML = reveal(res, true); }
     }
-    if (answering && A.ballpark3d) A.ballpark3d.stop();
   }
 
   function preview() {

@@ -102,9 +102,17 @@
     if (local.q !== d.q) { local.q = d.q; local.editing = true; local.rejected = null; $('nicheInput').value = ''; $('nicheShow').dataset.q = ''; }
     steps(d);
     const answering = d.stage === 'answer';
-    $('nicheAsk').hidden = !answering;
-    $('nicheShow').hidden = answering;
+    // One screen for the whole question: the launch site stays up behind a small question card,
+    // and when the answers are in the card slides away and the same rockets launch
+    const key = `${A.state.code}:${round().number}:${d.q}`;
+    $('nicheAsk').classList.toggle('gone', !answering);
+    $('nicheShow').hidden = false;
     $('hudTimer').hidden = !answering;
+    const players = A.state.players.filter(p => p.playing).map(p => ({ id: p.id, color: p.color, look: p.look || p.id, title: A.escape(p.id === A.myId() ? 'You' : p.name) }));
+    const has3d = !!(A.niche3d && A.niche3d.waiting);
+    $('nicheStage').classList.toggle('n3-on', has3d);
+    $('nicheAsk').hidden = !has3d && !answering;
+    if (!has3d) $('nicheShow').hidden = answering;
     if (answering) {
       const waiting = A.serverNow() < d.qStart;
       $('nichePrompt').textContent = d.prompt.text;
@@ -118,17 +126,17 @@
       $('nicheChange').hidden = !canPlay();
       $('nicheMsg').textContent = local.rejected ? `“${local.rejected}” isn't on our list. Try another.` : '';
       if (editing && !waiting && document.activeElement !== $('nicheInput')) $('nicheInput').focus();
-      // The fleet in orbit: a UFO lights its beam when its pilot locks in
+      // The rockets wait on their pads; a rocket fires up its engine when its player locks in
       const locked = new Set(d.locked || []);
+      if (has3d && A.niche3d.waiting($('nicheShow'), players, key)) A.niche3d.locked(locked);
       const html = A.state.players.filter(p => p.playing).map(p => `<div class="ns-pilot ${locked.has(p.id) ? 'in' : ''}">${ufo(p)}<span>${A.escape(p.id === A.myId() ? 'You' : p.name)}${locked.has(p.id) ? ' ✓' : ''}</span></div>`).join('');
       if ($('nicheWho').dataset.html !== html) { $('nicheWho').dataset.html = html; $('nicheWho').innerHTML = html; }
     } else if ($('nicheShow').dataset.q !== String(d.q) && d.results[d.q]) {
       $('nicheShow').dataset.q = d.q;
       const res = d.results[d.q];
       const foot = res.nobody.length ? `📡 Deep signals nobody picked up: ${res.nobody.map(a => A.escape(a)).join(' · ')}` : '';
-      if (!(A.niche3d && A.niche3d.play($('nicheShow'), lanes3d(res), { title: A.escape(res.prompt), foot }))) $('nicheShow').innerHTML = showQuestion(res);
+      if (!(has3d && A.niche3d.launch($('nicheShow'), lanes3d(res), { title: A.escape(res.prompt), foot, key }))) $('nicheShow').innerHTML = showQuestion(res);
     }
-    if (answering && A.niche3d) A.niche3d.stop();
   }
 
   $('nicheForm').addEventListener('submit', async e => {
