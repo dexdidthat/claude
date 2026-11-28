@@ -525,6 +525,23 @@
         </div>
 
         <!-- Earworm -->
+        <!-- Bonus Stars: awards for the whole show -->
+        <div id="mode-bonus" class="mode" hidden>
+          <div class="bs-stage">
+            <div class="bs-rays"></div>
+            <div id="bsCount" class="bs-count"></div>
+            <div id="bsCard" class="bs-card">
+              <div id="bsIcon" class="bs-icon"></div>
+              <h2 id="bsTitle" class="bs-title"></h2>
+              <p id="bsDesc" class="bs-desc"></p>
+              <ol id="bsBars" class="bs-bars"></ol>
+              <div id="bsWinner" class="bs-winner"></div>
+            </div>
+            <ul id="bsDone" class="bs-done"></ul>
+          </div>
+          <div id="bsResults" class="results" hidden></div>
+        </div>
+
         <!-- Final Hand: Texas Hold'em for your points -->
         <div id="mode-poker" class="mode" hidden>
           <div id="pkStage" class="pk-stage">
@@ -602,6 +619,34 @@
       <ol id="standingsList" class="standings fallback2d"></ol>
     </section>
 
+    <!-- The finale vote: Final Hand or Bonus Stars -->
+    <section id="vote" class="screen vote-screen" hidden>
+      <div class="vote-head">
+        <p class="vote-kicker">The finale is up to you</p>
+        <h2 class="vote-title">How do we end the night?</h2>
+        <div class="vote-clock"><span id="voteClock">15</span></div>
+      </div>
+      <div class="vote-cards">
+        <button id="votePoker" class="vote-card poker" type="button" data-pick="poker">
+          <div class="vc-art"><span class="vc-c c1">A<i>♠</i></span><span class="vc-c c2">K<i>♥</i></span><span class="vc-chips"></span></div>
+          <h3>🃏 Final Hand</h3>
+          <p>Texas Hold'em for the points you've made. Bet big, bluff, go all in. Anyone can steal the win.</p>
+          <div class="vc-count"><b id="votePokerN">0</b> votes</div>
+          <div id="votePokerWho" class="vc-who"></div>
+        </button>
+        <div class="vote-or">OR</div>
+        <button id="voteBonus" class="vote-card bonus" type="button" data-pick="bonus">
+          <div class="vc-art"><span class="vc-star s1">★</span><span class="vc-star s2">★</span><span class="vc-star s3">★</span></div>
+          <h3>⭐ Bonus Stars</h3>
+          <p>Awards for everything you did tonight: most wins, fastest fingers, biggest comeback… Each one is worth real points.</p>
+          <div class="vc-count"><b id="voteBonusN">0</b> votes</div>
+          <div id="voteBonusWho" class="vc-who"></div>
+        </button>
+      </div>
+      <p id="voteStatus" class="vote-status"></p>
+      <div id="voteResult" class="vote-result" hidden></div>
+    </section>
+
     <!-- Final -->
     <section id="final" class="screen scene-screen" hidden>
       <h2 class="screen-title">And the winner is…</h2>
@@ -639,6 +684,7 @@
   <script src="/js/pitch.js"></script>
   <script src="/js/ballpark.js"></script>
   <script src="/js/clout.js"></script>
+  <script src="/js/vote.js"></script>
   <script src="/js/customize.js"></script>
   <script src="/js/home.js"></script>
   <script src="/js/boot.js"></script>

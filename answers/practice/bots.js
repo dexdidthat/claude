@@ -34,6 +34,13 @@
     if (room.solo) return; // daily solo games are just you
     if (code !== room.code) addBots(room);
     const r = room.round;
+    // The finale vote: each bot picks one after a moment (they like poker a little more)
+    if (room.phase === 'vote' && room.vote && room.vote.stage === 'voting') {
+      for (const bot of bots) plan(bot, 'vote:' + room.vote.number + ':' + room.vote.deadline, rand(1500, 7000), () => {
+        if (room.phase === 'vote') engine.actions.vote({ code, playerId: bot.id, pick: Math.random() < 0.55 ? 'poker' : 'bonus' });
+      });
+      return;
+    }
     if (room.phase !== 'playing' || !r) return;
     const now = Date.now();
     for (const bot of bots) {

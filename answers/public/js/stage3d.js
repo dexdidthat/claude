@@ -1513,6 +1513,194 @@ const podiumBlocks = podiumSpots.map((s, i) => {
   groups.final.add(g);
   return g;
 });
+// ---------- the finale set: marquee, red carpet, nameplates, trophies, balloons, fireworks, sparkles ----------
+const finaleSet = (() => {
+  const g = groups.final;
+  const glow = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity });
+  // A light-bulb marquee over the stage with the champion's name on it
+  const signCv = document.createElement('canvas'); signCv.width = 1024; signCv.height = 220;
+  const signTex = new THREE.CanvasTexture(signCv); signTex.colorSpace = THREE.SRGBColorSpace; signTex.anisotropy = 4;
+  const SW = 7.4, SH = 1.45, SY = 6.75, SZ = -3.6;
+  const board = outlined(new THREE.BoxGeometry(SW + 0.5, SH + 0.5, 0.25), 0x2a0d12, 0.02);
+  board.position.set(0, SY, SZ - 0.15);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshBasicMaterial({ map: signTex }));
+  face.position.set(0, SY, SZ);
+  g.add(board, face);
+  const bulbs = [];
+  const BULB = new THREE.SphereGeometry(0.075, 10, 8);
+  const per = (w, h) => { const pts = []; const nx = 26, ny = 6; for (let i = 0; i <= nx; i++) { pts.push([-w / 2 + (w * i) / nx, h / 2], [-w / 2 + (w * i) / nx, -h / 2]); } for (let j = 1; j < ny; j++) { pts.push([-w / 2, -h / 2 + (h * j) / ny], [w / 2, -h / 2 + (h * j) / ny]); } return pts; };
+  per(SW + 0.32, SH + 0.32).forEach(([x, y], i) => { const b = new THREE.Mesh(BULB, glow(0xfff3c4)); b.position.set(x, SY + y, SZ + 0.05); b.userData.k = i; g.add(b); bulbs.push(b); });
+  // Ropes up to the rigging
+  for (const sx of [-1, 1]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 4), glow(0x111111)); r.position.set(sx * (SW / 2 - 0.4), SY + SH / 2 + 2.2, SZ - 0.1); g.add(r); }
+  function drawSign(name) {
+    const x = signCv.getContext('2d');
+    const gr = x.createLinearGradient(0, 0, 0, 220); gr.addColorStop(0, '#3a0c16'); gr.addColorStop(1, '#14040a');
+    x.fillStyle = gr; x.fillRect(0, 0, 1024, 220);
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = '800 40px "Bricolage Grotesque", system-ui, sans-serif'; x.fillStyle = '#f2c14e';
+    x.fillText('★  PARTY NIGHT CHAMPION  ★', 512, 52);
+    let size = 112; x.font = `900 ${size}px "Bricolage Grotesque", system-ui, sans-serif`;
+    while (x.measureText(name).width > 940 && size > 50) { size -= 6; x.font = `900 ${size}px "Bricolage Grotesque", system-ui, sans-serif`; }
+    x.shadowColor = '#ffcf3a'; x.shadowBlur = 28; x.fillStyle = '#fff6d6'; x.fillText(name, 512, 140);
+    x.shadowBlur = 0;
+    signTex.needsUpdate = true;
+  }
+  drawSign('');
+
+  // Red carpet from the front of the stage up to the winner's pedestal, with brass posts and velvet ropes
+  const carpet = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 6.6), new THREE.MeshToonMaterial({ color: 0xb3122c, gradientMap: gradient }));
+  carpet.rotation.x = -Math.PI / 2; carpet.position.set(0, 0.025, 1.7 + 3.3); g.add(carpet);
+  for (const sx of [-1, 1]) { const edge = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 6.6), glow(0xf2c14e)); edge.rotation.x = -Math.PI / 2; edge.position.set(sx * 0.95, 0.03, 5); g.add(edge); }
+  const brass = toon(0xe2b04a), velvet = toon(0x7a0f22);
+  for (const sx of [-1, 1]) {
+    const posts = [2.4, 4.5, 6.6].map(z => {
+      const p = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 12), brass); pole.position.y = 0.5;
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.06, 20), brass); foot.position.y = 0.03;
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), brass); knob.position.y = 1.05;
+      p.add(pole, foot, knob); p.position.set(sx * 1.35, 0, z); g.add(p); return p;
+    });
+    for (let k = 0; k < posts.length - 1; k++) {
+      const a = posts[k].position, b = posts[k + 1].position;
+      const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(a.x, 0.98, a.z), new THREE.Vector3(a.x, 0.62, (a.z + b.z) / 2), new THREE.Vector3(b.x, 0.98, b.z));
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.045, 8), velvet));
+    }
+  }
+
+  // Gold nameplates on the front of each pedestal
+  const plates = podiumBlocks.map((b, i) => {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.32), new THREE.MeshBasicMaterial({ map: tex }));
+    m.position.set(b.position.x, 0.21, 1.74); m.rotation.x = -0.12;
+    g.add(m);
+    return { cv, tex, name: null };
+  });
+  function drawPlate(pl, i, name, pts) {
+    const key = name + '|' + pts;
+    if (pl.name === key) return;
+    pl.name = key;
+    const x = pl.cv.getContext('2d');
+    const gr = x.createLinearGradient(0, 0, 0, 96); gr.addColorStop(0, ['#ffe48a', '#f4f6fa', '#ffd0a8'][i]); gr.addColorStop(1, ['#b8861e', '#8d96a3', '#8a4f24'][i]);
+    x.fillStyle = gr; x.beginPath(); x.roundRect(2, 2, 508, 92, 14); x.fill();
+    x.strokeStyle = 'rgba(40,24,0,.55)'; x.lineWidth = 4; x.stroke();
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#24160a';
+    let size = 44; x.font = `800 ${size}px "Bricolage Grotesque", system-ui, sans-serif`;
+    const text = name ? `${name} · ${pts}` : '';
+    while (x.measureText(text).width > 470 && size > 20) { size -= 3; x.font = `800 ${size}px "Bricolage Grotesque", system-ui, sans-serif`; }
+    x.fillText(text, 256, 50);
+    pl.tex.needsUpdate = true;
+  }
+
+  // A laurel wreath around the gold medal
+  const leafGeo = new THREE.SphereGeometry(1, 10, 6), leafMat = toon(0x3f9a4a);
+  const gold = podiumBlocks[0], medalY = 0.4 + (podiumSpots[0].h - 0.62) * 0.55;
+  for (const side of [-1, 1]) for (let k = 0; k < 9; k++) {
+    const a = -Math.PI / 2 + side * (0.35 + k * 0.27);
+    const leaf = new THREE.Mesh(leafGeo, leafMat);
+    leaf.scale.set(0.07, 0.14, 0.03);
+    leaf.position.set(Math.cos(a) * 0.78, medalY + Math.sin(a) * 0.78 + 0.0, 1.36);
+    leaf.rotation.z = a + side * 0.6;
+    gold.add(leaf);
+  }
+
+  // Two big gold trophies at the back corners of the stage
+  const cupPts = [[0, 0], [0.55, 0], [0.55, 0.12], [0.18, 0.2], [0.14, 0.75], [0.35, 0.9], [0.62, 1.25], [0.72, 1.75], [0.74, 1.85], [0.6, 1.85]].map(([x, y]) => new THREE.Vector2(x, y));
+  const cupGeo = new THREE.LatheGeometry(cupPts, 32);
+  const trophyMat = new THREE.MeshStandardMaterial({ color: 0xf2c14e, metalness: 0.85, roughness: 0.25, emissive: 0x3a2600, side: THREE.DoubleSide });
+  const trophies = [-1, 1].map(sx => {
+    const t = new THREE.Group();
+    const plinth = outlined(new THREE.BoxGeometry(1.3, 1.3, 1.3), 0x1d1a22, 0.03); plinth.position.y = 0.65;
+    const cup = new THREE.Mesh(cupGeo, trophyMat); cup.position.y = 1.3;
+    for (const hx of [-1, 1]) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.06, 10, 24, Math.PI * 1.2), trophyMat); h.position.set(hx * 0.72, 2.55, 0); h.rotation.z = hx > 0 ? -Math.PI * 0.6 : Math.PI * 1.6; t.add(h); }
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), glow(0xfff1a8)); star.position.y = 3.45; t.add(star); t.userData.star = star;
+    t.add(plinth, cup);
+    t.position.set(sx * 6.7, 0, -3.4); t.scale.setScalar(1.1);
+    g.add(t);
+    return t;
+  });
+  // Warm light so the metal shines
+  const shine = new THREE.PointLight(0xffe2a8, 18, 14); shine.position.set(0, 6, 4); g.add(shine);
+
+  // Flower bouquets at the foot of the winner's pedestal
+  const petal = [0xff5d8f, 0xffd23f, 0xffffff, 0xff8a3d, 0xc77dff];
+  for (const sx of [-1, 1]) {
+    const b = new THREE.Group();
+    const wrap = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.7, 14, 1, true), toon(0xf4efe6)); wrap.rotation.x = Math.PI; wrap.position.y = 0.35;
+    b.add(wrap);
+    for (let k = 0; k < 9; k++) { const f = new THREE.Mesh(SMALL_SPHERE, toon(petal[k % petal.length])); f.scale.setScalar(0.13); const a = k * 2.4; f.position.set(Math.cos(a) * 0.2 * (k % 3 ? 1 : 0.3), 0.78 + (k % 3) * 0.05, Math.sin(a) * 0.2 * (k % 3 ? 1 : 0.3)); b.add(f); }
+    b.position.set(sx * 1.55, 0, 1.55); b.rotation.z = sx * 0.25;
+    g.add(b);
+  }
+
+  // Balloons in everyone's colors drifting up behind the podium
+  const BAL = 22;
+  const balloon = new THREE.InstancedMesh(new THREE.SphereGeometry(0.42, 18, 14), new THREE.MeshToonMaterial({ gradientMap: gradient }), BAL);
+  balloon.frustumCulled = false; g.add(balloon);
+  const strings = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.008, 0.008, 1), glow(0xdddddd), BAL);
+  strings.frustumCulled = false; g.add(strings);
+  const bal = Array.from({ length: BAL }, (_, i) => ({ x: (Math.random() - 0.5) * 18, z: -3 - Math.random() * 2.5, y: Math.random() * 14 - 2, v: 0.5 + Math.random() * 0.5, ph: Math.random() * 6 }));
+  const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), SC = new THREE.Vector3(1, 1.18, 1), ONE = new THREE.Vector3(1, 1, 1);
+
+  // Fireworks: bursts of glowing sparks high behind the stage
+  const SPARKS = 90, BURSTS = 4;
+  const bursts = Array.from({ length: BURSTS }, () => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SPARKS * 3), 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.3, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    pts.frustumCulled = false; g.add(pts);
+    return { pts, at: -10, cx: 0, cy: 0, dirs: Array.from({ length: SPARKS }, () => new THREE.Vector3().randomDirection().multiplyScalar(0.7 + Math.random() * 0.5)) };
+  });
+  let nextBurst = 0, colors = [0xffd23f];
+
+  // Gold sparkles swirling around the champion
+  const SP = 50;
+  const sgeo = new THREE.BufferGeometry(); sgeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SP * 3), 3));
+  const sparkles = new THREE.Points(sgeo, new THREE.PointsMaterial({ color: 0xffe27a, size: 0.12, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  sparkles.frustumCulled = false; g.add(sparkles);
+  const sp = Array.from({ length: SP }, () => ({ r: 0.9 + Math.random() * 0.8, h: Math.random() * 3.4, s: 0.6 + Math.random() * 1.4, a: Math.random() * 6.3 }));
+
+  return {
+    set(players) {
+      const sorted = players.slice().sort((a, b) => b.total - a.total);
+      drawSign(sorted[0] ? sorted[0].name : '');
+      plates.forEach((pl, i) => drawPlate(pl, i, sorted[i] ? sorted[i].name : '', sorted[i] ? sorted[i].total : ''));
+      colors = players.map(p => new THREE.Color(p.color).getHex()).concat([0xffd23f, 0xffffff]);
+      bal.forEach((b, i) => balloon.setColorAt(i, new THREE.Color(colors[i % colors.length])));
+      balloon.instanceColor.needsUpdate = true;
+    },
+    tick(dt, t) {
+      bulbs.forEach(b => b.material.color.setHex((Math.floor(t * 5) + b.userData.k) % 3 ? 0xfff3c4 : 0xf2a83a));
+      trophies.forEach((tr, i) => { tr.rotation.y = Math.sin(t * 0.6 + i) * 0.35; tr.userData.star.rotation.y = t * 2; tr.userData.star.scale.setScalar(1 + Math.sin(t * 4 + i) * 0.2); });
+      bal.forEach((b, i) => {
+        b.y += b.v * dt; if (b.y > 13) { b.y = -1.5; b.x = (Math.random() - 0.5) * 18; }
+        P.set(b.x + Math.sin(t * 0.7 + b.ph) * 0.5, b.y, b.z);
+        M.compose(P, Q.identity(), SC); balloon.setMatrixAt(i, M);
+        P.y -= 0.95; M.compose(P, Q.identity(), ONE); strings.setMatrixAt(i, M);
+      });
+      balloon.instanceMatrix.needsUpdate = true; strings.instanceMatrix.needsUpdate = true;
+      if (t > nextBurst) {
+        const b = bursts.reduce((o, x) => (x.at < o.at ? x : o));
+        b.at = t; b.cx = (Math.random() < 0.5 ? -1 : 1) * (4.6 + Math.random() * 3.6); b.cy = 6.2 + Math.random() * 2.6; b.pts.material.color.setHex(colors[Math.floor(Math.random() * colors.length)]);
+        nextBurst = t + 0.7 + Math.random() * 1.1;
+      }
+      for (const b of bursts) {
+        const k = t - b.at, arr = b.pts.geometry.attributes.position.array;
+        b.pts.visible = k < 1.8;
+        if (!b.pts.visible) continue;
+        const r = 2.3 * (1 - Math.pow(1 - Math.min(1, k / 1.1), 3));
+        b.dirs.forEach((d, i) => { arr[i * 3] = b.cx + d.x * r; arr[i * 3 + 1] = b.cy + d.y * r - k * k * 0.9; arr[i * 3 + 2] = -4.2 + d.z * r * 0.4; });
+        b.pts.geometry.attributes.position.needsUpdate = true;
+        b.pts.material.opacity = Math.max(0, 1 - k / 1.8);
+      }
+      const arr = sgeo.attributes.position.array, h0 = podiumSpots[0].h;
+      sp.forEach((s, i) => { const a = s.a + t * s.s; arr[i * 3] = Math.cos(a) * s.r; arr[i * 3 + 1] = h0 + ((s.h + t * 0.5 * s.s) % 3.4); arr[i * 3 + 2] = Math.sin(a) * s.r * 0.6; });
+      sgeo.attributes.position.needsUpdate = true;
+      sparkles.material.opacity = 0.65 + Math.sin(t * 6) * 0.3;
+    },
+  };
+})();
+
 // ---------- actors ----------
 const actors = new Map(); // playerId → { blob, label, color }
 function actorFor(p) {
@@ -1744,7 +1932,8 @@ function sync(state, prev) {
     setCamera(0, 3.4, 22, 0, 3.1, 0, changed);
   } else if (mode === 'final') {
     placeFinal(players);
-    setCamera(0, 3.2, 18.5, 0, 2.7, 0, changed);
+    finaleSet.set(players);
+    setCamera(0, 3.4, 19.5, 0, 3.0, 0, changed);
     if (changed) confetti.reset(players.map(p => p.color).concat(['#ffd23f', '#ff5d8f']));
   }
   tidy();
@@ -1876,6 +2065,7 @@ function loop() {
   if (mode === 'bee' || mode === 'final') theater.tick(t);
   if (mode === 'final') {
     podiumBlocks.forEach((b, i) => { b.userData.beam.material.opacity = (i === 0 ? 0.16 : 0.1) * (0.85 + 0.15 * Math.sin(t * 2 + i)); });
+    finaleSet.tick(dt, t);
   }
   flashes.tick(t, mode === 'lobby' || mode === 'final');
   if (mode === 'intro') {
@@ -1961,7 +2151,7 @@ function loop() {
       if (mode === 'standings' || mode === 'final') v.set(a.labelX, (mode === 'final' ? a.labelY : y) + (b.userData.height || 2.75) * a.scale + 0.15, a.labelZ).project(camera);
       if (mode === 'bee') v.set(a.labelX, (b.userData.height || 2.75) * a.ps + 0.2, a.labelZ).project(camera);
       const x = (v.x + 1) / 2 * window.innerWidth, yy = (1 - v.y) / 2 * window.innerHeight;
-      a.label.style.display = 'block';
+      a.label.style.display = mode === 'final' && a.rank === 0 ? 'none' : 'block'; // the champion's name is on the marquee
       a.label.style.transform = `translate(${x}px, ${yy}px) translate(-50%, ${mode === 'lobby' ? '0' : '-100%'})`;
     } else a.label.style.display = 'none';
 

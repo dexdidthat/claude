@@ -105,7 +105,7 @@ window.A = (() => {
   };
 
   // ---------- screens ----------
-  const SCREENS = ['home', 'soloHub', 'soloDone', 'splash', 'lobby', 'intro', 'game', 'standings', 'final'];
+  const SCREENS = ['home', 'soloHub', 'soloDone', 'splash', 'lobby', 'intro', 'game', 'standings', 'vote', 'final'];
   A.showScreen = name => {
     for (const s of SCREENS) $(s).hidden = s !== name;
     $('topBar').hidden = ['home', 'splash', 'soloHub', 'soloDone'].includes(name);
@@ -143,6 +143,7 @@ window.A = (() => {
         if (s.solo) { if (A.soloSkipped !== s.code) { A.soloSkipped = s.code; A.api('next').catch(() => {}); } break; }
         renderGame(prev); break;
       case 'standings': renderStandings(prev); break;
+      case 'vote': if (A.renderVote) A.renderVote(prev); break;
       case 'final': renderFinal(prev); break;
     }
     renderHostBar();
@@ -303,9 +304,10 @@ window.A = (() => {
   function renderHostBar() {
     const s = A.state;
     const labels = {
-      intro: 'Skip intro', playing: s.round && s.round.mode === 'tune' ? 'Skip song ⏭' : 'Reveal now',
+      intro: 'Skip intro', playing: s.round && s.round.mode === 'tune' ? 'Skip song ⏭' : s.round && s.round.mode === 'bonus' ? 'Next award →' : 'Reveal now',
       reveal: s.solo ? 'See my score →' : s.round && s.round.number >= s.round.of ? 'Final results 🏆' : 'Show standings →',
       standings: 'Next game →',
+      vote: s.vote && s.vote.stage === 'voting' ? 'Close the vote' : 'Start the finale →',
     };
     const label = labels[s.phase];
     $('hostBar').hidden = !A.isHost() || !label;

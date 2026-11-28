@@ -43,6 +43,7 @@ def main(voice='af_heart'):
         jobs.append((name, text, 0.95))
     for n, (name, text, speed) in enumerate(jobs):
         dest = os.path.join(OUT, name + '.mp3')
+        if os.environ.get('ONLY_NEW') and os.path.exists(dest): continue  # ONLY_NEW=1: just record words added since last time
         audio = np.concatenate([np.asarray(a) for _, _, a in pipe(text, voice=voice, speed=speed)])
         with tempfile.NamedTemporaryFile(suffix='.wav') as tmp:
             sf.write(tmp.name, audio, 24000)

@@ -2060,6 +2060,166 @@ function pokerNext(room, round) {
   else { round.stage = 'done'; round.ctx.reveal(room); }
 }
 
+// ---- The finale vote and Bonus Stars ----
+// The last slot of the show is up for a vote: everyone picks Final Hand (Hold'em for your points) or
+// Bonus Stars (like the end of a party board game: awards for what you did all show, worth real points).
+
+// What each game says about you, saved when it's scored (for Bonus Stars)
+function gameStats(r) {
+  const s = {}; // statKey → { playerId: number }
+  const add = (key, id, n = 1) => { if (!id) return; (s[key] = s[key] || {})[id] = (s[key][id] || 0) + n; };
+  try {
+    if (r.mode === 'oddone') for (const h of r.hunts || []) add('finds', h.winner);
+    if (r.mode === 'ballpark') for (const q of r.shown || []) for (const [id, g] of Object.entries((q && q.guesses) || {})) { if (g.win) add('closest', id); if (g.money) add('money', id); }
+    if (r.mode === 'faces') for (const pair of r.solves || []) for (const m of pair) for (const [id, v] of m) if (v.first) add('firsts', id);
+    if (r.mode === 'tune') for (const m of r.solves || []) for (const [id, v] of m) if (v.first) add('firsts', id);
+    if ((r.mode === 'spell' || r.mode === 'clout') && r.places) for (const [id, place] of r.places) if (place === 1) add('survivor', id);
+    if (r.mode === 'typerace') for (const [id, x] of r.racers || []) if (x.wpm) add('wpm', id, x.wpm);
+    if (r.mode === 'kickoff') for (const x of r.results || []) { if (x.td) add('td', x.player); if (x.by) add('tackles', x.by); }
+    if (r.mode === 'pitch') for (const q of r.shown || []) for (const [id, g] of Object.entries((q && q.guesses) || {})) if (Math.abs(g.off) < 25) add('spoton', id);
+    if (r.mode === 'drawline') for (const q of r.results || []) if (q && q.best) add('tracks', q.best);
+  } catch {}
+  return s;
+}
+
+const QUIZ_GAMES = ['niche', 'ballpark', 'clout', 'spell', 'faces', 'tune', 'drawline'];
+const ACTION_GAMES = ['oddone', 'typerace', 'pitch', 'kickoff', 'slice', 'hockey'];
+// Every award: how it's measured (one number per player, highest wins) and how it reads on screen
+const AWARDS = [
+  { id: 'champ', icon: '🏆', title: 'Minigame Star', desc: 'Won the most games', unit: n => `${n} game${n === 1 ? '' : 's'} won`,
+    value: (h, ids) => count(h, ids, g => rankOf(g, 1)) },
+  { id: 'silver', icon: '🥈', title: 'So Close', desc: 'Finished second the most times', unit: n => `${n}× second`,
+    value: (h, ids) => count(h, ids, g => rankOf(g, 2)) },
+  { id: 'bigone', icon: '💥', title: 'Big Game Hunter', desc: 'The biggest score in a single game', unit: n => `${n.toLocaleString('en-US')} in one game`,
+    value: (h, ids) => Object.fromEntries(ids.map(id => [id, Math.max(0, ...h.map(g => g.base[id] || 0))])) },
+  { id: 'steady', icon: '🧱', title: 'Steady Eddie', desc: 'Beat the room average in the most games', unit: n => `${n} games above average`,
+    value: (h, ids) => count(h, ids, g => { const v = Object.values(g.base); const avg = v.reduce((a, b) => a + b, 0) / Math.max(1, v.length); return Object.keys(g.base).filter(id => g.base[id] > avg); }) },
+  { id: 'climber', icon: '📈', title: 'Comeback Kid', desc: 'Climbed the most places since halfway', unit: n => `up ${n} place${n === 1 ? '' : 's'}`,
+    value: (h, ids) => { const mid = Math.floor(h.length / 2); const totalAt = k => Object.fromEntries(ids.map(id => [id, h.slice(0, k).reduce((a, g) => a + (g.points[id] || 0), 0)])); const place = t => Object.fromEntries(ids.map(id => [id, 1 + ids.filter(o => t[o] > t[id]).length])); const a = place(totalAt(mid)), b = place(totalAt(h.length)); return Object.fromEntries(ids.map(id => [id, Math.max(0, a[id] - b[id])])); } },
+  { id: 'underdog', icon: '🐢', title: 'Underdog', desc: 'The fewest points all show (a little help to catch up)', unit: n => `${(-n).toLocaleString('en-US')} points`,
+    value: (h, ids) => Object.fromEntries(ids.map(id => [id, -h.reduce((a, g) => a + (g.points[id] || 0), 0)])) },
+  { id: 'brain', icon: '🧠', title: 'Big Brain', desc: 'The most points in the quiz games', unit: n => `${n.toLocaleString('en-US')} quiz points`, needs: QUIZ_GAMES,
+    value: (h, ids) => sumBy(h.filter(g => QUIZ_GAMES.includes(g.mode)), ids) },
+  { id: 'reflex', icon: '⚡', title: 'Quick Hands', desc: 'The most points in the action games', unit: n => `${n.toLocaleString('en-US')} action points`, needs: ACTION_GAMES,
+    value: (h, ids) => sumBy(h.filter(g => ACTION_GAMES.includes(g.mode)), ids) },
+  { id: 'eagle', icon: '👁️', title: 'Eagle Eye', desc: 'Found the most odd ones out', unit: n => `${n} found`, stat: 'finds' },
+  { id: 'money', icon: '💰', title: 'Money Ball', desc: 'The most closest guesses in Ballpark (on the money counts double)', unit: n => `${n} point${n === 1 ? '' : 's'}`,
+    value: (h, ids) => Object.fromEntries(ids.map(id => [id, stat(h, 'closest', id) + 2 * stat(h, 'money', id)])) },
+  { id: 'buzzer', icon: '🔔', title: 'Buzzer Beater', desc: 'The most first answers in Earworm and Face Mash', unit: n => `${n} first${n === 1 ? '' : 's'}`, stat: 'firsts' },
+  { id: 'survivor', icon: '🛟', title: 'Last One Standing', desc: 'Outlasted everyone in Spelling Bee or Clout', unit: n => `${n} win${n === 1 ? '' : 's'}`, stat: 'survivor' },
+  { id: 'keys', icon: '⌨️', title: 'Fastest Fingers', desc: 'The top typing speed in Keyboard Derby', unit: n => `${n} words a minute`, stat: 'wpm' },
+  { id: 'td', icon: '🏈', title: 'Touchdown Machine', desc: 'The most touchdowns in TO DA HOUSE!', unit: n => `${n} TD${n === 1 ? '' : 's'}`, stat: 'td' },
+  { id: 'wall', icon: '🛡️', title: 'Brick Wall', desc: 'The most tackles in TO DA HOUSE!', unit: n => `${n} tackle${n === 1 ? '' : 's'}`, stat: 'tackles' },
+  { id: 'ears', icon: '🎯', title: 'Perfect Pitch', desc: 'Hit the most notes spot on', unit: n => `${n} spot on`, stat: 'spoton' },
+  { id: 'oracle', icon: '🔮', title: 'Fortune Teller', desc: 'Drew the closest track the most times', unit: n => `${n} track${n === 1 ? '' : 's'}`, stat: 'tracks' },
+  { id: 'lucky', icon: '🍀', title: 'Lucky Star', desc: 'Picked completely at random. Sorry, everyone else!', unit: () => 'pure luck', lucky: true },
+];
+function rankOf(g, place) { const e = Object.entries(g.points).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]); const vals = [...new Set(e.map(x => x[1]))]; const v = vals[place - 1]; return v == null ? [] : e.filter(x => x[1] === v).map(x => x[0]); }
+function count(h, ids, pick) { const out = Object.fromEntries(ids.map(id => [id, 0])); for (const g of h) for (const id of pick(g)) if (id in out) out[id]++; return out; }
+function sumBy(h, ids) { return Object.fromEntries(ids.map(id => [id, h.reduce((a, g) => a + (g.base[id] || 0), 0)])); }
+function stat(h, key, id) { return h.reduce((a, g) => a + ((g.stats[key] || {})[id] || 0), 0); }
+
+// Pick the awards for this show: only ones somebody clearly won, five of them, each worth the same
+function pickAwards(room, ids) {
+  const h = room.history || [];
+  const totals = ids.map(id => (room.players.get(id) || {}).total || 0);
+  const avg = totals.reduce((a, b) => a + b, 0) / Math.max(1, totals.length);
+  const worth = Math.max(150, Math.min(800, Math.round(avg * 0.12 / 50) * 50));
+  const out = [];
+  for (const a of shuffle(AWARDS.slice())) {
+    if (out.length >= 5) break;
+    if (a.lucky) { if (ids.length > 1 && rnd() < 0.6) out.push({ ...a, values: null, winners: [ids[rndInt(ids.length)]] }); continue; }
+    if (a.needs && !h.some(g => a.needs.includes(g.mode))) continue;
+    const values = a.stat ? Object.fromEntries(ids.map(id => [id, stat(h, a.stat, id)])) : a.value(h, ids);
+    const best = Math.max(...ids.map(id => values[id]));
+    const winners = ids.filter(id => values[id] === best);
+    // Somebody has to have earned it, and it can't be everybody
+    if ((!(best > 0) && a.id !== 'underdog') || winners.length === ids.length || ids.length < 2) continue;
+    out.push({ ...a, values, winners });
+  }
+  // The Lucky Star always comes last if it's in, for drama
+  out.sort((x, y) => (x.lucky ? 1 : 0) - (y.lucky ? 1 : 0));
+  return out.map(a => ({ id: a.id, icon: a.icon, title: a.title, desc: a.desc, worth, winners: a.winners,
+    values: a.values ? Object.fromEntries(Object.entries(a.values).map(([id, v]) => [id, { n: v, text: a.unit(v) }])) : null }));
+}
+
+const BONUS = { tease: 4200, show: 4300 };
+MODES.bonus = {
+  name: 'Bonus Stars',
+  howTo: 'Awards for everything you did tonight. Each one is worth real points. Who gets the edge?',
+  seconds: 60,
+  setup(room, round) {
+    round.awards = pickAwards(room, round.players);
+    round.i = -1;
+  },
+  begin(room, round, ctx) {
+    round.ctx = ctx;
+    bonusNext(room, round);
+  },
+  publicData(round, revealed) {
+    const i = round.i, shown = revealed ? round.awards.length : round.stage === 'winner' ? i + 1 : i;
+    return {
+      i, count: round.awards.length, stage: round.stage, stageStart: round.stageStart || 0,
+      award: i >= 0 && i < round.awards.length ? { ...round.awards[i], winners: round.stage === 'winner' || revealed ? round.awards[i].winners : null } : null,
+      done: round.awards.slice(0, Math.max(0, shown)).map(a => ({ id: a.id, icon: a.icon, title: a.title, worth: a.worth, winners: a.winners })),
+    };
+  },
+  act() { return { error: 'Sit back and watch!' }; },
+  skip(room, round) {
+    if (round.stage === 'tease') bonusWinner(room, round, round.i);
+    else bonusNext(room, round);
+  },
+  score(round) {
+    for (const id of round.players) round.points.set(id, 0);
+    for (const a of round.awards) for (const id of a.winners) if (round.points.has(id)) round.points.set(id, round.points.get(id) + a.worth);
+  },
+};
+function bonusNext(room, round) {
+  if (room.round !== round) return;
+  const i = round.i + 1;
+  if (i >= round.awards.length) return round.ctx.reveal(room);
+  round.i = i;
+  round.stage = 'tease';
+  round.stageStart = Date.now();
+  round.deadline = Date.now() + BONUS.tease + BONUS.show;
+  round.ctx.setTimer(room, quick(room, BONUS.tease), () => bonusWinner(room, round, i));
+  round.ctx.broadcast(room);
+}
+function bonusWinner(room, round, i) {
+  if (room.round !== round || round.i !== i || round.stage !== 'tease') return;
+  round.stage = 'winner';
+  round.stageStart = Date.now();
+  round.ctx.setTimer(room, quick(room, BONUS.show), () => bonusNext(room, round));
+  round.ctx.broadcast(room);
+}
+
+// The vote itself: 15 seconds, live, everyone's character moves to the side they picked
+const VOTE = { seconds: 15, result: 4200 };
+const FINALES = { poker: { name: 'Final Hand', icon: '🃏' }, bonus: { name: 'Bonus Stars', icon: '⭐' } };
+function startVote(room, number) {
+  room.vote = { number, votes: new Map(), stage: 'voting', deadline: Date.now() + VOTE.seconds * 1000, result: null, coin: false };
+  room.phase = 'vote';
+  setTimer(room, VOTE.seconds * 1000, () => endVote(room));
+  broadcast(room);
+}
+function endVote(room) {
+  const v = room.vote;
+  if (room.phase !== 'vote' || !v || v.stage !== 'voting') return;
+  const n = { poker: 0, bonus: 0 };
+  for (const c of v.votes.values()) n[c]++;
+  v.coin = n.poker === n.bonus; // a tie: flip for it
+  v.result = n.poker > n.bonus ? 'poker' : n.bonus > n.poker ? 'bonus' : rnd() < 0.5 ? 'poker' : 'bonus';
+  v.stage = 'result';
+  v.deadline = Date.now() + VOTE.result + (v.coin ? 1500 : 0);
+  setTimer(room, VOTE.result + (v.coin ? 1500 : 0), () => { if (room.phase === 'vote') startRound(room, v.number, v.result); });
+  broadcast(room);
+}
+function votePublic(room) {
+  const v = room.vote;
+  if (!v || room.phase !== 'vote') return null;
+  return { stage: v.stage, deadline: v.deadline, seconds: VOTE.seconds, votes: Object.fromEntries(v.votes), result: v.result, coin: v.coin, options: FINALES };
+}
+
 // Games you can play alone as a daily (the others need people to play against)
 const SOLO_GAMES = ['drawline', 'oddone', 'niche', 'ballpark', 'clout', 'typerace', 'spell', 'pitch', 'slice', 'faces', 'tune'];
 
@@ -2119,9 +2279,10 @@ function publicState(room) {
     code: room.code,
     phase: room.phase,
     solo: room.solo || null,
+    vote: votePublic(room),
     hostId: room.hostId,
     serverNow: Date.now(),
-    lineup: LINEUP.map(id => ({ id, name: MODES[id].name, on: room.lineup.includes(id), multiplier: room.lineup.includes(id) ? multiplierFor(room.lineup, room.lineup.indexOf(id) + 1) : 1 })),
+    lineup: LINEUP.map(id => ({ id, name: id === 'poker' && !room.solo ? 'Finale: Final Hand or Bonus Stars (you vote)' : MODES[id].name, on: room.lineup.includes(id), multiplier: room.lineup.includes(id) ? multiplierFor(room.lineup, room.lineup.indexOf(id) + 1) : 1 })),
     players: [...room.players.values()].map(p => ({
       id: p.id, name: p.name, color: p.color, look: p.look, total: p.total, prevTotal: p.prevTotal,
       emote: p.emote || null,
@@ -2161,9 +2322,16 @@ function setTimer(room, ms, fn) {
   room.timer = setTimeout(() => { enterRoom(room); fn(); }, ms);
 }
 
-function startRound(room, number) {
+function startRound(room, number, finale) {
   enterRoom(room);
-  const modeId = room.lineup[number - 1];
+  let modeId = room.lineup[number - 1];
+  // The last slot is the finale: the room votes on it (unless it's forced for testing)
+  if (modeId === 'poker' && !room.solo) {
+    const forced = process.env.ANSWERS_FINALE;
+    if (!finale && forced && MODES[forced]) finale = forced;
+    if (!finale) return startVote(room, number);
+    modeId = finale;
+  }
   const round = {
     number, mode: modeId, players: connectedIds(room),
     done: new Set(), points: new Map(), deadline: Date.now() + INTRO_MS,
@@ -2171,6 +2339,7 @@ function startRound(room, number) {
   round.multiplier = multiplierFor(room.lineup, number);
   MODES[modeId].setup(room, round);
   room.round = round;
+  room.vote = null;
   room.phase = 'intro';
   setTimer(room, INTRO_MS, () => beginPlay(room));
   broadcast(room);
@@ -2198,7 +2367,7 @@ function beginPlay(room) {
 // so players who are behind can still catch up at the end.
 // Final Hand (poker) is always last and isn't multiplied: you wager your own points there.
 function multiplierFor(lineup, number) {
-  if (lineup[number - 1] === 'poker') return 1;
+  if (lineup[number - 1] === 'poker') return 1; // the finale (Final Hand or Bonus Stars)
   const count = lineup.filter(id => id !== 'poker').length;
   if (count >= 3 && number === count - 1) return 1.5;
   if (count >= 2 && number === count) return count >= 3 ? 3 : 2;
@@ -2212,6 +2381,8 @@ function reveal(room) {
   MODES[r.mode].score(r);
   r.base = new Map(r.points);
   for (const [id, pts] of r.points) r.points.set(id, Math.round(pts * r.multiplier));
+  // Remember how everyone did, for the Bonus Stars finale
+  if (!room.solo) (room.history = room.history || []).push({ mode: r.mode, base: Object.fromEntries(r.base), points: Object.fromEntries(r.points), stats: gameStats(r) });
   for (const [id, pts] of r.points) {
     const p = room.players.get(id);
     if (!p) continue;
@@ -2329,6 +2500,7 @@ const actions = {
     if (error) return { error };
     if (room.phase !== 'lobby' && room.phase !== 'final') return { error: 'The game already started.' };
     for (const p of room.players.values()) { p.total = 0; p.prevTotal = 0; }
+    room.history = [];
     startRound(room, 1);
     return { ok: true };
   },
@@ -2362,7 +2534,22 @@ const actions = {
       return { ok: true };
     }
     if (room.phase === 'standings') { startRound(room, r.number + 1); return { ok: true }; }
+    if (room.phase === 'vote') { if (room.vote.stage === 'voting') endVote(room); else startRound(room, room.vote.number, room.vote.result); return { ok: true }; }
     return { error: 'Nothing to move on to.' };
+  },
+
+  // Vote for the finale
+  vote(body) {
+    const { room, player, error } = getRoomAndPlayer(body);
+    if (error) return { error };
+    const v = room.vote;
+    if (room.phase !== 'vote' || !v || v.stage !== 'voting') return { error: 'Voting is closed.' };
+    if (!FINALES[body.pick]) return { error: 'Pick one of the two.' };
+    v.votes.set(player.id, body.pick);
+    const waiting = connectedIds(room).filter(id => !v.votes.has(id));
+    if (!waiting.length) setTimer(room, quick(room, 1200), () => endVote(room));
+    broadcast(room);
+    return { ok: true };
   },
 
   // The host turns games on or off in the lobby (the order stays the same).

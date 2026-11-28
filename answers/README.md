@@ -2,7 +2,7 @@
 
 Game night, every night. The home page is a neon "Party Night" sign hanging on chains from the top of the page (pink script "Party", cyan block "NIGHT" with an underline tube and a twinkling star, chasing marquee bulbs round a smoked-acrylic board, a transformer and power cable, and a little OPEN LATE tag hanging underneath). It swings like a slow pendulum (a wider swing when the page opens, settling down; the tag lags a beat behind), and every so often the whole sign or a single letter flickers a little, the dark glass tube showing through, hung on a brick wall over a wood floor. The room is split down the middle and you click either half: **Multiplayer** on the left (a crowd dancing on a light-up floor under a disco ball) and **Daily Games** on the right (your own character alone in a spotlight, the games circling them). Hovering a half turns its lights up and dims the other. The room is a live 3D scene (`public/js/home3d.js`).
 
-**Multiplayer** is a live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, TO DA HOUSE!, Fair Split, Face Mash and Earworm, and it always ends with Final Hand, a Texas Hold'em round where you play for the points you've made. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
+**Multiplayer** is a live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, TO DA HOUSE!, Fair Split, Face Mash and Earworm, and it always ends with **a finale the players vote on**: Final Hand (Texas Hold'em for the points you've made) or Bonus Stars (awards for everything you did all night, like the end of a party board game). In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
 
 ## Emotes
 
@@ -55,13 +55,13 @@ Every game has the same format:
 2. **Play.**
 3. **Reveal**: what happened and everyone's points for that game.
 4. **Standings**: animated scoreboard bars showing who moved up.
-5. Next mini-game, and after the last one a **podium** with confetti.
+5. Next mini-game. Before the last slot everyone **votes on the finale**, and after it comes the **podium**.
 
 Each game opens on a short title card (3 seconds) and a quick "get ready" beat, then play starts. The host's screen gets a button at the bottom to skip the intro, end a game early or move on.
 
 ### Scoring and comebacks
 
-Points add up across the whole show; the podium at the end shows the totals. To give players who are behind a chance to catch up, **the last two games are worth more**: the second-to-last pays **×1.5** and the last regular game pays **×3** (then Final Hand, where you bet your own points, isn't multiplied). The multiplier shows on the lineup in the lobby, on the game's intro card ("⚡ TRIPLE POINTS! ⚡"), at the top of the screen during play, on the standings ("next up… TRIPLE points!") and on each player's score bubble. It follows whatever games the host has switched on.
+Points add up across the whole show; the podium at the end shows the totals. To give players who are behind a chance to catch up, **the last two games are worth more**: the second-to-last pays **×1.5** and the last regular game pays **×3** (then the finale, Final Hand or Bonus Stars, isn't multiplied). The multiplier shows on the lineup in the lobby, on the game's intro card ("⚡ TRIPLE POINTS! ⚡"), at the top of the screen during play, on the standings ("next up… TRIPLE points!") and on each player's score bubble. It follows whatever games the host has switched on.
 
 **Volume:** a small speaker in the bottom-left corner of every screen controls all game sound (the Spelling Bee voice, Earworm's songs, Pitch Finder's notes). Hover to get a slider, click the speaker to mute. It's remembered on each computer, and the per-game sliders still work on top of it.
 
@@ -73,7 +73,7 @@ Every real-world chart is a rollercoaster at a theme park at night. Three tracks
 - **Bet on it:** before locking in, pick how sure you are. **Safe** pays ×1. **Confident** pays ×1.5, but a bad miss halves it. **All in** pays ×2, but a bad miss scores nothing.
 - **Ride it:** a car full of riders (hands up) rides the real track as it builds itself. Everyone's tracks show faintly in their colors. At every checkpoint the car passes, a ★ pops up for anyone who nailed it and a ring for anyone close, and the scoreboard counts stars live. When the car pulls in, the closest builder gets the 🏆 banner and the fact check appears with the real numbers, the change and the source link.
 - **Scoring per track:** 80% for how close your whole track was, 20% for stars, then the bet. Perfect safe tracks add up to about 560 for the game; going all in on all three perfect tracks is about 1,100.
-- Charts live in `datasets.js`, each with a checked source, link and fact.
+- 23 charts in `datasets.js`, each with a checked source, link and fact: gas prices, CO₂, Bitcoin, Netflix subscribers, Tesla deliveries, Super Bowl ad prices, NBA scoring and three-pointers, smartphones sold, Spotify listeners, the vinyl comeback, the Olympic 100 meters, movie tickets, the minimum wage and more. Each room works through them without repeats.
 
 ### Game 2: Odd One Out
 
@@ -115,7 +115,7 @@ Four questions with a number for an answer, one at a time, like "How many iPhone
 - **Points follow how close you were:** a perfect guess gets 260, and it slides down smoothly to 0 at 10× off, so two nearly identical guesses get nearly identical points. The closest guess gets a 40-point bonus on top (ties share it).
 - Closeness is measured by ratio, so guessing 2 billion for 3 billion counts the same as 200 for 300.
 - The reveal shows the real answer on the scoreboard, where it comes from (with a link where there is one), and each player's guess with the points it earned. There's no "how far off" or distance markers: players learn the scale by playing.
-- 60 questions in `ballpark-questions.js`, each with a source and an "as of" date for numbers that change. Each room avoids repeats.
+- 127 questions in `ballpark-questions.js` (sports records, space, the human body, buildings, games, money and more), each with a source and an "as of" date for numbers that change. Each room avoids repeats.
 
 ### Clout (higher or lower, last one standing)
 
@@ -127,7 +127,7 @@ Two cards face off: the **defending** topic shows how many people look it up eac
 - The revealed topic then defends against the next challenger. Matchups start far apart (8× or more) and get closer every round: Warm-up, 🌶️ Spicy, 🌶️🌶️ Hot, then 🔥🔥🔥 Too close to call.
 - **The verdict doesn't take sides:** the reveal says which way it went ("It was ▼ LOWER by 7.7×") and names who called it ("✓ Ava, Leo called it"), and each right player's face gets a ✓ badge, so anyone watching (or already out) sees at a glance who got it right.
 - Points by finishing place, like the Spelling Bee: last one standing 1000, then 750, 550 and so on.
-- **The numbers** are free for now: monthly English Wikipedia page views (average day over the last 60 days, ×30), for about 480 topics in music, sports, movies, food, animals, tech, places and random stuff. The list is in `tools/clout-topics.js`; `tools/fetch-clout.js` refreshes the numbers into `clout-data.js`. Later this can switch to real Google search volumes from a paid keyword service by changing only how `fetch-clout.js` looks numbers up.
+- **The numbers** are free for now: monthly English Wikipedia page views (average day over the last 60 days, ×30), for about 780 topics in music, sports, movies and TV, people, food, animals, tech and games, places and random stuff. The list is in `tools/clout-topics.js`; `tools/fetch-clout.js` refreshes the numbers into `clout-data.js`. Later this can switch to real Google search volumes from a paid keyword service by changing only how `fetch-clout.js` looks numbers up.
 
 ### Keyboard Derby (typing race)
 
@@ -138,7 +138,7 @@ Everyone types the same short, silly passage at once, and each player's blob rac
 - Your place, words per minute and accuracy update live. Everyone's lane shows their live WPM, and finishers get a medal.
 - Scoring: 1st place gets 1000, each later finisher gets 100 less (down to 500), and anyone who doesn't finish in 90 seconds gets up to 450 for how far they got. The server ignores impossibly fast progress.
 
-Passages are in `passages.js`: 20 original ones, plain keyboard characters only.
+Passages are in `passages.js`: 52 original ones, plain keyboard characters only. Each room goes through them without repeats.
 
 ### Pitch Finder
 
@@ -193,7 +193,7 @@ Objects live in `public/js/shared/objects.js`: each one is a short function that
 A real spelling bee on the theater stage from the lobby. Everyone still in stands in a row at the back of the stage. When it's your turn you walk up to the old-time microphone at the front, into the spotlight, while the others turn to watch. Get one wrong and you walk off into the wings.
 
 - **The pronouncer** is a clear, natural American voice, recorded ahead of time (not the browser's robot voice): it says the word, then you can tap "Use it in a sentence" to hear it in a sentence, or "Say it again" to hear the word again. The judge then says "That is correct," "I'm sorry, that is incorrect," or "I'm sorry, time is up."
-- The recordings are in `public/audio/bee/` (323 small MP3s). They were made with Kokoro, a free open-source text-to-speech model, in its clear American "Heart" voice, read a little slower than normal so every sound comes through (`tools/make-bee-audio.py`). If the browser blocks the clip from playing, it plays on your next tap or key press instead of switching to a robot voice.
+- 244 words across eight levels (3rd grade up to champion words like "otorhinolaryngologist"), in `spelling-words.js`. The recordings are in `public/audio/bee/` (491 small MP3s: each word, its sentence, and the judge's three lines). They were made with Kokoro, a free open-source text-to-speech model, in its clear American "Heart" voice, read a little slower than normal so every sound comes through (`tools/make-bee-audio.py`). If the browser blocks the clip from playing, it plays on your next tap or key press instead of switching to a robot voice.
 - One speller at a time, with plenty of time: 10 seconds for a short word, about a second a letter for long ones. A big banner in the speller's color says whose turn it is ("YOUR TURN" when it's you). Letters appear on everyone's screen as they're typed.
 - **One life:** points go by finishing place: last one standing is 1st (1000), whoever went out last is 2nd (750), then 550, 400, 300, 220 and so on. If everyone still in misses in the same round, nobody goes out.
 
@@ -209,9 +209,21 @@ Type either name (full name, nickname or just the surname). A guess that fully n
 - 126 merges of 47 people are in `public/faces/` (about 5 MB). Each room works through them without repeats.
 - Photos are each person's lead Wikipedia photo (freely licensed). `tools/merge-skip.json` lists people whose photo doesn't merge well (sunglasses, a microphone, a hand, a turned head); give them a better photo to bring them back.
 
-### Final Hand (always last): Texas Hold'em for your points
+### The finale vote
 
-The show always ends at a poker table: you play Texas Hold'em against each other with the points you've made.
+After the standings before the last slot, everyone votes on how the night ends: **🃏 Final Hand** or **⭐ Bonus Stars**. Two big cards split the screen; tap one (or press ← / →) and your character drops in under it for everyone to see. You can switch until the 15 seconds run out (or everyone has voted). The winning card lights up gold and the other fades out; a tie is settled with a coin flip. The host can close the vote early.
+
+### Bonus Stars (finale option)
+
+Like the end of a party board game: awards for what everyone did all night, each worth real points, so whoever's behind can still steal it. Five awards are handed out one at a time. Each one shows everyone's number for it as a bar (with a drumroll), then the star goes to the winner with a fanfare.
+
+- **Awards come from the whole show:** Minigame Star (most games won), So Close (most second places), Big Game Hunter (best single game), Steady Eddie (above the room average the most), Comeback Kid (most places climbed since halfway), Underdog (fewest points), Big Brain (quiz games), Quick Hands (action games), Eagle Eye (most Odd One Out finds), Money Ball (closest Ballpark guesses), Buzzer Beater (most first answers in Earworm and Face Mash), Last One Standing (won Spelling Bee or Clout), Fastest Fingers (Keyboard Derby speed), Touchdown Machine and Brick Wall (TO DA HOUSE! touchdowns and tackles), Perfect Pitch (spot-on notes), Fortune Teller (best tracks in Track Record) and the Lucky Star (completely random).
+- Only awards somebody clearly earned are picked (not ones everyone tied on), five per show, chosen at random so every finale is different. Ties share the star.
+- Each award is worth the same: about 12% of the average score (between 150 and 800 points).
+
+### Final Hand (finale option): Texas Hold'em for your points
+
+The poker finale: you play Texas Hold'em against each other with the points you've made.
 
 - **Two hands.** Everyone sits around a 3D felt table under a hanging lamp, with a chip stack as tall as their chips. Each hand starts with an ante (5% of your stack; **double antes** on the second hand), and you're dealt two cards only you can see (they come privately from the server). Five shared cards come out in the middle: the flop (3), the turn and the river.
 - **Everyone moves at once, in secret.** On each street (pre-flop, the flop, the turn) you pick **Fold, Check or Bet** (any amount: slider, ½ pot, pot or **All in**), 16 seconds. Nobody sees your move until everyone's in, then all the moves flip over at once. If somebody bet more than you, you get 11 seconds to **Call** or **Fold**. Anything nobody matched comes back.
@@ -244,7 +256,9 @@ The server needs to reach `itunes.apple.com`, `audio-ssl.itunes.apple.com` and t
 
 
 The lobby is a theater stage: velvet curtains, a gold-trimmed valance, slowly sweeping spotlights and the odd camera flash from the dark audience. The cast stands in the open gap between the two side panels (measured on screen, so nobody is covered at any window size), and the join code, invite link, player count and Start button share one bar along the bottom. Each game's announcement has three bands that never overlap: the title, a 3D picture sized to fit, and the countdown with how to play.
-The site uses the **After Hours** style, built for a night in with friends: dark by default (there's still a light theme), calm surfaces with thin borders and soft shadows, one gold accent, and no tilted stickers. Titles and buttons use **Bricolage Grotesque** and everything else uses **Inter**. Both load from Google Fonts. The 3D lobby stage is dark with a gold rim and marquee bulbs, and the podium is gold, silver and bronze.
+The site uses the **After Hours** style, built for a night in with friends: dark by default (there's still a light theme), calm surfaces with thin borders and soft shadows, one gold accent, and no tilted stickers. Titles and buttons use **Bricolage Grotesque** and everything else uses **Inter**. Both load from Google Fonts. The 3D lobby stage is dark with a gold rim and marquee bulbs.
+
+**The podium** is a full awards ceremony on the theater stage: gold, silver and bronze pedestals with medals (the gold one in a laurel wreath) and gold nameplates, a light-bulb marquee over the stage that names the champion with chasing bulbs, a red carpet with brass posts and velvet ropes, two big spinning gold trophies, flower bouquets, balloons in everyone's colors drifting up, fireworks bursting on both sides, gold sparkles swirling around the winner, spotlights and confetti. The top three walk on and hop onto their pedestals; everyone else stands beside them.
 
 If a Spelling Bee recording is ever missing, the announcer falls back to the clearest American voice the browser has: Microsoft Edge's "Natural" voices (Aria, Jenny, Ava) first, then macOS's Samantha, then Chrome's "Google US English".
 
@@ -298,6 +312,7 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 ## Settings for testing
 
 - `ANSWERS_LINEUP=tune` (or any comma-separated list of `drawline,oddone,niche,ballpark,clout,typerace,spell,pitch,hockey,kickoff,slice,faces,tune`) runs only those games.
+- `ANSWERS_FINALE=poker` or `ANSWERS_FINALE=bonus` skips the finale vote and plays that one.
 - `ANSWERS_DEBUG=1` puts Earworm and Face Mash answers into the live data so automated tests can type them. Never use it for a real game.
 
 ## Files
@@ -316,6 +331,8 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 - `spelling-words.js`, `public/js/spell.js`: the Spelling Bee's words and screen
 - `ballpark-questions.js`, `public/js/ballpark.js`: Ballpark's questions (with sources) and screen
 - `clout-data.js`, `tools/clout-topics.js`, `tools/fetch-clout.js`, `public/js/clout.js`: Clout's numbers, topics, the refresh script and the screen
+- `public/js/vote.js`: the finale vote and the Bonus Stars awards (the awards themselves are picked in `server.js`)
+- `public/js/poker.js`, `public/js/poker3d.js`, `public/js/shared/poker.js`: Final Hand's screen, 3D table and hand scoring
 - `public/js/pitch.js`: Pitch Finder's meter and sound
 - `public/js/kickoff.js`: TO DA HOUSE!'s field, players and keyboard controls (the play runs in `server.js`)
 - `public/js/hockey.js`: Air Hockey's table, smoothing and mouse controls (the physics lives in `server.js`)
