@@ -308,6 +308,8 @@ It opens in the light style, and the sun/moon button switches to a dark version 
 - Games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, TO DA HOUSE!, Fair Split and Face Mash. Earworm is left out because a static page can't fetch the song previews.
 - Face Mash uses the photos of the week the page was built, built into the page. Rebuild to get the next week's faces.
 - Files: `practice/shim.js` (the in-page server and request handling), `practice/bots.js` (the computer players), `tools/build-practice.js` (the build).
+- The Spelling Bee clips are packed into one file (`audio/bee-pack.json`) for the practice page, which can hold at most 512 files; the page unpacks them when it loads.
+
 
 ## Settings for testing
 

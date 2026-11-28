@@ -44,7 +44,13 @@
   // The pronouncer: real recordings made with a clear American voice (tools/make-bee-audio.py),
   // played one after another. If a clip is missing, the browser's own voice reads it instead.
   const hashWord = w => { let h = 0x811c9dc5; for (const c of w.toLowerCase()) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
-  const clipURL = name => new URL('audio/bee/' + name + '.mp3', document.baseURI).href;
+  // The practice page packs every clip into one file; unpack it once into in-memory sounds
+  let pack = null;
+  if (window.PRACTICE_MODULES) fetch(new URL('audio/bee-pack.json', document.baseURI).href).then(r => r.json()).then(j => {
+    pack = {};
+    for (const [k, b64] of Object.entries(j)) pack[k] = URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'audio/mpeg' }));
+  }).catch(() => {});
+  const clipURL = name => (pack && pack[name]) || new URL('audio/bee/' + name + '.mp3', document.baseURI).href;
   let queue = [], current = null, seq = 0;
   function stopVoice() { seq++; queue = []; if (current) { current.pause(); current = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); }
   // items: [{ clip, text, gap }] — play each clip (or speak its text), pausing `gap` ms after it
