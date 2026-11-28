@@ -8,6 +8,7 @@
     wwe: { label: 'Entrance theme', color: '#ff5d8f' },
     pop: { label: 'Pop hit', color: '#4d7cff' },
     tv: { label: 'TV theme', color: '#2ec4b6' },
+    movie: { label: 'Movie theme', color: '#f2c14e' },
   };
 
   const round = () => A.state.round;

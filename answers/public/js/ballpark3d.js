@@ -117,6 +117,16 @@ const sound = (() => {
       const g = ac.createGain(); g.gain.setValueAtTime(vol() * 0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
       n.connect(lp).connect(g).connect(ac.destination); n.start(t);
     },
+    // A little brass-ish fanfare for an on-the-money hit
+    fanfare() {
+      const ac = ctx(); if (!ac || !vol()) return; const t = ac.currentTime;
+      [[523.3, 0], [659.3, 0.14], [784, 0.28], [1046.5, 0.46], [784, 0.7], [1046.5, 0.84]].forEach(([f, d]) => {
+        const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = f;
+        const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
+        g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(vol() * 0.12, t + d + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.42);
+        o.connect(lp).connect(g).connect(ac.destination); o.start(t + d); o.stop(t + d + 0.45);
+      });
+    },
     // The crowd rising: filtered noise swelling up and fading out
     roar() {
       const ac = ctx(); if (!ac || !vol()) return; const t = ac.currentTime;
@@ -230,7 +240,7 @@ function play(host, q) {
   // The scoreboard in center field: shows ? ? ? and then the real answer before anyone bats
   const sbCanvas = document.createElement('canvas'); sbCanvas.width = 1024; sbCanvas.height = 400;
   const sbTex = new THREE.CanvasTexture(sbCanvas); sbTex.colorSpace = THREE.SRGBColorSpace;
-  const drawBoard = shown => {
+  const drawBoard = (shown, flash) => {
     const x = sbCanvas.getContext('2d'), W = 1024, H = 400;
     x.fillStyle = '#0b1a12'; x.fillRect(0, 0, W, H);
     x.strokeStyle = '#f2c14e'; x.lineWidth = 14; x.strokeRect(7, 7, W - 14, H - 14);
@@ -238,7 +248,7 @@ function play(host, q) {
     x.textAlign = 'center'; x.textBaseline = 'middle';
     x.font = '700 46px system-ui, sans-serif'; x.fillStyle = '#9fe8bb'; x.fillText('THE ANSWER', W / 2, 70);
     let fs = 150; x.font = `900 ${fs}px "Bricolage Grotesque", system-ui, sans-serif`;
-    const txt = shown ? Q.answerPlain : '? ? ?';
+    const txt = flash || (shown ? Q.answerPlain : '? ? ?');
     while (x.measureText(txt).width > W - 80 && fs > 60) { fs -= 8; x.font = `900 ${fs}px "Bricolage Grotesque", system-ui, sans-serif`; }
     x.fillStyle = shown ? '#ffe08a' : '#6b7a70'; x.shadowColor = '#ffb020'; x.shadowBlur = shown ? 30 : 0; x.fillText(txt, W / 2, 205); x.shadowBlur = 0;
     x.font = '600 44px system-ui, sans-serif'; x.fillStyle = '#cfe9d8'; x.fillText(shown ? Q.unitPlain || '' : '', W / 2, 330);
@@ -267,26 +277,28 @@ function play(host, q) {
   let clock = 1.6; // first pitch, after the scoreboard shows the answer
   hits = ordered.map((g, i) => {
     const a = n > 1 ? (-0.32 + (0.64 * i) / (n - 1)) * SPAN : (acc(g.value) > 0.5 ? -0.08 : 0.12) * SPAN;
-    const r = dist(g.value), land = at(r, a), homer = acc(g.value) >= HR;
-    if (homer) land.y = 6 + (r - WALL) * 0.45; // up in the bleachers
-    const feature = solo || homer || i >= n - 2; // the closest two (and every homer) get the full treatment
-    const dur = 0.55 + Math.sqrt(r) * 0.24 + (homer ? 0.5 : 0);
-    const apex = homer ? 26 + (r - WALL) * 0.2 : 0.5 + r * 0.3;
+    // On the money (within 1%): the ball turns gold and leaves the stadium altogether
+    const money = Math.abs(Math.log10(g.value / Q.answer)) <= 0.0043;
+    const r = money ? WALL + 75 : dist(g.value), land = at(r, a), homer = money || acc(g.value) >= HR;
+    if (homer) land.y = money ? 46 : 6 + (r - WALL) * 0.45; // up in the bleachers (or clean out of the park)
+    const feature = solo || homer || i >= n - 2; // (an on-the-money hit is always a homer) // the closest two (and every homer) get the full treatment
+    const dur = money ? 4.4 : 0.55 + Math.sqrt(r) * 0.24 + (homer ? 0.5 : 0);
+    const apex = money ? 52 : homer ? 26 + (r - WALL) * 0.2 : 0.5 + r * 0.3;
     // Everyone bats at once: the batters stand side by side at the plate, the pitches come in
     // together and everybody swings on the same beat (a Daily has just the one batter)
     const pitchAt = clock, contact = clock + PITCH;
     const batX = n > 1 ? (i - (n - 1) / 2) * 2.4 - 1.25 : -1.25;
     const cp = new THREE.Vector3(batX + 1.4, 1.05, -0.2);
     const color = new THREE.Color(g.color);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.32, 32, 20), new THREE.MeshStandardMaterial({ map: ballTex(solo ? null : g.color), roughness: 0.55 }));
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(money ? 0.42 : 0.32, 32, 20), money ? new THREE.MeshStandardMaterial({ map: ballTex('#ffcf3a'), color: 0xffd65a, emissive: 0xffa400, emissiveIntensity: 0.7, metalness: 0.8, roughness: 0.25 }) : new THREE.MeshStandardMaterial({ map: ballTex(solo ? null : g.color), roughness: 0.55 }));
     ball.visible = false; scene.add(ball);
     // A soft glow so the ball reads from far away
-    const glowS = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.glow, color: solo ? 0xfff6e0 : color, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
-    glowS.scale.setScalar(1.6); ball.add(glowS);
+    const glowS = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.glow, color: money ? 0xffc83a : solo ? 0xfff6e0 : color, transparent: true, opacity: money ? 0.95 : 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glowS.scale.setScalar(money ? 3.2 : 1.6); ball.add(glowS);
     // The trail: soft dots along the ball's own path a moment ago (smooth at any frame rate)
     const trail = [];
     for (let k = 0; k < 26; k++) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.glow, color: solo ? 0xffffff : color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.glow, color: money ? 0xffd24a : solo ? 0xffffff : color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
       s.visible = false; scene.add(s); trail.push(s);
     }
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.5, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, side: THREE.DoubleSide }));
@@ -305,10 +317,11 @@ function play(host, q) {
     }
     const label = document.createElement('div');
     label.className = 'b3-label' + (g.win ? ' win' : '');
-    label.innerHTML = `<b>${g.name}</b><span>${g.text}</span><small>${g.sub}</small><em>HOME RUN!</em>`;
+    label.innerHTML = `<b>${g.name}</b><span>${g.text}</span><small>${g.sub}</small><em>${money ? '💰 ON THE MONEY!' : 'HOME RUN!'}</em>`;
     wrap.querySelector('.b3-labels').appendChild(label);
     if (homer) label.classList.add('homer');
-    return { g, a, r, land, homer, feature, dur, apex, pitchAt, contact, batX, cp, ball, trail, ring, who, bat, label, stage: 0 };
+    if (money) label.classList.add('money');
+    return { g, a, r, land, homer, money, feature, dur, apex, pitchAt, contact, batX, cp, ball, trail, ring, who, bat, label, stage: 0 };
   });
   lastLand = Math.max(2, ...hits.map(h => h.contact + h.dur));
   ansStart = lastLand + 0.6;
@@ -342,7 +355,7 @@ function play(host, q) {
   };
 
   // Fireworks, dirt puffs
-  const MAXP = 900, pPos = new Float32Array(MAXP * 3), pCol = new Float32Array(MAXP * 3), pVel = new Float32Array(MAXP * 3), pLife = new Float32Array(MAXP);
+  const MAXP = 2600, pPos = new Float32Array(MAXP * 3), pCol = new Float32Array(MAXP * 3), pVel = new Float32Array(MAXP * 3), pLife = new Float32Array(MAXP);
   const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
   const sparks = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 1.2, map: T.glow, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   sparks.frustumCulled = false; scene.add(sparks);
@@ -355,6 +368,15 @@ function play(host, q) {
   let fired = false, boardShown = false, roared = false;
   const cracked = new Set();
 
+  // On the money: a fireworks show across the whole sky, a gold banner, the scoreboard going wild
+  const onTheMoney = h => {
+    const hues = [0.12, 0.14, 0.0, 0.55, 0.8, 0.33];
+    for (let k = 0; k < 14; k++) setTimeout(() => cur && burst((Math.random() - 0.5) * 120, 40 + Math.random() * 40, -WALL - 20 - Math.random() * 60, hues[k % hues.length], 200, 11), k * 220);
+    shake = 1;
+    sound.roar(); setTimeout(() => cur && sound.roar(), 1200); sound.fanfare();
+    const b = document.createElement('div'); b.className = 'b3-money'; b.innerHTML = `<small>${h.g.name} nailed it</small><b>💰 ON THE MONEY! 💰</b>`; wrap.appendChild(b);
+    let flips = 0; const flip = () => { if (!cur || flips++ > 9) { if (cur) drawBoard(true); return; } drawBoard(true, flips % 2 ? '💰 ON THE MONEY' : null); setTimeout(flip, 320); }; flip();
+  };
   const resize = () => { const w = wrap.clientWidth || 800, h = wrap.clientHeight || 500; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   const ro = new ResizeObserver(resize); ro.observe(wrap); resize();
 
@@ -379,7 +401,8 @@ function play(host, q) {
     for (const h of hits) {
       const s = simT - h.contact;
       if (s >= 0 && s < 0.09) speed = Math.min(speed, 0.12);
-      if (h.homer && h.feature) { const k = s / h.dur; if (k > 0.62 && k < 0.9) speed = Math.min(speed, 0.4); }
+      if (h.money) { const k = s / h.dur; if (k > 0.1 && k < 0.95) speed = Math.min(speed, 0.55); } // the whole flight in slow motion
+      else if (h.homer && h.feature) { const k = s / h.dur; if (k > 0.62 && k < 0.9) speed = Math.min(speed, 0.4); }
     }
     const dt = cur.hold != null ? 0 : rdt * speed; if (cur.hold != null) simT = cur.hold; simT += dt;
     const t = simT;
@@ -431,6 +454,7 @@ function play(host, q) {
         if (s >= h.dur) {
           h.stage = 2; h.ball.visible = false; h.trail.forEach(sp => (sp.visible = false));
           h.label.classList.add('in', 'scored');
+          if (h.money) onTheMoney(h);
           if (h.homer) { burst(h.land.x, h.land.y + 6, h.land.z, 0.12); setTimeout(() => cur && burst(h.land.x - 5, h.land.y + 10, h.land.z, 0.55), 250); if (h.who) h.who.userData.mood = 'cheer'; }
           else { puff(h.land.x, h.land.z); sound.thud(); }
           h.landedAt = t;

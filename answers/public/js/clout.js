@@ -137,7 +137,9 @@
     else if (showing && d.last && stage.classList.contains('landed')) {
       const L = d.last, ratio = Math.max(L.challenger.views, L.champ.views) / Math.min(L.challenger.views, L.champ.views);
       const outNames = L.outs.map(id => A.escape((player(id) || {}).name || '?')), savedNames = L.saved.map(id => A.escape((player(id) || {}).name || '?'));
-      status = `<span class="cl-verdict ${L.answer}">${L.answer === 'higher' ? '▲ HIGHER' : '▼ LOWER'}</span> by ${ratio < 1.5 ? Math.round((ratio - 1) * 100) + '%' : ratio.toFixed(1) + '×'}` +
+      const rightNames = Object.entries(L.picks).filter(([, k]) => k === L.answer).map(([id]) => (id === A.myId() ? 'You' : A.escape((player(id) || {}).name || '?')));
+      status = `It was <span class="cl-verdict">${L.answer === 'higher' ? '▲ HIGHER' : '▼ LOWER'}</span> by ${ratio < 1.5 ? Math.round((ratio - 1) * 100) + '%' : ratio.toFixed(1) + '×'}` +
+        (rightNames.length ? ` · ✓ ${rightNames.join(', ')} called it` : '') +
         (L.everyone ? ' · Everyone missed, so nobody goes out!' : '') +
         (outNames.length ? ` · 💀 ${outNames.join(', ')} ${outNames.length > 1 ? 'are' : 'is'} out` : '') +
         (savedNames.length ? ` · 🛟 ${savedNames.join(', ')} used ${savedNames.length > 1 ? 'their' : 'a'} lifeline` : '');

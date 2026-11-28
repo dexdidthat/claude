@@ -1,11 +1,11 @@
-"""Record the Spelling Bee pronouncer: every word, and its sentence, in a clear British voice.
+"""Record the Spelling Bee pronouncer: every word, and its sentence, in a clear American voice.
 
 Uses Kokoro (free, open-source neural text-to-speech, runs offline on a normal computer) with its
-British "Emma" voice, then ffmpeg to make small MP3s in public/audio/bee/. Run it again after
+American "Heart" voice (its clearest), then ffmpeg to make small MP3s in public/audio/bee/. Run it again after
 changing spelling-words.js:
 
     python -m venv tts && tts/bin/pip install kokoro soundfile   (the model downloads from Hugging Face)
-    tts/bin/python tools/make-bee-audio.py [voice]               (default voice: bf_emma)
+    tts/bin/python tools/make-bee-audio.py [voice]               (default voice: af_heart)
 
 Files are named by a short hash of the word (the same hash spell.js uses), so the file
 list doesn't spell out the answers.
@@ -27,17 +27,17 @@ def fnv(s):
     return format(h, '08x')
 
 
-def main(voice='bf_emma'):
+def main(voice='af_heart'):
     words = json.loads(subprocess.check_output(['node', '-e', "console.log(JSON.stringify(require('./spelling-words')))"], cwd=ROOT))
-    pipe = KPipeline(lang_code='b')  # British English
+    pipe = KPipeline(lang_code=voice[0])  # 'a' American English (af_/am_ voices), 'b' British
     os.makedirs(OUT, exist_ok=True)
     jobs = []
     for grade in words.values():
         for word, _definition, sentence in grade:
             key = fnv(word.lower())
             # The word alone, a touch slower, like a pronouncer reading from a card
-            jobs.append((f'{key}-w', f'{word}.', 0.85))
-            jobs.append((f'{key}-s', sentence.replace('___', word), 0.95))
+            jobs.append((f'{key}-w', f'{word}.', 0.8))
+            jobs.append((f'{key}-s', sentence.replace('___', word), 0.9))
     # The judge's lines
     for name, text in [('correct', 'That is correct.'), ('wrong', "I'm sorry, that is incorrect."), ('time', "I'm sorry, time is up.")]:
         jobs.append((name, text, 0.95))

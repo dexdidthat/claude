@@ -1,6 +1,7 @@
 // Final Hand's 3D table: everyone sits around an oval felt table under a hanging lamp, with their
-// chip stack (as tall as their points), five cards dealt face down in front of them, wagers that
-// slide into the pot, cards that flip at the showdown, and the pot sliding over to the winner.
+// chip stack (as tall as their chips), two cards dealt face down in front of them, the five board
+// cards flipping up in the middle, bets that slide into the pot, cards that flip at the showdown
+// (with everyone's odds over their heads), and the pot sliding over to the winner.
 //   A.poker3d.update(host, view) every tick · A.poker3d.stop()
 import * as THREE from '../vendor/three.module.min.js';
 
@@ -22,6 +23,7 @@ function faceTex(c) {
   x.font = '34px system-ui'; x.fillText(SUIT[c[1]], 12, 48);
   x.font = '80px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(SUIT[c[1]], 64, 112);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  t.center.set(0.5, 0.5); t.rotation = Math.PI; // the face sits on the underside, so turn it to read upright once flipped
   faceCache.set(c, t); return t;
 }
 let backTexture = null;
@@ -36,6 +38,22 @@ function backTex() {
   x.strokeStyle = '#f2c14e'; x.lineWidth = 4; x.strokeRect(16, 16, 96, 148);
   backTexture = new THREE.CanvasTexture(cv); backTexture.colorSpace = THREE.SRGBColorSpace;
   return backTexture;
+}
+
+function makeCard(scale = 1) {
+  const card = new THREE.Group();
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(0.62 * scale, 0.87 * scale), new THREE.MeshStandardMaterial({ map: backTex(), roughness: 0.6 }));
+  top.rotation.x = -Math.PI / 2; top.position.y = 0.006;
+  const under = new THREE.Mesh(new THREE.PlaneGeometry(0.62 * scale, 0.87 * scale), new THREE.MeshStandardMaterial({ map: backTex(), roughness: 0.6 }));
+  under.rotation.x = Math.PI / 2;
+  card.add(top, under); card.userData = { face: null };
+  return card;
+}
+// The face goes on the underside, so a half-turn flip shows it
+function setFace(card, c) {
+  if (card.userData.face === c) return;
+  card.userData.face = c;
+  card.children[1].material = new THREE.MeshStandardMaterial({ map: c ? faceTex(c) : backTex(), roughness: 0.6, emissive: 0x000000 });
 }
 
 let S = null;
@@ -82,7 +100,10 @@ function build(host) {
   ro.observe(wrap);
   // Pot pile in the middle
   const pot = new THREE.Group(); pot.position.set(0, TABLE_Y + 0.1, 0); scene.add(pot);
-  return { wrap, renderer, scene, camera, ro, seats: new Map(), pot, view: null, raf: 0, last: performance.now() / 1000 };
+  // The board: five big cards across the middle of the felt
+  const board = [];
+  for (let i = 0; i < 5; i++) { const c = makeCard(1.35); c.position.set((i - 2) * 0.98, TABLE_Y + 0.12, -0.35); c.visible = false; scene.add(c); board.push(c); }
+  return { wrap, renderer, scene, camera, ro, seats: new Map(), pot, board, boardAt: [], view: null, raf: 0, last: performance.now() / 1000 };
 }
 
 const CHIP = new THREE.CylinderGeometry(0.22, 0.22, 0.07, 24);
@@ -115,16 +136,8 @@ function seatFor(p) {
   // The player, seated
   if (A.stage3d && A.stage3d.makeNoodle) { try { s.who = A.stage3d.makeNoodle(p.color, p.look); s.who.userData.sitting = true; s.who.position.set(0, 1.02, 0.15); s.group.add(s.who); } catch {} }
   S.scene.add(s.group);
-  // Five cards and chips on the table in front of the seat (in world space, set each frame)
-  for (let i = 0; i < 5; i++) {
-    const card = new THREE.Group();
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.87), new THREE.MeshStandardMaterial({ map: backTex(), roughness: 0.6 }));
-    front.rotation.x = -Math.PI / 2; front.position.y = 0.006;
-    const backFace = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.87), new THREE.MeshStandardMaterial({ map: backTex(), roughness: 0.6 }));
-    backFace.rotation.x = Math.PI / 2;
-    card.add(front, backFace); card.userData = { front, face: null };
-    S.scene.add(card); s.cards.push(card);
-  }
+  // Two cards and chips on the table in front of the seat (in world space, set each frame)
+  for (let i = 0; i < 2; i++) { const card = makeCard(1.15); S.scene.add(card); s.cards.push(card); }
   S.scene.add(s.stack, s.bet);
   s.label.className = 'p3-label'; S.wrap.querySelector('.p3-labels').appendChild(s.label);
   S.seats.set(p.id, s);
@@ -139,6 +152,7 @@ function frame() {
   // Seats around the oval; you sit nearest the camera
   const ps = v.players, n = ps.length, mine = Math.max(0, ps.findIndex(p => p.id === v.me));
   const winners = v.result ? v.result.winners : [];
+  if (S.hand !== v.h) { S.hand = v.h; S.boardAt = []; }
   ps.forEach((p, i) => {
     const s = seatFor(p);
     const ang = Math.PI / 2 + ((i - mine) / n) * Math.PI * 2; // angle 90° = front (toward camera, +z)
@@ -146,57 +160,76 @@ function frame() {
     const sx = ex * (RX + 1.6), sz = ez * (RZ + 1.6);
     s.group.position.set(sx, 0, sz);
     s.group.rotation.y = Math.atan2(-sx, -sz) + Math.PI; // face the middle of the table
-    if (s.who) { s.who.userData.mood = v.stage === 'show' && sinceStage > 2.6 && winners.includes(p.id) ? 'cheer' : null; A.stage3d.animateNoodle(s.who, t); }
-    // Cards: a fan in front of the seat, dealt in from the middle at the start of a hand
+    if (s.who) { s.who.userData.mood = v.stage === 'show' && v.runDone && sinceStage > (v.result.uncontested ? 1 : 3.6 + (v.result.board.length - v.result.shownBefore) * 1.5) && winners.includes(p.id) ? 'cheer' : null; A.stage3d.animateNoodle(s.who, t); }
+    // Cards: two in front of the seat, dealt in from the middle at the start of a hand; folded cards slide away
     const cx = ex * (RX - 1.5), cz = ez * (RZ - 1.1), face = Math.atan2(-cx, -cz);
-    const deal = v.stage === 'wager' ? ease((sinceStage + 2.2 - 0.1 * i - 0.05) / 0.9) : 1;
+    const deal = v.stage === 'bet' && v.street === 0 ? ease((sinceStage + 1.4 - 0.1 * i) / 0.9) : 1;
     const res = v.result && v.result.players[p.id];
-    const flip = v.stage === 'show' ? easeIO((sinceStage - 0.4 - i * 0.25) / 0.6) : 0;
+    const flip = v.stage === 'show' && res && res.hole ? easeIO((sinceStage - 0.4 - i * 0.2) / 0.6) : 0;
+    const out = p.folded ? 0.55 : 1;
     s.cards.forEach((c, k) => {
-      const off = (k - 2) * 0.66;
+      const off = (k - 0.5) * 0.8;
       const tx = cx + Math.cos(face) * off, tz = cz - Math.sin(face) * off;
-      c.position.set(tx * deal, TABLE_Y + 0.12 + (1 - deal) * 2 + Math.sin(flip * Math.PI) * 0.6, tz * deal);
-      c.rotation.set(0, face, flip * Math.PI);
-      const want = res ? res.cards[k] : null;
-      if (want && c.userData.face !== want) { c.userData.face = want; c.userData.front.material.map = backTex(); c.children[1].material = new THREE.MeshStandardMaterial({ map: faceTex(want), roughness: 0.6 }); }
-      if (!want && c.userData.face) { c.userData.face = null; c.children[1].material = new THREE.MeshStandardMaterial({ map: backTex(), roughness: 0.6 }); }
-      // Swapped cards (during the draw) hop off and back as new ones
-      const sw = v.stage === 'draw' && p.swapped != null && k < p.swapped ? Math.max(0, Math.sin(Math.min(1, (sinceStage - 0.3) / 0.8) * Math.PI)) : 0;
-      c.position.y += sw * 0.8;
+      c.position.set(tx * deal * out, TABLE_Y + 0.12 + (1 - deal) * 2 + Math.sin(flip * Math.PI) * 0.6, tz * deal * out);
+      c.rotation.set(0, face + (p.folded ? 0.6 + k * 0.4 : 0), flip * Math.PI);
+      setFace(c, res && res.hole ? res.hole[k] : null);
+      c.visible = !p.folded || v.stage !== 'show';
+      c.children.forEach(m => { m.material.transparent = p.folded; m.material.opacity = p.folded ? 0.35 : 1; });
     });
-    // Chip stack beside the cards: as tall as their points
+    // Chip stack beside the cards: as tall as their chips
     const stx = ex * (RX - 0.55) + Math.cos(face) * 2.1, stz = ez * (RZ - 0.45) - Math.sin(face) * 2.1;
-    const bankShown = Math.max(0, p.bank - (v.stage !== 'show' && p.wager ? p.wager : 0));
-    setStack(s.stack, chipsFor(bankShown), p.color);
+    const shownStack = v.stage === 'show' && res && sinceStage > 3.4 + (v.result.board.length - v.result.shownBefore) * 1.5 ? p.stack + res.won : p.stack;
+    setStack(s.stack, chipsFor(shownStack), p.color);
     s.stack.position.set(stx, TABLE_Y + 0.14, stz);
-    // The bet: slides from the player to the pot once wagers are revealed
-    const betN = p.wager ? Math.max(1, Math.min(12, chipsFor(p.wager))) : 0;
+    // What they've put in this hand, in front of them, sliding to the pot as each street ends
+    const betN = p.put ? Math.max(1, Math.min(12, chipsFor(p.put))) : 0;
     setStack(s.bet, betN, p.color);
-    const slide = v.stage === 'draw' ? easeIO(sinceStage + 1.8) : v.stage === 'show' ? 1 : 0;
+    const slide = v.stage === 'show' ? 1 : 0.15;
     const bx = ex * (RX - 2.6), bz = ez * (RZ - 2.0);
     s.bet.position.set(bx * (1 - slide * 0.75), TABLE_Y + 0.14, bz * (1 - slide * 0.75));
-    s.bet.visible = !!betN && !(v.stage === 'show' && sinceStage > 2.4);
-    // Name, stack and status over each player
-    const status = v.stage === 'wager' ? (p.locked ? '✓ bet in' : '…') : v.stage === 'draw' ? (p.swapped != null ? `drew ${p.swapped}` : 'drawing…') : res ? `${res.hand}${res.wager ? ` · ${res.net >= 0 ? '+' : '−'}${Math.abs(res.net).toLocaleString('en-US')}` : ''}` : '';
-    const html = `<b>${p.name}</b><span>${Math.round(bankShown).toLocaleString('en-US')} pts${p.wager ? ` · bet ${p.wager.toLocaleString('en-US')}` : ''}</span><small>${status}</small>`;
+    s.bet.visible = !!betN && v.stage !== 'show';
+    // Name, chips and status over each player
+    const done = v.stage === 'show' && sinceStage > 3.4 + (v.result.board.length - v.result.shownBefore) * 1.5;
+    let status;
+    if (p.folded) status = 'folded';
+    else if (v.stage === 'show') status = res ? (done && res.hand ? `${res.hand}${res.net ? ` · ${res.net > 0 ? '+' : '−'}${Math.abs(res.net).toLocaleString('en-US')}` : ''}` : res.odds != null ? `<em class="odds">${res.odds}% to win</em>` : res.hand || '') : '';
+    else if (p.allIn) status = '<em class="allin">ALL IN</em>';
+    else if (v.stage === 'bet' && A.serverNow() >= v.stageStart) status = p.locked ? '✓ moved' : '…';
+    else if (v.stage === 'call' && p.toCall && A.serverNow() >= v.stageStart) status = p.locked ? '✓' : 'call or fold?';
+    else status = p.action || '';
+    const html = `<b>${p.name}</b><span>${Math.round(shownStack).toLocaleString('en-US')} chips${p.put && v.stage !== 'show' ? ` · in ${p.put.toLocaleString('en-US')}` : ''}</span><small>${status}</small>`;
     if (s.label.dataset.h !== html) { s.label.dataset.h = html; s.label.innerHTML = html; }
-    s.label.classList.toggle('win', v.stage === 'show' && sinceStage > 2.4 && winners.includes(p.id));
+    s.label.classList.toggle('win', done && winners.includes(p.id));
+    s.label.classList.toggle('out', p.folded);
     s.label.style.setProperty('--c', p.color);
     s.label.style.display = p.id === v.me ? 'none' : ''; // your own info is in the panel at the bottom
     const vv = new THREE.Vector3(sx, 4.4, sz).project(S.camera);
     s.label.style.transform = `translate(${(vv.x * 0.5 + 0.5) * S.wrap.clientWidth}px, ${(-vv.y * 0.5 + 0.5) * S.wrap.clientHeight}px) translate(-50%, -100%)`;
   });
+  // The board: each new card flips up where it lands
+  S.board.forEach((c, i) => {
+    const card = v.board[i];
+    if (card && !S.boardAt[i]) S.boardAt[i] = t;
+    if (!card) S.boardAt[i] = 0;
+    c.visible = !!card;
+    if (!card) return;
+    setFace(c, card);
+    const k = easeIO((t - S.boardAt[i] - (i < 3 ? i * 0.18 : 0)) / 0.55);
+    c.rotation.set(0, 0, k * Math.PI);
+    c.position.y = TABLE_Y + 0.12 + Math.sin(k * Math.PI) * 0.9;
+  });
   for (const [id, s] of S.seats) if (!ps.some(p => p.id === id)) { s.group.visible = false; s.label.style.display = 'none'; s.cards.forEach(c => c.visible = false); }
   // The pot: a pile in the middle that slides to the winner(s) at the showdown
   const potN = v.pot ? Math.min(36, chipsFor(v.pot) + 2) : 0;
   setStack(S.pot, potN, 0xd8263a);
-  S.pot.visible = !!potN && v.stage !== 'wager';
+  S.pot.visible = !!potN;
   if (v.stage === 'show' && winners.length) {
     const wi = ps.findIndex(p => p.id === winners[0]);
-    const ang = Math.PI / 2 + ((wi - mine) / n) * Math.PI * 2, k = easeIO((sinceStage - 2.4) / 0.9);
-    S.pot.position.set(Math.cos(ang) * (RX - 1.2) * k, TABLE_Y + 0.14 + Math.sin(k * Math.PI) * 0.8, Math.sin(ang) * (RZ - 0.9) * k);
+    const at = v.result.uncontested ? 0.6 : 3.4 + (v.result.board.length - v.result.shownBefore) * 1.5;
+    const ang = Math.PI / 2 + ((wi - mine) / n) * Math.PI * 2, k = easeIO((sinceStage - at) / 0.9);
+    S.pot.position.set(Math.cos(ang) * (RX - 1.2) * k, TABLE_Y + 0.14 + Math.sin(k * Math.PI) * 0.8, 0.95 + (Math.sin(ang) * (RZ - 0.9) - 0.95) * k);
     S.pot.visible = potN && k < 1;
-  } else S.pot.position.set(0, TABLE_Y + 0.14, 0);
+  } else S.pot.position.set(0, TABLE_Y + 0.14, 0.95);
   // Camera: high over your shoulder, gently drifting
   S.camera.position.set(Math.sin(t * 0.12) * 1.2, 11.5, RZ + 10.5);
   S.camera.lookAt(0, TABLE_Y - 0.4, -0.6);

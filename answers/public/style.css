@@ -2031,3 +2031,50 @@ body[data-screen="lobby"] .emote-bar { bottom: 104px; }
 .hl-arena .cl-call > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 #clStage .cl-status { margin: 8px 0 0; }
 .hl-slot .cl-btn.higher, .hl-slot .cl-btn.lower { box-shadow: none; } .hl-slot .cl-btn:active:not(:disabled) { transform: scale(.97); } .hl-slot .cl-btn.on { outline: 0; }
+/* Clout: the result is neutral (Lower isn't "wrong"); right calls get a tick */
+#clStage .cl-verdict, #clStage .cl-verdict.higher, #clStage .cl-verdict.lower { background: #fff; color: #14162a; padding: 2px 10px; border-radius: 8px; font-weight: 800; }
+.cl-stage.landed .cl-call .cl-face.right::after { content: '✓'; position: absolute; top: 0; right: -2px; width: 18px; height: 18px; border-radius: 50%; background: #2ee59d; color: #06331c; font: 800 .75rem/18px var(--display); text-align: center; }
+.hl-vs.done { background: #fff; }
+/* Pitch Finder: a spot-on note stands out in the results */
+.pf-spot { color: #fff !important; }
+.pf-spot b { display: inline-block; margin-left: 4px; padding: 1px 9px; border-radius: 999px; font: 800 .92em 'Fredoka', var(--display); letter-spacing: .08em;
+  color: #2a1600; background: linear-gradient(90deg, #ffe066, #ffb020, #ffe066); background-size: 200% 100%; box-shadow: 0 0 14px rgba(255,200,60,.7); animation: pfShine 2s linear infinite; }
+@keyframes pfShine { to { background-position: -200% 0; } }
+/* Ballpark: on the money */
+.b3-money { position: absolute; left: 50%; top: 22%; z-index: 6; transform: translateX(-50%); text-align: center; pointer-events: none; animation: b3money 4.5s cubic-bezier(.2,1.4,.4,1) both; }
+.b3-money small { display: block; font: 700 1rem var(--hand); color: #fff; letter-spacing: .1em; text-transform: uppercase; text-shadow: 0 2px 10px rgba(0,0,0,.8); }
+.b3-money b { display: block; font: 900 clamp(2.4rem, 6vw, 5rem)/1 'Fredoka', var(--display); white-space: nowrap; background: linear-gradient(180deg, #fff6c0, #ffd23f 45%, #ff9a00); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 0 #7a4300) drop-shadow(0 0 24px rgba(255,190,40,.8)); }
+@keyframes b3money { 0% { opacity: 0; transform: translateX(-50%) scale(.3) rotate(-8deg); } 12% { opacity: 1; transform: translateX(-50%) scale(1.15) rotate(2deg); } 20% { transform: translateX(-50%) scale(1) rotate(0); } 85% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-30px); } }
+.b3-label.money { border-color: #ffd23f; background: linear-gradient(180deg, rgba(90,60,0,.9), rgba(30,20,0,.9)); box-shadow: 0 0 22px rgba(255,200,60,.7); }
+.b3-label.money em { color: #ffd23f; }
+
+/* Final Hand: Texas Hold'em */
+.pk-street { font-family: var(--display); font-weight: 800; color: #9fe8bb !important; text-transform: uppercase; letter-spacing: .06em; }
+.pk-row { display: flex; gap: 22px; align-items: flex-end; padding: 8px 14px 10px; border-radius: 16px; background: rgba(12,8,6,.72); }
+.pk-mine, .pk-boardbox { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pk-mine small, .pk-boardbox small { color: #cdb98a; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; text-shadow: 0 1px 4px #000; }
+.pk-cards.board { gap: 6px; }
+.pk-cards.board .pk-card { width: 62px; height: 88px; }
+.pk-cards.board .pk-card .mid { font-size: 1.8rem; }
+.pk-cards.board .pk-card .tl, .pk-cards.board .pk-card .br { font-size: .95rem; }
+.pk-card.back.empty { background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 2px rgba(255,255,255,.18); animation: none; }
+.pk-card.lit { box-shadow: 0 0 0 3px #f2c14e, 0 0 26px rgba(242,193,78,.75); transform: translateY(-6px); }
+.pk-card.dim { filter: grayscale(1) brightness(.55); }
+div.pk-card { cursor: default; }
+.pk-fold { background: #3a3f4c; color: #fff; }
+#pkLock.allin, .pk-chips button.allin { background: #c0182f; color: #fff; }
+#pkLock.allin { box-shadow: 0 0 18px rgba(255,60,80,.6); }
+.pk-calltext { color: #f3ead8; font-weight: 600; }
+.pk-calltext b { color: #f2c14e; }
+.pk-banner { position: absolute; left: 50%; top: 32%; translate: -50% -50%; z-index: 4; pointer-events: none; opacity: 0; font-family: var(--display); font-weight: 900; font-size: clamp(2.6rem, 7vw, 5.5rem); letter-spacing: .04em; color: #fff; text-align: center; white-space: nowrap; text-shadow: 0 6px 30px rgba(0,0,0,.8); }
+.pk-banner small { display: block; font-size: .32em; letter-spacing: .02em; font-weight: 700; color: #f3ead8; }
+.pk-banner.show { animation: pkBanner 2.6s cubic-bezier(.2,1.2,.3,1) both; }
+.pk-banner.allin { color: #ff3b55; text-shadow: 0 0 30px rgba(255,40,70,.8), 0 6px 30px #000; }
+.pk-banner.showdown { color: #f2c14e; text-shadow: 0 0 30px rgba(242,193,78,.7), 0 6px 30px #000; }
+.pk-banner.win { color: #7dffb0; animation-duration: 4.5s; text-shadow: 0 0 30px rgba(125,255,176,.6), 0 6px 30px #000; }
+@keyframes pkBanner { 0% { opacity: 0; scale: 2.2; } 12% { opacity: 1; scale: 1; } 80% { opacity: 1; scale: 1.04; } 100% { opacity: 0; scale: 1.1; } }
+.p3-label.out { opacity: .5; }
+.p3-label em { font-style: normal; font-weight: 800; }
+.p3-label em.odds { color: #9fe8bb; font-size: .9rem; }
+.p3-label em.allin { color: #ff3b55; }

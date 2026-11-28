@@ -525,24 +525,31 @@
         </div>
 
         <!-- Earworm -->
-        <!-- Final Hand: five-card draw for your points -->
+        <!-- Final Hand: Texas Hold'em for your points -->
         <div id="mode-poker" class="mode" hidden>
           <div id="pkStage" class="pk-stage">
             <div id="pkTable" class="pk-table"></div>
-            <div class="pk-top"><b id="pkHandNo"></b><span id="pkPot"></span></div>
+            <div class="pk-top"><b id="pkHandNo"></b><span id="pkStreet" class="pk-street"></span><span id="pkPot"></span></div>
+            <div id="pkBanner" class="pk-banner"></div>
             <div class="pk-me">
               <p id="pkStatus" class="pk-status"></p>
-              <div id="pkCards" class="pk-cards"></div>
+              <div class="pk-row">
+                <div class="pk-mine"><small>Your cards</small><div id="pkCards" class="pk-cards"></div></div>
+                <div class="pk-boardbox"><small>The board</small><div id="pkBoard" class="pk-cards board"></div></div>
+              </div>
               <p id="pkMyHand" class="pk-myhand"></p>
               <div id="pkWager" class="pk-wager" hidden>
-                <div class="pk-stack">Your stack <b id="pkBank"></b></div>
+                <div class="pk-stack">Chips left <b id="pkBank"></b></div>
+                <button id="pkFold" class="btn pk-fold" type="button">Fold</button>
                 <div class="pk-bet"><button id="pkMinus" type="button">−</button><b id="pkAmount">0</b><button id="pkPlus" type="button">+</button></div>
                 <input id="pkSlider" type="range" min="0" max="100" step="5">
-                <div class="pk-chips"><button data-f="0" type="button">Check</button><button data-f="0.1" type="button">10%</button><button data-f="0.25" type="button">25%</button><button data-f="0.5" type="button">Half</button><button data-f="1" type="button" class="allin">All in</button></div>
-                <button id="pkLock" class="btn primary" type="button">Bet it</button>
+                <div class="pk-chips"><button data-f="0" type="button">Check</button><button data-p="0.5" type="button">½ pot</button><button data-p="1" type="button">Pot</button><button data-f="1" type="button" class="allin">All in</button></div>
+                <button id="pkLock" class="btn primary" type="button">Check</button>
               </div>
-              <div id="pkDraw" class="pk-draw" hidden>
-                <button id="pkSwap" class="btn primary" type="button">Keep all</button>
+              <div id="pkCall" class="pk-draw" hidden>
+                <span id="pkCallText" class="pk-calltext"></span>
+                <button id="pkCallFold" class="btn pk-fold" type="button">Fold</button>
+                <button id="pkCallBtn" class="btn primary" type="button">Call</button>
               </div>
             </div>
           </div>

@@ -9,19 +9,17 @@
   const nameOf = id => { const p = A.state.players.find(x => x.id === id); return p ? p.name : '?'; };
   const playerOf = id => A.state.players.find(x => x.id === id);
 
-  // The announcer: the most natural British man's voice this browser has.
-  // Edge's "Natural" voices and macOS's Enhanced/Premium voices sound the most human.
+  // Backup voice (only if a recording can't play): the clearest American voice this browser has.
+  // Edge's "Natural" voices, Chrome's Google US English and macOS's Enhanced/Premium voices are best.
   let voice = null;
   function pickVoice() {
     const all = 'speechSynthesis' in window ? speechSynthesis.getVoices() : [];
     const score = v => {
-      const n = v.name.toLowerCase(), gb = /en[-_]gb/i.test(v.lang);
-      let s = gb ? 100 : /^en/i.test(v.lang) ? 10 : -1000;
-      if (/natural|neural|premium|enhanced|online/.test(n)) s += 60;
-      if (/\b(ryan|thomas|oliver|arthur|daniel|george|alfie|elliot|harry|jamie|noah|ethan)\b/.test(n)) s += 40; // British men
-      if (/uk english male/.test(n)) s += 35;
-      if (/\b(libby|sonia|maisie|hazel|susan|kate|serena|martha|stephanie|female)\b/.test(n)) s -= 30;
-      if (/compact|espeak|eloquence|grandpa|bad news|bubbles|whisper|zarvox|trinoids/.test(n)) s -= 80;
+      const n = v.name.toLowerCase(), us = /en[-_]us/i.test(v.lang);
+      let s = us ? 100 : /^en/i.test(v.lang) ? 20 : -1000;
+      if (/natural|neural|premium|enhanced|online/.test(n)) s += 80;
+      if (/\b(aria|jenny|ava|samantha|allison|emma|michelle|google us english)\b/.test(n)) s += 40;
+      if (/compact|espeak|eloquence|grandpa|bad news|bubbles|whisper|zarvox|trinoids|novelty/.test(n)) s -= 120;
       return s;
     };
     voice = all.slice().sort((a, x) => score(x) - score(a))[0] || null;
@@ -36,14 +34,14 @@
       if (!voice) pickVoice();
       for (const text of [].concat(parts)) {
         const u = new SpeechSynthesisUtterance(text);
-        if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-GB';
-        u.rate = rate; u.pitch = 0.92; u.volume = volume();
+        if (voice) { u.voice = voice; u.lang = voice.lang; } else u.lang = 'en-US';
+        u.rate = rate; u.pitch = 1; u.volume = volume();
         speechSynthesis.speak(u);
       }
     } catch {}
   }
 
-  // The pronouncer: real recordings made with a natural British voice (tools/make-bee-audio.py),
+  // The pronouncer: real recordings made with a clear American voice (tools/make-bee-audio.py),
   // played one after another. If a clip is missing, the browser's own voice reads it instead.
   const hashWord = w => { let h = 0x811c9dc5; for (const c of w.toLowerCase()) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };
   const clipURL = name => new URL('audio/bee/' + name + '.mp3', document.baseURI).href;
@@ -62,7 +60,14 @@
       current = audio;
       audio.onended = after;
       audio.onerror = () => { if (my === seq) { say(text); setTimeout(next, 600 + text.length * 70); } };
-      audio.play().catch(() => audio.onerror());
+      // If the browser blocks sound until you've clicked or typed, play the recording on your next
+      // click or keypress instead of falling back to the robot voice
+      audio.play().catch(err => {
+        if (err && err.name === 'NotAllowedError') {
+          const retry = () => { removeEventListener('pointerdown', retry, true); removeEventListener('keydown', retry, true); if (my === seq) audio.play().catch(() => audio.onerror()); };
+          addEventListener('pointerdown', retry, true); addEventListener('keydown', retry, true);
+        } else audio.onerror();
+      });
     };
     next();
   }

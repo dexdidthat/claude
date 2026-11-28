@@ -765,7 +765,7 @@ const TUNE = { count: 5, listen: 20, answer: 5, leadIn: 800 };
 
 MODES.tune = {
   name: 'Earworm',
-  howTo: 'Name who the song belongs to. Fastest wins.',
+  howTo: 'Name the singer, the wrestler, the show or the movie. Fastest wins.',
   seconds: TUNE.listen,
   setup(room, round) {
     // A mix of categories, with a few spares in case a song won't load.
@@ -776,7 +776,7 @@ MODES.tune = {
     for (const x of shuffle(pool)) (byCat[x.song.category] = byCat[x.song.category] || []).push(x);
     const cats = shuffle(Object.keys(byCat));
     const candidates = [];
-    for (let k = 0; candidates.length < TUNE.count + 4 && k < pool.length; k++) {
+    for (let k = 0; candidates.length < TUNE.count + 8 && k < pool.length; k++) {
       const list = byCat[cats[k % cats.length]];
       if (list && list.length) candidates.push(list.shift());
     }
@@ -790,6 +790,8 @@ MODES.tune = {
         if (round.songs.length >= TUNE.count) break;
         const info = await itunes.find(x.song);
         if (!info) continue;
+        // Never the same recording (or the same answer) twice in one game
+        if (round.songs.some(s => s.info.previewUrl === info.previewUrl || s.answer === x.song.answer)) continue;
         try { await itunes.clip(info.previewUrl); } catch { continue; }
         room.usedSongs.add(x.i);
         round.songs.push({ ...x.song, info });
@@ -1528,7 +1530,7 @@ function pitchNext(room, round) {
 }
 
 // ---- Ballpark: guess the number, closest wins ----
-const BALL = { rounds: 4, leadIn: 800, answer: 25, show: 12, max: 260, closest: 40 };
+const BALL = { rounds: 4, leadIn: 800, answer: 25, show: 12, max: 260, closest: 40, money: 100 }; // money: bonus for landing within 1%
 if (process.env.BALL_SHOW) BALL.show = Number(process.env.BALL_SHOW); // longer reveals, for checking the animation in tests
 
 MODES.ballpark = {
@@ -1602,7 +1604,8 @@ function ballEnd(room, round, i) {
     const o = off(g[i]), win = o - best < 1e-9;
     // Points follow how close you were (exact = 260, 10× off = 0), plus a small bonus for the closest,
     // so two guesses that are nearly the same get nearly the same points.
-    guesses[id] = { value: g[i], win, points: Math.round(BALL.max * Math.max(0, 1 - o)) + (win ? BALL.closest : 0) };
+    const money = o <= 0.0043; // within 1%: on the money
+    guesses[id] = { value: g[i], win, money, points: Math.round(BALL.max * Math.max(0, 1 - o)) + (win ? BALL.closest : 0) + (money ? BALL.money : 0) };
   }
   round.shown[i] = { text: Q.text, unit: Q.unit, money: !!Q.money, answer: Q.answer, asOf: Q.asOf || null, source: Q.source, link: Q.link || null, guesses };
   round.stage = 'show';
@@ -1714,6 +1717,7 @@ MODES.clout = {
       stage: round.stage, n: round.n, error: round.error || null, pickStart: round.pickStart || 0, revealAt: round.revealAt || 0,
       champ: round.champ ? { ...pub(round.champ), views: round.champ.views } : null,
       challenger: round.challenger ? { ...pub(round.challenger), views: showing ? round.challenger.views : null } : null,
+      ...(process.env.ANSWERS_DEBUG && round.challenger && round.champ ? { debugAnswer: round.challenger.views > round.champ.views ? 'higher' : 'lower' } : {}), // automated tests only
       alive: [...round.alive], out: Object.fromEntries(round.out), lifeline: [...round.lifeline],
       locked: round.stage === 'pick' ? [...round.picks.keys()] : [],
       last: showing ? round.history[round.history.length - 1] || null : null,
@@ -1817,17 +1821,21 @@ function cloutFinish(room, round) {
   round.ctx.reveal(room);
 }
 
-// ---- Final Hand: five-card draw for the points you've made ----
-// Always the last game. Three hands. Each hand: you see your 5 cards, wager any of your points in
-// secret (like Final Jeopardy), everyone's wager goes into the pot, you swap up to 3 cards, then
-// the best hand takes the pot. Side pots keep it fair: you can only win as much from each player as
-// you put in yourself. Players with fewer than 100 points can still wager up to 100 (the house covers
-// it: you can win with it, but a loss never takes you below zero).
-const POKER = { hands: 1, deal: 1300, wager: 22, draw: 15, show: 9500, maxDiscard: 3, floor: 100 };
+// ---- Final Hand: Texas Hold'em for the points you've made ----
+// Always the last game. Two hands, the second for double antes. You get two secret cards; five shared
+// cards come out on the board (flop, turn, river). Betting is a party twist on poker: on each street
+// everyone picks Fold, Check or Bet at the same time, in secret, and all the bets flip over at once.
+// If somebody bet more than you, you then Call or Fold. Last one standing takes the pot, or the best
+// five cards win the showdown, where everyone's cards turn over with their odds before the river drops.
+// Side pots keep it fair (you can only win from each player what you put in yourself), and players
+// with fewer than 100 points play with 100 (the house covers it: a loss never takes you below zero).
+const POKER = { hands: 2, deal: 1600, bet: 16, call: 11, slide: 1900, floor: 100, ante: 0.05 };
+const STREETS = ['Pre-flop', 'The flop', 'The turn'];
+const BOARD_AT = [0, 3, 4]; // board cards showing while each street is bet
 
 MODES.poker = {
   name: 'Final Hand',
-  howTo: 'Five-card draw for your points. Wager in secret, swap up to 3 cards, best hand takes the pot.',
+  howTo: 'Texas Hold\'em for your points. Everyone bets in secret at the same time, then calls or folds. Best five cards win.',
   seconds: 30,
   setup(room, round) {
     round.bank = new Map(round.players.map(id => [id, Math.max(0, Math.round((room.players.get(id) || {}).total || 0))]));
@@ -1840,51 +1848,56 @@ MODES.poker = {
     pokerDeal(room, round, 0);
   },
   publicData(round) {
-    const h = round.h, stage = round.stage;
-    const revealWagers = stage === 'draw' || stage === 'show';
+    const stage = round.stage, hand = round.hand;
+    if (!hand) return { stage, h: round.h, count: POKER.hands, results: round.shown.slice(), bank: Object.fromEntries(round.bank) };
+    const res = stage === 'show' ? round.shown[round.h] : null;
     return {
-      stage, h, count: POKER.hands, deadline: round.deadline || 0, stageStart: round.stageStart || 0, maxDiscard: POKER.maxDiscard, floor: POKER.floor,
+      stage, h: round.h, count: POKER.hands, street: hand.street, streetName: STREETS[hand.street] || 'Showdown',
+      deadline: round.deadline || 0, stageStart: round.stageStart || 0, floor: POKER.floor,
       bank: Object.fromEntries(round.bank),
-      locked: stage === 'wager' ? [...round.wagers.keys()] : stage === 'draw' ? [...round.drawn.keys()] : [],
-      wagers: revealWagers ? Object.fromEntries(round.wagers) : null,
-      pot: revealWagers ? [...round.wagers.values()].reduce((a, b) => a + b, 0) : null,
-      swapped: stage === 'draw' || stage === 'show' ? Object.fromEntries([...round.drawn].map(([id, n]) => [id, n])) : null,
+      stack: Object.fromEntries(hand.stack), put: Object.fromEntries(hand.put), streetPut: Object.fromEntries(hand.streetPut),
+      ante: hand.ante, folded: [...hand.folded], allIn: pokerLive(hand).filter(id => pokerLeft(hand, id) <= 0),
+      board: res ? res.board : hand.board.slice(0, BOARD_AT[hand.street] ?? 5),
+      locked: [...hand.choice.keys()],
+      toCall: stage === 'call' ? hand.toCall.slice() : [], price: hand.price,
+      actions: Object.fromEntries(hand.actions), actionsStreet: hand.actionsStreet ?? -1, pot: pokerPot(hand),
       results: round.shown.slice(),
     };
   },
-  // Private actions: your cards come back only to you
+  // Your two cards come back only to you
   act(round, player, body, room) {
     if (!round.players.includes(player.id)) return { error: 'You\'ll play from the next show.' };
-    const h = Number(body.h);
-    if (body.type === 'hand') return { ok: true, quiet: true, h: round.h, cards: round.h >= 0 ? round.cards.get(player.id) || [] : [] };
-    if (h !== round.h) return { error: 'That hand is over.' };
-    if (body.type === 'wager') {
-      if (round.stage !== 'wager') return { error: 'Wagers are closed.' };
-      const limit = Math.max(round.bank.get(player.id) || 0, POKER.floor);
-      const amount = Math.round(Number(body.amount));
-      if (!(amount >= 0 && amount <= limit)) return { error: `Wager between 0 and ${limit}.` };
-      round.wagers.set(player.id, amount);
-      const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !round.wagers.has(id); });
-      if (!waiting.length) round.ctx.setTimer(room, quick(room, 900), () => pokerDraw(room, round, h));
-      return { ok: true, amount };
+    const hand = round.hand;
+    if (body.type === 'hand') return { ok: true, quiet: true, h: round.h, cards: hand ? hand.hole.get(player.id) || [] : [] };
+    if (!hand || Number(body.h) !== round.h) return { error: 'That hand is over.' };
+    const id = player.id;
+    if (hand.folded.has(id)) return { error: 'You folded this hand.' };
+    if (round.stage === 'bet') {
+      if (pokerLeft(hand, id) <= 0) return { error: 'You\'re all in.' };
+      if (hand.choice.has(id)) return { error: 'Your move is in.' };
+      let move;
+      if (body.move === 'fold') move = { fold: true };
+      else {
+        const amount = Math.max(0, Math.min(pokerLeft(hand, id), Math.round(Number(body.amount) || 0)));
+        move = { amount };
+      }
+      hand.choice.set(id, move);
+      if (!pokerWaiting(room, round, hand, hand.acting).length) round.ctx.setTimer(room, quick(room, 900), () => pokerResolve(room, round, round.h, hand.street));
+      return { ok: true };
     }
-    if (body.type === 'draw') {
-      if (round.stage !== 'draw') return { error: 'The draw is over.' };
-      if (round.drawn.has(player.id)) return { error: 'You already drew.', cards: round.cards.get(player.id) };
-      const idx = [...new Set((Array.isArray(body.discard) ? body.discard : []).map(Number))].filter(i => i >= 0 && i < 5).slice(0, POKER.maxDiscard);
-      const cards = round.cards.get(player.id).slice();
-      for (const i of idx) cards[i] = round.deck.pop();
-      round.cards.set(player.id, cards);
-      round.drawn.set(player.id, idx.length);
-      const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !round.drawn.has(id); });
-      if (!waiting.length) round.ctx.setTimer(room, quick(room, 900), () => pokerShow(room, round, h));
-      return { ok: true, cards };
+    if (round.stage === 'call') {
+      if (!hand.toCall.includes(id)) return { error: 'Nothing to call.' };
+      if (hand.choice.has(id)) return { error: 'Your move is in.' };
+      hand.choice.set(id, body.move === 'fold' ? { fold: true } : { call: true });
+      if (!pokerWaiting(room, round, hand, hand.toCall).length) round.ctx.setTimer(room, quick(room, 700), () => pokerCalled(room, round, round.h, hand.street));
+      return { ok: true };
     }
-    return { error: 'Unknown move.' };
+    return { error: 'Not your move right now.' };
   },
   skip(room, round) {
-    if (round.stage === 'wager') pokerDraw(room, round, round.h);
-    else if (round.stage === 'draw') pokerShow(room, round, round.h);
+    const hand = round.hand;
+    if (round.stage === 'bet') pokerResolve(room, round, round.h, hand.street);
+    else if (round.stage === 'call') pokerCalled(room, round, round.h, hand.street);
     else if (round.stage === 'show') pokerNext(room, round);
   },
   // Your result for the whole game is how much your stack grew or shrank
@@ -1893,60 +1906,151 @@ MODES.poker = {
   },
 };
 
+const pokerLive = hand => hand.order.filter(id => !hand.folded.has(id));
+const pokerLeft = (hand, id) => (hand.stack.get(id) || 0) - (hand.put.get(id) || 0);
+const pokerPot = hand => [...hand.put.values()].reduce((a, b) => a + b, 0);
+const pokerWaiting = (room, round, hand, ids) => ids.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !hand.choice.has(id); });
+function pokerAdd(hand, id, n) {
+  n = Math.max(0, Math.min(n, pokerLeft(hand, id)));
+  hand.put.set(id, (hand.put.get(id) || 0) + n);
+  hand.streetPut.set(id, (hand.streetPut.get(id) || 0) + n);
+  return n;
+}
+
 function pokerDeal(room, round, h) {
   round.h = h;
-  round.deck = Poker.deck(rnd);
-  round.cards = new Map(round.players.map(id => [id, [round.deck.pop(), round.deck.pop(), round.deck.pop(), round.deck.pop(), round.deck.pop()]]));
-  round.wagers = new Map();
-  round.drawn = new Map();
-  round.stage = 'wager';
-  round.stageStart = Date.now() + POKER.deal;
-  round.deadline = round.stageStart + POKER.wager * 1000;
-  round.ctx.setTimer(room, POKER.deal + POKER.wager * 1000 + 400, () => pokerDraw(room, round, h));
+  const deck = Poker.deck(rnd);
+  const order = round.players.slice();
+  // Your stack for this hand: your points, or 100 if you're short (the house covers the difference)
+  const stack = new Map(order.map(id => [id, Math.max(round.bank.get(id) || 0, POKER.floor)]));
+  const hand = round.hand = {
+    order, stack, hole: new Map(order.map(id => [id, [deck.pop(), deck.pop()]])), board: [deck.pop(), deck.pop(), deck.pop(), deck.pop(), deck.pop()],
+    put: new Map(order.map(id => [id, 0])), streetPut: new Map(), folded: new Set(), choice: new Map(), actions: new Map(),
+    street: 0, toCall: [], acting: [], price: 0, ante: {},
+  };
+  // Antes: 5% of your stack (10% on the second hand), so there's always something to fight for
+  for (const id of order) {
+    const a = Math.min(stack.get(id), Math.max(10, Math.min(250, Math.round(stack.get(id) * POKER.ante * (h + 1) / 5) * 5)));
+    pokerAdd(hand, id, a);
+    hand.ante[id] = a;
+  }
+  pokerStreet(room, round, 0, POKER.deal);
+}
+
+// Start a betting street (or run the board out when nobody can bet any more)
+function pokerStreet(room, round, street, delay) {
+  const hand = round.hand, h = round.h;
+  hand.street = street;
+  hand.streetPut = new Map();
+  hand.choice = new Map();
+  hand.toCall = []; hand.price = 0;
+  const live = pokerLive(hand);
+  if (live.length <= 1) return pokerShowdown(room, round, delay);
+  hand.acting = live.filter(id => pokerLeft(hand, id) > 0);
+  if (street >= STREETS.length || hand.acting.length <= 1) return pokerShowdown(room, round, delay);
+  round.stage = 'bet';
+  round.stageStart = Date.now() + delay;
+  round.deadline = round.stageStart + POKER.bet * 1000;
+  round.ctx.setTimer(room, delay + POKER.bet * 1000 + 400, () => pokerResolve(room, round, h, street));
   round.ctx.broadcast(room);
 }
 
-function pokerDraw(room, round, h) {
-  if (room.round !== round || round.h !== h || round.stage !== 'wager') return;
-  for (const id of round.players) if (!round.wagers.has(id)) round.wagers.set(id, 0); // no wager = sit this hand out
-  round.stage = 'draw';
-  round.stageStart = Date.now() + 1800; // chips slide into the pot first
-  round.deadline = round.stageStart + POKER.draw * 1000;
-  round.ctx.setTimer(room, 1800 + POKER.draw * 1000 + 400, () => pokerShow(room, round, h));
-  round.ctx.broadcast(room);
+// Everyone's secret moves flip over at once
+function pokerResolve(room, round, h, street) {
+  const hand = round.hand;
+  if (room.round !== round || round.h !== h || round.stage !== 'bet' || hand.street !== street) return;
+  hand.actions = new Map();
+  hand.actionsStreet = street;
+  for (const id of hand.acting) {
+    const m = hand.choice.get(id) || { amount: 0 }; // no move = check
+    if (m.fold) { hand.folded.add(id); hand.actions.set(id, 'fold'); continue; }
+    const n = pokerAdd(hand, id, m.amount);
+    hand.actions.set(id, !n ? 'check' : pokerLeft(hand, id) <= 0 ? `all in ${n}` : `bet ${n}`);
+  }
+  const live = pokerLive(hand);
+  hand.price = Math.max(0, ...live.map(id => hand.streetPut.get(id) || 0));
+  // Anyone who put in less than the top bet (and still has chips) has to call or fold
+  hand.toCall = live.filter(id => (hand.streetPut.get(id) || 0) < hand.price && pokerLeft(hand, id) > 0);
+  hand.choice = new Map();
+  if (live.length > 1 && hand.toCall.length) {
+    round.stage = 'call';
+    round.stageStart = Date.now() + POKER.slide;
+    round.deadline = round.stageStart + POKER.call * 1000;
+    round.ctx.setTimer(room, POKER.slide + POKER.call * 1000 + 400, () => pokerCalled(room, round, h, street));
+    round.ctx.broadcast(room);
+  } else pokerAfterStreet(room, round);
 }
 
-function pokerShow(room, round, h) {
-  if (room.round !== round || round.h !== h || round.stage !== 'draw') return;
-  for (const id of round.players) if (!round.drawn.has(id)) round.drawn.set(id, 0);
-  const hands = Object.fromEntries(round.players.map(id => [id, Poker.evaluate(round.cards.get(id))]));
-  const wagers = Object.fromEntries(round.wagers);
-  // Side pots, layer by layer: everyone who put in at least this much competes for this slice
-  const won = Object.fromEntries(round.players.map(id => [id, 0]));
-  const levels = [...new Set(Object.values(wagers).filter(w => w > 0))].sort((a, b) => a - b);
+function pokerCalled(room, round, h, street) {
+  const hand = round.hand;
+  if (room.round !== round || round.h !== h || round.stage !== 'call' || hand.street !== street) return;
+  for (const id of hand.toCall) {
+    const m = hand.choice.get(id) || { fold: true }; // no answer = fold
+    if (m.fold) { hand.folded.add(id); hand.actions.set(id, 'fold'); continue; }
+    const n = pokerAdd(hand, id, hand.price - (hand.streetPut.get(id) || 0));
+    hand.actions.set(id, pokerLeft(hand, id) <= 0 ? `all in ${hand.put.get(id)}` : `call ${n}`);
+  }
+  hand.toCall = [];
+  pokerAfterStreet(room, round);
+}
+
+// Give back the part of a bet nobody matched (not even someone who later folded), then deal the next street
+function pokerAfterStreet(room, round) {
+  const hand = round.hand;
+  const puts = hand.order.map(id => [id, hand.put.get(id)]).sort((x, y) => y[1] - x[1]);
+  if (puts.length > 1 && puts[0][1] > puts[1][1]) {
+    const [id, v] = puts[0], over = v - puts[1][1];
+    hand.put.set(id, v - over);
+    hand.streetPut.set(id, Math.max(0, (hand.streetPut.get(id) || 0) - over));
+  }
+  pokerStreet(room, round, hand.street + 1, POKER.slide);
+}
+
+function pokerShowdown(room, round, delay) {
+  const hand = round.hand, h = round.h, live = pokerLive(hand);
+  const shownBefore = hand.street === 0 ? 0 : BOARD_AT[hand.street - 1]; // what the last betting street saw
+  const uncontested = live.length <= 1;
+  const board = uncontested ? hand.board.slice(0, shownBefore) : hand.board;
+  const hands = Object.fromEntries(live.map(id => [id, Poker.best(hand.hole.get(id).concat(board))]));
+  // Odds before the rest of the board comes out: the TV moment
+  const equity = !uncontested && shownBefore < 5 ? Poker.equity(Object.fromEntries(live.map(id => [id, hand.hole.get(id)])), hand.board.slice(0, shownBefore),
+    hand.order.filter(id => hand.folded.has(id)).flatMap(id => hand.hole.get(id)), 700, rnd) : null;
+  // Side pots, layer by layer: chips from everyone (folded or not) up to each level go to the best hand still in that deep
+  const put = Object.fromEntries(hand.put);
+  const won = Object.fromEntries(hand.order.map(id => [id, 0]));
+  const levels = [...new Set(Object.values(put).filter(w => w > 0))].sort((a, b) => a - b);
   let prev = 0;
+  const bestOf = ids => ids.reduce((b, id) => (!b.length || Poker.compare(hands[id], hands[b[0]]) > 0 ? [id] : Poker.compare(hands[id], hands[b[0]]) === 0 ? b.concat(id) : b), []);
   for (const level of levels) {
-    const inIt = round.players.filter(id => wagers[id] >= level);
-    const slice = (level - prev) * round.players.filter(id => wagers[id] >= level).length;
-    const best = inIt.reduce((b, id) => (!b.length || Poker.compare(hands[id], hands[b[0]]) > 0 ? [id] : Poker.compare(hands[id], hands[b[0]]) === 0 ? b.concat(id) : b), []);
-    best.forEach((id, i) => { won[id] += Math.floor(slice / best.length) + (i < slice % best.length ? 1 : 0); });
+    const slice = hand.order.reduce((s, id) => s + Math.max(0, Math.min(put[id], level) - prev), 0);
+    let eligible = live.filter(id => put[id] >= level);
+    if (!eligible.length) eligible = live;
+    const top = uncontested ? live : bestOf(eligible);
+    top.forEach((id, i) => { won[id] += Math.floor(slice / top.length) + (i < slice % top.length ? 1 : 0); });
     prev = level;
   }
   const players = {};
-  for (const id of round.players) {
-    // If you were short and bet the house's 100, a loss can't take you below zero
-    const before = round.bank.get(id) || 0, after = Math.max(0, before + won[id] - wagers[id]), net = after - before;
+  for (const id of hand.order) {
+    // If you were short and played the house's 100, a loss can't take you below zero
+    const before = round.bank.get(id) || 0, after = Math.max(0, before + won[id] - put[id]);
     round.bank.set(id, after);
-    players[id] = { cards: round.cards.get(id), hand: hands[id].name, cat: hands[id].cat, wager: wagers[id], won: won[id], net, swapped: round.drawn.get(id) || 0 };
+    const folded = hand.folded.has(id);
+    players[id] = {
+      hole: folded || uncontested ? null : hand.hole.get(id), folded, put: put[id], won: won[id], net: after - before,
+      hand: hands[id] && !uncontested ? hands[id].name : folded ? 'Folded' : '', best: hands[id] && !uncontested ? hands[id].cards : null,
+      odds: equity ? equity[id] : null,
+    };
   }
-  const pot = Object.values(wagers).reduce((a, b) => a + b, 0);
-  const contenders = round.players.filter(id => wagers[id] > 0);
-  const top = contenders.reduce((b, id) => (!b.length || Poker.compare(hands[id], hands[b[0]]) > 0 ? [id] : Poker.compare(hands[id], hands[b[0]]) === 0 ? b.concat(id) : b), []);
-  round.shown[h] = { pot, players, winners: top };
+  const winners = uncontested ? live : bestOf(live);
+  const pot = Object.values(put).reduce((a, b) => a + b, 0);
+  const runout = board.length - shownBefore;
+  round.shown[h] = { pot, players, winners, board, shownBefore, uncontested, top: winners[0] && hands[winners[0]] && !uncontested ? hands[winners[0]].name : null };
+  hand.street = STREETS.length;
   round.stage = 'show';
-  round.stageStart = Date.now();
-  round.deadline = Date.now() + POKER.show;
-  round.ctx.setTimer(room, POKER.show, () => pokerNext(room, round));
+  round.stageStart = Date.now() + delay;
+  const show = delay + (uncontested ? 6500 : 3400 + runout * 1500 + 7000);
+  round.deadline = Date.now() + show;
+  round.ctx.setTimer(room, show, () => pokerNext(room, round));
   round.ctx.broadcast(room);
 }
 

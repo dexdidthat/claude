@@ -194,20 +194,32 @@
         }
 
         case 'poker': {
-          // Bet more on a stronger hand (better bots bet bolder), then draw like a sensible player
-          const h = r.h;
-          if (h == null || h < 0 || !r.cards || !r.cards.get(bot.id)) break;
-          if (r.stage === 'wager') plan(bot, k + 'pw' + h, (r.stageStart - now) + rand(2500, 9000), () => {
-            if (room.round !== r || r.h !== h || r.stage !== 'wager') return;
-            const e = Poker.evaluate(r.cards.get(bot.id)), bank = Math.max(r.bank.get(bot.id) || 0, 100);
-            const share = [0.05, 0.18, 0.35, 0.5, 0.65, 0.7, 0.8, 0.95, 1, 1][e.cat] * (0.6 + s * 0.6) * rand(0.6, 1.3);
-            const amount = Math.random() < 0.15 && e.cat === 0 ? Math.round(bank * 0.3) : Math.round(Math.min(bank, bank * share) / 5) * 5; // the odd bluff
-            act(bot, { type: 'wager', h, amount });
+          // Hold'em: bet on how strong two cards plus the board are (sharper bots bet bolder), the odd bluff,
+          // and call a raise when the hand is worth it or the price is small
+          const hand = r.hand, h = r.h;
+          if (!hand || h == null || h < 0 || hand.folded.has(bot.id)) break;
+          const hole = hand.hole.get(bot.id), board = hand.board.slice(0, [0, 3, 4][hand.street] ?? 5);
+          const strength = () => {
+            if (!board.length) {
+              const [a, b] = hole.map(Poker.rank);
+              return a === b ? 0.55 + a / 40 : (Math.max(a, b) + Math.min(a, b) / 2) / 30 + (hole[0][1] === hole[1][1] ? 0.08 : 0);
+            }
+            const e = Poker.best(hole.concat(board));
+            const usesMine = e.cards.some(c => hole.includes(c)), boardOnly = Poker.best(board.length >= 5 ? board : board).cat;
+            return Math.min(1, [0.15, 0.45, 0.65, 0.78, 0.85, 0.88, 0.94, 0.98, 1, 1][e.cat] - (usesMine && e.cat > boardOnly ? 0 : 0.2));
+          };
+          const left = (hand.stack.get(bot.id) || 0) - (hand.put.get(bot.id) || 0);
+          if (r.stage === 'bet' && hand.acting.includes(bot.id) && !hand.choice.has(bot.id)) plan(bot, k + 'pb' + h + hand.street, (r.stageStart - now) + rand(2000, 9000), () => {
+            if (room.round !== r || r.h !== h || r.stage !== 'bet' || hand.choice.has(bot.id)) return;
+            const st = strength() * (0.8 + s * 0.4) * rand(0.75, 1.2);
+            const bluff = Math.random() < 0.1;
+            const share = bluff ? 0.25 : st > 0.9 ? rand(0.4, 1) : st > 0.7 ? rand(0.12, 0.35) : st > 0.5 ? rand(0, 0.12) : 0;
+            act(bot, { type: 'bet', h, amount: Math.round(left * share / 5) * 5 });
           });
-          if (r.stage === 'draw') plan(bot, k + 'pd' + h, (r.stageStart - now) + rand(1500, 6000), () => {
-            if (room.round !== r || r.h !== h || r.stage !== 'draw') return;
-            const keep = new Set(Poker.suggestKeep(r.cards.get(bot.id)));
-            act(bot, { type: 'draw', h, discard: [0, 1, 2, 3, 4].filter(i => !keep.has(i)).slice(0, 3) });
+          if (r.stage === 'call' && hand.toCall.includes(bot.id) && !hand.choice.has(bot.id)) plan(bot, k + 'pc' + h + hand.street, (r.stageStart - now) + rand(1500, 6000), () => {
+            if (room.round !== r || r.h !== h || r.stage !== 'call' || hand.choice.has(bot.id)) return;
+            const owe = hand.price - (hand.streetPut.get(bot.id) || 0), cost = owe / Math.max(1, left + owe);
+            act(bot, { type: 'bet', h, move: strength() * rand(0.8, 1.3) > cost + 0.25 || cost < 0.08 ? 'call' : 'fold' });
           });
           break;
         }

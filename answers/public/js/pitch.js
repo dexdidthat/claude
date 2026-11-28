@@ -189,6 +189,8 @@
     const players = A.state.players.filter(p => p.playing).sort((a, b) => (pts[b.id] || 0) - (pts[a.id] || 0));
     $('pfResults').innerHTML = A.resultCards(players, pts, p => d.results.map((r, i) => {
       const g = r.guesses[p.id];
+      // Spot on (within a quarter of a semitone) gets its own gold, glowing style
+      if (g && Math.abs(g.off) < 25) return `<span class="pf-spot">Note ${i + 1}: <b>🎯 SPOT ON</b></span>`;
       return `<span class="${g && Math.abs(g.off) < 50 ? 'best' : g ? '' : 'miss'}">Note ${i + 1}: ${g ? offText(g.off) : '—'}</span>`;
     }));
   }

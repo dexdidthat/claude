@@ -2,7 +2,7 @@
 
 Game night, every night. The home page is a neon "Party Night" sign hanging on chains from the top of the page (pink script "Party", cyan block "NIGHT" with an underline tube and a twinkling star, chasing marquee bulbs round a smoked-acrylic board, a transformer and power cable, and a little OPEN LATE tag hanging underneath). It swings like a slow pendulum (a wider swing when the page opens, settling down; the tag lags a beat behind), and every so often the whole sign or a single letter flickers a little, the dark glass tube showing through, hung on a brick wall over a wood floor. The room is split down the middle and you click either half: **Multiplayer** on the left (a crowd dancing on a light-up floor under a disco ball) and **Daily Games** on the right (your own character alone in a spotlight, the games circling them). Hovering a half turns its lights up and dims the other. The room is a live 3D scene (`public/js/home3d.js`).
 
-**Multiplayer** is a live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, TO DA HOUSE!, Fair Split, Face Mash and Earworm, and it always ends with Final Hand, a poker round where you bet the points you've made. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
+**Multiplayer** is a live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, TO DA HOUSE!, Fair Split, Face Mash and Earworm, and it always ends with Final Hand, a Texas Hold'em round where you play for the points you've made. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
 
 ## Emotes
 
@@ -111,6 +111,7 @@ Four questions with a number for an answer, one at a time, like "How many iPhone
 
 **The whole question is one screen: a night game at a 3D ballpark** (`public/js/ballpark3d.js`). While you guess, the stadium is already up behind a small question card, with everyone's character waiting by the first-base line (hopping once they've locked in). When the guesses are in, the card slides away and the at-bats start in the same stadium: a stadium with mowed grass, an infield, an outfield wall marked HOME RUN ZONE, stands full of fans with camera flashes, and light towers. The scoreboard in center field flips to the real answer, then **everyone bats at once**: the players' characters stand side by side at the plate with bats, the pitches come in together, they all swing, and **CRACK**: a flash at the plate, a camera shake, a split-second freeze and the crack of the bat. The ball flies as far as the guess was close: a wild guess dribbles a few feet, and within about 10% clears the wall for a **home run**, which goes into slow motion over the wall, lands in the stands and sets off fireworks and a crowd roar. The camera rides behind the big hits, then the batter pops up where their ball came down, and at the end it rises over the whole field while the closest cheers. In a **Daily Game** the ball is a real-looking baseball (white leather, red stitching); in **multiplayer** each player's ball is their own color. The reveal runs about 11 seconds, a little longer with more players.
 
+- **💰 On the money:** guess within 1% and your ball turns gold, flies in slow motion with a gold trail, lands deep in the stands and sets off a huge fireworks show, a fanfare and a double crowd roar, with a giant "ON THE MONEY!" banner and the scoreboard flashing. It's worth +100 points on top.
 - **Points follow how close you were:** a perfect guess gets 260, and it slides down smoothly to 0 at 10× off, so two nearly identical guesses get nearly identical points. The closest guess gets a 40-point bonus on top (ties share it).
 - Closeness is measured by ratio, so guessing 2 billion for 3 billion counts the same as 200 for 300.
 - The reveal shows the real answer on the scoreboard, where it comes from (with a link where there is one), and each player's guess with the points it earned. There's no "how far off" or distance markers: players learn the scale by playing.
@@ -124,6 +125,7 @@ Two cards face off: the **defending** topic shows how many people look it up eac
 
 - Miss and you're out (💀), but everyone gets **one lifeline** (🛟) that saves them the first time. If everyone still in misses, nobody goes out.
 - The revealed topic then defends against the next challenger. Matchups start far apart (8× or more) and get closer every round: Warm-up, 🌶️ Spicy, 🌶️🌶️ Hot, then 🔥🔥🔥 Too close to call.
+- **The verdict doesn't take sides:** the reveal says which way it went ("It was ▼ LOWER by 7.7×") and names who called it ("✓ Ava, Leo called it"), and each right player's face gets a ✓ badge, so anyone watching (or already out) sees at a glance who got it right.
 - Points by finishing place, like the Spelling Bee: last one standing 1000, then 750, 550 and so on.
 - **The numbers** are free for now: monthly English Wikipedia page views (average day over the last 60 days, ×30), for about 480 topics in music, sports, movies, food, animals, tech, places and random stuff. The list is in `tools/clout-topics.js`; `tools/fetch-clout.js` refreshes the numbers into `clout-data.js`. Later this can switch to real Google search volumes from a paid keyword service by changing only how `fetch-clout.js` looks numbers up.
 
@@ -144,6 +146,7 @@ Three notes, one at a time. Everyone goes quiet ("Shhh…" with a soft shushing 
 
 - **A tuner-style meter:** a tick for every semitone with note names (C3, A4…) and Hz marks underneath. While you slide, the knob shows the note, how many cents sharp or flat, and the frequency ("G♯4 +7¢ · 417 Hz"). A glowing sound wave runs through the bar: it shows only the pitch of your own slider (tighter as you go higher) and swells around the knob while you play. Under the bar is a piano keyboard lined up note for note, and the key under your knob lights up gold. Nothing on screen ever shows the note you heard.
 
+- **🎯 Spot on:** on the results, any note you hit within a quarter of a semitone gets its own gold, glowing "SPOT ON" badge in the display font, so it's obvious.
 - Points by how close you got, measured in musical semitones: a quarter of a semitone or closer is full marks (330), and it drops off to nothing at 5 semitones away.
 - Notes are random, between about D3 and G5, and never close to each other in one game. The meter runs from 100 Hz to 1000 Hz with no numbers on it, so you have to use your ears.
 - Sound is made in the browser (Web Audio), so there's nothing to download. Browsers only allow sound after you've clicked something, which everyone has done by joining.
@@ -189,8 +192,8 @@ Objects live in `public/js/shared/objects.js`: each one is a short function that
 
 A real spelling bee on the theater stage from the lobby. Everyone still in stands in a row at the back of the stage. When it's your turn you walk up to the old-time microphone at the front, into the spotlight, while the others turn to watch. Get one wrong and you walk off into the wings.
 
-- **The pronouncer** is a natural British voice, recorded ahead of time (not the browser's robot voice): it says the word, then you can tap "Use it in a sentence" to hear it in a sentence, or "Say it again" to hear the word again. The judge then says "That is correct," "I'm sorry, that is incorrect," or "I'm sorry, time is up."
-- The recordings are in `public/audio/bee/` (323 small MP3s). They were made with Kokoro, a free open-source text-to-speech model, in its clear British "Emma" voice (`tools/make-bee-audio.py`).
+- **The pronouncer** is a clear, natural American voice, recorded ahead of time (not the browser's robot voice): it says the word, then you can tap "Use it in a sentence" to hear it in a sentence, or "Say it again" to hear the word again. The judge then says "That is correct," "I'm sorry, that is incorrect," or "I'm sorry, time is up."
+- The recordings are in `public/audio/bee/` (323 small MP3s). They were made with Kokoro, a free open-source text-to-speech model, in its clear American "Heart" voice, read a little slower than normal so every sound comes through (`tools/make-bee-audio.py`). If the browser blocks the clip from playing, it plays on your next tap or key press instead of switching to a robot voice.
 - One speller at a time, with plenty of time: 10 seconds for a short word, about a second a letter for long ones. A big banner in the speller's color says whose turn it is ("YOUR TURN" when it's you). Letters appear on everyone's screen as they're typed.
 - **One life:** points go by finishing place: last one standing is 1st (1000), whoever went out last is 2nd (750), then 550, 400, 300, 220 and so on. If everyone still in misses in the same round, nobody goes out.
 
@@ -206,17 +209,17 @@ Type either name (full name, nickname or just the surname). A guess that fully n
 - 126 merges of 47 people are in `public/faces/` (about 5 MB). Each room works through them without repeats.
 - Photos are each person's lead Wikipedia photo (freely licensed). `tools/merge-skip.json` lists people whose photo doesn't merge well (sunglasses, a microphone, a hand, a turned head); give them a better photo to bring them back.
 
-### Final Hand (always last): five-card draw for your points
+### Final Hand (always last): Texas Hold'em for your points
 
-The show always ends at a poker table, like Final Jeopardy: you bet the points you've made.
+The show always ends at a poker table: you play Texas Hold'em against each other with the points you've made.
 
-- **One hand of five-card draw.** Everyone sits around a 3D felt table under a hanging lamp, with a chip stack as tall as their points. You're dealt 5 cards that only you can see (they come privately from the server).
-- **Bet in secret:** wager any amount of your points (chip buttons for 10%, 25%, half or all in, or the slider). Nobody sees your bet until everyone's in; then all the bets slide into the pot. Betting nothing sits the hand out. Short on points? You can still bet up to 100: the house covers it, so you can win with it but a loss never takes you below zero.
-- **Draw:** tap up to 3 cards to swap (they lift and say SWAP), or keep all five. Everyone can see how many cards each player swapped.
-- **Showdown:** everyone's cards flip over on the table, the best hand takes the pot and the chips slide over to them. Side pots keep it fair: you can only win as much from each player as you bet yourself, and ties split.
-- What you won or lost on the hand is added to your final score, so the leader can blow it and someone behind can steal the win. In practice mode the bots bet bigger on better hands (and bluff now and then).
+- **Two hands.** Everyone sits around a 3D felt table under a hanging lamp, with a chip stack as tall as their chips. Each hand starts with an ante (5% of your stack; **double antes** on the second hand), and you're dealt two cards only you can see (they come privately from the server). Five shared cards come out in the middle: the flop (3), the turn and the river.
+- **Everyone moves at once, in secret.** On each street (pre-flop, the flop, the turn) you pick **Fold, Check or Bet** (any amount: slider, ½ pot, pot or **All in**), 16 seconds. Nobody sees your move until everyone's in, then all the moves flip over at once. If somebody bet more than you, you get 11 seconds to **Call** or **Fold**. Anything nobody matched comes back.
+- **Big moments:** a red **ALL IN** banner when someone shoves; when it comes down to a showdown, the **SHOWDOWN** banner drops, everyone's cards flip over on the table **with their odds of winning** over their heads (like poker on TV), then the rest of the board comes out one card at a time. The winning five cards light up gold, the pot slides over to the winner and they cheer. If everyone else folds, the last one standing takes it without showing.
+- **Fair for everyone:** side pots mean you can only win from each player what you put in yourself, and ties split. Short on points? You play with 100: the house covers it, so you can win with it but a loss never takes you below zero.
+- What you won or lost is added to your final score, so the leader can blow it and someone behind can steal the win. In practice mode the bots bet on how strong their hand is, bluff now and then, and call when the price is right.
 
-Hands are scored by `public/js/shared/poker.js` (shared by the server and the browser); the table is `public/js/poker3d.js`.
+Hands are scored by `public/js/shared/poker.js` (best five of seven, plus the odds), shared by the server and the browser; the table is `public/js/poker3d.js`.
 
 ### Game 5: Earworm
 
@@ -224,11 +227,14 @@ A song starts playing for everyone at the same moment, and you type who it belon
 
 - **Volume slider** at the top (songs come in loud): it starts at half and is remembered on your computer.
 
-- **WWE entrance themes:** "Whose entrance theme is this?" (Big Show, The Undertaker, Stone Cold, John Cena and more)
-- **Pop hits:** "Who sings this?" (The Weeknd, Taylor Swift, Beyoncé, Michael Jackson and more)
-- **TV themes:** "What show is this theme from?" (Friends, Fresh Prince, SpongeBob, Stranger Things and more)
+**219 songs** in four categories, all popular picks:
 
-Each show plays 5 songs, mixed across categories, for up to 20 seconds each. A correct guess scores up to 150 points (faster scores more), and the first correct player gets a +50 bonus. Nicknames, full names and small typos count ("big show", "Paul Wight", "the undertaker", "jon cena"). Wrong guesses just say "Nope" and you can keep trying. When everyone has it, or time runs out, the record flips to the album art and the answer. The host's button skips the current song.
+- **WWE entrance themes (33):** "Whose entrance theme is this?" (Stone Cold, The Undertaker, John Cena, The Rock, Seth Rollins, Becky Lynch, Rhea Ripley, Cody Rhodes, The New Day, Ric Flair and more)
+- **Pop, rock and hip-hop hits (135):** "Who sings this?" (The Weeknd, Taylor Swift, Beyoncé, Michael Jackson, Drake, Billie Eilish, Bruno Mars, Queen, Eminem, Harry Styles, Doja Cat and more)
+- **TV themes (27):** "What show is this theme from?" (Friends, Fresh Prince, SpongeBob, Stranger Things, Seinfeld, Cheers, Breaking Bad, Rick and Morty, Dragon Ball Z and more)
+- **Movie themes (24):** "What movie is this from?" (Star Wars, Harry Potter, Jurassic Park, Titanic, Rocky, Ghostbusters, Top Gun, Frozen, James Bond, Jaws and more)
+
+Each show plays 5 songs, mixed across categories, never the same song (or two versions of one) twice in a show, and a room doesn't repeat songs until it has gone through them all, for up to 20 seconds each. A correct guess scores up to 150 points (faster scores more), and the first correct player gets a +50 bonus. Nicknames, full names and small typos count ("big show", "Paul Wight", "the undertaker", "jon cena"). Wrong guesses just say "Nope" and you can keep trying. When everyone has it, or time runs out, the record flips to the album art and the answer. The host's button skips the current song.
 
 **Where the music comes from:** each song is a free 30-second preview from Apple's iTunes catalog, the same previews music stores play. The server finds the song, downloads the preview and streams it to players from its own address, so no title, link or video ever shows on screen. Apple allows about 20 searches a minute, so the server keeps spare songs in reserve, skips any that won't load, and remembers lookups in `.song-cache.json` (not committed).
 
@@ -240,7 +246,7 @@ The server needs to reach `itunes.apple.com`, `audio-ssl.itunes.apple.com` and t
 The lobby is a theater stage: velvet curtains, a gold-trimmed valance, slowly sweeping spotlights and the odd camera flash from the dark audience. The cast stands in the open gap between the two side panels (measured on screen, so nobody is covered at any window size), and the join code, invite link, player count and Start button share one bar along the bottom. Each game's announcement has three bands that never overlap: the title, a 3D picture sized to fit, and the countdown with how to play.
 The site uses the **After Hours** style, built for a night in with friends: dark by default (there's still a light theme), calm surfaces with thin borders and soft shadows, one gold accent, and no tilted stickers. Titles and buttons use **Bricolage Grotesque** and everything else uses **Inter**. Both load from Google Fonts. The 3D lobby stage is dark with a gold rim and marquee bulbs, and the podium is gold, silver and bronze.
 
-The Spelling Bee announcer uses the most natural British man's voice the browser has. Microsoft Edge's "Natural" voices (Ryan, Thomas) sound the most human, then macOS's Daniel or Arthur, then Chrome's "Google UK English Male".
+If a Spelling Bee recording is ever missing, the announcer falls back to the clearest American voice the browser has: Microsoft Edge's "Natural" voices (Aria, Jenny, Ava) first, then macOS's Samantha, then Chrome's "Google US English".
 
 ### 3D characters you design yourself
 
