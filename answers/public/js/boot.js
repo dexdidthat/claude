@@ -48,9 +48,11 @@
   $('lineupList').addEventListener('click', e => {
     const li = e.target.closest('[data-game]');
     if (!li || !A.isHost()) return;
-    const on = new Set(A.state.lineup.filter(g => g.on).map(g => g.id));
-    on.has(li.dataset.game) ? on.delete(li.dataset.game) : on.add(li.dataset.game);
-    A.api('setLineup', { games: [...on] }).catch(err => A.toast(err.message));
+    // Keep the current (maybe shuffled) order: drop the game, or add it back before the finale
+    let on = A.state.lineup.filter(g => g.on).map(g => g.id);
+    const id = li.dataset.game;
+    on = on.includes(id) ? on.filter(g => g !== id) : on.concat(id);
+    A.api('setLineup', { games: on, ordered: true }).catch(err => A.toast(err.message));
   });
 
   // Lobby and host controls
@@ -60,7 +62,7 @@
     catch { A.toast(link); }
   };
   const hostAction = action => () => A.api(action).catch(err => A.toast(err.message));
-  $('startBtn').onclick = hostAction('start');
+  $('startBtn').onclick = () => (A.openSetup ? A.openSetup() : hostAction('start')());
   $('hostNext').onclick = hostAction('next');
   $('againBtn').onclick = hostAction('start');
   $('lobbyBtn').onclick = hostAction('lobby');

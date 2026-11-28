@@ -6,3 +6,4 @@ cloudflared.exe
 .niche-cache/
 public/faces/morphs/
 __pycache__/
+public/faces/next/

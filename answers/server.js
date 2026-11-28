@@ -2282,7 +2282,7 @@ function publicState(room) {
     vote: votePublic(room),
     hostId: room.hostId,
     serverNow: Date.now(),
-    lineup: LINEUP.map(id => ({ id, name: id === 'poker' && !room.solo ? 'Finale: Final Hand or Bonus Stars (you vote)' : MODES[id].name, on: room.lineup.includes(id), multiplier: room.lineup.includes(id) ? multiplierFor(room.lineup, room.lineup.indexOf(id) + 1) : 1 })),
+    lineup: [...room.lineup, ...LINEUP.filter(id => !room.lineup.includes(id))].map(id => ({ id, name: id === 'poker' && !room.solo ? 'Finale: Final Hand or Bonus Stars (you vote)' : MODES[id].name, on: room.lineup.includes(id), multiplier: room.lineup.includes(id) ? multiplierFor(room.lineup, room.lineup.indexOf(id) + 1) : 1 })),
     players: [...room.players.values()].map(p => ({
       id: p.id, name: p.name, color: p.color, look: p.look, total: p.total, prevTotal: p.prevTotal,
       emote: p.emote || null,
@@ -2557,8 +2557,11 @@ const actions = {
     const { room, error } = hostOnly(body);
     if (error) return { error };
     if (room.phase !== 'lobby' && room.phase !== 'final') return { error: 'Change games between shows.' };
-    const want = new Set(Array.isArray(body.games) ? body.games : []);
-    const lineup = LINEUP.filter(id => want.has(id));
+    const asked = Array.isArray(body.games) ? body.games.filter(id => LINEUP.includes(id)) : [];
+    // ordered: play the games in the order given (a shuffled show); otherwise the usual order.
+    // The finale (poker slot) always comes last.
+    let lineup = body.ordered ? [...new Set(asked)] : LINEUP.filter(id => asked.includes(id));
+    if (lineup.includes('poker')) lineup = lineup.filter(id => id !== 'poker').concat('poker');
     if (!lineup.length) return { error: 'Pick at least one game!' };
     room.lineup = lineup;
     broadcast(room);

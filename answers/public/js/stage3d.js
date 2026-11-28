@@ -27,7 +27,7 @@ function rng(seed) {
 const ease = t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 
 const gradient = (() => {
-  const tex = new THREE.DataTexture(new Uint8Array([110, 190, 255]), 3, 1, THREE.RedFormat);
+  const tex = new THREE.DataTexture(new Uint8Array([95, 165, 215, 255]), 4, 1, THREE.RedFormat) // four crisp bands of light;
   tex.minFilter = tex.magFilter = THREE.NearestFilter;
   tex.needsUpdate = true;
   return tex;
@@ -88,14 +88,18 @@ function at(obj, x, y, z, s) { obj.position.set(x, y, z); if (s != null) (Array.
 const sph = (color, k = 0.12) => outlined(SMALL_SPHERE, color, k);
 
 const EX = 0.3, EY = 0.17; // eye spacing and height, shared with glasses
+const IRIS_MAT = new THREE.MeshToonMaterial({ color: 0x5b3a22, gradientMap: gradient });
 function makeEyes(kind) {
   const g = new THREE.Group();
   const ex = EX, ey = EY;
   const bigEye = (x, y, r, px = 0.05, py = 0.02, pr = 0.12) => {
     const z = surf(x, y);
     g.add(at(sph(0xffffff, 0.12), x, y, z - 0.06, r));
-    g.add(at(new THREE.Mesh(SMALL_SPHERE, flatInk), x + px, y + py, z + r * 0.72, [pr, pr * 1.05, 0.07]));
-    g.add(at(new THREE.Mesh(SMALL_SPHERE, new THREE.MeshBasicMaterial({ color: 0xffffff })), x + px - pr * 0.35, y + py + pr * 0.4, z + r * 0.8, 0.035));
+    // A coloured iris ring around the pupil, a big highlight and a small one
+    g.add(at(new THREE.Mesh(SMALL_SPHERE, IRIS_MAT), x + px, y + py, z + r * 0.69, [pr * 1.32, pr * 1.36, 0.07]));
+    g.add(at(new THREE.Mesh(SMALL_SPHERE, flatInk), x + px, y + py, z + r * 0.72, [pr * 0.82, pr * 0.86, 0.07]));
+    g.add(at(new THREE.Mesh(SMALL_SPHERE, new THREE.MeshBasicMaterial({ color: 0xffffff })), x + px - pr * 0.38, y + py + pr * 0.42, z + r * 0.8, 0.038));
+    g.add(at(new THREE.Mesh(SMALL_SPHERE, new THREE.MeshBasicMaterial({ color: 0xffffff })), x + px + pr * 0.4, y + py - pr * 0.4, z + r * 0.8, 0.016));
   };
   const arc = (x, y, up) => {
     const m = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.04, 8, 18, Math.PI), flatInk);
@@ -173,194 +177,562 @@ function makeMouth(kind) {
   return g;
 }
 
+// ---------- detail kit: painted textures, crisper shading, tapered tubes ----------
+// Textures are painted once on small canvases (fabric ribs, stitching, felt, metal shine, wood grain)
+// and multiplied by each part's colour, so a beanie looks knitted and a crown looks like metal.
+const texCache = new Map();
+function paintTex(key, w, h, draw, repeat) {
+  if (texCache.has(key)) return texCache.get(key);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  draw(x, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
+  texCache.set(key, t);
+  return t;
+}
+const noise = (x, w, h, amt, n = 1800) => { for (let i = 0; i < n; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,255,255'},${Math.random() * amt})`; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); } };
+const TEX = {
+  // Knit: vertical ribs of little V stitches
+  knit: () => paintTex('knit', 256, 256, (x, w, h) => {
+    x.fillStyle = '#f2f2f2'; x.fillRect(0, 0, w, h);
+    for (let c = 0; c < 16; c++) for (let r = 0; r < 22; r++) {
+      const cx = c * 16 + 8, cy = r * 12 + 4;
+      x.strokeStyle = 'rgba(0,0,0,.22)'; x.lineWidth = 2.2;
+      x.beginPath(); x.moveTo(cx - 6, cy); x.quadraticCurveTo(cx - 3, cy + 8, cx, cy + 10); x.quadraticCurveTo(cx + 3, cy + 8, cx + 6, cy); x.stroke();
+      x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 1; x.beginPath(); x.moveTo(cx - 4, cy + 1); x.lineTo(cx - 1, cy + 7); x.stroke();
+    }
+    for (let c = 0; c < 16; c++) { x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(c * 16, 0, 1.5, h); }
+  }, [3, 2]),
+  // Cuff ribbing: bold vertical ribs
+  rib: () => paintTex('rib', 128, 32, (x, w, h) => {
+    for (let c = 0; c < 16; c++) { const g = x.createLinearGradient(c * 8, 0, c * 8 + 8, 0); g.addColorStop(0, '#bdbdbd'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, '#bdbdbd'); x.fillStyle = g; x.fillRect(c * 8, 0, 8, h); }
+  }, [6, 1]),
+  // Felt / cotton: soft speckle
+  felt: () => paintTex('felt', 128, 128, (x, w, h) => { x.fillStyle = '#ededed'; x.fillRect(0, 0, w, h); noise(x, w, h, 0.12, 2600); }, [3, 3]),
+  // Cap panels: six seams with stitching, sewn from the button down
+  panels: () => paintTex('panels', 512, 256, (x, w, h) => {
+    x.fillStyle = '#f0f0f0'; x.fillRect(0, 0, w, h); noise(x, w, h, 0.06, 2000);
+    for (let i = 0; i < 6; i++) {
+      const px = (i / 6) * w;
+      x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(px - 1.5, 0, 3, h);
+      x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 1.5; x.setLineDash([5, 5]);
+      for (const d of [-7, 7]) { x.beginPath(); x.moveTo(px + d, 0); x.lineTo(px + d, h); x.stroke(); }
+      x.setLineDash([]);
+    }
+    // a row of stitching around the bottom edge
+    x.strokeStyle = 'rgba(255,255,255,.7)'; x.setLineDash([6, 5]); x.beginPath(); x.moveTo(0, h - 18); x.lineTo(w, h - 18); x.stroke(); x.setLineDash([]);
+  }),
+  // Brim: arcs of stitching
+  brim: () => paintTex('brim', 256, 256, (x, w, h) => {
+    x.fillStyle = '#e6e6e6'; x.fillRect(0, 0, w, h);
+    x.strokeStyle = 'rgba(255,255,255,.8)'; x.lineWidth = 2; x.setLineDash([7, 6]);
+    for (const r of [40, 70, 100]) { x.beginPath(); x.arc(w / 2, h / 2, r, 0, Math.PI * 2); x.stroke(); }
+    x.setLineDash([]);
+  }),
+  // Party-hat stripes and dots
+  party: () => paintTex('party', 256, 256, (x, w, h) => {
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h);
+    for (let i = -8; i < 16; i++) { x.fillStyle = i % 2 ? 'rgba(255,214,63,.95)' : 'rgba(255,255,255,0)'; x.beginPath(); x.moveTo(i * 32, 0); x.lineTo(i * 32 + 16, 0); x.lineTo(i * 32 + 16 + 64, h); x.lineTo(i * 32 + 64, h); x.fill(); }
+    for (let i = 0; i < 40; i++) { x.fillStyle = ['#ff5d8f', '#2ec4b6', '#ffffff'][i % 3]; x.beginPath(); x.arc(Math.random() * w, Math.random() * h, 4 + Math.random() * 3, 0, Math.PI * 2); x.fill(); }
+  }),
+  // Metal: bright bands of reflection (gold, steel)
+  metal: () => paintTex('metal', 256, 64, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, 0, h);
+    [[0, '#8a8a8a'], [0.18, '#ffffff'], [0.32, '#c8c8c8'], [0.55, '#7a7a7a'], [0.75, '#e6e6e6'], [1, '#9a9a9a']].forEach(([o, c]) => g.addColorStop(o, c));
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 2;
+    for (let i = 0; i < 16; i++) { x.beginPath(); x.moveTo(i * 16 + 8, h * 0.3); x.lineTo(i * 16 + 4, h * 0.5); x.lineTo(i * 16 + 8, h * 0.7); x.lineTo(i * 16 + 12, h * 0.5); x.closePath(); x.stroke(); } // engraving
+  }, [3, 1]),
+  shine: () => paintTex('shine', 128, 128, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, w, h);
+    [[0, '#b0b0b0'], [0.35, '#ffffff'], [0.45, '#dcdcdc'], [0.7, '#9a9a9a'], [1, '#d8d8d8']].forEach(([o, c]) => g.addColorStop(o, c));
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  }),
+  // Leather / straw for the cowboy hat
+  leather: () => paintTex('leather', 256, 256, (x, w, h) => {
+    x.fillStyle = '#e4e4e4'; x.fillRect(0, 0, w, h); noise(x, w, h, 0.14, 3500);
+    x.strokeStyle = 'rgba(0,0,0,.12)'; x.lineWidth = 1;
+    for (let i = 0; i < 60; i++) { x.beginPath(); const sx = Math.random() * w, sy = Math.random() * h; x.moveTo(sx, sy); x.lineTo(sx + 8 + Math.random() * 20, sy + (Math.random() - 0.5) * 6); x.stroke(); }
+  }, [2, 2]),
+  // Satin band: a soft sheen
+  satin: () => paintTex('satin', 128, 32, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#a0a0a0'); g.addColorStop(0.45, '#ffffff'); g.addColorStop(1, '#8a8a8a');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  }, [4, 1]),
+  // Chef's toque pleats
+  pleats: () => paintTex('pleats', 256, 64, (x, w, h) => {
+    for (let i = 0; i < 24; i++) { const g = x.createLinearGradient(i * 10.7, 0, i * 10.7 + 10.7, 0); g.addColorStop(0, '#d6d6d6'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, '#cfcfcf'); x.fillStyle = g; x.fillRect(i * 10.7, 0, 11, h); }
+  }, [2, 1]),
+  // Leaf veins
+  leafvein: () => paintTex('leafvein', 128, 128, (x, w, h) => {
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h);
+    x.strokeStyle = 'rgba(0,60,0,.35)'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, h / 2); x.lineTo(w, h / 2); x.stroke();
+    x.lineWidth = 1.5; for (let i = 1; i < 7; i++) { x.beginPath(); x.moveTo(i * 18, h / 2); x.lineTo(i * 18 + 16, h / 2 - 30); x.moveTo(i * 18, h / 2); x.lineTo(i * 18 + 16, h / 2 + 30); x.stroke(); }
+  }),
+  // Polka dots for the bow
+  dots: () => paintTex('dots', 128, 128, (x, w, h) => {
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h);
+    x.fillStyle = 'rgba(255,255,255,1)';
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { x.fillStyle = '#ffe3ee'; x.beginPath(); x.arc(c * 32 + (r % 2) * 16 + 8, r * 32 + 16, 6, 0, Math.PI * 2); x.fill(); }
+  }, [2, 2]),
+  // Shoe sole: tread lines
+  tread: () => paintTex('tread', 128, 32, (x, w, h) => { x.fillStyle = '#f4f4f4'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i < 16; i++) x.fillRect(i * 8, 0, 2, h); }, [4, 1]),
+};
+// A toon material with a texture painted over the colour, and optional extra shine
+const sharpGradient = gradient;
+function toonTex(color, texName, opts = {}) {
+  const key = 'tt' + color + texName + JSON.stringify(opts);
+  if (matCache.has(key)) return matCache.get(key);
+  const m = new THREE.MeshToonMaterial({ color, gradientMap: sharpGradient, map: texName ? TEX[texName]() : null, ...opts });
+  matCache.set(key, m);
+  return m;
+}
+// Shiny metal (gold, steel): standard material so it catches the lights
+function metal(color, rough = 0.28) {
+  const key = 'mt' + color + rough;
+  if (!matCache.has(key)) matCache.set(key, new THREE.MeshStandardMaterial({ color, metalness: 0.75, roughness: rough, map: TEX.metal(), emissive: new THREE.Color(color).multiplyScalar(0.38) }));
+  return matCache.get(key);
+}
+// A mesh plus its ink outline, using any material
+function inked(geo, mat, k = 0.06) {
+  const g = new THREE.Group();
+  const o = new THREE.Mesh(geo, inkMat); o.scale.setScalar(1 + k);
+  g.add(o, new THREE.Mesh(geo, mat));
+  return g;
+}
+// A tube along points that tapers from r0 to r1, with an outline; for horns, mustaches, springs
+function taper(points, r0, r1, mat, outline = 0.35, seg = 32) {
+  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+  const mk = k => {
+    const geo = new THREE.TubeGeometry(curve, seg, 1, 12, false);
+    const pos = geo.attributes.position, n = new THREE.Vector3(), c = new THREE.Vector3();
+    for (let i = 0; i <= seg; i++) {
+      const t = i / seg, r = (r0 + (r1 - r0) * t) * k;
+      curve.getPointAt(t, c);
+      for (let j = 0; j <= 12; j++) {
+        const idx = i * 13 + j;
+        n.fromBufferAttribute(pos, idx).sub(c).normalize().multiplyScalar(r).add(c);
+        pos.setXYZ(idx, n.x, n.y, n.z);
+      }
+    }
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const g = new THREE.Group();
+  if (outline) g.add(new THREE.Mesh(mk(1 + outline), inkMat));
+  g.add(new THREE.Mesh(mk(1), mat));
+  return g;
+}
+// A fluffy pom-pom: a cluster of little balls
+function pompom(color, r) {
+  const g = new THREE.Group();
+  g.add(at(new THREE.Mesh(SMALL_SPHERE, inkMat), 0, 0, 0, r * 1.12));
+  const m = toonTex(color, 'felt');
+  const rr = rng(hash('pom' + color));
+  for (let i = 0; i < 14; i++) {
+    const v = new THREE.Vector3(rr() - 0.5, rr() - 0.5, rr() - 0.5).normalize().multiplyScalar(r * 0.55);
+    g.add(at(new THREE.Mesh(SMALL_SPHERE, m), v.x, v.y, v.z, r * 0.55));
+  }
+  return g;
+}
+// A rounded box (for teeth, plates, patches), centred on the origin
+function roundBox(w, h, d, r) {
+  const s = new THREE.Shape();
+  const x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r);
+  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+  const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: Math.min(r, d) * 0.6, bevelThickness: d * 0.4, bevelSegments: 3, curveSegments: 6 });
+  g.center();
+  return g;
+}
+
+// A soft glossy highlight, like light catching a rubber toy
+const glossMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.7, map: paintTex('gloss', 128, 128, (x, w, h) => {
+  const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+}) });
+function gloss(parent, nx, ny, nz, sx, sy, r = 1) {
+  const n = new THREE.Vector3(nx, ny, nz).normalize();
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(sx, sy), glossMat);
+  m.position.copy(n).multiplyScalar(r * 1.005);
+  m.lookAt(n.clone().multiplyScalar(r * 3));
+  parent.add(m);
+  return m;
+}
+
+// ---------- teeth: rounded, shaded, with a glint; braces with brackets and a wire ----------
+const IVORY = 0xfffbf0;
 function makeTeeth(kind, mouth) {
   const g = new THREE.Group();
   if (kind === 'none') return g;
   const y0 = TEETH_Y[mouth] ?? -0.3;
-  const tooth = (x, w = 0.085, h = 0.12, color = 0xffffff, rot = 0) => {
-    const t = outlined(new THREE.BoxGeometry(w, h, 0.045), color, 0.12);
-    t.rotation.z = rot;
-    g.add(at(t, x, y0 - h / 2, surf(x, y0 - h / 2) + 0.02));
+  const clampA = v => Math.asin(Math.max(-0.85, Math.min(0.85, v)));
+  const glint = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+  const tooth = (x, w = 0.1, h = 0.14, mat = toonTex(IVORY, null), rot = 0) => {
+    const t = inked(roundBox(w, h, 0.035, w * 0.3), mat, 0.12);
+    const y = y0 - h / 2;
+    t.rotation.set(-clampA(y) * 0.8, clampA(x) * 0.8, rot);
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.2, h * 0.45), glint);
+    gl.position.set(-w * 0.2, h * 0.1, 0.034); t.add(gl);
+    g.add(at(t, x, y, surf(x, y) + 0.012));
+    return t;
   };
-  if (kind === 'buck') { tooth(-0.048); tooth(0.048); }
-  if (kind === 'gap') { tooth(-0.08); tooth(0.08); }
-  if (kind === 'snaggle') tooth(0.07, 0.085, 0.13, 0xfff8e0, 0.35);
-  if (kind === 'gold') { tooth(-0.09, 0.08, 0.1); tooth(0, 0.08, 0.1, 0xffc93a); tooth(0.09, 0.08, 0.1); }
+  if (kind === 'buck') { tooth(-0.054, 0.1, 0.16); tooth(0.054, 0.1, 0.16); }
+  if (kind === 'gap') { tooth(-0.09, 0.1, 0.14); tooth(0.09, 0.1, 0.14); }
+  if (kind === 'snaggle') {
+    const t = tooth(0.07, 0.095, 0.16, toonTex(0xfff1cc, null), 0.38);
+    // a chip out of the corner
+    t.add(at(new THREE.Mesh(new THREE.CircleGeometry(0.026, 3), new THREE.MeshBasicMaterial({ color: 0x3a1020 })), 0.034, -0.07, 0.036));
+  }
+  if (kind === 'gold') {
+    tooth(-0.1, 0.09, 0.12); tooth(0.1, 0.09, 0.12);
+    const gt = tooth(0, 0.09, 0.12, metal(0xffc93a, 0.18));
+    const spark = new THREE.Mesh(flat3(starShape(0.045, 0.014, 4), 0.005), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    gt.add(at(spark, 0.03, 0.045, 0.045));
+    g.userData.sparkle = spark;
+  }
   if (kind === 'braces') {
-    for (const x of [-0.135, -0.045, 0.045, 0.135]) tooth(x, 0.08, 0.09);
-    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.025, 0.03), toon(0x9aa6b5)), 0, y0 - 0.045, surf(0, y0 - 0.045) + 0.05));
+    const xs = [-0.15, -0.05, 0.05, 0.15], steel = metal(0xc9d2dc, 0.22);
+    xs.forEach(x => { const t = tooth(x, 0.088, 0.1); t.add(at(inked(new THREE.BoxGeometry(0.036, 0.032, 0.02), steel, 0.15), 0, -0.005, 0.042)); });
+    const pts = []; for (let i = 0; i <= 12; i++) { const x = -0.2 + (0.4 * i) / 12, y = y0 - 0.055; pts.push([x, y, surf(x, y) + 0.065]); }
+    g.add(taper(pts, 0.009, 0.009, steel, 0.4, 24));
   }
   if (kind === 'fangs') {
     for (const s of [-1, 1]) {
-      const f = outlined(new THREE.ConeGeometry(0.045, 0.15, 10), 0xffffff, 0.15);
-      f.rotation.x = Math.PI;
-      g.add(at(f, s * 0.11, y0 - 0.07, surf(s * 0.11, y0 - 0.07) + 0.02));
+      const x = s * 0.11, z = surf(x, y0) + 0.02;
+      g.add(taper([[x, y0 + 0.01, z], [x + s * 0.008, y0 - 0.08, z + 0.012], [x + s * 0.02, y0 - 0.18, z + 0.03]], 0.042, 0.004, toonTex(IVORY, null), 0.25, 16));
     }
   }
   return g;
 }
 
+// ---------- glasses, monocle, patch, mustache ----------
+TEX.lens = () => paintTex('lens', 128, 128, (x, w, h) => {
+  const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#4a3a78'); g.addColorStop(0.55, '#141222'); g.addColorStop(1, '#2a2240');
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.moveTo(20, 0); x.lineTo(48, 0); x.lineTo(10, h); x.lineTo(-18, h); x.fill();
+  x.fillStyle = 'rgba(255,255,255,.25)'; x.beginPath(); x.moveTo(60, 0); x.lineTo(70, 0); x.lineTo(32, h); x.lineTo(22, h); x.fill();
+});
 function makeFace(kind) {
   const g = new THREE.Group();
-  const ex = EX, ey = EY, front = s2 => surf(s2 * ex, ey) + 0.2; // just in front of the eyeballs
-  const ring = (x, r, mat, tube = 0.03) => g.add(at(new THREE.Mesh(new THREE.TorusGeometry(r, tube, 10, 40), mat), x, ey, front(1)));
+  const ex = EX, ey = EY, front = surf(ex, ey) + 0.2;
+  const frameMat = toonTex(0x1d1a2e, null), glass = new THREE.MeshBasicMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.22 });
+  // Arms from the outer edge of each lens back along the side of the head to the ear
+  // Arms from the outer edge of each lens, hugging the side of the head back to the ear
+  const arms = (y, mat, from) => {
+    for (const s of [-1, 1]) {
+      const pts = [[s * from, y, front - 0.02]];
+      for (let i = 1; i <= 10; i++) { const t = i / 10, x = from + t * (0.99 - from), yy = y - t * 0.06; pts.push([s * x, yy, Math.max(0.02, Math.sqrt(Math.max(0, 1 - x * x - yy * yy))) + 0.035 - (i === 1 ? -0.06 : 0)]); }
+      g.add(taper(pts, 0.022, 0.018, mat, 0.4, 24));
+    }
+  };
+  const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 });
   if (kind === 'specs') {
-    ring(-ex, 0.19, flatInk); ring(ex, 0.19, flatInk);
-    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.03), flatInk), 0, ey + 0.03, front(1) - 0.02));
+    for (const sd of [-1, 1]) {
+      const rim = inked(new THREE.TorusGeometry(0.2, 0.034, 14, 48), frameMat, 0.2);
+      g.add(at(rim, sd * ex, ey, front, [1, 0.88, 1]));
+      g.add(at(new THREE.Mesh(new THREE.CircleGeometry(0.19, 40), glass), sd * ex, ey, front - 0.005, [1, 0.88, 1]));
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.035, 0.18), shineMat); sh.rotation.z = -0.6;
+      g.add(at(sh, sd * ex - 0.06, ey + 0.04, front + 0.01));
+    }
+    g.add(taper([[-0.12, ey + 0.03, front], [0, ey + 0.07, front + 0.03], [0.12, ey + 0.03, front]], 0.024, 0.024, frameMat, 0.35, 12));
+    arms(ey, frameMat, ex + 0.2);
   }
   if (kind === 'shades') {
-    // Rounded dark lenses with a shine, joined by a bridge
-    const lens = new THREE.MeshToonMaterial({ color: 0x17161f, gradientMap: gradient });
+    const lens = new THREE.MeshBasicMaterial({ map: TEX.lens() });
     for (const sd of [-1, 1]) {
       const l = new THREE.Group();
-      const o = new THREE.Mesh(SMALL_SPHERE, inkMat); o.scale.setScalar(1.08);
+      const o = new THREE.Mesh(SMALL_SPHERE, inkMat); o.scale.setScalar(1.1);
       l.add(o, new THREE.Mesh(SMALL_SPHERE, lens));
-      g.add(at(l, sd * ex, ey + 0.01, front(1) - 0.02, [0.27, 0.21, 0.04])); // wide enough to cover even googly eyes
-      const shine = new THREE.Mesh(new THREE.CircleGeometry(1, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }));
-      g.add(at(shine, sd * ex - 0.1, ey + 0.08, front(1) + 0.025, [0.05, 0.03, 1]));
+      g.add(at(l, sd * ex, ey + 0.01, front - 0.02, [0.28, 0.21, 0.045]));
+      const rimTop = taper([[sd * ex - 0.27, ey + 0.13, front - 0.02], [sd * ex, ey + 0.2, front + 0.01], [sd * ex + 0.27, ey + 0.13, front - 0.02]], 0.028, 0.028, frameMat, 0.3, 16);
+      g.add(rimTop);
     }
-    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.035, 0.03), flatInk), 0, ey + 0.05, front(1) - 0.02));
+    g.add(taper([[-0.1, ey + 0.08, front], [0, ey + 0.1, front + 0.02], [0.1, ey + 0.08, front]], 0.026, 0.026, frameMat, 0.3, 12));
+    arms(ey + 0.08, frameMat, ex + 0.26);
   }
   if (kind === 'starglasses') {
+    const pink = toonTex(0xff5d8f, null), tint = new THREE.MeshBasicMaterial({ color: 0xff9ec2, transparent: true, opacity: 0.35 });
     for (const sd of [-1, 1]) {
-      const sh = starShape(0.29, 0.15);
-      sh.holes.push(new THREE.Path(starShape(0.21, 0.105).getPoints().reverse()));
-      g.add(at(outlined(flat3(sh, 0.03), 0xff5d8f, 0.06), sd * ex, ey, front(1)));
+      const sh = starShape(0.3, 0.155);
+      sh.holes.push(new THREE.Path(starShape(0.22, 0.11).getPoints().reverse()));
+      g.add(at(inked(flat3(sh, 0.04), pink, 0.06), sd * ex, ey, front));
+      g.add(at(new THREE.Mesh(new THREE.ShapeGeometry(starShape(0.22, 0.11)), tint), sd * ex, ey, front - 0.01));
+      for (let k = 0; k < 3; k++) g.add(at(new THREE.Mesh(SMALL_SPHERE, new THREE.MeshBasicMaterial({ color: 0xffffff })), sd * ex + Math.cos(k * 2.1) * 0.22, ey + Math.sin(k * 2.1) * 0.22, front + 0.035, 0.016)); // rhinestones
     }
-    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.03), toon(0xff5d8f)), 0, ey + 0.02, front(1)));
+    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.035, 0.035), pink), 0, ey + 0.02, front));
+    arms(ey, pink, ex + 0.28);
   }
   if (kind === 'monocle') {
-    ring(ex, 0.21, toon(0xffc93a), 0.035);
+    const gold = metal(0xffc93a, 0.2);
+    g.add(at(inked(new THREE.TorusGeometry(0.22, 0.038, 14, 48), gold, 0.2), ex, ey, front));
+    g.add(at(new THREE.Mesh(new THREE.CircleGeometry(0.21, 40), glass), ex, ey, front - 0.005));
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.04, 0.2), shineMat); sh.rotation.z = -0.6; g.add(at(sh, ex - 0.07, ey + 0.05, front + 0.01));
+    // A little chain hanging from the rim down past the cheek
+    const pts = []; for (let i = 0; i <= 14; i++) { const t = i / 14, x = ex + 0.2 + t * 0.28, y = ey - 0.12 - Math.sin(t * Math.PI) * 0.32 - t * 0.12; pts.push([x, y, surf(Math.min(0.95, x), y) + 0.05]); }
+    g.add(taper(pts, 0.014, 0.014, gold, 0.3, 28));
   }
   if (kind === 'eyepatch') {
-    // Patch over one eye, strap running up over the forehead to the other side
-    const patch = outlined(SMALL_SPHERE, 0x17161f, 0.08);
-    g.add(at(patch, -ex, ey, front(1) - 0.08, [0.2, 0.17, 0.04]));
-    // Strap follows the head from the patch round to the temple
-    const pts = [];
-    for (let i = 0; i <= 16; i++) {
-      const t = i / 16, x = -ex - t * 0.62, y = ey + t * 0.42;
-      pts.push(new THREE.Vector3(x, y, surf(x, y) + 0.02));
-    }
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.024, 6), flatInk));
+    const patch = inked(new THREE.SphereGeometry(1, 32, 16), toonTex(0x1a1822, 'felt'), 0.08);
+    g.add(at(patch, -ex, ey, front - 0.03, [0.23, 0.2, 0.05]));
+    const stitch = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.006, 6, 40), new THREE.MeshBasicMaterial({ color: 0x77738a }));
+    g.add(at(stitch, -ex, ey, front + 0.022, [1.05, 0.9, 1]));
+    const pts = []; for (let i = 0; i <= 16; i++) { const t = i / 16, x = -ex - t * 0.62, y = ey + t * 0.42; pts.push([x, y, surf(x, y) + 0.025]); }
+    g.add(taper(pts, 0.026, 0.026, toonTex(0x1a1822, null), 0.3, 24));
+    const pts2 = []; for (let i = 0; i <= 10; i++) { const t = i / 10, x = -ex + 0.18 + t * 0.6, y = ey + 0.04 + t * 0.32; pts2.push([x, y, surf(Math.min(0.9, x), y) + 0.025]); }
+    g.add(taper(pts2, 0.024, 0.024, toonTex(0x1a1822, null), 0.3, 16));
   }
   if (kind === 'mustache') {
-    for (const sd of [-1, 1]) {
-      const m = outlined(SMALL_SPHERE, 0x4a2c16, 0.1);
-      m.rotation.z = sd * -0.35;
-      g.add(at(m, sd * 0.13, -0.05, surf(sd * 0.13, -0.05) + 0.02, [0.15, 0.055, 0.045]));
+    // A handlebar: thick in the middle, tapering out and curling up at the tips
+    const brown = toonTex(0x5a341a, 'felt');
+    for (const s of [-1, 1]) {
+      const pts = [[0, -0.05], [s * 0.12, -0.1], [s * 0.24, -0.09], [s * 0.33, -0.03], [s * 0.36, 0.04], [s * 0.31, 0.07]].map(([x, y]) => [x, y, surf(x, y) + 0.05]);
+      g.add(taper(pts, 0.08, 0.014, brown, 0.3, 28));
     }
+    g.add(at(inked(SMALL_SPHERE, brown, 0.15), 0, -0.055, surf(0, -0.055) + 0.04, [0.08, 0.06, 0.05]));
   }
   return g;
 }
 
+// ---------- hats ----------
+TEX.seg = colors => paintTex('seg' + colors.join(), 256, 64, (x, w, h) => { colors.forEach((c, i) => { x.fillStyle = c; x.fillRect((i / colors.length) * w, 0, w / colors.length + 1, h); }); noise(x, w, h, 0.05, 600); });
+// Bend a flat disc: lift the sides (k) and drop the front and back (k2), like a real brim
+function bentDisc(r, h, k, k2 = 0, seg = 64) {
+  const geo = new THREE.CylinderGeometry(r, r, h, seg, 1);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, p.getY(i) + k * (x / r) ** 2 * r - k2 * (z / r) ** 2 * r); }
+  geo.computeVertexNormals();
+  return geo;
+}
 function makeHat(kind) {
   const g = new THREE.Group();
-  const dome = (r, color, k = 0.05) => outlined(new THREE.SphereGeometry(r, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), color, k);
+  const dome = (r, mat, k = 0.05, squash = 1) => { const d = inked(new THREE.SphereGeometry(r, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), mat, k); d.scale.y = squash; return d; };
   switch (kind) {
-    case 'antenna': {
-      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.55, 8), flatInk);
-      stick.rotation.z = -0.25;
-      g.add(at(stick, 0.08, 0.25, 0), at(sph(0xff4d6d, 0.15), 0.16, 0.55, 0, 0.13));
-      break;
-    }
     case 'party': {
-      const cone = outlined(new THREE.ConeGeometry(0.36, 0.75, 24), 0x4d7cff, 0.08);
+      const cone = new THREE.Group();
+      cone.add(inked(new THREE.ConeGeometry(0.36, 0.8, 40, 1, true), toonTex(0x4d7cff, 'party', { side: THREE.DoubleSide }), 0.05));
+      // a ruffled trim around the base
+      for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; cone.add(at(new THREE.Mesh(SMALL_SPHERE, toonTex(0xffd23f, 'felt')), Math.cos(a) * 0.36, -0.4, Math.sin(a) * 0.36, [0.07, 0.05, 0.07])); }
+      cone.add(at(pompom(0xffffff, 0.12), 0, 0.42, 0));
       cone.rotation.z = -0.25;
-      g.add(at(cone, 0.12, 0.32, 0), at(sph(0xffffff, 0.15), 0.3, 0.68, 0, 0.11));
+      g.add(at(cone, 0.12, 0.33, 0));
       break;
     }
-    case 'bow': {
-      for (const s of [-1, 1]) {
-        const wing = outlined(new THREE.ConeGeometry(0.2, 0.36, 4), 0xff3d7f, 0.1);
-        wing.rotation.z = s * Math.PI / 2;
-        g.add(at(wing, 0.45 + s * 0.17, 0.02, 0.25));
-      }
-      g.add(at(sph(0xff3d7f, 0.15), 0.45, 0.02, 0.3, 0.09));
-      break;
-    }
-    case 'leaf': { const l = sph(0x3dbb5a, 0.1); l.rotation.z = 0.5; g.add(at(l, 0.15, 0.12, 0, [0.32, 0.08, 0.16])); break; }
-    case 'horns':
-      for (const s of [-1, 1]) { const h = outlined(new THREE.ConeGeometry(0.12, 0.4, 12), 0xf4f1e6, 0.12); h.rotation.z = -s * 0.35; g.add(at(h, s * 0.38, 0.05, 0)); }
-      break;
     case 'cap': {
-      g.add(at(dome(0.68, 0xff5d8f), 0, -0.2, 0));
-      const brim = outlined(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 32), 0xff5d8f, 0.08);
-      g.add(at(brim, 0, -0.16, 0.55, [1, 1, 1.35]));
-      g.add(at(sph(0xffffff, 0.15), 0, 0.47, 0, 0.07));
+      const red = 0xff5d8f;
+      g.add(at(dome(0.68, toonTex(red, 'panels'), 0.04, 0.92), 0, -0.2, 0));
+      g.add(at(inked(new THREE.SphereGeometry(0.07, 16, 10), toonTex(red, 'felt'), 0.2), 0, 0.43, 0, [1, 0.5, 1])); // button
+      const brim = inked(bentDisc(0.44, 0.045, 0.1, 0.02), toonTex(new THREE.Color(red).multiplyScalar(0.85).getHex(), 'brim'), 0.08);
+      g.add(at(brim, 0, -0.17, 0.56, [1, 1, 1.3]));
+      // a round patch with a star on the front
+      const patch = new THREE.Group();
+      patch.add(inked(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 32), toonTex(0xffffff, 'felt'), 0.08));
+      const star = new THREE.Mesh(flat3(starShape(0.11, 0.05), 0.02), toonTex(0xffd23f, null)); star.rotation.x = -Math.PI / 2; star.position.y = 0.025; patch.add(star);
+      patch.rotation.x = Math.PI / 2 - 0.55;
+      g.add(at(patch, 0, 0.06, 0.55));
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.5; g.add(at(new THREE.Mesh(SMALL_SPHERE, flatInk), Math.cos(a) * 0.36, 0.26, Math.sin(a) * 0.36, 0.022)); } // eyelets
       break;
     }
     case 'crown': {
-      g.add(at(outlined(new THREE.CylinderGeometry(0.44, 0.5, 0.3, 24, 1, true), 0xffd23f, 0.06), 0, 0.02, 0));
+      const gold = metal(0xffc93a, 0.22);
+      g.add(at(dome(0.42, toonTex(0xa3122c, 'felt'), 0.04, 0.6), 0, -0.02, 0)); // velvet cap inside
+      g.add(at(inked(new THREE.CylinderGeometry(0.46, 0.5, 0.3, 48, 1, true), new THREE.MeshStandardMaterial({ color: 0xffc93a, metalness: 0.75, roughness: 0.22, map: TEX.metal(), side: THREE.DoubleSide, emissive: 0x2e2000 }), 0.04), 0, 0.02, 0));
+      for (const y of [-0.13, 0.17]) { const r = new THREE.Mesh(new THREE.TorusGeometry(y < 0 ? 0.5 : 0.46, 0.028, 10, 48), gold); r.rotation.x = Math.PI / 2; g.add(at(r, 0, y, 0)); }
+      const gems = [0xff2d4e, 0x3d7cff, 0x26d07c];
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
-        g.add(at(outlined(new THREE.ConeGeometry(0.09, 0.24, 8), 0xffd23f, 0.12), Math.cos(a) * 0.44, 0.27, Math.sin(a) * 0.44));
-        g.add(at(sph([0xff3b4e, 0x4d7cff, 0x2ec4b6][i % 3], 0.15), Math.cos(a) * 0.47, 0.02, Math.sin(a) * 0.47, 0.06));
+        g.add(at(inked(new THREE.ConeGeometry(0.1, 0.26, 4), gold, 0.1), Math.cos(a) * 0.45, 0.3, Math.sin(a) * 0.45));
+        g.add(at(new THREE.Mesh(SMALL_SPHERE, gold), Math.cos(a) * 0.45, 0.45, Math.sin(a) * 0.45, 0.045));
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.065), new THREE.MeshStandardMaterial({ color: gems[i % 3], metalness: 0.2, roughness: 0.1, emissive: new THREE.Color(gems[i % 3]).multiplyScalar(0.35), flatShading: true }));
+        gem.rotation.y = a; gem.scale.set(1, 1.2, 0.6);
+        const ga = a + Math.PI / 6;
+        g.add(at(gem, Math.cos(ga) * 0.5, 0.02, Math.sin(ga) * 0.5));
       }
       break;
     }
     case 'tophat': {
-      g.add(at(outlined(new THREE.CylinderGeometry(0.66, 0.66, 0.05, 32), 0x24222e, 0.05), 0, -0.06, 0));
-      g.add(at(outlined(new THREE.CylinderGeometry(0.4, 0.4, 0.72, 32), 0x24222e, 0.05), 0, 0.3, 0));
-      g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.405, 0.405, 0.12, 32), toon(0xff3b4e)), 0, 0.02, 0));
+      const felt = toonTex(0x24222e, 'felt');
+      const brimGeo = new THREE.LatheGeometry([[0, 0.03], [0.42, 0.03], [0.66, 0.06], [0.7, 0.08], [0.68, 0.05], [0.6, 0.01], [0.4, 0], [0, 0]].map(([x, y]) => new THREE.Vector2(x, y)), 64);
+      g.add(at(inked(brimGeo, felt, 0.03), 0, -0.08, 0));
+      g.add(at(inked(new THREE.CylinderGeometry(0.43, 0.39, 0.74, 48), felt, 0.04), 0, 0.31, 0));
+      g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.395, 0.395, 0.13, 48, 1, true), toonTex(0xd3263b, 'satin')), 0, 0.02, 0, [1.01, 1, 1.01]));
+      const bow = new THREE.Group();
+      for (const s of [-1, 1]) bow.add(at(inked(SMALL_SPHERE, toonTex(0xd3263b, 'satin'), 0.15), s * 0.07, 0, 0, [0.08, 0.06, 0.03]));
+      bow.add(at(new THREE.Mesh(SMALL_SPHERE, toonTex(0xa81c2e, null)), 0, 0, 0.01, 0.035));
+      bow.rotation.y = Math.PI / 2;
+      g.add(at(bow, 0.41, 0.02, 0.06));
+      const top = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.012, 6, 48), new THREE.MeshBasicMaterial({ color: 0x5c5870 })); top.rotation.x = Math.PI / 2;
+      g.add(at(top, 0, 0.68, 0));
       break;
     }
     case 'beanie': {
-      g.add(at(dome(0.74, 0x2ec4b6), 0, -0.25, 0));
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.09, 10, 40), toon(0x24a99c));
-      band.rotation.x = Math.PI / 2;
-      g.add(at(band, 0, -0.22, 0));
-      g.add(at(sph(0xfff7e3, 0.12), 0, 0.55, 0, 0.17));
+      const teal = 0x2ec4b6;
+      g.add(at(dome(0.75, toonTex(teal, 'knit'), 0.04, 1.05), 0, -0.24, 0));
+      g.add(at(inked(new THREE.CylinderGeometry(0.78, 0.8, 0.24, 64, 1, true), toonTex(new THREE.Color(teal).multiplyScalar(0.88).getHex(), 'rib', { side: THREE.DoubleSide }), 0.03), 0, -0.2, 0));
+      g.add(at(pompom(0xfff7e3, 0.2), 0, 0.58, 0));
       break;
     }
     case 'cowboy': {
-      const brim = outlined(new THREE.CylinderGeometry(0.95, 0.95, 0.05, 40), 0x9c6a3a, 0.04);
-      g.add(at(brim, 0, -0.08, 0, [1, 1, 0.85]));
-      g.add(at(outlined(new THREE.CylinderGeometry(0.38, 0.46, 0.5, 32), 0x9c6a3a, 0.05), 0, 0.2, 0));
-      g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.465, 0.465, 0.09, 32), toon(0x3b2412)), 0, 0.0, 0));
+      const tan = 0xa87342, leather = toonTex(tan, 'leather', { side: THREE.DoubleSide });
+      g.add(at(inked(bentDisc(0.98, 0.04, 0.28, 0.04, 72), leather, 0.03), 0, -0.1, 0, [1, 1, 0.86]));
+      // The crown: taller in the middle with a pinched crease on top
+      const crown = new THREE.LatheGeometry([[0.48, -0.05], [0.48, -0.02], [0.46, 0.1], [0.42, 0.42], [0.34, 0.5], [0.18, 0.44], [0, 0.38]].map(([x, y]) => new THREE.Vector2(x, y)), 48);
+      const p = crown.attributes.position;
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); if (y > 0.3) p.setY(i, y - 0.1 * Math.exp(-(x * x) / 0.02)); p.setZ(i, p.getZ(i) * 0.85); }
+      crown.computeVertexNormals();
+      g.add(at(inked(crown, leather, 0.04), 0, 0.02, 0));
+      g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.485, 0.485, 0.1, 48, 1, true), toonTex(0x3b2412, 'leather')), 0, 0.03, 0, [1, 1, 0.86]));
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; g.add(at(new THREE.Mesh(SMALL_SPHERE, metal(0xd8dde6, 0.2)), Math.cos(a) * 0.49, 0.03, Math.sin(a) * 0.49 * 0.86, 0.025)); }
       break;
     }
     case 'chef': {
-      g.add(at(outlined(new THREE.CylinderGeometry(0.42, 0.42, 0.42, 32), 0xffffff, 0.05), 0, 0.12, 0));
-      for (const [x, z] of [[-0.22, 0], [0.22, 0], [0, 0.2], [0, -0.2], [0, 0]]) g.add(at(sph(0xffffff, 0.06), x, 0.48, z, 0.3));
+      const white = toonTex(0xffffff, 'felt');
+      g.add(at(inked(new THREE.CylinderGeometry(0.44, 0.42, 0.34, 48, 1, true), toonTex(0xffffff, 'pleats', { side: THREE.DoubleSide }), 0.04), 0, 0.08, 0));
+      g.add(at(inked(new THREE.SphereGeometry(0.56, 32, 20), white, 0.04), 0, 0.42, 0, [1, 0.62, 1]));
+      for (const [x, y, z, r] of [[-0.26, 0.5, 0.1, 0.25], [0.26, 0.52, 0.08, 0.26], [0, 0.6, -0.18, 0.27], [0.02, 0.64, 0.2, 0.24], [-0.2, 0.62, -0.22, 0.22], [0.24, 0.6, -0.2, 0.22]]) g.add(at(inked(SMALL_SPHERE, white, 0.05), x, y, z, r));
       break;
     }
     case 'viking': {
-      g.add(at(dome(0.7, 0x9aa6b5), 0, -0.22, 0));
+      const steel = metal(0xb5bfca, 0.32), brass = metal(0xd4a640, 0.25);
+      g.add(at(dome(0.71, steel, 0.04, 1.02), 0, -0.22, 0));
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.71, 0.06, 10, 64), brass); band.rotation.x = Math.PI / 2; g.add(at(band, 0, -0.2, 0));
+      const ridge = new THREE.Mesh(new THREE.TorusGeometry(0.71, 0.04, 8, 64, Math.PI), brass); ridge.rotation.y = Math.PI / 2; g.add(at(ridge, 0, -0.2, 0));
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; g.add(at(new THREE.Mesh(SMALL_SPHERE, steel), Math.cos(a) * 0.76, -0.2, Math.sin(a) * 0.76, 0.03)); }
+      g.add(at(inked(roundBox(0.09, 0.34, 0.04, 0.03), steel, 0.12), 0, -0.36, 0.72)); // nose guard
       for (const s of [-1, 1]) {
-        const horn = outlined(new THREE.ConeGeometry(0.13, 0.55, 12), 0xf4f1e6, 0.1);
-        horn.rotation.z = -s * 0.9;
-        g.add(at(horn, s * 0.66, 0.12, 0));
+        g.add(taper([[s * 0.64, -0.02, 0], [s * 0.92, 0.1, 0.02], [s * 1.06, 0.4, 0.06], [s * 1.0, 0.7, 0.12]], 0.15, 0.02, toonTex(0xf4ecd8, 'felt'), 0.18, 40));
+        for (const k of [0.2, 0.42]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.12 - k * 0.1, 0.02, 8, 24), brass); ring.position.set(s * (0.68 + k * 0.7), 0.0 + k * 0.4, 0.02); ring.rotation.y = Math.PI / 2; ring.rotation.x = s * 0.5; g.add(ring); }
       }
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.05, 8, 40), toon(0xd4a640));
-      band.rotation.x = Math.PI / 2;
-      g.add(at(band, 0, -0.2, 0));
       break;
     }
     case 'propeller': {
-      g.add(at(dome(0.62, 0xffd23f), 0, -0.18, 0));
-      g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.25, 8), flatInk), 0, 0.5, 0));
+      g.add(at(dome(0.66, toonTex(0xffffff, null, { map: TEX.seg(['#ffd23f', '#ff5d8f', '#2ec4b6', '#4d7cff']) }), 0.04, 0.95), 0, -0.2, 0));
+      const brim = inked(bentDisc(0.3, 0.04, 0.06), toonTex(0xff5d8f, 'brim'), 0.1); g.add(at(brim, 0, -0.17, 0.62, [1, 1, 1.1]));
+      g.add(at(inked(new THREE.CylinderGeometry(0.035, 0.05, 0.22, 12), metal(0xc9d2dc), 0.15), 0, 0.5, 0));
       const prop = new THREE.Group();
-      for (const s of [-1, 1]) prop.add(at(outlined(new THREE.BoxGeometry(0.5, 0.03, 0.12), s < 0 ? 0xff5d8f : 0x4d7cff, 0.1), s * 0.27, 0, 0));
-      g.add(at(prop, 0, 0.63, 0));
+      for (const s of [-1, 1]) { const blade = inked(roundBox(0.5, 0.12, 0.025, 0.05), toonTex(s < 0 ? 0xff5d8f : 0x4d7cff, null), 0.1); blade.rotation.x = Math.PI / 2; blade.rotation.y = s * 0.25; prop.add(at(blade, s * 0.27, 0, 0)); }
+      prop.add(at(inked(SMALL_SPHERE, toonTex(0xffd23f, null), 0.15), 0, 0.02, 0, 0.06));
+      g.add(at(prop, 0, 0.62, 0));
       g.userData.spin = prop;
       break;
     }
     case 'halo': {
-      const h = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 10, 40), toon(0xffe07a));
-      h.rotation.x = Math.PI / 2;
-      g.add(at(h, 0, 0.45, 0));
-      g.userData.float = h;
+      const ring = new THREE.Group();
+      const h = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.055, 16, 64), new THREE.MeshBasicMaterial({ color: 0xfff1a0 }));
+      h.rotation.x = Math.PI / 2; ring.add(h);
+      const glow = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.1, 12, 64), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false }));
+      glow.rotation.x = Math.PI / 2; ring.add(glow);
+      for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.4; const sp = new THREE.Mesh(flat3(starShape(0.05, 0.015, 4), 0.004), new THREE.MeshBasicMaterial({ color: 0xffffff })); ring.add(at(sp, Math.cos(a) * 0.48, 0.06, Math.sin(a) * 0.48)); }
+      g.add(at(ring, 0, 0.45, 0));
+      g.userData.float = ring;
       break;
     }
     case 'flower': {
       const f = new THREE.Group();
-      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; f.add(at(sph(0xffffff, 0.12), Math.cos(a) * 0.14, Math.sin(a) * 0.14, 0, [0.12, 0.12, 0.05])); }
-      f.add(at(sph(0xffd23f, 0.12), 0, 0, 0.03, [0.1, 0.1, 0.06]));
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; const pt = inked(SMALL_SPHERE, toonTex(i % 2 ? 0xffffff : 0xfff0f5, 'felt'), 0.1); pt.rotation.z = a; f.add(at(pt, Math.cos(a) * 0.15, Math.sin(a) * 0.15, 0, [0.12, 0.05, 0.03])); pt.rotation.z = a; }
+      f.add(at(inked(SMALL_SPHERE, toonTex(0xffc21a, 'felt'), 0.12), 0, 0, 0.02, [0.08, 0.08, 0.05]));
+      for (let i = 0; i < 9; i++) f.add(at(new THREE.Mesh(SMALL_SPHERE, toonTex(0xb06a10, null)), Math.cos(i * 2.4) * 0.04 * Math.sqrt(i / 9), Math.sin(i * 2.4) * 0.04 * Math.sqrt(i / 9), 0.07, 0.012));
+      const lf = inked(new THREE.ShapeGeometry(heartShape(0.13)), toonTex(0x3dbb5a, 'leafvein', { side: THREE.DoubleSide }), 0.08); lf.rotation.z = 2.4; f.add(at(lf, -0.12, -0.16, -0.02));
       f.rotation.y = 0.6;
       g.add(at(f, 0.5, 0.0, 0.35));
       break;
     }
+    case 'antenna': {
+      const pts = []; for (let i = 0; i <= 60; i++) { const t = i / 60, a = t * Math.PI * 10; pts.push([0.08 * t + Math.cos(a) * 0.05, 0.02 + t * 0.5, Math.sin(a) * 0.05]); }
+      g.add(taper(pts, 0.016, 0.016, metal(0xc9d2dc, 0.2), 0.3, 160));
+      g.add(at(inked(new THREE.CylinderGeometry(0.09, 0.11, 0.06, 20), toonTex(0x2b2b33, null), 0.1), 0, 0.0, 0));
+      const bulb = new THREE.Mesh(SMALL_SPHERE, new THREE.MeshBasicMaterial({ color: 0xff4d6d }));
+      g.add(at(bulb, 0.08, 0.62, 0, 0.12));
+      g.add(at(new THREE.Mesh(SMALL_SPHERE, new THREE.MeshBasicMaterial({ color: 0xff4d6d, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false })), 0.08, 0.62, 0, 0.22));
+      g.add(at(new THREE.Mesh(SMALL_SPHERE, new THREE.MeshBasicMaterial({ color: 0xffffff })), 0.04, 0.67, 0.08, 0.03));
+      g.userData.bulb = bulb;
+      break;
+    }
+    case 'bow': {
+      const bow = new THREE.Group(), m = toonTex(0xff3d7f, 'dots');
+      for (const s of [-1, 1]) {
+        const loop = inked(new THREE.SphereGeometry(1, 24, 16), m, 0.08); loop.rotation.z = s * 0.25;
+        bow.add(at(loop, s * 0.17, 0.02, 0, [0.17, 0.12, 0.07]));
+        const tail = inked(roundBox(0.07, 0.2, 0.02, 0.02), m, 0.1); tail.rotation.z = s * 0.35;
+        bow.add(at(tail, s * 0.06, -0.14, 0.01));
+      }
+      bow.add(at(inked(roundBox(0.09, 0.1, 0.06, 0.03), toonTex(0xd92a66, null), 0.12), 0, 0.01, 0.03));
+      g.add(at(bow, 0.45, 0.02, 0.28));
+      break;
+    }
+    case 'horns': {
+      const m = toonTex(0xe8452c, 'felt');
+      for (const s of [-1, 1]) {
+        g.add(taper([[s * 0.36, -0.05, 0], [s * 0.5, 0.12, 0.02], [s * 0.52, 0.34, 0.08], [s * 0.42, 0.48, 0.14]], 0.12, 0.012, m, 0.2, 36));
+        for (const k of [0.1, 0.22]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1 - k * 0.15, 0.012, 6, 20), toonTex(0xa82a18, null)); ring.position.set(s * (0.4 + k * 0.5), k * 0.75, 0.02); ring.rotation.x = Math.PI / 2 - 0.3; ring.rotation.z = s * 0.4; g.add(ring); }
+      }
+      break;
+    }
+    case 'leaf': {
+      const lf = new THREE.Group();
+      const shape = new THREE.Shape(); shape.moveTo(0, 0); shape.bezierCurveTo(0.12, 0.1, 0.3, 0.1, 0.42, 0); shape.bezierCurveTo(0.3, -0.1, 0.12, -0.1, 0, 0);
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.015, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.006, bevelSegments: 2 });
+      const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 0.42, uv.getY(i) / 0.2 + 0.5);
+      lf.add(inked(geo, toonTex(0x3dbb5a, 'leafvein', { side: THREE.DoubleSide }), 0.06));
+      lf.add(taper([[0, 0, 0.01], [-0.06, -0.03, 0.01], [-0.1, -0.08, 0.01]], 0.018, 0.012, toonTex(0x6b4a24, null), 0.3, 8));
+      lf.rotation.set(0.4, -0.3, 0.6);
+      g.add(at(lf, 0.08, 0.05, 0));
+      break;
+    }
+  }
+  return g;
+}
+// Headphones wrap the whole head (unit-sphere coordinates)
+function makeHeadphones(r = 1) {
+  const g = new THREE.Group();
+  const band = new THREE.Mesh(new THREE.TorusGeometry(1.06 * r, 0.075, 12, 48, Math.PI), toonTex(0x2b2b33, 'leather'));
+  g.add(at(band, 0, 0.05, 0));
+  const pad = new THREE.Mesh(new THREE.TorusGeometry(1.0 * r, 0.09, 12, 32, Math.PI * 0.5), toonTex(0x3a3a46, 'felt'));
+  pad.rotation.z = Math.PI * 0.25; g.add(at(pad, 0, 0.05, 0));
+  for (const s of [-1, 1]) {
+    const cup = new THREE.Group();
+    cup.add(inked(new THREE.CylinderGeometry(0.3, 0.3, 0.22, 32), toonTex(0xff5d8f, null), 0.08));
+    const cushion = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.07, 12, 32), toonTex(0x2b2b33, 'felt')); cushion.rotation.x = Math.PI / 2; cushion.position.y = -s * 0.12; cup.add(cushion);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.03, 32), metal(0xd8dde6, 0.2)); disc.position.y = s * 0.12; cup.add(disc);
+    cup.rotation.z = Math.PI / 2;
+    g.add(at(cup, s * 1.04 * r, 0.05, 0));
+    g.add(at(inked(new THREE.BoxGeometry(0.06, 0.26, 0.08), metal(0xc9d2dc, 0.25), 0.15), s * 1.02 * r, 0.3, 0)); // sliders
+  }
+  return g;
+}
+
+// Gloves: stitched fingers and a rolled cuff
+function glove() {
+  const g = new THREE.Group();
+  const white = toonTex(0xffffff, 'felt');
+  g.add(inked(SMALL_SPHERE, white, 0.12));
+  g.add(at(inked(SMALL_SPHERE, white, 0.16), 0.6, 0.45, 0.25, 0.42)); // thumb
+  for (const x of [-0.3, 0, 0.3]) g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.6, 0.05), flatInk), x, 0.25, 0.86, [1, 1, 1]));
+  g.add(at(inked(new THREE.CylinderGeometry(0.62, 0.7, 0.35, 20), white, 0.1), -0.1, -0.85, 0));
+  const roll = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.12, 10, 24), white); roll.rotation.x = Math.PI / 2; g.add(at(roll, -0.1, -0.95, 0));
+  return g;
+}
+
+// One shoe, centred on its own ankle
+function noodleFoot(kind, color) {
+  const g = new THREE.Group();
+  if (kind === 'sneakers') {
+    g.add(at(inked(SMALL_SPHERE, toonTex(0xffffff, 'felt'), 0.12), 0, 0.12, 0.12, [0.2, 0.13, 0.3]));
+    g.add(at(inked(SMALL_SPHERE, toonTex(0xf2f2f2, null), 0.1), 0, 0.09, 0.3, [0.17, 0.09, 0.12])); // toe cap
+    g.add(at(inked(roundBox(0.42, 0.06, 0.64, 0.05), toonTex(0xff3b4e, 'tread'), 0.06), 0, 0.03, 0.12));
+    for (let i = 0; i < 3; i++) g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.02, 0.025), flatInk), 0, 0.235 - i * 0.012, 0.06 + i * 0.07)); // laces
+    const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.02, 6, 16, Math.PI), toonTex(0xff3b4e, null)); stripe.rotation.y = Math.PI / 2; g.add(at(stripe, 0.2, 0.1, 0.12));
+  } else if (kind === 'boots') {
+    const brown = toonTex(0x7a4a24, 'leather');
+    g.add(at(inked(SMALL_SPHERE, brown, 0.12), 0, 0.12, 0.12, [0.2, 0.13, 0.3]));
+    g.add(at(inked(new THREE.CylinderGeometry(0.15, 0.17, 0.34, 20), brown, 0.08), 0, 0.3, 0.02));
+    g.add(at(inked(roundBox(0.32, 0.05, 0.5, 0.03), toonTex(0x2e1a0c, null), 0.06), 0, 0.025, 0.12));
+    for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.018, 0.02), toonTex(0xe8d6b0, null)); l.rotation.z = i % 2 ? 0.5 : -0.5; g.add(at(l, 0, 0.2 + i * 0.065, 0.17)); }
+  } else {
+    g.add(at(sph(new THREE.Color(color).multiplyScalar(0.72).getHex(), 0.12), 0, 0.1, 0.1, [0.19, 0.11, 0.28]));
+    for (let i = 0; i < 3; i++) g.add(at(new THREE.Mesh(SMALL_SPHERE, toon(new THREE.Color(color).multiplyScalar(0.6).getHex())), (i - 1) * 0.07, 0.16, 0.34, 0.04)); // toes
   }
   return g;
 }
@@ -419,15 +791,7 @@ function makeBlob(color, lookIn) {
   const hat = makeHat(look.hat === 'headphones' ? 'none' : look.hat);
   hat.position.y = sy * 0.96;
   body.add(hat);
-  if (look.hat === 'headphones') {
-    const band = new THREE.Mesh(new THREE.TorusGeometry(sx * 1.04, 0.07, 10, 40, Math.PI), toon(0x2b2b33));
-    body.add(at(band, 0, 0.05, 0));
-    for (const s of [-1, 1]) {
-      const cup = outlined(new THREE.CylinderGeometry(0.27, 0.27, 0.2, 24), 0xff5d8f, 0.08);
-      cup.rotation.z = Math.PI / 2;
-      body.add(at(cup, s * sx * 1.02, 0.05, 0));
-    }
-  }
+  if (look.hat === 'headphones') body.add(makeHeadphones(sx));
 
   root.add(makeShoes(look.shoes, color, sx));
   const shadow = new THREE.Mesh(SHADOW_GEO, shadowMat);
@@ -484,30 +848,7 @@ function hose(points, r, color) {
   return g;
 }
 
-function glove() {
-  const g = new THREE.Group();
-  g.add(sph(0xffffff, 0.12));
-  g.add(at(sph(0xffffff, 0.16), 0.6, 0.45, 0.25, 0.42)); // thumb
-  const cuff = outlined(new THREE.CylinderGeometry(0.62, 0.7, 0.35, 16), 0xffffff, 0.1);
-  g.add(at(cuff, -0.1, -0.85, 0));
-  return g;
-}
 
-// One shoe, centered on its own ankle, so each foot can move with its leg
-function noodleFoot(kind, color) {
-  const g = new THREE.Group();
-  if (kind === 'sneakers') {
-    g.add(at(sph(0xffffff, 0.12), 0, 0.12, 0.12, [0.2, 0.13, 0.3]));
-    g.add(at(outlined(new THREE.BoxGeometry(0.42, 0.06, 0.62), 0xff3b4e, 0.06), 0, 0.03, 0.12));
-    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 0.2), flatInk), 0, 0.25, 0.16));
-  } else if (kind === 'boots') {
-    g.add(at(sph(0x7a4a24, 0.12), 0, 0.12, 0.12, [0.2, 0.13, 0.3]));
-    g.add(at(outlined(new THREE.CylinderGeometry(0.15, 0.17, 0.32, 16), 0x7a4a24, 0.08), 0, 0.3, 0.02));
-  } else {
-    g.add(at(sph(new THREE.Color(color).multiplyScalar(0.72).getHex(), 0.12), 0, 0.1, 0.1, [0.19, 0.11, 0.28]));
-  }
-  return g;
-}
 
 function makeNoodle(color, lookIn) {
   const look = typeof lookIn === 'object' && lookIn ? Looks.clean(lookIn, 'x') : Looks.random(String(lookIn));
@@ -555,6 +896,7 @@ function makeNoodle(color, lookIn) {
   const torso = outlined(new THREE.CapsuleGeometry(B.r, B.len, 8, 20), col, 0.045);
   torso.rotation.z = B.lean || 0;
   body.add(at(torso, 0, torsoY, 0));
+  { const st = gloss(torso, -0.55, 0.15, 0.82, B.r * 0.35, B.len * 0.8 + B.r, B.r); }
 
   // Neck and head; the face and hat live on the head, in the same units as before
   body.add(at(outlined(new THREE.CylinderGeometry(0.085, 0.1, 0.26, 12), limb, 0.12), 0, top + 0.05, 0));
@@ -564,6 +906,7 @@ function makeNoodle(color, lookIn) {
   head.scale.set(...B.head);
   body.add(head);
   head.add(outlined(SPHERE, col, 0.05));
+  gloss(head, -0.45, 0.62, 0.62, 0.42, 0.26);
   const face = new THREE.Group();
   head.add(face);
   const eyes = makeEyes(look.eyes);
@@ -580,14 +923,7 @@ function makeNoodle(color, lookIn) {
   const hat = makeHat(look.hat === 'headphones' ? 'none' : look.hat);
   hat.position.y = 0.96;
   head.add(hat);
-  if (look.hat === 'headphones') {
-    head.add(at(new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.08, 10, 40, Math.PI), toon(0x2b2b33)), 0, 0.05, 0));
-    for (const s of [-1, 1]) {
-      const cup = outlined(new THREE.CylinderGeometry(0.28, 0.28, 0.22, 24), 0xff5d8f, 0.08);
-      cup.rotation.z = Math.PI / 2;
-      head.add(at(cup, s * 1.03, 0.05, 0));
-    }
-  }
+  if (look.hat === 'headphones') head.add(makeHeadphones());
 
   // Noodle arms with white gloves
   const sh = [B.r * 0.85, top - B.r * 0.9];
@@ -701,6 +1037,9 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0xffe2c0, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 sun.position.set(4, 9, 7);
 scene.add(sun);
+const rimLight = new THREE.DirectionalLight(0xbcd4ff, 1.1); // from behind: a bright edge on every outline
+rimLight.position.set(-5, 4, -6);
+scene.add(rimLight);
 
 const groups = { lobby: new THREE.Group(), intro: new THREE.Group(), standings: new THREE.Group(), final: new THREE.Group(), bee: new THREE.Group() };
 Object.values(groups).forEach(g => scene.add(g));
@@ -2190,6 +2529,7 @@ const shot = (() => {
   const l = new THREE.DirectionalLight(0xffffff, 2.2);
   l.position.set(4, 9, 7);
   s2.add(l);
+  const rl = new THREE.DirectionalLight(0xbcd4ff, 1.1); rl.position.set(-5, 4, -6); s2.add(rl);
   const c2 = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
   c2.position.set(0.35, 1.55, 6.6);
   c2.lookAt(0, 1.4, 0);

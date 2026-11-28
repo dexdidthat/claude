@@ -29,7 +29,7 @@ from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 MODELS, SRC = sys.argv[1], sys.argv[2]
-ONLY = [int(x) for x in sys.argv[3:]]
+ONLY = [int(x) for x in sys.argv[3:] if x.isdigit()]
 MERGES = json.load(open(os.path.join(ROOT, 'public/faces/merges.json')))
 PEOPLE = json.loads(subprocess.check_output(['node', '-e', 'console.log(JSON.stringify(require("./people.js")))'], cwd=ROOT))
 STRENGTH = float(os.environ.get('STRENGTH', '0.42'))
@@ -178,44 +178,48 @@ def paint(init, emb, who, seed):
     return pipe(prompt=prompt, negative_prompt=NEG, image=init, strength=STRENGTH, num_inference_steps=STEPS, guidance_scale=6.0,
                 ip_adapter_image_embeds=[torch.cat([torch.zeros_like(pos), pos])], generator=g).images[0]
 
-os.makedirs(OUTDIR, exist_ok=True); os.makedirs(MORPHS, exist_ok=True)
-log = []
-for n, m in enumerate(MERGES):
-    if ONLY and n not in ONLY: continue
-    wikis = [PEOPLE[p['index']]['wiki'] for p in m['people']]
-    (A, pa), (B, pb) = load(wikis[0]), load(wikis[1])
-    if pa is None or pb is None: print('skip (no face)', m['file'], wikis); continue
-    fA, fB = face_of(A), face_of(B)
-    if fA is None or fB is None: print('skip (no identity)', m['file'], wikis); continue
-    # The real-photo morph (one star's hair, lighting and backdrop, the face blended 50/50 and the whole
-    # picture shifted to the in-between skin tone), so the result stays a real-looking photo
-    base = mm.merge(A, pa, B, pb) if os.environ.get('BASE') != 'studio' else None
-    if base is None and os.environ.get('BASE') != 'studio': base = mm.merge(B, pb, A, pa)  # the other star's head
-    if base is None and os.environ.get('BASE') != 'studio': base = relaxed_merge(A, pa, B, pb)
-    if base is None: base = balanced_morph(A, pa, B, pb)
-    if base is None: print('skip (no morph)', m['file'], wikis); continue
-    cv2.imwrite(os.path.join(MORPHS, m['file']), base, [cv2.IMWRITE_JPEG_QUALITY, 90])
-    init = Image.fromarray(cv2.cvtColor(base, cv2.COLOR_BGR2RGB))
-    eA, eB = fA.normed_embedding, fB.normed_embedding
-    sexes = {('F' if w in SKIN.get('_women', []) else 'M') for w in wikis}  # not the detector's guess, which can be wrong
-    who = describe(wikis, 'man' if sexes == {'M'} else 'woman' if sexes == {'F'} else 'androgynous person')
-    w, best = 0.5, None
-    for k in range(TRIES):
-        emb = w * eA + (1 - w) * eB; emb = emb / np.linalg.norm(emb)
-        img = paint(init, emb, who, 1234 + n * 7 + k)
-        os.makedirs(os.path.join(MORPHS, 'tries'), exist_ok=True); img.save(os.path.join(MORPHS, 'tries', f"{m['file'][:-4]}-{k}.jpg"))
-        f = face_of(cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR))
-        if f is None: continue
-        sa, sb = cos(f.normed_embedding, eA), cos(f.normed_embedding, eB)
-        # Both should show: score by the weaker likeness, minus a penalty for leaning to one side
-        score = min(sa, sb) - 0.5 * abs(sa - sb)
-        print(f'  {m["file"]} ({who}) try {k} w={w:.2f}  like {wikis[0]} {sa:.2f}  like {wikis[1]} {sb:.2f}  score {score:.3f}', flush=True)
-        if best is None or score > best[0]: best = (score, img, sa, sb, w)
-        if abs(sa - sb) < 0.05 and min(sa, sb) > 0.22: break
-        w = float(np.clip(w + (0.14 if sb > sa else -0.14) * (1 if k == 0 else 0.6), 0.2, 0.8))  # lean toward whoever is missing
-    if best is None: print('skip (no face painted)', m['file']); continue
-    final = match_skin(best[1], base)
-    final.resize((448, 448), Image.LANCZOS).save(os.path.join(OUTDIR, m['file']), quality=90)
-    log.append({'file': m['file'], 'people': wikis, 'like': [round(best[2], 3), round(best[3], 3)], 'w': best[4]})
-    print('done', m['file'], wikis, f'like {best[2]:.2f} / {best[3]:.2f}', flush=True)
-json.dump(log, open(os.path.join(MORPHS, 'balance.json'), 'w'), indent=1)
+def main():
+    os.makedirs(OUTDIR, exist_ok=True); os.makedirs(MORPHS, exist_ok=True)
+    log = []
+    for n, m in enumerate(MERGES):
+        if ONLY and n not in ONLY: continue
+        wikis = [PEOPLE[p['index']]['wiki'] for p in m['people']]
+        (A, pa), (B, pb) = load(wikis[0]), load(wikis[1])
+        if pa is None or pb is None: print('skip (no face)', m['file'], wikis); continue
+        fA, fB = face_of(A), face_of(B)
+        if fA is None or fB is None: print('skip (no identity)', m['file'], wikis); continue
+        # The real-photo morph (one star's hair, lighting and backdrop, the face blended 50/50 and the whole
+        # picture shifted to the in-between skin tone), so the result stays a real-looking photo
+        base = mm.merge(A, pa, B, pb) if os.environ.get('BASE') != 'studio' else None
+        if base is None and os.environ.get('BASE') != 'studio': base = mm.merge(B, pb, A, pa)  # the other star's head
+        if base is None and os.environ.get('BASE') != 'studio': base = relaxed_merge(A, pa, B, pb)
+        if base is None: base = balanced_morph(A, pa, B, pb)
+        if base is None: print('skip (no morph)', m['file'], wikis); continue
+        cv2.imwrite(os.path.join(MORPHS, m['file']), base, [cv2.IMWRITE_JPEG_QUALITY, 90])
+        init = Image.fromarray(cv2.cvtColor(base, cv2.COLOR_BGR2RGB))
+        eA, eB = fA.normed_embedding, fB.normed_embedding
+        sexes = {('F' if w in SKIN.get('_women', []) else 'M') for w in wikis}  # not the detector's guess, which can be wrong
+        who = describe(wikis, 'man' if sexes == {'M'} else 'woman' if sexes == {'F'} else 'androgynous person')
+        w, best = 0.5, None
+        for k in range(TRIES):
+            emb = w * eA + (1 - w) * eB; emb = emb / np.linalg.norm(emb)
+            img = paint(init, emb, who, 1234 + n * 7 + k)
+            os.makedirs(os.path.join(MORPHS, 'tries'), exist_ok=True); img.save(os.path.join(MORPHS, 'tries', f"{m['file'][:-4]}-{k}.jpg"))
+            f = face_of(cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR))
+            if f is None: continue
+            sa, sb = cos(f.normed_embedding, eA), cos(f.normed_embedding, eB)
+            # Both should show: score by the weaker likeness, minus a penalty for leaning to one side
+            score = min(sa, sb) - 0.5 * abs(sa - sb)
+            print(f'  {m["file"]} ({who}) try {k} w={w:.2f}  like {wikis[0]} {sa:.2f}  like {wikis[1]} {sb:.2f}  score {score:.3f}', flush=True)
+            if best is None or score > best[0]: best = (score, img, sa, sb, w)
+            if abs(sa - sb) < 0.05 and min(sa, sb) > 0.22: break
+            w = float(np.clip(w + (0.14 if sb > sa else -0.14) * (1 if k == 0 else 0.6), 0.2, 0.8))  # lean toward whoever is missing
+        if best is None: print('skip (no face painted)', m['file']); continue
+        final = match_skin(best[1], base)
+        final.resize((448, 448), Image.LANCZOS).save(os.path.join(OUTDIR, m['file']), quality=90)
+        log.append({'file': m['file'], 'people': wikis, 'like': [round(best[2], 3), round(best[3], 3)], 'w': best[4]})
+        print('done', m['file'], wikis, f'like {best[2]:.2f} / {best[3]:.2f}', flush=True)
+    json.dump(log, open(os.path.join(MORPHS, 'balance.json'), 'w'), indent=1)
+
+if __name__ == '__main__':
+    main()

@@ -205,6 +205,37 @@
         <ol id="lineupList" class="lineup"></ol>
       </aside>
       <ul id="lobbyPlayers" class="chips fallback2d"></ul>
+      <!-- The host's show setup: pick, shuffle or randomize the games before starting -->
+      <div id="setupMenu" class="setup-menu s3-ui" hidden>
+        <div class="sm-card">
+          <div class="sm-head">
+            <div><p class="sm-kicker">Before the curtain goes up</p><h2>Set up tonight's show</h2></div>
+            <button id="smClose" class="sm-x" type="button" aria-label="Close">✕</button>
+          </div>
+          <div class="sm-presets">
+            <button type="button" data-preset="classic"><span>📋</span><b>The usual</b><small>Every game, in order</small></button>
+            <button type="button" data-preset="shuffle"><span>🔀</span><b>Shuffle it</b><small>Every game, random order</small></button>
+            <button type="button" data-preset="random"><span>🎲</span><b>Random pick</b><small><em id="smCount">6</em> random games</small>
+              <i class="sm-step"><u data-step="-1">−</u><u data-step="1">+</u></i></button>
+            <button type="button" data-preset="quick"><span>⚡</span><b>Quick show</b><small>4 random games</small></button>
+          </div>
+          <div class="sm-body">
+            <div class="sm-pick">
+              <h4>Games <small>tap to add or remove</small></h4>
+              <div id="smGrid" class="sm-grid"></div>
+              <label class="sm-finale"><input id="smFinale" type="checkbox" checked><span>End with the <b>finale vote</b> (Final Hand or Bonus Stars)</span></label>
+            </div>
+            <div class="sm-order">
+              <h4>Running order <small id="smTime"></small></h4>
+              <ol id="smOrder"></ol>
+            </div>
+          </div>
+          <div class="sm-actions">
+            <button id="smReroll" type="button" class="btn">🎲 Re-roll</button>
+            <button id="smGo" type="button" class="btn primary huge">Start the show</button>
+          </div>
+        </div>
+      </div>
       <div class="lobby-bar s3-ui">
         <div class="lb-code">
           <span>Join code</span>
@@ -685,6 +716,7 @@
   <script src="/js/ballpark.js"></script>
   <script src="/js/clout.js"></script>
   <script src="/js/vote.js"></script>
+  <script src="/js/setup.js"></script>
   <script src="/js/customize.js"></script>
   <script src="/js/home.js"></script>
   <script src="/js/boot.js"></script>
