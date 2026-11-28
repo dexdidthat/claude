@@ -99,7 +99,8 @@
 
     }
     const mineBoth = p.solved.every(list => list.some(x => x.id === A.myId()));
-    $('mashForm').hidden = answered || !canPlay || mineBoth || cookingNow;
+    const gaveUp = f.gaveUp === i;
+    $('mashForm').hidden = answered || !canPlay || mineBoth || cookingNow || gaveUp;
 
     // Who has named whom so far
     const players = Object.fromEntries(A.state.players.map(q => [q.id, q]));
@@ -123,6 +124,13 @@
     }
     if (!f.raf) drawMash();
   }
+
+  // Give up on this face: stop guessing and wait for the reveal
+  $('mashGiveUp').addEventListener('click', async () => {
+    const d = data();
+    if (d.stage !== 'look') return;
+    try { await A.api('act', { pair: d.current, giveUp: true }); f.gaveUp = d.current; $('mashMsg').textContent = 'You gave up on this one. Wait for the reveal…'; $('mashMsg').className = 'tune-msg'; renderPlay(); } catch (err) { $('mashMsg').textContent = err.message; }
+  });
 
   $('mashForm').addEventListener('submit', async e => {
     e.preventDefault();

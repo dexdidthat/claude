@@ -1535,6 +1535,7 @@ function actorFor(p) {
     a = { ...(old || { x: 0, z: 0, scale: 1, enteredAt: performance.now() / 1000 }), blob, label, color: p.color, lookKey };
     actors.set(p.id, a);
   }
+  a.emote = p.emote;
   return a;
 }
 
@@ -1943,6 +1944,16 @@ function loop() {
     }
     b.userData.mood = mode === 'standings' || mode === 'final' ? a.mood : null;
     if (mode === 'final' && a.fin && a.fin.state !== 'stand') b.userData.mood = null;
+    // Emotes (jump, spin, dance), sent by the player and seen by everyone
+    if (a.emote && a.emote.at !== a.emoteSeen) {
+      const fresh = a.emoteSeen !== undefined || Date.now() - a.emote.at < 3000;
+      a.emoteSeen = a.emote.at;
+      if (fresh) { const k = a.emote.kind; if (k === 'jump') b.userData.hopAt = t; else if (k === 'spin') b.userData.spinAt = t; else if (k === 'dance') { a.danceUntil = t + 3.2; a.danceN = 0; } }
+    }
+    if (a.danceUntil > t) {
+      b.userData.mood = 'cheer'; // arms up
+      if (t - (b.userData.hopAt || 0) > 0.42) { b.userData.hopAt = t; a.danceN = (a.danceN || 0) + 1; if (a.danceN % 3 === 0) b.userData.spinAt = t + 0.12; }
+    }
     (b.userData.kind === 'noodle' ? animateNoodle : animateBlob)(b, t);
 
     if (a.labelText) {
@@ -1997,6 +2008,7 @@ const shot = (() => {
   c3.position.set(0, 1.25, 4.3);
   c3.lookAt(0, 1.1, 0);
   const c4 = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+  const c5 = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
   const cache = new Map();
   return (id, color, look, framing) => {
     const key = id + color + JSON.stringify(look || {}) + (framing || '');
@@ -2011,7 +2023,10 @@ const shot = (() => {
     c4.lookAt(0, b.userData.headY - 0.35, 0);
     b.rotation.y = -0.15;
     s2.add(b);
-    r2.render(s2, framing === 'face' ? c3 : framing === 'bust' ? c4 : c2);
+    // The hat: the head and whatever's on it, filling the picture
+    c5.position.set(0.25, b.userData.headY + 0.55, 3.9);
+    c5.lookAt(0, b.userData.headY + 0.3, 0);
+    r2.render(s2, framing === 'face' ? c3 : framing === 'bust' ? c4 : framing === 'hat' ? c5 : c2);
     const url = r2.domElement.toDataURL('image/png');
     s2.remove(b);
     cache.set(key, url);

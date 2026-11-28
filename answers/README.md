@@ -4,6 +4,10 @@ Game night, every night. The home page is a neon "Party Night" sign hanging on c
 
 **Multiplayer** is a live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, TO DA HOUSE!, Fair Split, Face Mash and Earworm, and it always ends with Final Hand, a poker round where you bet the points you've made. In the lobby the host can tap games to skip them; the order stays the same. The content changes every time.
 
+## Emotes
+
+In the lobby, between games and on the podium, press **Space** to jump, **Q** to spin or **E** to dance (or use the buttons at the bottom). Everyone sees it.
+
 ## Phones
 
 Party Night is built for a PC screen, and a phone gets **exactly the PC layout, scaled down to fit** (like a zoomed-out desktop page), so there's no separate phone design to drift out of step. Turn the phone sideways (held upright it asks you to). Taps work everywhere a mouse does; TO DA HOUSE! gets an on-screen thumb-stick with SPIN and BURST buttons. Opened directly, the page tells the phone to lay out 1280 wide; inside another page's frame (like a shared Claude link), where phones ignore that, it loads itself in a 1280-wide inner frame shrunk to fit. All of this only switches on for phones (`html.phone`); PC is untouched.
@@ -105,7 +109,7 @@ The final reveal shows all three questions side by side with everyone's answers 
 
 Four questions with a number for an answer, one at a time, like "How many iPhones has Apple sold since 2007?" or "How many McDonald's are there in the world?". Everyone types a guess (25 seconds), then the reveal plays. The box understands "3 billion", "3b", "43k" or "$2,077,618,725" and shows the number it read underneath, so nobody is off by a zero.
 
-**The whole question is one screen: a night game at a 3D ballpark** (`public/js/ballpark3d.js`). While you guess, the stadium is already up behind a small question card, with everyone's character waiting by the first-base line (hopping once they've locked in). When the guesses are in, the card slides away and the at-bats start in the same stadium: a stadium with mowed grass, an infield, an outfield wall marked HOME RUN ZONE, stands full of fans with camera flashes, and light towers. The scoreboard in center field flips to the real answer, then **every guess gets its own at-bat**, worst first and closest last. The player's character steps up to the plate with a bat, a pitch comes in, they swing, and **CRACK**: a flash at the plate, a camera shake, a split-second freeze and the crack of the bat. The ball flies as far as the guess was close: a wild guess dribbles a few feet, and within about 10% clears the wall for a **home run**, which goes into slow motion over the wall, lands in the stands and sets off fireworks and a crowd roar. The camera rides behind the big hits, then the batter pops up where their ball came down, and at the end it rises over the whole field while the closest cheers. In a **Daily Game** the ball is a real-looking baseball (white leather, red stitching); in **multiplayer** each player's ball is their own color. The reveal runs about 10 seconds plus 2 per player.
+**The whole question is one screen: a night game at a 3D ballpark** (`public/js/ballpark3d.js`). While you guess, the stadium is already up behind a small question card, with everyone's character waiting by the first-base line (hopping once they've locked in). When the guesses are in, the card slides away and the at-bats start in the same stadium: a stadium with mowed grass, an infield, an outfield wall marked HOME RUN ZONE, stands full of fans with camera flashes, and light towers. The scoreboard in center field flips to the real answer, then **everyone bats at once**: the players' characters stand side by side at the plate with bats, the pitches come in together, they all swing, and **CRACK**: a flash at the plate, a camera shake, a split-second freeze and the crack of the bat. The ball flies as far as the guess was close: a wild guess dribbles a few feet, and within about 10% clears the wall for a **home run**, which goes into slow motion over the wall, lands in the stands and sets off fireworks and a crowd roar. The camera rides behind the big hits, then the batter pops up where their ball came down, and at the end it rises over the whole field while the closest cheers. In a **Daily Game** the ball is a real-looking baseball (white leather, red stitching); in **multiplayer** each player's ball is their own color. The reveal runs about 11 seconds, a little longer with more players.
 
 - **Points follow how close you were:** a perfect guess gets 260, and it slides down smoothly to 0 at 10× off, so two nearly identical guesses get nearly identical points. The closest guess gets a 40-point bonus on top (ties share it).
 - Closeness is measured by ratio, so guessing 2 billion for 3 billion counts the same as 200 for 300.
@@ -116,7 +120,7 @@ Four questions with a number for an answer, one at a time, like "How many iPhone
 
 Two cards face off: the **defending** topic shows how many people look it up each month, the **challenger's** number is hidden. Everyone calls ▲ HIGHER or ▼ LOWER at the same time (buttons or the ↑/↓ keys, 9 seconds, you can switch). Then the hidden number rolls up like a slot machine, the two "clout meters" fill, and everyone's face drops onto the side they picked.
 
-**It's played on a 3D game-show set** (`public/js/clout3d.js`): an LED wall, a glossy stage with a neon rim, and two giant towers, each topped by a glowing screen with the topic and its monthly lookups (the challenger's says ? ? ? until the reveal, then rolls up like a slot machine while its tower rises). Everyone still in stands between two pads, ▲ HIGHER and ▼ LOWER. At the reveal they walk onto the pad they picked, the wrong pad's trapdoor swings open and those players drop through, spinning; a lifeline catches you and pulls you back up. The right side cheers under confetti. The HIGHER/LOWER buttons sit at the side of the set.
+**It's laid out like the Higher Lower game**: the screen splits in two, each half a photo of its topic (from its Wikipedia page, with the topic's emoji until it loads). The left says how many monthly searches it gets; the right asks whether the new topic gets **Higher** or **Lower** monthly searches than the left, with two big buttons (or ↑/↓). Then the number counts up, the VS circle in the middle turns into a green ✓ or red ✗ for you, everyone's faces show which way they called (anyone who missed is out unless they have a lifeline 🛟), and the right half slides over to become the next left. The survivors' row stays along the top.
 
 - Miss and you're out (💀), but everyone gets **one lifeline** (🛟) that saves them the first time. If everyone still in misses, nobody goes out.
 - The revealed topic then defends against the next challenger. Matchups start far apart (8× or more) and get closer every round: Warm-up, 🌶️ Spicy, 🌶️🌶️ Hot, then 🔥🔥🔥 Too close to call.
@@ -172,6 +176,8 @@ Everybody gets a turn as the **returner**, alone against everyone else. The ball
 
 One straight cut: make both sides **weigh** the same. A flat, dark, minimal screen: each object sits inside a big ring as a solid silhouette.
 
+Letting go of a line doesn't cut straight away: the line stays on the object so you can check it, then **Cut ✂** (or Enter) cuts and **Redo** (or just drawing a new line) replaces it.
+
 - **Weight, not size:** every object is made of parts that weigh different amounts, and you can see it: heavy parts are drawn solid, light parts are faded (a pineapple's leaves, an avocado's flesh around the pit), and holes (a jack-o'-lantern's face, Swiss cheese) are cut out.
 - **Nothing is symmetrical:** every object is warped a little at random (one side fatter, one end taller, a gentle bend and a lump), so there's never a mirror line that gives a free perfect cut. Still recognizable, never the same twice. 37 kinds: fruit and veg, tools, sports gear, food, a trophy, a rocket and more. Everyone gets the same three objects in a round.
 - **The cut:** press and drag a line across. A dashed line runs edge to edge across the ring while you aim. Let go and a blade runs along it, the halves slide apart (the heavier one stays in color, the lighter one turns grey) and the split shows big underneath, like **52:48**, with a verdict and your points. Three objects; your splits stay at the top.
@@ -184,13 +190,15 @@ Objects live in `public/js/shared/objects.js`: each one is a short function that
 A real spelling bee on the theater stage from the lobby. Everyone still in stands in a row at the back of the stage. When it's your turn you walk up to the old-time microphone at the front, into the spotlight, while the others turn to watch. Get one wrong and you walk off into the wings.
 
 - **The pronouncer** is a natural British voice, recorded ahead of time (not the browser's robot voice): it says the word, then you can tap "Use it in a sentence" to hear it in a sentence, or "Say it again" to hear the word again. The judge then says "That is correct," "I'm sorry, that is incorrect," or "I'm sorry, time is up."
-- The recordings are in `public/audio/bee/` (323 small MP3s, about 5 MB). They were made with Piper, a free open-source text-to-speech program, using its "Alan" British English voice, by `tools/make-bee-audio.py`. Run that script again after changing `spelling-words.js`. If a recording is missing, the browser's own voice reads it instead.
-- One speller at a time, with a short clock: about 5 seconds for a short 3rd-grade word, a bit more for longer ones. Letters appear on everyone's screen as they're typed (no empty slots, so nothing gives away how long the word is), and Enter locks it in. A volume slider for the voice sits under the word and is remembered on each computer. Grades climb each round: 3rd → 8th, then Champion words.
+- The recordings are in `public/audio/bee/` (323 small MP3s). They were made with Kokoro, a free open-source text-to-speech model, in its clear British "Emma" voice (`tools/make-bee-audio.py`).
+- One speller at a time, with plenty of time: 10 seconds for a short word, about a second a letter for long ones. A big banner in the speller's color says whose turn it is ("YOUR TURN" when it's you). Letters appear on everyone's screen as they're typed.
 - **One life:** points go by finishing place: last one standing is 1st (1000), whoever went out last is 2nd (750), then 550, 400, 300, 220 and so on. If everyone still in misses in the same round, nobody goes out.
 
 ### Face Mash
 
 Two famous people merged into one face. Each round the **MASH-O-MATIC 3000** lab machine cooks it up: two glowing test tubes drain into it, the brew swirls in its round window, the needles jump, steam puffs, the lights chase and the whole machine rattles harder and harder for about 4 seconds. Then it flashes and the merged face appears in the window, starting blocky and sharp within about 4 seconds. Name either person (or both); first to name each gets a bonus. The reveal shows both original photos with their credits.
+
+Type either name (full name, nickname or just the surname). A guess that fully names somebody else never counts for a different person ("Dwayne Johnson" isn't Scarlett Johansson), and a surname alone only gets a one-letter typo. Stuck? **Give up** skips the face for you, and nobody waits on you.
 
 - **The merges are made ahead of time, in two steps:**
   1. `tools/make-merges.py` does a real face morph: about 480 points are found on each face (MediaPipe Face Landmarker), both faces are warped into the shape halfway between them, skin tones are matched and the result is blended into one head. Heads turned opposite ways are mirrored to match, and pairs that won't merge cleanly are skipped.
@@ -202,11 +210,11 @@ Two famous people merged into one face. Each round the **MASH-O-MATIC 3000** lab
 
 The show always ends at a poker table, like Final Jeopardy: you bet the points you've made.
 
-- **Three hands of five-card draw.** Everyone sits around a 3D felt table under a hanging lamp, with a chip stack as tall as their points. You're dealt 5 cards that only you can see (they come privately from the server).
+- **One hand of five-card draw.** Everyone sits around a 3D felt table under a hanging lamp, with a chip stack as tall as their points. You're dealt 5 cards that only you can see (they come privately from the server).
 - **Bet in secret:** wager any amount of your points (chip buttons for 10%, 25%, half or all in, or the slider). Nobody sees your bet until everyone's in; then all the bets slide into the pot. Betting nothing sits the hand out. Short on points? You can still bet up to 100: the house covers it, so you can win with it but a loss never takes you below zero.
 - **Draw:** tap up to 3 cards to swap (they lift and say SWAP), or keep all five. Everyone can see how many cards each player swapped.
 - **Showdown:** everyone's cards flip over on the table, the best hand takes the pot and the chips slide over to them. Side pots keep it fair: you can only win as much from each player as you bet yourself, and ties split.
-- What you won or lost across the three hands is added to your final score, so the leader can blow it and someone behind can steal the win. In practice mode the bots bet bigger on better hands (and bluff now and then).
+- What you won or lost on the hand is added to your final score, so the leader can blow it and someone behind can steal the win. In practice mode the bots bet bigger on better hands (and bluff now and then).
 
 Hands are scored by `public/js/shared/poker.js` (shared by the server and the browser); the table is `public/js/poker3d.js`.
 

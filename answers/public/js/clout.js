@@ -1,6 +1,8 @@
-// Mini-game: Clout. Higher or lower, last one standing.
-// Two cards face off; the challenger's number is hidden. Everyone calls it at once, then the
-// number rolls up like a slot machine and everyone's face lands on the side they picked.
+// Mini-game: Clout. Higher or lower, last one standing, laid out like the Higher Lower game: the
+// screen splits in two, each half a photo of its topic. The left shows how many monthly searches
+// it gets; on the right everyone calls whether the new one gets Higher or Lower. Then the number
+// counts up, the VS circle turns ✓ or ✗, everyone's faces show which way they called (anyone who
+// missed is out, unless they have a lifeline), and the right half slides over to become the left.
 (() => {
   const { $ } = A;
   let local = { key: null };
@@ -14,28 +16,48 @@
   const put = (el, html) => { if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; } };
   const full = n => Math.round(n).toLocaleString('en-US');
 
-  function card(el, t, hidden, rolling) {
+  // A photo for each topic, from its Wikipedia page (fetched once, in the background)
+  const photos = new Map();
+  function photo(t) {
+    if (!t || !t.wiki) return null;
+    if (photos.has(t.wiki)) return photos.get(t.wiki);
+    photos.set(t.wiki, null);
+    fetch('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(t.wiki))
+      .then(r => r.json()).then(j => {
+        const src = (j.thumbnail && j.thumbnail.source || '').replace(/\/\d+px-/, '/800px-') || (j.originalimage && j.originalimage.source);
+        if (!src) return;
+        photos.set(t.wiki, src);
+        document.querySelectorAll(`.hl-bg[data-wiki="${CSS.escape(t.wiki)}"]`).forEach(el => { el.style.backgroundImage = `url("${src}")`; el.classList.add('in'); });
+      }).catch(() => {});
+    return null;
+  }
+  // One half of the screen: the topic's photo (or a big emoji until it loads), its name, and either
+  // its number or, for the new topic, the Higher / Lower call
+  function card(el, t, mode, champ) {
     if (!t) { el.innerHTML = ''; return; }
-    el.innerHTML = `
-      <div class="cl-emoji">${t.emoji}</div>
-      <div class="cl-name">${A.escape(t.label)}</div>
-      <div class="cl-views">${hidden ? '<b class="cl-q">? ? ?</b>' : `<b class="cl-num">${rolling ? '' : full(t.views)}</b>`}<span>looks a month</span></div>`;
+    const src = photo(t);
+    el.innerHTML = `<div class="hl-bg ${src ? 'in' : ''}" data-wiki="${A.escape(t.wiki || '')}" style="${src ? `background-image:url('${src}')` : ''}"></div><div class="hl-emoji">${t.emoji}</div>
+      <div class="hl-inner">
+        <div class="hl-name">“${A.escape(t.label)}”</div>
+        <div class="hl-has">has</div>
+        ${mode === 'ask' ? '<div class="hl-slot"></div>' : `<div class="hl-num cl-num">${mode === 'rolling' ? '0' : full(t.views)}</div>`}
+        <div class="hl-unit">${mode === 'ask' ? `monthly searches than “${A.escape(champ.label)}”` : 'monthly searches'}</div>
+      </div>`;
+    if (mode === 'ask') el.querySelector('.hl-slot').appendChild($('clButtons'));
   }
 
-  // Count the hidden number up with a slot-machine ease, and fill both meters
-  function roll(t0, target, champViews) {
+  // Count the hidden number up, then show the verdict
+  function roll(t0, target) {
     const el = document.querySelector('#clRight .cl-num');
     if (!el) return;
-    const dur = 1600, maxV = Math.max(target, champViews);
+    const dur = 1500;
     const step = () => {
       if (local.rollKey !== t0) return;
       const k = Math.min(1, (performance.now() - t0) / dur), e = 1 - Math.pow(1 - k, 3);
       el.textContent = full(target * e);
-      $('clMeterR').style.height = (Math.sqrt(target * e / maxV) * 100) + '%';
       if (k < 1) requestAnimationFrame(step);
       else document.getElementById('clStage').classList.add('landed');
     };
-    $('clMeterL').style.height = (Math.sqrt(champViews / maxV) * 100) + '%';
     requestAnimationFrame(step);
   }
 
@@ -64,29 +86,42 @@
     const revealed = A.state.phase !== 'playing';
     $('clStage').hidden = revealed;
     $('clResults').hidden = !revealed;
-    if (revealed) { if (A.clout3d) A.clout3d.stop(); document.getElementById('clStage').classList.remove('c3on'); const b = document.querySelector('#mode-clout .cl-buttons'), side = document.querySelectorAll('#mode-clout .cl-side')[1]; if (b && side && b.parentElement !== side) side.appendChild(b); return renderResults(); }
+    if (revealed) { $('clArena').appendChild($('clButtons')); return renderResults(); }
     if (d.error) { $('clStatus').textContent = d.error; return; }
     if (!d.champ) return;
-    if (local.n !== d.n) { local.n = d.n; local.pick = null; document.getElementById('clStage').classList.remove('landed'); }
+    if (local.n !== d.n) {
+      // A new round: the right half slides over to become the left, and a new topic comes in
+      if (local.n >= 0) { const ar = $('clArena'); ar.classList.remove('slide'); void ar.offsetWidth; ar.classList.add('slide'); }
+      local.n = d.n; local.pick = null; document.getElementById('clStage').classList.remove('landed');
+    }
     const showing = d.stage === 'reveal';
     const now = A.serverNow(), waiting = d.stage === 'pick' && now < d.pickStart;
     const stage = document.getElementById('clStage');
     stage.classList.toggle('showing', showing);
     $('clRound').textContent = `Round ${d.n + 1}`;
     $('clHeat').innerHTML = d.n < 4 ? 'Warm-up' : d.n < 9 ? '🌶️ Spicy' : d.n < 14 ? '🌶️🌶️ Hot' : '🔥🔥🔥 Too close to call';
-    card($('clLeft'), d.champ, false, false);
+    if (local.leftKey !== d.n) { local.leftKey = d.n; card($('clLeft'), d.champ, 'known'); }
     if (local.cardKey !== d.n + ':' + showing) {
       local.cardKey = d.n + ':' + showing;
-      card($('clRight'), d.challenger, !showing, showing);
-      $('clRight').classList.remove('enter'); void $('clRight').offsetWidth; $('clRight').classList.add('enter');
-      $('clMeterL').style.height = '0%'; $('clMeterR').style.height = '0%';
-      if (showing) { local.rollKey = performance.now(); roll(local.rollKey, d.challenger.views, d.champ.views); }
+      $('clArena').appendChild($('clButtons'));
+      card($('clRight'), d.challenger, showing ? 'rolling' : 'ask', d.champ);
+      if (showing) { local.rollKey = performance.now(); roll(local.rollKey, d.challenger.views); }
     }
+    // The VS circle: ✓ or ✗ for you once the number has landed
+    const L0 = showing ? d.last : null, landedNow = stage.classList.contains('landed');
+    const myCall = L0 ? L0.picks[A.myId()] : null;
+    const vs = !L0 || !landedNow ? 'VS' : !myCall ? (L0.answer === 'higher' ? '▲' : '▼') : myCall === L0.answer ? '✓' : '✗';
+    const vsCls = 'hl-vs' + (L0 && landedNow ? (myCall ? (myCall === L0.answer ? ' good' : ' bad') : ' done') : '');
+    if ($('clVs').className !== vsCls) $('clVs').className = vsCls;
+    put($('clVs'), `<span>${vs}</span>`);
     const me = A.me(), alive = (d.alive || []).includes(A.myId());
     const canPick = d.stage === 'pick' && !waiting && me && me.playing && alive;
     for (const b of ['clHigher', 'clLower']) {
       const el = $(b), s = b === 'clHigher' ? 'higher' : 'lower';
       el.disabled = !canPick;
+      // Like the Higher Lower game: you're judging the new topic (right) against the known one (left)
+      const html = `${s === 'higher' ? 'Higher <i>▲</i>' : 'Lower <i>▼</i>'}`;
+      if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
       el.classList.toggle('on', local.pick === s);
       el.classList.toggle('hide', showing);
     }
@@ -94,7 +129,11 @@
     // The verdict
     let status = '';
     if (waiting) status = `Round ${d.n + 1}… get ready`;
-    else if (d.stage === 'pick') status = !me || !me.playing ? 'Watching' : !alive ? '💀 You\'re out. Watch them sweat.' : local.pick ? `Locked in: ${local.pick.toUpperCase()}. You can still switch.` : `Does <b>${A.escape(d.challenger.label)}</b> get looked up more or less than <b>${A.escape(d.champ.label)}</b>?`;
+    else if (d.stage === 'pick') {
+      const lockedN = (d.locked || []).length, aliveN = (d.alive || []).length;
+      status = (!me || !me.playing ? 'Watching' : !alive ? '💀 You\'re out. Watch them sweat.' : local.pick ? `You called <b>${local.pick === 'higher' ? 'Higher ▲' : 'Lower ▼'}</b>. You can still switch.` : 'Higher or lower? Use the buttons or ↑ / ↓')
+        + (aliveN > 1 ? ` · ${lockedN} of ${aliveN} called it` : '');
+    }
     else if (showing && d.last && stage.classList.contains('landed')) {
       const L = d.last, ratio = Math.max(L.challenger.views, L.champ.views) / Math.min(L.challenger.views, L.champ.views);
       const outNames = L.outs.map(id => A.escape((player(id) || {}).name || '?')), savedNames = L.saved.map(id => A.escape((player(id) || {}).name || '?'));
@@ -109,21 +148,6 @@
     $('clTime').classList.toggle('urgent', left < 3000);
     $('hudTimer').hidden = true;
     $('clSource').textContent = d.source ? `Monthly ${d.source.name.toLowerCase()}, ${d.source.period}` : '';
-    render3d(d, showing);
-  }
-
-  // The 3D game-show set (clout3d.js). The buttons, status and survivors row stay on top of it.
-  function render3d(d, showing) {
-    if (!A.clout3d) return;
-    const L = showing ? d.last : null, alive = new Set(d.alive || []), locked = new Set(d.locked || []);
-    const players = A.state.players.filter(p => p.playing).map(p => {
-      const pick = L ? L.picks[p.id] || null : (p.id === A.myId() ? local.pick : null);
-      const fate = L ? (L.outs.includes(p.id) ? 'out' : L.saved.includes(p.id) ? 'saved' : pick && pick === L.answer ? 'right' : null) : null;
-      return { id: p.id, color: p.color, look: p.look || p.id, name: p.id === A.myId() ? 'You' : p.name, alive: alive.has(p.id), locked: locked.has(p.id), pick, fate, lifeline: (d.lifeline || []).includes(p.id) };
-    });
-    const ok = A.clout3d.update($('cl3dHost'), { key: local.key, n: d.n, stage: d.stage, champ: d.champ, challenger: d.challenger, answer: L && L.answer, everyone: L && L.everyone, players, revealT0: local.rollKey || performance.now() });
-    const st = document.getElementById('clStage');
-    if (ok && !st.classList.contains('c3on')) { st.classList.add('c3on'); const ui = A.clout3d.ui(); if (ui) ui.appendChild(document.querySelector('#mode-clout .cl-buttons')); }
   }
 
   async function pick(s) {

@@ -85,8 +85,25 @@
         `${esc(target.slice(good + bad))}</span>` +
         `<span class="todo">${esc(p.slice(at + target.length))}</span>`;
     $('racePassage').innerHTML = html;
+    fitPassage();
+    const w = $('racePassage').querySelector('.word'); if (w && w.scrollIntoView) w.scrollIntoView({ block: 'nearest' });
     $('raceTypeBox').classList.toggle('wrong', bad > 0 || val.length > target.length);
   }
+  // Whatever the window size or browser zoom, the whole passage fits: the text shrinks until it does
+  let fitKey = '';
+  function fitPassage(force) {
+    const el = $('racePassage');
+    const key = el.textContent.length + ':' + el.clientWidth + 'x' + innerHeight;
+    if (!force && key === fitKey) return;
+    fitKey = key;
+    // Shrink the text until the whole typing panel fits on screen (no cut-off lines at any zoom)
+    const board = el.closest('.race-board');
+    let size = Math.min(36, Math.max(18, el.clientWidth / 26));
+    el.style.fontSize = size + 'px';
+    const over = () => board.scrollHeight > board.clientHeight + 2 || board.getBoundingClientRect().bottom > innerHeight - 4;
+    while (over() && size > 13) { size -= 1; el.style.fontSize = size + 'px'; }
+  }
+  addEventListener('resize', () => { if (!$('mode-typerace').hidden) fitPassage(true); });
 
   function renderMyStats() {
     const d = data();

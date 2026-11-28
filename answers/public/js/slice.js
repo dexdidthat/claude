@@ -165,9 +165,13 @@
     } else drawFlat(ctx, s.objects[s.index]);
 
     // The cut line while dragging, running edge to edge of the ring
-    if (s.drag && s.drag.b) {
-      const seg = ringLine([...s.drag.a, ...s.drag.b]);
-      if (seg && Math.hypot(s.drag.b[0] - s.drag.a[0], s.drag.b[1] - s.drag.a[1]) > 20) dashed(ctx, seg);
+    if (s.pending && !canCut()) s.pending = null;
+    const showConfirm = !!(s.pending && canCut());
+    if ($('sliceConfirm').hidden === showConfirm) $('sliceConfirm').hidden = !showConfirm;
+    const line = (s.drag && s.drag.b) ? s.drag : s.pending;
+    if (line && line.b) {
+      const seg = ringLine([...line.a, ...line.b]);
+      if (seg && Math.hypot(line.b[0] - line.a[0], line.b[1] - line.a[1]) > 20) dashed(ctx, seg);
     }
     s.raf = requestAnimationFrame(frame);
   }
@@ -200,19 +204,29 @@
     return [(e.clientX - rect.left) / rect.width * FW, (e.clientY - rect.top) / rect.height * FH];
   }
   const area = $('mode-slice');
+  // Drag a line; letting go leaves it on the object so you can check it. Cut ✂ (or Enter) cuts;
+  // Redo, or just dragging a new line, replaces it.
   area.addEventListener('pointerdown', e => {
-    if (!canCut()) return;
+    if (!canCut() || e.target.closest('button')) return;
     e.preventDefault();
     area.setPointerCapture(e.pointerId);
     s.drag = { a: toField(e), b: null };
   });
   area.addEventListener('pointermove', e => { if (s && s.drag) s.drag.b = toField(e); });
-  area.addEventListener('pointerup', async () => {
+  area.addEventListener('pointerup', () => {
     if (!s || !s.drag) return;
     const { a, b } = s.drag;
     s.drag = null;
     if (!canCut() || !b) return;
     if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 40) { A.toast('Drag a line across the shape'); return; }
+    s.pending = { a, b };
+    pendingUi();
+  });
+  function pendingUi() { $('sliceConfirm').hidden = !(s && s.pending && canCut()); }
+  async function commitCut() {
+    if (!s || !s.pending || !canCut()) return;
+    const { a, b } = s.pending;
+    s.pending = null; pendingUi();
     const line = fullLine([...a, ...b]);
     const index = s.index, key = s.key;
     s.anim = { index, line, seg: ringLine([...a, ...b]), start: performance.now(), c: O.cut(s.objects[index], ...line) };
@@ -227,6 +241,13 @@
     } finally {
       if (s.key === key) s.sending = false;
     }
+  }
+  $('sliceCut').addEventListener('click', commitCut);
+  $('sliceRedo').addEventListener('click', () => { if (s) { s.pending = null; pendingUi(); } });
+  window.addEventListener('keydown', e => {
+    if ($('mode-slice').hidden || !s) return;
+    if (e.key === 'Enter' && s.pending) { e.preventDefault(); commitCut(); }
+    else if ((e.key === 'Escape' || e.key === 'r' || e.key === 'R') && s.pending) { s.pending = null; pendingUi(); }
   });
   area.addEventListener('pointercancel', () => { if (s) s.drag = null; });
 

@@ -108,6 +108,11 @@
       b.turnShown = d.turnNo;
       const p = playerOf(t.player);
       $('beeSpeller').innerHTML = p ? `<b>${mine ? 'Your turn!' : A.escape(p.name)}</b><span>is at the mic · ${t.limit} seconds</span>` : '';
+      // A big banner across the top, in the speller's color, so everyone knows whose turn it is
+      $('beeUp').style.setProperty('--c', p ? p.color : '#ffd23f');
+      $('beeUp').innerHTML = p ? (mine ? '<small>🎤 Spell it!</small><b>YOUR TURN</b>' : `<small>🎤 Now spelling</small><b>${A.escape(p.name)}</b>`) : '';
+      $('beeUp').classList.toggle('mine', !!mine);
+      $('beeUp').classList.remove('pop'); void $('beeUp').offsetWidth; $('beeUp').classList.add('pop');
       $('beeInput').value = '';
       $('beeSpeller').classList.remove('pop'); void $('beeSpeller').offsetWidth; $('beeSpeller').classList.add('pop');
     }

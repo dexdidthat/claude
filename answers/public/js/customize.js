@@ -56,7 +56,7 @@
       }).join('');
     } else {
       html = L.OPTIONS[tab].map(([value, label]) => {
-        const url = A.lookURL && A.lookURL(color, { ...look, [tab]: value }, CLOSE_UP.has(tab) ? 'face' : '');
+        const url = A.lookURL && A.lookURL(color, { ...look, [tab]: value }, CLOSE_UP.has(tab) ? 'face' : tab === 'hat' ? 'hat' : '');
         return `<button class="copt ${look[tab] === value ? 'on' : ''}" data-key="${tab}" data-value="${value}" title="${label}">
           ${url ? `<img src="${url}" alt="">` : ''}<span>${label}</span></button>`;
       }).join('');

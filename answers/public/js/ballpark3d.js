@@ -1,7 +1,7 @@
-// Ballpark in 3D: the reveal is a night game. Every guess is an at-bat: the player's character steps
-// up with a bat, takes a pitch and swings, CRACK, and the ball flies as far as the guess was close
-// (a wild guess dribbles a few feet; within about 10% clears the wall). Worst guess bats first,
-// closest last. The camera chases the big hits, home runs go into slow motion over the wall, and the
+// Ballpark in 3D: the reveal is a night game. Every guess is an at-bat, and everybody bats at once:
+// the players' characters stand side by side at the plate with bats, the pitches come in together,
+// they all swing, CRACK, and each ball flies as far as that guess was close (a wild guess dribbles a
+// few feet; within about 10% clears the wall). The camera chases the big hits, home runs go into slow motion over the wall, and the
 // closest cheers under fireworks. Daily Games use a real-looking baseball; multiplayer balls are
 // each player's color.
 //   A.ballpark3d.play(host, { answer, label, unit, guesses: [{ id, color, look, value, name, text, sub, win }] }) · stop()
@@ -272,8 +272,11 @@ function play(host, q) {
     const feature = solo || homer || i >= n - 2; // the closest two (and every homer) get the full treatment
     const dur = 0.55 + Math.sqrt(r) * 0.24 + (homer ? 0.5 : 0);
     const apex = homer ? 26 + (r - WALL) * 0.2 : 0.5 + r * 0.3;
+    // Everyone bats at once: the batters stand side by side at the plate, the pitches come in
+    // together and everybody swings on the same beat (a Daily has just the one batter)
     const pitchAt = clock, contact = clock + PITCH;
-    clock = contact + (feature ? dur + 1.1 : Math.min(dur, 0.85) + 0.35);
+    const batX = n > 1 ? (i - (n - 1) / 2) * 2.4 - 1.25 : -1.25;
+    const cp = new THREE.Vector3(batX + 1.4, 1.05, -0.2);
     const color = new THREE.Color(g.color);
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.32, 32, 20), new THREE.MeshStandardMaterial({ map: ballTex(solo ? null : g.color), roughness: 0.55 }));
     ball.visible = false; scene.add(ball);
@@ -305,7 +308,7 @@ function play(host, q) {
     label.innerHTML = `<b>${g.name}</b><span>${g.text}</span><small>${g.sub}</small><em>HOME RUN!</em>`;
     wrap.querySelector('.b3-labels').appendChild(label);
     if (homer) label.classList.add('homer');
-    return { g, a, r, land, homer, feature, dur, apex, pitchAt, contact, ball, trail, ring, who, bat, label, stage: 0 };
+    return { g, a, r, land, homer, feature, dur, apex, pitchAt, contact, batX, cp, ball, trail, ring, who, bat, label, stage: 0 };
   });
   lastLand = Math.max(2, ...hits.map(h => h.contact + h.dur));
   ansStart = lastLand + 0.6;
@@ -334,7 +337,8 @@ function play(host, q) {
   // Where the ball is s seconds after contact: straight out along the ground, up in an arc and down
   const flight = (h, s, out) => {
     const k = Math.min(1, Math.max(0, s / h.dur));
-    return out.set(CONTACT.x + (h.land.x - CONTACT.x) * k, CONTACT.y + (h.land.y - CONTACT.y) * k + 4 * h.apex * k * (1 - k), CONTACT.z + (h.land.z - CONTACT.z) * k);
+    const C = h.cp;
+    return out.set(C.x + (h.land.x - C.x) * k, C.y + (h.land.y - C.y) * k + 4 * h.apex * k * (1 - k), C.z + (h.land.z - C.z) * k);
   };
 
   // Fireworks, dirt puffs
@@ -348,7 +352,8 @@ function play(host, q) {
   // The flash of contact at the plate
   const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.glow, color: 0xfff4d0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   flash.position.copy(CONTACT); scene.add(flash);
-  let fired = false, boardShown = false;
+  let fired = false, boardShown = false, roared = false;
+  const cracked = new Set();
 
   const resize = () => { const w = wrap.clientWidth || 800, h = wrap.clientHeight || 500; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   const ro = new ResizeObserver(resize); ro.observe(wrap); resize();
@@ -386,13 +391,13 @@ function play(host, q) {
         const up = t > h.pitchAt - 0.7 && s < 0.7;
         h.who.visible = up || h.stage >= 2; h.bat.visible = up;
         if (up) {
-          h.who.position.set(-1.25, 0.04, 0.15); h.who.scale.setScalar(0.85);
+          h.who.position.set(h.batX, 0.04, 0.15); h.who.scale.setScalar(0.85);
           const sw = Math.min(1, Math.max(0, (t - (h.contact - 0.14)) / 0.3)); // the swing, centred on contact
           const swing = sw < 1 ? sw * sw * (3 - 2 * sw) : 1;
           h.who.rotation.set(0, Math.PI / 2 + 0.35 - swing * 1.6, 0); // turn the hips through the ball
           // The bat starts up over the back shoulder, whips flat through the zone over the plate at
           // contact and wraps round in the follow-through
-          h.bat.position.set(-0.95, 1.15 + 0.1 * (1 - swing), 0.2);
+          h.bat.position.set(h.batX + 0.3, 1.15 + 0.1 * (1 - swing), 0.2);
           const wiggle = sw === 0 ? Math.sin(t * 9) * 0.12 : 0; // a waggle while waiting
           const yaw = -2.3 + swing * 4.7 + wiggle, el = swing < 0.5 ? 1.25 * (1 - swing * 2) + 0.05 : 0.05 + (swing - 0.5) * 1.4;
           batDir.set(Math.cos(yaw) * Math.cos(el), Math.sin(el), -Math.sin(yaw) * Math.cos(el));
@@ -402,13 +407,15 @@ function play(host, q) {
       }
       // The pitch
       const pk = (t - h.pitchAt) / PITCH;
-      if (pk >= 0 && pk < 1) { h.ball.visible = true; h.ball.position.lerpVectors(MOUND, CONTACT, pk); h.ball.position.y += Math.sin(pk * Math.PI) * 0.25; h.ball.rotation.x -= dt * 40; }
+      if (pk >= 0 && pk < 1) { h.ball.visible = true; h.ball.position.lerpVectors(MOUND, h.cp, pk); h.ball.position.y += Math.sin(pk * Math.PI) * 0.25; h.ball.rotation.x -= dt * 40; }
       // Contact!
       if (s >= 0 && h.stage === 0) {
         h.stage = 1; flash.material.opacity = 1; flash.scale.setScalar(h.homer ? 9 : 5);
         shake = h.homer ? 0.6 : h.feature ? 0.35 : 0.15;
-        sound.crack(acc(h.g.value)); if (h.homer) sound.roar();
-        burst(CONTACT.x, CONTACT.y, CONTACT.z, 0.12, 30, 3);
+        if (!cracked.has(h.contact)) { cracked.add(h.contact); sound.crack(Math.max(...hits.filter(x => x.contact === h.contact).map(x => acc(x.g.value)))); } // one crack for everyone
+        if (h.homer && !roared) { roared = true; sound.roar(); }
+        flash.position.copy(h.cp);
+        burst(h.cp.x, h.cp.y, h.cp.z, 0.12, 30, 3);
       }
       // In flight
       if (h.stage === 1) {
@@ -464,6 +471,7 @@ function play(host, q) {
     const rise = easeIO((t - ansStart) / 2);
     const far = Math.max(40, ...hits.map(h => Math.min(h.r, WALL + 10)));
     let wantPos = HOME_CAM.clone(), wantLook = HOME_LOOK.clone(), stiff = 3;
+    if (hits.length > 1) { wantPos.z += hits.length * 1.1; wantPos.y += hits.length * 0.25; wantPos.x = -1.25 + 1.4 * 0; } // room for the whole line of batters
     if (lineup.length || !hits.length) { wantPos.x += Math.sin(t * 0.18) * 2; wantPos.y += Math.sin(t * 0.25) * 0.4; wantLook.x += 3; } // waiting: a slow drift
     if (focus && focus.ball) {
       const h = focus, b = h.ball.position, dir = tp.set(h.land.x, 0, h.land.z).normalize();
@@ -494,7 +502,7 @@ function play(host, q) {
     reveal: q2 => {
       for (const m of lineup) { scene.remove(m.nd); m.label.remove(); }
       lineup.length = 0;
-      Q = q2; buildHits(); simT = 0; boardShown = false; fired = false; drawBoard(false);
+      Q = q2; buildHits(); simT = 0; boardShown = false; fired = false; roared = false; cracked.clear(); drawBoard(false);
       wrap.querySelector('.b3-q').innerHTML = q2.questionHtml || '';
       if (q2.footHtml && !wrap.querySelector('.b3-foot')) { const f = document.createElement('div'); f.className = 'b3-foot'; f.innerHTML = q2.footHtml; wrap.appendChild(f); }
       wrap.classList.remove('waiting');

@@ -47,6 +47,11 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+  <div id="emoteBar" class="emote-bar" hidden>
+    <button type="button" data-emote="jump"><span>🦘</span>Jump <kbd>Space</kbd></button>
+    <button type="button" data-emote="spin"><span>🌀</span>Spin <kbd>Q</kbd></button>
+    <button type="button" data-emote="dance"><span>🕺</span>Dance <kbd>E</kbd></button>
+  </div>
   <div id="rotateHint" class="rotate-hint"><div><b>↻</b><p>Turn your phone sideways</p><small>Party Night plays in landscape</small></div></div>
   <header class="top" id="topBar" hidden>
     <button class="logo" id="logoBtn" title="Party Night">Party Night</button>
@@ -315,6 +320,7 @@
             <div id="sliceCuts" class="fs-cuts"></div>
             <div class="slice-wrap"><canvas id="sliceCanvas"></canvas></div>
             <div id="sliceSay" class="fs-say"></div>
+            <div id="sliceConfirm" class="fs-confirm" hidden><button id="sliceRedo" class="btn ghost" type="button">↺ Redo</button><button id="sliceCut" class="btn primary" type="button">Cut ✂</button></div>
           </div>
           <div id="sliceResults" class="results" hidden></div>
         </div>
@@ -365,28 +371,21 @@
               <div class="cl-round"><b id="clRound"></b><span id="clHeat"></span></div>
               <div id="clSurvivors" class="cl-survivors"></div>
             </div>
-            <div id="cl3dHost" class="cl3d-host"></div>
-            <div class="cl-arena">
-              <div class="cl-side">
-                <div class="cl-meter"><div id="clMeterL"></div></div>
-                <div id="clLeft" class="cl-card champ"></div>
+            <div id="clArena" class="hl-arena">
+              <div id="clLeft" class="hl-half left"></div>
+              <div id="clVs" class="hl-vs"><span>VS</span></div>
+              <div id="clRight" class="hl-half right"></div>
+              <div class="cl-buttons" id="clButtons">
+                <button id="clHigher" class="cl-btn higher" type="button">Higher <i>▲</i></button>
+                <button id="clLower" class="cl-btn lower" type="button">Lower <i>▼</i></button>
               </div>
-              <div class="cl-vs"><span>VS</span></div>
-              <div class="cl-side">
-                <div id="clRight" class="cl-card challenger"></div>
-                <div class="cl-meter"><div id="clMeterR"></div></div>
-                <div class="cl-buttons">
-                  <button id="clHigher" class="cl-btn higher" type="button">▲ HIGHER <kbd>↑</kbd></button>
-                  <button id="clLower" class="cl-btn lower" type="button">▼ LOWER <kbd>↓</kbd></button>
-                </div>
+              <div class="cl-calls">
+                <div class="cl-call higher"><b>▲ Higher</b><div id="clHigherCrowd"></div></div>
+                <div class="cl-call lower"><b>▼ Lower</b><div id="clLowerCrowd"></div></div>
               </div>
             </div>
             <div class="cl-timebar"><div id="clTime"></div></div>
             <p id="clStatus" class="cl-status"></p>
-            <div class="cl-calls">
-              <div class="cl-call higher"><b>▲ Called HIGHER</b><div id="clHigherCrowd"></div></div>
-              <div class="cl-call lower"><b>▼ Called LOWER</b><div id="clLowerCrowd"></div></div>
-            </div>
             <p id="clSource" class="cl-source"></p>
           </div>
           <div id="clResults" class="results" hidden></div>
@@ -454,6 +453,7 @@
 
         <div id="mode-spell" class="mode" hidden>
           <div id="beeStage" class="bee-stage">
+            <div id="beeUp" class="bee-up"></div>
             <div class="bee-top">
               <span id="beeGrade" class="bee-grade"></span>
               <div id="beeQueue" class="bee-queue"></div>
@@ -514,6 +514,7 @@
                 <form id="mashForm" class="tune-form" autocomplete="off" hidden>
                   <input id="mashInput" maxlength="80" spellcheck="false" placeholder="Name one of them, or both…">
                   <button class="btn primary" type="submit">Guess</button>
+                  <button id="mashGiveUp" class="btn ghost" type="button" title="Skip this face">Give up</button>
                 </form>
                 <p id="mashMsg" class="tune-msg"></p>
                 <div id="mashReveal" class="mash-reveal" hidden></div>
@@ -637,7 +638,6 @@
   <script type="module" src="/js/stage3d.js"></script>
   <script type="module" src="/js/niche3d.js"></script>
   <script type="module" src="/js/ballpark3d.js"></script>
-  <script type="module" src="/js/clout3d.js"></script>
   <script type="module" src="/js/poker3d.js"></script>
   <script type="module" src="/js/home3d.js"></script>
 </body>

@@ -91,7 +91,7 @@
     if (local.h !== d.h) { local.h = d.h; local.cards = null; local.discard = new Set(); local.fresh = []; setAmount(0); }
     if (!local.cards && canPlay()) fetchHand(d.h);
     const res = d.stage === 'show' ? d.results[d.h] : null;
-    $('pkHandNo').textContent = `Hand ${d.h + 1} of ${d.count}`;
+    $('pkHandNo').textContent = d.count > 1 ? `Hand ${d.h + 1} of ${d.count}` : 'One hand. Make it count.';
     $('pkPot').innerHTML = d.pot != null ? `Pot <b>${fmt(d.pot)}</b>` : 'Wagers are secret';
     const myBank = (d.bank || {})[A.myId()] || 0;
     $('pkBank').innerHTML = fmt(myBank) + (myBank < (d.floor || 100) ? `<em>House covers you up to ${d.floor || 100}</em>` : '');

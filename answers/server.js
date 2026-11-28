@@ -401,6 +401,7 @@ MODES.faces = {
     round.current = -1;
     round.stage = 'loading';
     round.lastGuess = new Map();
+    round.gaveUp = round.pairs.map(() => new Set()); // who gave up on each face
     round.ready = Promise.resolve();
   },
   begin(room, round, ctx) {
@@ -440,6 +441,14 @@ MODES.faces = {
   },
   act(round, player, body, room) {
     if (round.stage !== 'look' || body.pair !== round.current) return { error: 'Too late for that one!' };
+    const doneWith = id => (round.solves[round.current][0].has(id) && round.solves[round.current][1].has(id)) || round.gaveUp[round.current].has(id);
+    const allDone = () => {
+      const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !doneWith(id); });
+      if (!waiting.length) { const i = round.current; round.ctx.setTimer(room, quick(room, 1500), () => endPair(room, round, i)); }
+    };
+    // Give up on this face: no more guesses (and no points) for it, and nobody waits on you
+    if (body.giveUp) { round.gaveUp[round.current].add(player.id); allDone(); return { ok: true, gaveUp: true }; }
+    if (round.gaveUp[round.current].has(player.id)) return { error: 'You gave up on this one.' };
     const now = Date.now();
     if (now - (round.lastGuess.get(player.id) || 0) < 400) return { ok: false, wrong: true, slow: true };
     round.lastGuess.set(player.id, now);
@@ -454,9 +463,7 @@ MODES.faces = {
       got.push({ which: j, name: person.name, points, first });
     });
     if (!got.length) return { ok: false, wrong: true };
-    // Everyone still here has named both: move on.
-    const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && !(solves[0].has(id) && solves[1].has(id)); });
-    if (!waiting.length) { const i = round.current; round.ctx.setTimer(room, quick(room, 1500), () => endPair(room, round, i)); }
+    allDone(); // everyone still here has named both (or given up): move on
     return { ok: true, got };
   },
   skip(room, round) {
@@ -495,21 +502,14 @@ function endPair(room, round, i) {
   });
 }
 
-// A guess names a person if it contains their name, a nickname or their surname (small typos are fine).
-function personMatch(person, guess) {
-  const g = normalize(guess).slice(0, 80);
-  if (!g) return false;
-  const words = normalize(person.name).split(' ');
-  const answers = [person.name, ...person.aliases].map(normalize).filter(Boolean);
-  const last = words[words.length - 1];
-  if (words.length > 1 && last.length >= 4) answers.push(last);
-  const padded = ' ' + g + ' ';
-  for (const a of answers) {
+// Does the guess name this person by their full name or a nickname (small typos are fine)?
+function fullNameMatch(person, g) {
+  const padded = ' ' + g + ' ', gw = g.split(' ');
+  for (const a of [person.name, ...person.aliases].map(normalize).filter(Boolean)) {
     if (padded.includes(' ' + a + ' ')) return true;
     const allowed = a.length >= 9 ? 2 : a.length >= 5 ? 1 : 0;
     if (!allowed) continue;
-    // Compare against every run of the same number of words in the guess
-    const gw = g.split(' '), n = a.split(' ').length;
+    const n = a.split(' ').length; // compare against every run of the same number of words in the guess
     for (let k = 0; k + n <= gw.length; k++) {
       const chunk = gw.slice(k, k + n).join(' ');
       if (Math.abs(chunk.length - a.length) <= allowed && typoDistance(chunk, a) <= allowed) return true;
@@ -517,13 +517,26 @@ function personMatch(person, guess) {
   }
   return false;
 }
+// A guess names a person by their full name, a nickname or just their surname. A guess that fully
+// names somebody else never counts ("Dwayne Johnson" is not Scarlett Johansson), and a surname on its
+// own only gets a one-letter typo, so near-miss surnames don't cross over.
+function personMatch(person, guess) {
+  const g = normalize(guess).slice(0, 80);
+  if (!g) return false;
+  if (fullNameMatch(person, g)) return true;
+  if (PEOPLE.some(o => o.name !== person.name && fullNameMatch(o, g))) return false;
+  const words = normalize(person.name).split(' '), last = words[words.length - 1];
+  if (words.length < 2 || last.length < 4) return false;
+  const allowed = last.length >= 8 ? 1 : 0;
+  return g.split(' ').some(w => w === last || (allowed && Math.abs(w.length - last.length) <= allowed && typoDistance(w, last) <= allowed));
+}
 
 // ---- Spelling Bee: one speller at a time, everyone watching; miss and you're out ----
 
 const BEE = { listen: 2200, result: 3000, grades: ['3', '4', '5', '6', '7', '8'], championRounds: 2 };
 const GRADE_NAME = g => (g === 'champion' ? 'Champion' : g + (g === '3' ? 'rd' : 'th') + ' grade');
-// About 5 seconds for a short word, a little more for long ones: part spelling test, part typing race.
-const beeLimit = word => Math.round(Math.max(5, 2.8 + word.length * 0.42) * 10) / 10;
+// Plenty of time: 10 seconds for a short word, about a second a letter for long ones.
+const beeLimit = word => Math.round(Math.max(10, 4 + word.length * 1.0) * 10) / 10;
 // The word travels hidden (reversed base64) so it isn't sitting in plain view; the browser's voice reads it.
 const hideWord = w => (typeof Buffer !== 'undefined' ? Buffer.from([...w].reverse().join('')).toString('base64') : btoa([...w].reverse().join('')));
 
@@ -1593,8 +1606,8 @@ function ballEnd(room, round, i) {
   }
   round.shown[i] = { text: Q.text, unit: Q.unit, money: !!Q.money, answer: Q.answer, asOf: Q.asOf || null, source: Q.source, link: Q.link || null, guesses };
   round.stage = 'show';
-  // Every guess gets its own at-bat in the 3D reveal, so the show runs longer with more players
-  const showMs = Math.min(Math.max(30, BALL.show), BALL.show - 2 + 2.1 * Object.keys(guesses).length) * 1000;
+  // Everyone bats at once in the 3D reveal; a little longer with more players for the results to read
+  const showMs = Math.min(Math.max(30, BALL.show), BALL.show - 1 + 0.4 * Object.keys(guesses).length) * 1000;
   round.deadline = Date.now() + showMs;
   round.ctx.setTimer(room, showMs, () => ballNext(room, round));
   round.ctx.broadcast(room);
@@ -1676,7 +1689,7 @@ try { CLOUT = require('./clout-data'); } catch { CLOUT = null; }
 
 MODES.clout = {
   name: 'Clout',
-  howTo: "More or fewer views? Miss and you're out.",
+  howTo: "Does the new one get higher or lower monthly searches than the last? Miss and you're out.",
   seconds: CL.pick,
   setup(room, round) {
     const topics = (CLOUT && CLOUT.topics) || [];
@@ -1810,7 +1823,7 @@ function cloutFinish(room, round) {
 // the best hand takes the pot. Side pots keep it fair: you can only win as much from each player as
 // you put in yourself. Players with fewer than 100 points can still wager up to 100 (the house covers
 // it: you can win with it, but a loss never takes you below zero).
-const POKER = { hands: 3, deal: 1300, wager: 22, draw: 15, show: 9500, maxDiscard: 3, floor: 100 };
+const POKER = { hands: 1, deal: 1300, wager: 22, draw: 15, show: 9500, maxDiscard: 3, floor: 100 };
 
 MODES.poker = {
   name: 'Final Hand',
@@ -2007,6 +2020,7 @@ function publicState(room) {
     lineup: LINEUP.map(id => ({ id, name: MODES[id].name, on: room.lineup.includes(id), multiplier: room.lineup.includes(id) ? multiplierFor(room.lineup, room.lineup.indexOf(id) + 1) : 1 })),
     players: [...room.players.values()].map(p => ({
       id: p.id, name: p.name, color: p.color, look: p.look, total: p.total, prevTotal: p.prevTotal,
+      emote: p.emote || null,
       connected: p.connections > 0,
       playing: r ? r.players.includes(p.id) : false,
       done: r ? r.done.has(p.id) : false,
@@ -2261,6 +2275,18 @@ const actions = {
   },
 
   // Change your character: any time, but mostly while waiting in the lobby.
+  // Emotes: jump, spin or dance in the lobby, between games and on the podium; everyone sees them
+  emote(body) {
+    const { room, player, error } = getRoomAndPlayer(body);
+    if (error) return { error };
+    if (!['jump', 'spin', 'dance'].includes(body.kind)) return { error: 'Unknown emote.' };
+    const now = Date.now();
+    if (player.emote && now - player.emote.at < 250) return { ok: true };
+    player.emote = { kind: body.kind, at: now };
+    broadcast(room);
+    return { ok: true };
+  },
+
   look(body) {
     const { room, player, error } = getRoomAndPlayer(body);
     if (error) return { error };

@@ -121,9 +121,19 @@ window.A = (() => {
     $('homeError').hidden = !msg;
   };
 
+  // Emotes: in the lobby, between games and on the podium, jump / spin / dance for everyone to see
+  const emotePhase = () => A.state && !A.state.solo && ['lobby', 'standings', 'final'].includes(A.state.phase);
+  A.emote = kind => { if (emotePhase()) A.api('emote', { kind }).catch(() => {}); };
+  $('emoteBar').addEventListener('click', e => { const b = e.target.closest('[data-emote]'); if (b) A.emote(b.dataset.emote); });
+  window.addEventListener('keydown', e => {
+    if (!emotePhase() || e.repeat || e.target.closest('input, textarea, select, [contenteditable]')) return;
+    const kind = e.code === 'Space' ? 'jump' : e.code === 'KeyQ' ? 'spin' : e.code === 'KeyE' ? 'dance' : null;
+    if (kind) { e.preventDefault(); A.emote(kind); }
+  });
   A.render = prev => {
     const s = A.state;
     if (!s) return;
+    $('emoteBar').hidden = !emotePhase();
     switch (s.phase) {
       case 'lobby': if (!s.solo) renderLobby(); break; // a daily starts by itself
       case 'intro': renderIntro(); break;

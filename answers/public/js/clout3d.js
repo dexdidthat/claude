@@ -43,7 +43,7 @@ function drawScreen(tex, topic, number, color, hidden) {
   x.font = '800 104px "Bricolage Grotesque", system-ui, sans-serif';
   x.fillStyle = hidden ? '#8a90b8' : color; x.shadowColor = color; x.shadowBlur = hidden ? 0 : 24;
   x.fillText(hidden ? '? ? ?' : full(number), W / 2, 420); x.shadowBlur = 0;
-  x.font = '600 36px system-ui, sans-serif'; x.fillStyle = 'rgba(255,255,255,.55)'; x.fillText('looks a month', W / 2, 500);
+  x.font = '600 36px system-ui, sans-serif'; x.fillStyle = 'rgba(255,255,255,.55)'; x.fillText(hidden ? 'higher or lower?' : 'monthly searches', W / 2, 500);
   tex.needsUpdate = true;
 }
 
@@ -112,10 +112,10 @@ function build(host) {
     });
     const label = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.1), new THREE.MeshBasicMaterial({ map: canvasTex(340, 110, (x, W, H) => { x.font = '900 64px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#' + new THREE.Color(color).getHexString(); x.fillText(text, W / 2, H / 2 + 4); }), transparent: true }));
     label.rotation.x = -Math.PI / 2; label.position.set(0, 0.12, 3.1); g.add(label);
-    g.position.set(x, 0, 4.2); scene.add(g);
+    g.position.set(x, 0, 6.4); scene.add(g);
     return { g, doors, x, open: 0 };
   };
-  const pads = { higher: pad(-4.2, 0x7dffb0, '▲ HIGHER'), lower: pad(4.2, 0xff4d6d, '▼ LOWER') };
+  const pads = { higher: pad(-2.8, 0x7dffb0, '▲ HIGHER'), lower: pad(2.8, 0xff4d6d, '▼ LOWER') }; // the calls on the new topic (right)
 
   // Confetti for the survivors
   const MAXP = 600, pPos = new Float32Array(MAXP * 3), pCol = new Float32Array(MAXP * 3), pVel = new Float32Array(MAXP * 3), pLife = new Float32Array(MAXP);
@@ -167,7 +167,7 @@ function frame() {
     pd.open += ((open ? 1 : 0) - pd.open) * Math.min(1, dt * 7);
     pd.doors.forEach((d, i) => { d.rotation.z = (i ? 1 : -1) * pd.open * 1.75; }); // swing down into the pit
   }
-  if (landed && !S.cheered) { S.cheered = true; if (v.answer && S.pads[v.answer]) S.burst(S.pads[v.answer].x, 4.2); }
+  if (landed && !S.cheered) { S.cheered = true; if (v.answer && S.pads[v.answer]) S.burst(S.pads[v.answer].x, 6.4); }
   // People: in the middle row while picking; on their pad at the reveal; the wrong pad drops them
   const alive = v.players.filter(p => p.alive || p.fate === 'out');
   const row = alive.filter(p => !(sinceReveal >= 0 && p.pick));
@@ -176,7 +176,7 @@ function frame() {
     let tx, tz;
     if (sinceReveal >= 0 && p.pick) {
       const team = alive.filter(q => q.pick === p.pick), k = team.indexOf(p), per = Math.ceil(Math.sqrt(team.length));
-      tx = S.pads[p.pick].x + ((k % per) - (per - 1) / 2) * 1.2; tz = 4.2 + (Math.floor(k / per) - (Math.ceil(team.length / per) - 1) / 2) * 1.2;
+      tx = S.pads[p.pick].x + ((k % per) - (per - 1) / 2) * 1.2; tz = 6.4 + (Math.floor(k / per) - (Math.ceil(team.length / per) - 1) / 2) * 1.2;
     } else {
       const k = row.indexOf(p), spread = Math.min(1.6, 14 / Math.max(1, row.length));
       tx = (k - (row.length - 1) / 2) * spread; tz = 0.6;
