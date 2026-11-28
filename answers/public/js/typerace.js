@@ -100,7 +100,7 @@
     const board = el.closest('.race-board');
     let size = Math.min(36, Math.max(18, el.clientWidth / 26));
     el.style.fontSize = size + 'px';
-    const over = () => board.scrollHeight > board.clientHeight + 2 || board.getBoundingClientRect().bottom > innerHeight - 4;
+    const over = () => el.scrollHeight > el.clientHeight + 2 || board.scrollHeight > board.clientHeight + 2 || board.getBoundingClientRect().bottom > innerHeight - 4;
     while (over() && size > 13) { size -= 1; el.style.fontSize = size + 'px'; }
   }
   addEventListener('resize', () => { if (!$('mode-typerace').hidden) fitPassage(true); });
