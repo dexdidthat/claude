@@ -112,7 +112,7 @@ async function views(titles, resolve) {
   return out;
 }
 
-const label = t => t.replace(/\s*\([^)]*\)$/, '').replace(/,? (Inc\.|Ltd\.|LLC|Corporation|Corp\.)$/, '').trim();
+const label = t => (/^Monsters, Inc\.$/.test(t) ? t : t.replace(/\s*\([^)]*\)$/, '').replace(/,? (Inc\.|Ltd\.|LLC|Corporation|Corp\.)$/, '').trim()); // a movie, not a company
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['\u2019]/g, '')
   .replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^the /, '');
 

@@ -481,6 +481,121 @@
     ] };
   };
 
+  // ---- more things to split ----
+  T.pan = r => {
+    const R = 120 + r() * 15, L = 190 + r() * 40;
+    return { name: 'Frying pan', emoji: '🍳', grams: 1400, parts: [
+      P(rrect(R - 10, -13, L, 26, 12), 0.7, ST.wood),
+      P(ellipse(0, 0, R, R, 64), 3.2, ST.darksteel),
+      P(ellipse(-R * 0.15, -R * 0.1, R * 0.35, R * 0.22, 24), 0.4, ST.cheese), // a little melted butter
+    ] };
+  };
+  T.screwdriver = r => {
+    const L = 380 + r() * 50, hl = 140 + r() * 20, hw = 30 + r() * 6;
+    return { name: 'Screwdriver', emoji: '🪛', grams: 160, parts: [
+      P(rrect(-hw, -L / 2, hw * 2, hl, hw * 0.8), 1.1, ST.brush),
+      P(rect(-8, -L / 2 + hl, 16, L - hl - 20), 7.8, ST.steel),
+      P([[-8, L / 2 - 20], [8, L / 2 - 20], [3, L / 2], [-3, L / 2]], 7.8, ST.steel),
+    ] };
+  };
+  T.kettlebell = r => {
+    const R = 120 + r() * 15;
+    return { name: 'Kettlebell', emoji: '🏋️', grams: 8000, parts: [
+      P(tube(t => [Math.cos(Math.PI * t) * R * 0.62, -R * 0.55 - Math.sin(Math.PI * t) * R * 0.95], () => 18, 30), 7, ST.darksteel),
+      P(ellipse(0, R * 0.25, R, R * 0.92, 64, t => 1 + (Math.sin(t) > 0.85 ? -0.12 : 0)), 7, ST.darksteel),
+    ] };
+  };
+  T.pizza = r => {
+    const L = 340 + r() * 40, W = 230 + r() * 40, bend = (r() - 0.5) * 20;
+    const slice = [[-W / 2, -L / 2], [W / 2, -L / 2], [bend, L / 2]];
+    const parts = [P(rrect(-W / 2 - 8, -L / 2 - 30, W + 16, 42, 20), 0.6, ST.meat), P(slice, 0.9, ST.cheese)];
+    const n = 3 + Math.floor(r() * 3);
+    for (let i = 0; i < n; i++) {
+      const t = 0.15 + r() * 0.6, x = (r() - 0.5) * W * (1 - t) * 0.7 + bend * t, y = -L / 2 + L * t;
+      parts.push(P(ellipse(x, y, 26, 26, 24), 1.5, ST.apple)); // pepperoni
+    }
+    return { name: 'Pizza slice', emoji: '🍕', grams: 110, parts };
+  };
+  T.hotdog = r => {
+    const L = 380 + r() * 40, over = 40 + r() * 40, side = r() < 0.5 ? -1 : 1;
+    return { name: 'Hot dog', emoji: '🌭', grams: 150, parts: [
+      P(rrect(-L / 2, -34, L, 68, 34), 0.35, ST.bone), // the bun
+      P(rrect(-L / 2 + 20 + side * over, -22, L - 40, 44, 22), 1.05, ST.meat),
+      P(tube(t => [-L / 2 + 40 + (L - 80) * t, -6 + Math.sin(t * 18) * 8], () => 5, 40), 1, ST.cheese), // a squiggle of mustard
+    ] };
+  };
+  T.sword = r => {
+    const L = 470 + r() * 40, bw = 22 + r() * 6;
+    return { name: 'Sword', emoji: '🗡️', grams: 1100, parts: [
+      P([[-bw, -L / 2 + 120], [bw, -L / 2 + 120], [bw * 0.9, L / 2 - 50], [0, L / 2], [-bw * 0.9, L / 2 - 50]], 7.8, ST.steel),
+      P(rrect(-80, -L / 2 + 100, 160, 22, 8), 8.5, ST.gold),
+      P(rrect(-15, -L / 2 + 20, 30, 82, 10), 1.1, ST.rubber),
+      P(ellipse(0, -L / 2 + 14, 22, 22, 24), 8.5, ST.gold),
+    ] };
+  };
+  T.paintbrush = r => {
+    const L = 400 + r() * 50, bw = 34 + r() * 8;
+    return { name: 'Paintbrush', emoji: '🖌️', grams: 60, parts: [
+      P(lathe(-L / 2, L / 2 - 150, t => 10 + 6 * Math.sin(Math.PI * Math.min(1, t * 1.3)), 24), 0.6, ST.wood),
+      P(rrect(-bw * 0.6, L / 2 - 150, bw * 1.2, 50, 6), 7, ST.steel),
+      P(lathe(L / 2 - 100, L / 2, t => bw * 0.6 * (1 - 0.6 * t * t), 20), 0.5, ST.bristle),
+    ] };
+  };
+  T.skateboard = r => {
+    const L = 470 + r() * 30, W = 95 + r() * 10, wheels = r() < 0.5;
+    const parts = [P(rrect(-L / 2, -W / 2, L, W, W / 2), 0.7, ST.wood)];
+    for (const x of [-L * 0.32, L * 0.32]) {
+      parts.push(P(rect(x - 30, -W / 2 - 14, 60, W + 28), 4, ST.darksteel));
+      for (const y of [-W / 2 - 22, W / 2 + 22]) parts.push(P(ellipse(x, y, 22, 16, 20), 1.2, wheels ? ST.rubber : ST.candy));
+    }
+    return { name: 'Skateboard', emoji: '🛹', grams: 2000, parts };
+  };
+  T.lemon = r => {
+    const a = 120 + r() * 15, b = a * (0.78 + r() * 0.08);
+    const body = ellipse(0, 0, a, b, 64, t => 1 + 0.14 * Math.exp(-((t - 0) ** 2) / 0.04) + 0.14 * Math.exp(-((t - Math.PI) ** 2) / 0.04));
+    return { name: 'Lemon', emoji: '🍋', grams: 110, parts: [
+      P(leaf(-a * 0.8, -b * 0.6, deg(-150 + r() * 30), 90 + r() * 30, 26, 0.2), 0.3, ST.leaf),
+      P(body, 0.95, ST.banana),
+    ] };
+  };
+  T.cherries = r => {
+    const s = 110 + r() * 40, R1 = 62 + r() * 8, R2 = 52 + r() * 10;
+    return { name: 'Cherries', emoji: '🍒', grams: 20, parts: [
+      P(tube(t => [-s * 0.5 * (1 - t), 120 - 230 * t + 30 * Math.sin(Math.PI * t)], () => 5, 16), 0.5, ST.stem),
+      P(tube(t => [s * 0.5 * (1 - t), 140 - 250 * t - 20 * Math.sin(Math.PI * t)], () => 5, 16), 0.5, ST.stem),
+      P(leaf(0, -110, deg(-30 - r() * 30), 110, 30, 0.2), 0.3, ST.leaf),
+      P(ellipse(-s * 0.5, 120 + R1 * 0.8, R1, R1 * 0.95, 40), 1, ST.cherry),
+      P(ellipse(s * 0.5, 140 + R2 * 0.8, R2, R2 * 0.95, 40), 1, ST.cherry),
+    ] };
+  };
+  T.wineglass = r => {
+    const H = 420 + r() * 40, bw = 95 + r() * 15, fill = 0.25 + r() * 0.45;
+    const bowl = lathe(-H / 2, -H / 2 + 200, t => bw * Math.pow(Math.sin(Math.PI * (0.5 + t * 0.5)), 0.6) + 4, 32);
+    const wine = lathe(-H / 2 + 200 * (1 - fill), -H / 2 + 196, t => bw * 0.95 * Math.pow(Math.sin(Math.PI * (0.5 + (1 - fill + t * fill) * 0.5)), 0.6), 24);
+    return { name: 'Glass of wine', emoji: '🍷', grams: 300, parts: [
+      P(bowl, 0.4, ST.glass), P(wine, 1.0, ST.wine),
+      P(rect(-7, -H / 2 + 196, 14, H - 230), 2.5, ST.glass),
+      P(ellipse(0, H / 2 - 14, 80, 14, 32), 2.5, ST.glass),
+    ] };
+  };
+  T.shovel = r => {
+    const L = 460 + r() * 40, bw = 85 + r() * 15;
+    return { name: 'Shovel', emoji: '⛏️', grams: 2200, parts: [
+      P(tube(t => [Math.cos(Math.PI * 2 * t) * 34, -L / 2 + 30 + Math.sin(Math.PI * 2 * t) * 22], () => 8, 24), 1.1, ST.rubber),
+      P(rrect(-12, -L / 2 + 50, 24, L - 210, 10), 0.7, ST.wood),
+      P([[-bw, L / 2 - 170], [bw, L / 2 - 170], [bw * 0.95, L / 2 - 40], [0, L / 2], [-bw * 0.95, L / 2 - 40]], 4.5, ST.darksteel),
+    ] };
+  };
+  T.donut = r => {
+    const R = 140 + r() * 15, start = r() * 6.3, cover = 0.55 + r() * 0.35;
+    const icing = tube(t => { const a = start + t * Math.PI * 2 * cover; return [Math.cos(a) * R * 0.72, Math.sin(a) * R * 0.72]; }, t => R * 0.3 * (0.85 + 0.15 * Math.sin(t * 20)), 60);
+    return { name: 'Donut', emoji: '🍩', grams: 70, parts: [
+      P(ellipse(0, 0, R, R, 64), 0.45, ST.meat), // golden fried dough
+      P(icing, 0.9, ST.frosting),
+      P(ellipse(0, 0, R * 0.33, R * 0.33, 32), -0.9, ST.hole),
+    ] };
+  };
+
   const KINDS = Object.keys(T);
 
   // ---------- geometry ----------
