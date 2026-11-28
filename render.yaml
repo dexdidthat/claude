@@ -1,8 +1,8 @@
-# One-click hosting for the Answers game on Render's free plan (render.com → New → Blueprint).
+# One-click hosting for Party Night on Render's free plan (render.com → New → Blueprint).
 # Only the answers/ folder is used. Render gives it a public https address anyone can open.
 services:
   - type: web
-    name: answers-game
+    name: party-night
     runtime: node
     plan: free
     rootDir: answers
