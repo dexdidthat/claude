@@ -75,7 +75,7 @@ def main():
         if not os.path.exists(dest):
             url = re.sub(r'^https://thumb\.wikimedia\.org/', 'https://upload.wikimedia.org/', (ii.get('thumburl') or ii['url']).split('?')[0])
             try:
-                time.sleep(3)
+                time.sleep(20)  # Wikimedia refuses quick runs of image downloads
                 img = Image.open(io.BytesIO(get(url).content)).convert('RGB')
             except Exception as e:
                 print('  download failed', name, str(e)[:80]); continue
