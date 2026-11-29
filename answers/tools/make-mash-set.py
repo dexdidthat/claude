@@ -122,7 +122,9 @@ while len(state['kept']) + len(state['made']) < TARGET:
         print('  dropped: never balanced', flush=True)
         continue
     img, sa, sb = res
-    name = f'n-{len(state["made"]):03d}.jpg'
+    # A fresh file name (merges taken out by hand leave gaps, so don't just count)
+    used = {int(x['src'][2:5]) for x in state['made'] if x['src'].startswith('n-')} | {int(f[2:5]) for f in os.listdir(NEXT) if f.startswith('n-')}
+    name = f'n-{max(used, default=-1) + 1:03d}.jpg'
     img.resize((448, 448), Image.LANCZOS).save(os.path.join(NEXT, name), quality=90)
     state['made'].append({'src': name, 'pair': [a, b], 'like': [round(sa, 3), round(sb, 3)]}); save()
     print(f'  kept {name}: {sa:.2f} / {sb:.2f}', flush=True)
