@@ -2,7 +2,7 @@
 
 Game night, every night. The home page is a neon "Party Night" sign hanging on chains from the top of the page (pink script "Party", cyan block "NIGHT" with an underline tube and a twinkling star, chasing marquee bulbs round a smoked-acrylic board, a transformer and power cable, and a little OPEN LATE tag hanging underneath). It swings like a slow pendulum (a wider swing when the page opens, settling down; the tag lags a beat behind), and every so often the whole sign or a single letter flickers a little, the dark glass tube showing through, hung on a brick wall over a wood floor. The room is split down the middle and you click either half: **Multiplayer** on the left (a crowd dancing on a light-up floor under a disco ball) and **Daily Games** on the right (your own character alone in a spotlight, the games circling them). Hovering a half turns its lights up and dims the other. The room is a live 3D scene (`public/js/home3d.js`).
 
-**Multiplayer** is a live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, TO DA HOUSE!, Fair Split, Face Mash and Earworm, and it always ends with **a finale the players vote on**: Final Hand (Texas Hold'em for the points you've made) or Bonus Stars (awards for everything you did all night, like the end of a party board game). In the lobby the host can tap games to skip them. **Start the show** opens a setup menu: play every game in the usual order, shuffle them all, pick a random handful (choose how many), or a 4-game quick show; tap games to add or remove them, re-roll, see the running order (with the bonus-points games marked and a rough length) and choose whether to end with the finale vote. The content changes every time.
+**Multiplayer** is a live party game show for 2–12 players, like a quiz show where you actually play instead of pressing one of four buttons. One person hosts, everyone joins on their computer with a 4-letter code, and every show runs the same lineup of mini-games: Track Record, Odd One Out, Niche, Ballpark, Going Once, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, On The Dot, TO DA HOUSE!, Fair Split, Face Mash and Earworm, and it always ends with **a finale the players vote on**: Final Hand (Texas Hold'em for the points you've made) or Bonus Stars (awards for everything you did all night, like the end of a party board game). In the lobby the host can tap games to skip them. **Start the show** opens a setup menu: play every game in the usual order, shuffle them all, pick a random handful (choose how many), or a 4-game quick show; tap games to add or remove them, re-roll, see the running order (with the bonus-points games marked and a rough length) and choose whether to end with the finale vote. The content changes every time.
 
 ## Emotes
 
@@ -14,7 +14,7 @@ Party Night is built for a PC screen, and a phone gets **exactly the PC layout, 
 
 ## Daily Games (single player)
 
-The right-hand door leads to every game on its own, as a daily: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, Fair Split, Face Mash and Earworm (TO DA HOUSE! and Final Hand need other people, so they're multiplayer only).
+The right-hand door leads to every game on its own, as a daily: Track Record, Odd One Out, Niche, Ballpark, Going Once, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, On The Dot, Fair Split, Face Mash and Earworm (TO DA HOUSE! and Final Hand need other people, so they're multiplayer only).
 
 **Test mode** (the switch at the top of Daily Games, remembered on that computer): every play draws a fresh set of questions, topics, words or faces instead of the day's fixed set, so you can try a game over and over. Turn it off to go back to the daily set everyone shares.
 
@@ -144,14 +144,32 @@ Passages are in `passages.js`: 52 original ones, plain keyboard characters only.
 
 ### Pitch Finder
 
-Three notes, one at a time. Everyone goes quiet ("Shhh…" with a soft shushing sound and a countdown), then a note plays on every device at the same moment for 5 seconds. Then a meter appears, colored from low to high: drag along it (or use ← →) and you hear the pitch under your finger. Find the note you heard and lock it in (16 seconds, and you can change your mind). The reveal shows the real note as a gold line with everyone's guess pinned under the meter, and plays the note again.
+Three notes, one at a time. Everyone goes quiet ("Shhh…" with a soft shushing sound and a countdown), then a note plays on every device at the same moment for 5 seconds, while the screen shows only static pulsing to the sound. Then your note appears as a glowing sound wave across a big scope: drag it up or down (or use ↑ ↓ or the mouse wheel) and you hear the pitch as you move. Find the note you heard and lock it in (16 seconds, and you can change your mind). The reveal sweeps in the real note as a gold wave next to everyone's wave in their own color, with their names, and plays the note again.
 
-- **A tuner-style meter:** a tick for every semitone with note names (C3, A4…) and Hz marks underneath. While you slide, the knob shows the note, how many cents sharp or flat, and the frequency ("G♯4 +7¢ · 417 Hz"). A glowing sound wave runs through the bar: it shows only the pitch of your own slider (tighter as you go higher) and swells around the knob while you play. Under the bar is a piano keyboard lined up note for note, and the key under your knob lights up gold. Nothing on screen ever shows the note you heard.
+- **A sound wave you steer:** the higher you drag it, the tighter the wave gets and the more its color shifts from warm red to violet; it swells and throws sparks while you play. A rail up the side marks the notes (C3, A4…), and a readout by your wave shows the note, how many cents sharp or flat, and the frequency ("G♯4 +7¢ · 417 Hz"). Nothing on screen ever shows the note you heard.
 
 - **🎯 Spot on:** on the results, any note you hit within a quarter of a semitone gets its own gold, glowing "SPOT ON" badge in the display font, so it's obvious.
 - Points by how close you got, measured in musical semitones: a quarter of a semitone or closer is full marks (330), and it drops off to nothing at 5 semitones away.
-- Notes are random, between about D3 and G5, and never close to each other in one game. The meter runs from 100 Hz to 1000 Hz with no numbers on it, so you have to use your ears.
+- Notes are random, between about D3 and G5, and never close to each other in one game. The scope runs from 100 Hz to 1000 Hz, so you have to use your ears.
 - Sound is made in the browser (Web Audio), so there's nothing to download. Browsers only allow sound after you've clicked something, which everyone has done by joining.
+
+### On The Dot (how long was that?)
+
+A light comes on, glows and hums for a while, and goes off. No clock, no numbers. Then everyone presses and holds a big button (or the space bar) for what feels like the same length of time. Five rounds, from about a second up to seven and a half, getting longer as you go. At the reveal everyone's hold replays as a bar racing the real light's gold bar, so you see who stopped right on the dot, with a line about how you did ("Basically a metronome", "Were you even watching?").
+
+- Points follow how close you were as a share of the real length (exact = 220, 60% off or worse = 0), plus 40 for being within 3%.
+- The light's length is sent to every screen at the start, lightly scrambled, so it switches off at the same moment everywhere. Your hold is timed on your own device.
+
+### Going Once (car auction)
+
+Five real cars that sold at real auctions. Each lot slides in with a photo, the year and model, and the auction house, place and year. Everyone bids what they think it went for on a slider that clicks through round amounts from $500K to $200M (or nudge it a step at a time). Then the hammer price rolls up digit by digit, the gavel comes down (SOLD!) and everyone's bid lines up against it.
+
+- Points follow how close your bid was as a ratio, like Ballpark (exact = 240, 5× off = 0), plus 40 for the closest bid and 80 for being within 2% ("on the money").
+- The lots come from Wikipedia's "List of most expensive cars sold at auction" (prices include the buyer's premium), one sale per model. The photo is a freely licensed picture of that model from its Wikipedia article, credited on screen, so it isn't always the exact car that sold. `tools/fetch-cars.py` rebuilds `cars.js` and `public/cars/`.
+
+### Sounds
+
+Everything you touch makes a small, satisfying sound, made on the spot in the browser (no sound files): a soft tap on buttons, a deep "thock" when you lock in an answer, a light tick on each key while typing, ticks as sliders move and numbers roll, a whoosh as screens and cards slide in, a pop when someone joins the lobby, and a chime (or a sparkle if you won) when a game's results come in. They follow the volume control and stay under the games' own sounds (`public/js/sfx.js`).
 
 ### Air Hockey (team game, currently out of the lineup)
 

@@ -423,6 +423,31 @@
           <div id="clResults" class="results" hidden></div>
         </div>
 
+        <div id="mode-gavel" class="mode" hidden>
+          <div id="gvStage" class="gv-stage">
+            <div id="gvSteps" class="niche-steps"></div>
+            <div class="gv-lot">
+              <figure id="gvCard" class="gv-card">
+                <div class="gv-photo"><img id="gvImg" alt=""><span id="gvLotNo" class="gv-lotno"></span><div id="gvStamp" class="gv-stamp" hidden>SOLD</div></div>
+                <figcaption><b id="gvName"></b><span id="gvSale"></span><small id="gvCredit"></small></figcaption>
+              </figure>
+              <div class="gv-side">
+                <div id="gvBidBox" class="gv-bidbox">
+                  <div class="gv-label">Your bid</div>
+                  <div id="gvAmount" class="gv-amount"></div>
+                  <input id="gvSlider" class="gv-slider" type="range" min="0" max="1000" step="1" aria-label="Your bid">
+                  <div class="gv-scale"><span>$500K</span><span>$5M</span><span>$50M</span><span>$200M</span></div>
+                  <div class="gv-nudge"><button type="button" data-nudge="-1">− a bit</button><button type="button" data-nudge="1">+ a bit</button></div>
+                  <button id="gvBid" class="btn primary" type="button">Place bid 🔨</button>
+                </div>
+                <div id="gvReveal" class="gv-reveal" hidden></div>
+              </div>
+            </div>
+            <p id="gvMsg" class="pf-msg"></p>
+          </div>
+          <div id="gvResults" class="results" hidden></div>
+        </div>
+
         <div id="mode-clock" class="mode" hidden>
           <div id="dotStage" class="dot-stage">
             <div id="dotSteps" class="niche-steps"></div>
@@ -431,7 +456,7 @@
               <div id="dotLabel" class="dot-label"></div>
               <div id="dotBars" class="dot-bars" hidden></div>
             </div>
-            <button id="dotHold" class="dot-hold" type="button" hidden><b>HOLD</b><span>Press and hold · or hold Space</span></button>
+            <button id="dotHold" class="dot-hold" type="button" hidden><b>HOLD</b><span>as long as the light was on · or hold Space</span></button>
             <p id="dotMsg" class="pf-msg"></p>
           </div>
           <div id="dotResults" class="results" hidden></div>
@@ -734,6 +759,7 @@
   <script src="/js/kickoff.js"></script>
   <script src="/js/pitch.js"></script>
   <script src="/js/clock.js"></script>
+  <script src="/js/gavel.js"></script>
   <script src="/js/ballpark.js"></script>
   <script src="/js/clout.js"></script>
   <script src="/js/vote.js"></script>

@@ -114,7 +114,7 @@
       }
     }
     const me = res && res.holds[A.myId()];
-    $('dotMsg').innerHTML = holding ? (mine != null ? '✓ Locked in. Wait for the others…' : canPlay() ? 'Hold for as long as the light was on.' : '')
+    $('dotMsg').innerHTML = holding ? (mine != null ? '✓ Locked in. Wait for the others…' : '')
       : showing ? (me ? `<b>${secs(me.ms)}s</b> against <b>${res.target.toFixed(2)}s</b> · ${A.escape(me.quip)}` : 'No hold from you this time.') : '';
     clearTimeout(local.redraw);
     if (watching) local.redraw = setTimeout(render, 200);

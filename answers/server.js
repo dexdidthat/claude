@@ -12,6 +12,8 @@ const PASSAGES = require('./passages');
 const PEOPLE = require('./people');
 const WORDS = require('./spelling-words');
 const BALLPARK = require('./ballpark-questions');
+let CARS = [];
+try { CARS = require('./cars').filter(c => c.price >= 1e6); } catch { CARS = []; } // Going Once's auction lots (tools/fetch-cars.py)
 const wiki = require('./wiki');
 const itunes = require('./itunes');
 
@@ -1721,6 +1723,86 @@ function dotNext(room, round) {
   else { round.stage = 'done'; round.ctx.reveal(room); }
 }
 
+// ---- Going Once: guess what a real car sold for at auction ----
+// Five lots. Each is a real sale (photo, year, model, auction house); everyone bids what they think it
+// went for. Closeness is a ratio, like Ballpark; within 2% is "on the money".
+const GAV = { rounds: 5, leadIn: 900, answer: 25, show: 9, max: 240, closest: 40, money: 80, lo: 500000, hi: 200000000 };
+MODES.gavel = {
+  name: 'Going Once',
+  howTo: 'Guess what each car sold for at auction. The closer your bid, the more points.',
+  seconds: 60,
+  setup(room, round) {
+    room.usedCars = room.usedCars || new Set();
+    let choices = CARS.filter(c => !room.usedCars.has(c.id));
+    if (choices.length < GAV.rounds) { room.usedCars.clear(); choices = CARS; }
+    round.lots = shuffle(choices.slice()).slice(0, GAV.rounds);
+    round.lots.forEach(c => room.usedCars.add(c.id));
+    round.bids = new Map(); // playerId → [dollars or null] per lot
+    round.shown = [];
+    round.q = -1;
+  },
+  begin(room, round, ctx) { round.ctx = ctx; gavStart(room, round, 0); },
+  publicData(round) {
+    const q = round.q, c = q >= 0 ? round.lots[q] : null;
+    return {
+      stage: round.stage, q, count: round.lots.length, qStart: round.qStart || 0, lo: GAV.lo, hi: GAV.hi,
+      lot: c ? { id: c.id, name: c.name, year: c.year, sold: c.sold, auction: c.auction, where: c.where, credit: c.credit } : null,
+      locked: q >= 0 ? [...round.bids].filter(([, b]) => b[q] != null).map(([id]) => id) : [],
+      results: round.shown.slice(),
+    };
+  },
+  act(round, player, body, room) {
+    const i = Number(body.q), v = Number(body.value);
+    if (round.stage !== 'bid' || i !== round.q) return { error: 'Bidding is closed.' };
+    if (!(v >= 1000 && v <= 1e10)) return { error: 'Bid a real amount.' };
+    const list = round.bids.get(player.id) || [];
+    list[i] = Math.round(v);
+    round.bids.set(player.id, list);
+    const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && (round.bids.get(id) || [])[i] == null; });
+    if (!waiting.length) round.ctx.setTimer(room, quick(room, 900), () => gavEnd(room, round, i));
+    return { ok: true };
+  },
+  skip(room, round) {
+    if (round.stage === 'bid') gavEnd(room, round, round.q);
+    else if (round.stage === 'show') gavNext(room, round);
+  },
+  score(round) {
+    for (const id of round.players) round.points.set(id, 0);
+    for (const res of round.shown) for (const [id, b] of Object.entries(res.bids)) if (round.points.has(id)) round.points.set(id, round.points.get(id) + b.points);
+  },
+};
+function gavStart(room, round, i) {
+  round.q = i;
+  round.stage = 'bid';
+  round.qStart = Date.now() + GAV.leadIn;
+  round.deadline = round.qStart + GAV.answer * 1000;
+  round.ctx.setTimer(room, GAV.leadIn + GAV.answer * 1000, () => gavEnd(room, round, i));
+  round.ctx.broadcast(room);
+}
+function gavEnd(room, round, i) {
+  if (room.round !== round || round.q !== i || round.stage !== 'bid') return;
+  const c = round.lots[i], bids = {};
+  const off = v => Math.abs(Math.log10(v / c.price));
+  let best = Infinity;
+  for (const [id, b] of round.bids) if (b[i] != null && round.players.includes(id)) best = Math.min(best, off(b[i]));
+  for (const [id, b] of round.bids) {
+    if (b[i] == null || !round.players.includes(id)) continue;
+    const o = off(b[i]), win = o - best < 1e-9, money = o <= 0.0086; // within 2%
+    // Full marks for the exact price, nothing at 5× off either way
+    bids[id] = { value: b[i], pct: Math.round((b[i] / c.price - 1) * 1000) / 10, win, money, points: Math.round(GAV.max * Math.max(0, 1 - o / 0.7)) + (win ? GAV.closest : 0) + (money ? GAV.money : 0) };
+  }
+  round.shown[i] = { id: c.id, name: c.name, year: c.year, price: c.price, sold: c.sold, auction: c.auction, bids };
+  round.stage = 'show';
+  round.deadline = Date.now() + GAV.show * 1000;
+  round.ctx.setTimer(room, GAV.show * 1000, () => gavNext(room, round));
+  round.ctx.broadcast(room);
+}
+function gavNext(room, round) {
+  if (room.round !== round || round.stage !== 'show') return;
+  if (round.q + 1 < round.lots.length) gavStart(room, round, round.q + 1);
+  else { round.stage = 'done'; round.ctx.reveal(room); }
+}
+
 // ---- Track Record helpers ----
 // Bets: a sure thing pays more, but a bad miss costs you.
 const TRACK_BETS = {
@@ -2177,12 +2259,14 @@ function gameStats(r) {
     if (r.mode === 'kickoff') for (const x of r.results || []) { if (x.td) add('td', x.player); if (x.by) add('tackles', x.by); }
     if (r.mode === 'pitch') for (const q of r.shown || []) for (const [id, g] of Object.entries((q && q.guesses) || {})) if (Math.abs(g.off) < 25) add('spoton', id);
     if (r.mode === 'drawline') for (const q of r.results || []) if (q && q.best) add('tracks', q.best);
+    if (r.mode === 'clock') for (const q of r.shown || []) for (const [id, h] of Object.entries((q && q.holds) || {})) { if (h.best) add('dots', id); if (h.err <= 0.03) add('dots', id); }
+    if (r.mode === 'gavel') for (const q of r.shown || []) for (const [id, b] of Object.entries((q && q.bids) || {})) { if (b.win) add('bids', id); if (b.money) add('bids', id, 2); }
   } catch {}
   return s;
 }
 
-const QUIZ_GAMES = ['niche', 'ballpark', 'clout', 'spell', 'faces', 'tune', 'drawline'];
-const ACTION_GAMES = ['oddone', 'typerace', 'pitch', 'kickoff', 'slice', 'hockey'];
+const QUIZ_GAMES = ['niche', 'ballpark', 'gavel', 'clout', 'spell', 'faces', 'tune', 'drawline'];
+const ACTION_GAMES = ['oddone', 'typerace', 'pitch', 'clock', 'kickoff', 'slice', 'hockey'];
 // Every award: how it's measured (one number per player, highest wins) and how it reads on screen
 const AWARDS = [
   { id: 'champ', icon: '🏆', title: 'Minigame Star', desc: 'Won the most games', unit: n => `${n} game${n === 1 ? '' : 's'} won`,
@@ -2204,6 +2288,8 @@ const AWARDS = [
   { id: 'eagle', icon: '👁️', title: 'Eagle Eye', desc: 'Found the most odd ones out', unit: n => `${n} found`, stat: 'finds' },
   { id: 'money', icon: '💰', title: 'Money Ball', desc: 'The most closest guesses in Ballpark (on the money counts double)', unit: n => `${n} point${n === 1 ? '' : 's'}`,
     value: (h, ids) => Object.fromEntries(ids.map(id => [id, stat(h, 'closest', id) + 2 * stat(h, 'money', id)])) },
+  { id: 'metronome', icon: '⏱️', title: 'Human Metronome', desc: 'The most rounds won in On The Dot (dead on counts double)', unit: n => `${n} point${n === 1 ? '' : 's'}`, stat: 'dots' },
+  { id: 'auctioneer', icon: '🔨', title: 'The Auctioneer', desc: 'The most closest bids in Going Once (on the money counts triple)', unit: n => `${n} point${n === 1 ? '' : 's'}`, stat: 'bids' },
   { id: 'buzzer', icon: '🔔', title: 'Buzzer Beater', desc: 'The most first answers in Earworm and Face Mash', unit: n => `${n} first${n === 1 ? '' : 's'}`, stat: 'firsts' },
   { id: 'survivor', icon: '🛟', title: 'Last One Standing', desc: 'Outlasted everyone in Spelling Bee or Clout', unit: n => `${n} win${n === 1 ? '' : 's'}`, stat: 'survivor' },
   { id: 'keys', icon: '⌨️', title: 'Fastest Fingers', desc: 'The top typing speed in Keyboard Derby', unit: n => `${n} words a minute`, stat: 'wpm' },
@@ -2320,12 +2406,12 @@ function votePublic(room) {
 }
 
 // Games you can play alone as a daily (the others need people to play against)
-const SOLO_GAMES = ['drawline', 'oddone', 'niche', 'ballpark', 'clout', 'typerace', 'spell', 'pitch', 'slice', 'faces', 'tune', 'clock'];
+const SOLO_GAMES = ['drawline', 'oddone', 'niche', 'ballpark', 'clout', 'typerace', 'spell', 'pitch', 'slice', 'faces', 'tune', 'clock', 'gavel'];
 
 // The show always runs in this order.
 const LINEUP = process.env.ANSWERS_LINEUP
   ? process.env.ANSWERS_LINEUP.split(',').filter(id => MODES[id]) // for testing one game at a time
-  : ['drawline', 'oddone', 'niche', 'ballpark', 'clout', 'typerace', 'spell', 'pitch', 'clock', 'kickoff', 'slice', 'faces', 'tune', 'poker'];
+  : ['drawline', 'oddone', 'niche', 'ballpark', 'gavel', 'clout', 'typerace', 'spell', 'pitch', 'clock', 'kickoff', 'slice', 'faces', 'tune', 'poker'];
 
 // Average distance from the real line as a share of the chart's height.
 // Off by 5% on average → 875 points, off by 40% or more → 0.

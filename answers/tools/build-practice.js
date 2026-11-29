@@ -45,10 +45,12 @@ const PUB = path.join(ROOT, 'public');
   for (const m of merges) { copy('faces/merges/' + m.file); for (const p of m.people) if (!fs.existsSync(path.join(OUT, 'faces/people', p.face))) copy('faces/people/' + p.face); }
   const week = server.weekNumber();
   console.log('copied', merges.length, 'face merges');
+  // Going Once: the car photos
+  for (const c of require(path.join(ROOT, 'cars.js'))) copy('cars/' + c.id + '.jpg');
   // Server modules, wrapped for the in-page loader. itunes and wiki are swapped for stand-ins.
   const mods = {};
   const wrap = src => `function (module, exports, require, process, setInterval) {\nconst __dirname = '.';\n${src}\n}`;
-  for (const name of ['server', 'datasets', 'niche-prompts', 'passages', 'people', 'songs', 'spelling-words', 'ballpark-questions', 'clout-data']) {
+  for (const name of ['server', 'datasets', 'niche-prompts', 'passages', 'people', 'songs', 'spelling-words', 'ballpark-questions', 'clout-data', 'cars']) {
     mods[name] = fs.readFileSync(path.join(ROOT, name + '.js'), 'utf8');
   }
   mods['public/js/shared/objects'] = fs.readFileSync(path.join(PUB, 'js/shared/objects.js'), 'utf8');
@@ -56,7 +58,7 @@ const PUB = path.join(ROOT, 'public');
   mods['public/js/shared/poker'] = fs.readFileSync(path.join(PUB, 'js/shared/poker.js'), 'utf8');
   mods.itunes = 'module.exports = { find: async () => null, clip: async () => { throw new Error("no music in practice mode"); } };';
   mods.wiki = 'module.exports = { find: async () => null, photo: async () => ({}), ready: () => false, lookupAll: async () => {} };';
-  const data = `window.PRACTICE_LINEUP = 'drawline,oddone,niche,ballpark,clout,typerace,spell,pitch,kickoff,slice,faces,poker';
+  const data = `window.PRACTICE_LINEUP = 'drawline,oddone,niche,ballpark,gavel,clout,typerace,spell,pitch,clock,kickoff,slice,faces,poker';
 window.PRACTICE_MERGES = ${JSON.stringify(merges)};
 window.PRACTICE_MODULES = {
 ${Object.entries(mods).map(([k, v]) => `  ${JSON.stringify(k)}: ${wrap(v)}`).join(',\n')}
