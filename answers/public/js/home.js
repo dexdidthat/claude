@@ -12,7 +12,7 @@
     { id: 'clout', long: 'Two things, one question: which gets looked up more? Call higher or lower and see how long your streak lasts.', name: 'Clout', desc: 'Higher or lower? How long can you last?', color: '#ff2e88' },
     { id: 'typerace', long: 'Type the passage as fast and accurately as you can. Faster and cleaner typing scores more points.', name: 'Keyboard Derby', desc: 'Type the passage as fast as you can.', color: '#ff8c42' },
     { id: 'spell', long: 'Hear the word, then spell it. Ask for a sentence if you need one. One slip and you’re out.', name: 'Spelling Bee', desc: 'Hear the word. Spell it. Don\'t slip.', color: '#ffd23f' },
-    { id: 'pitch', long: 'Listen to a note, then slide along the keys to find it again. Closer is more points.', name: 'Pitch Finder', desc: 'Hear a note, then find it again.', color: '#2ec4b6' },
+    { id: 'pitch', long: 'Listen to a note, then drag the sound wave up or down until it matches. The closer you get, the more points you score.', name: 'Pitch Finder', desc: 'Hear a note, then find it again.', color: '#2ec4b6' },
     { id: 'slice', long: 'One cut through an odd-shaped thing. Make both sides weigh the same.', name: 'Fair Split', desc: 'Cut it so both sides weigh the same.', color: '#ffb627' },
     { id: 'faces', long: 'Two famous faces blended into one. Name either of them as the picture sharpens.', name: 'Face Mash', desc: 'Two famous faces in one. Who are they?', color: '#ff7ac6' },
     { id: 'tune', long: 'A few seconds of a song. Name it before everyone else does.', name: 'Earworm', desc: 'Name the song from a few seconds.', color: '#b88cff', server: true },
@@ -160,7 +160,7 @@
     $('hubKick').textContent = (pick ? "Today's pick · " : '') + new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
     $('hubTitle').textContent = g.name;
     $('hubBlurb').textContent = g.long || g.desc;
-    $('hubPlay').innerHTML = `${t != null ? 'Play again' : "Play today's"} <i>▶</i>`;
+    $('hubPlay').innerHTML = `${$('hubTest').checked ? 'Play a new one' : t != null ? 'Play again' : "Play today's"} <i>▶</i>`;
     $('hubBest').textContent = fmt(t != null ? t : rec.best);
     $('hubBestLabel').textContent = t != null ? 'today' : 'your best';
     document.querySelectorAll('#hubGrid .hub-tile').forEach(el => el.classList.toggle('on', el.dataset.game === id));
@@ -188,13 +188,16 @@
   // one that's already showing starts it too.
   $('hubGrid').addEventListener('click', e => { const c = e.target.closest('[data-game]'); if (!c) return; if (featured === c.dataset.game) startDaily(c.dataset.game); else feature(c.dataset.game); });
   $('hubPlay').onclick = () => featured && startDaily(featured);
+  // Test mode: every play draws fresh content instead of today's fixed set (remembered on this computer)
+  $('hubTest').checked = localStorage.getItem('partynight-test') === '1';
+  $('hubTest').onchange = () => { localStorage.setItem('partynight-test', $('hubTest').checked ? '1' : '0'); feature(featured, true); };
 
 
   async function startDaily(game) {
     const name = ($('hubName').value.trim() || localStorage.getItem('answers-name') || 'Player').slice(0, 16);
     localStorage.setItem('answers-name', name);
     try {
-      A.save(await A.api('solo', { name, game, day: today(), ...A.savedLook() }));
+      A.save(await A.api('solo', { name, game, day: today(), fresh: $('hubTest').checked, ...A.savedLook() }));
       A.connect();
     } catch (err) { A.toast(err.message); }
   }

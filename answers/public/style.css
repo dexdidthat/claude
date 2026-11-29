@@ -2285,3 +2285,13 @@ body[data-screen="game"]:is([data-mode="faces"], [data-mode="kickoff"], [data-mo
 #mode-faces .mash-reveal img { max-height: min(30vh, 240px); object-fit: cover; object-position: 50% 25%; }
 /* Spelling Bee: "Up next" sits under the "Now spelling" card, off the stage, so it never covers anybody */
 #mode-spell .bee-queue { position: absolute; top: 158px; left: 18px; z-index: 6; flex-wrap: wrap; max-width: 300px; }
+
+/* Daily Games: the test-mode switch */
+.hub-test { margin-left: 18px; display: inline-flex; align-items: center; gap: 8px; font-size: .85rem; color: rgba(255,255,255,.6); cursor: pointer; user-select: none; }
+.hub-test input { position: absolute; opacity: 0; pointer-events: none; }
+.hub-test span { position: relative; width: 34px; height: 19px; border-radius: 999px; background: rgba(255,255,255,.18); transition: background .2s; flex: none; }
+.hub-test span::after { content: ''; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.hub-test input:checked + span { background: #ff7a3d; }
+.hub-test input:checked + span::after { transform: translateX(15px); }
+.hub-test input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
+.hub-test:has(input:checked) { color: #ffb38a; }

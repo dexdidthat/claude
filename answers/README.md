@@ -16,6 +16,8 @@ Party Night is built for a PC screen, and a phone gets **exactly the PC layout, 
 
 The right-hand door leads to every game on its own, as a daily: Track Record, Odd One Out, Niche, Ballpark, Clout, Keyboard Derby, Spelling Bee, Pitch Finder, Fair Split, Face Mash and Earworm (TO DA HOUSE! and Final Hand need other people, so they're multiplayer only).
 
+**Test mode** (the switch at the top of Daily Games, remembered on that computer): every play draws a fresh set of questions, topics, words or faces instead of the day's fixed set, so you can try a game over and over. Turn it off to go back to the daily set everyone shares.
+
 - **The same game for everyone each day.** A daily room has its own random-number generator seeded from the date and the game, so everyone who plays Ballpark on November 18 gets the same four questions, and tomorrow's are new. (Every random pick a game makes goes through that generator; multiplayer rooms stay truly random.)
 - **A showcase, not a grid of cards.** One game fills the top of the screen with a real in-game picture, its name, a couple of lines on how it plays, a Play button, and your streak, games played today and best score. It starts on today's pick (the next one you haven't played, from a different starting game each day). Underneath, all the games sit in one strip of in-game pictures, all visible at once, with your score on the ones you've played. **Clicking a game shows it up top** so you can read what it is first; Play (or clicking it again) starts it. The pictures are screenshots from the games themselves, in `public/img/daily/`.
 - **No waiting on other people.** As soon as you've answered, the game moves to the next step (the reveal, the next question), instead of running down the clock.

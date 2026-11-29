@@ -2482,7 +2482,8 @@ const actions = {
     const room = rooms.get(made.code);
     room.solo = { game, day };
     room.lineup = [game];
-    room.rng = seededRng(`daily:${day}:${game}`);
+    // Test mode (fresh): a new random set every play; otherwise everyone gets the same set that day
+    room.rng = seededRng(body.fresh ? `test:${game}:${Date.now()}:${Math.random()}` : `daily:${day}:${game}`);
     return made;
   },
 
