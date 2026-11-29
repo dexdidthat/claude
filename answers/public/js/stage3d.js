@@ -1741,6 +1741,40 @@ props.spell = (() => {
   };
   return g;
 })();
+props.clock = (() => {
+  // A chunky stopwatch: a glowing face, a hand that sweeps, the button on top clicking down
+  const g = new THREE.Group();
+  const body = outlined(new THREE.CylinderGeometry(1.5, 1.5, 0.55, 48), 0x9b8cff, 0.05); body.rotation.x = Math.PI / 2; g.add(body);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(1.22, 48), new THREE.MeshBasicMaterial({ color: 0xfff7e3 })); face.position.z = 0.29; g.add(face);
+  for (let i = 0; i < 12; i++) { const tk = new THREE.Mesh(new THREE.BoxGeometry(0.05, i % 3 ? 0.14 : 0.26, 0.02), flatInk); const a = i / 12 * Math.PI * 2; tk.position.set(Math.sin(a) * 1.03, Math.cos(a) * 1.03, 0.3); tk.rotation.z = -a; g.add(tk); }
+  const hand = new THREE.Group(); const hb = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.0, 0.03), new THREE.MeshBasicMaterial({ color: 0xff5d8f })); hb.position.y = 0.45; hand.add(hb); hand.position.z = 0.32; g.add(hand);
+  const hub = outlined(new THREE.CylinderGeometry(0.1, 0.1, 0.08, 16), 0x1d1a2e, 0.03); hub.rotation.x = Math.PI / 2; hub.position.z = 0.33; g.add(hub);
+  const stem = outlined(new THREE.CylinderGeometry(0.16, 0.16, 0.35, 16), 0xd8d2ff, 0.04); stem.position.y = 1.65; g.add(stem);
+  const btn = outlined(new THREE.CylinderGeometry(0.32, 0.32, 0.18, 24), 0xff5d8f, 0.04); btn.position.y = 1.9; g.add(btn);
+  g.userData.tick = t => {
+    hand.rotation.z = -((t * 1.2) % (Math.PI * 2));
+    btn.position.y = 1.9 - (Math.sin(t * 2.4) > 0.92 ? 0.08 : 0);
+    g.rotation.y = Math.sin(t * 0.6) * 0.35;
+  };
+  return g;
+})();
+props.gavel = (() => {
+  // An auctioneer's gavel tapping its sound block
+  const g = new THREE.Group();
+  const block = outlined(new THREE.CylinderGeometry(1.1, 1.2, 0.35, 40), 0x7a4a2a, 0.05); block.position.y = -0.9; g.add(block);
+  const ring = outlined(new THREE.TorusGeometry(1.0, 0.05, 8, 40), 0xe0b04a, 0.02); ring.rotation.x = Math.PI / 2; ring.position.y = -0.72; g.add(ring);
+  const arm = new THREE.Group(); arm.position.set(1.5, -0.4, 0); g.add(arm);
+  const handle = outlined(new THREE.CylinderGeometry(0.11, 0.14, 2.6, 16), 0x8b5a33, 0.04); handle.rotation.z = Math.PI / 2; handle.position.x = -1.3; arm.add(handle);
+  const head = outlined(new THREE.CylinderGeometry(0.42, 0.42, 1.2, 24), 0x6a3d20, 0.05); head.position.x = -2.4; arm.add(head);
+  for (const sx of [-0.62, 0.62]) { const band = outlined(new THREE.CylinderGeometry(0.44, 0.44, 0.12, 24), 0xe0b04a, 0.02); band.position.set(-2.4, sx * 0.75, 0); arm.add(band); }
+  g.userData.tick = t => {
+    const k = (t * 1.1) % 1; // a quick tap down, then a slow lift
+    arm.rotation.z = k < 0.12 ? 0.55 * (1 - k / 0.12) : 0.55 * Math.min(1, (k - 0.12) / 0.5);
+    block.position.y = -0.9 - (k < 0.16 && k > 0.1 ? 0.04 : 0);
+    g.rotation.y = Math.sin(t * 0.5) * 0.4;
+  };
+  return g;
+})();
 Object.values(props).forEach(p => {
   // Measure each picture once so it can be centered in the middle band and sized to fit
   const box = new THREE.Box3().setFromObject(p), size = box.getSize(new THREE.Vector3());

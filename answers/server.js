@@ -1622,6 +1622,105 @@ function ballNext(room, round) {
   else { round.stage = 'done'; round.ctx.reveal(room); }
 }
 
+// ---- On The Dot: watch a light stay on, then hold to match how long it was ----
+// Five rounds. A light comes on for a while (no clock, no numbers) and goes off; then everyone holds
+// a button for what feels like the same time. Closest to the real length scores the most.
+const DOT = { rounds: 5, leadIn: 1500, gap: 900, hold: 14, show: 7, max: 220, bonus: 40 };
+// Each round's length: short ones first, longer and harder later
+const DOT_RANGES = [[0.8, 2.0], [1.4, 3.0], [2.2, 4.2], [3.0, 5.6], [4.0, 7.5]];
+const DOT_QUIPS = [
+  [0.02, 'Right on the dot.'], [0.05, 'Basically a metronome.'], [0.1, 'Tight. Very tight.'], [0.18, 'Close enough to brag about.'],
+  [0.3, 'In the neighbourhood.'], [0.5, 'Your inner clock needs a battery.'], [Infinity, 'Were you even watching?'],
+];
+function dotPoints(target, ms) {
+  const err = Math.abs(ms / 1000 - target) / target;
+  return { err, points: Math.round(DOT.max * Math.pow(Math.max(0, 1 - err / 0.6), 1.6)) + (err <= 0.03 ? DOT.bonus : 0) };
+}
+
+MODES.clock = {
+  name: 'On The Dot',
+  howTo: 'Watch how long the light stays on. Then hold the button for the same time.',
+  seconds: 60,
+  setup(room, round) {
+    round.durs = DOT_RANGES.map(([a, b]) => Math.round((a + rnd() * (b - a)) * 100) / 100);
+    round.holds = new Map(); // playerId → [ms or null] per round
+    round.shown = [];
+    round.q = -1;
+  },
+  begin(room, round, ctx) { round.ctx = ctx; dotStart(room, round, 0); },
+  publicData(round) {
+    const q = round.q;
+    return {
+      stage: round.stage, q, count: round.durs.length,
+      // While the light is on, the client is told when it starts; its length only once it's over
+      // The light's length goes out lightly scrambled (like Pitch Finder's note) so every screen can switch
+      // it off at the same moment without the number sitting in plain sight
+      onAt: round.onAt || 0, span: q >= 0 ? hideWord(String(round.durs[q])) : null, holdUntil: round.holdUntil || 0,
+      locked: q >= 0 ? [...round.holds].filter(([, h]) => h[q] != null).map(([id]) => id) : [],
+      results: round.shown.slice(),
+    };
+  },
+  act(round, player, body, room) {
+    const i = Number(body.r), ms = Number(body.ms);
+    if (round.stage !== 'hold' || i !== round.q) return { error: 'Not now: wait for the light.' };
+    if (!(ms >= 50 && ms <= 30000)) return { error: 'Hold it a bit longer.' };
+    const list = round.holds.get(player.id) || [];
+    if (list[i] != null) return { error: 'One try per round.' };
+    list[i] = Math.round(ms);
+    round.holds.set(player.id, list);
+    const waiting = round.players.filter(id => { const p = room.players.get(id); return p && p.connections > 0 && (round.holds.get(id) || [])[i] == null; });
+    if (!waiting.length) round.ctx.setTimer(room, quick(room, 700), () => dotEnd(room, round, i));
+    return { ok: true };
+  },
+  skip(room, round) {
+    if (round.stage === 'watch') dotHold(room, round, round.q);
+    else if (round.stage === 'hold') dotEnd(room, round, round.q);
+    else if (round.stage === 'show') dotNext(room, round);
+  },
+  score(round) {
+    for (const id of round.players) round.points.set(id, 0);
+    for (const res of round.shown) for (const [id, g] of Object.entries(res.holds)) if (round.points.has(id)) round.points.set(id, round.points.get(id) + g.points);
+  },
+};
+
+function dotStart(room, round, i) {
+  round.q = i;
+  round.stage = 'watch';
+  round.onAt = Date.now() + DOT.leadIn;
+  round.offAt = round.onAt + round.durs[i] * 1000;
+  round.deadline = round.offAt;
+  round.ctx.setTimer(room, round.offAt - Date.now() + DOT.gap, () => dotHold(room, round, i));
+  round.ctx.broadcast(room);
+}
+function dotHold(room, round, i) {
+  if (room.round !== round || round.q !== i || round.stage !== 'watch') return;
+  round.stage = 'hold';
+  round.holdUntil = round.deadline = Date.now() + DOT.hold * 1000 + round.durs[i] * 1000;
+  round.ctx.setTimer(room, round.holdUntil - Date.now(), () => dotEnd(room, round, i));
+  round.ctx.broadcast(room);
+}
+function dotEnd(room, round, i) {
+  if (room.round !== round || round.q !== i || round.stage !== 'hold') return;
+  const target = round.durs[i], holds = {};
+  for (const [id, h] of round.holds) {
+    if (h[i] == null || !round.players.includes(id)) continue;
+    const { err, points } = dotPoints(target, h[i]);
+    holds[id] = { ms: h[i], err: Math.round(err * 1000) / 1000, points, quip: DOT_QUIPS.find(([e]) => err <= e)[1] };
+  }
+  const best = Math.min(Infinity, ...Object.values(holds).map(h => h.err));
+  for (const h of Object.values(holds)) h.best = h.err === best;
+  round.shown[i] = { target, holds };
+  round.stage = 'show';
+  round.deadline = Date.now() + DOT.show * 1000;
+  round.ctx.setTimer(room, DOT.show * 1000, () => dotNext(room, round));
+  round.ctx.broadcast(room);
+}
+function dotNext(room, round) {
+  if (room.round !== round || round.stage !== 'show') return;
+  if (round.q + 1 < round.durs.length) dotStart(room, round, round.q + 1);
+  else { round.stage = 'done'; round.ctx.reveal(room); }
+}
+
 // ---- Track Record helpers ----
 // Bets: a sure thing pays more, but a bad miss costs you.
 const TRACK_BETS = {
@@ -2221,12 +2320,12 @@ function votePublic(room) {
 }
 
 // Games you can play alone as a daily (the others need people to play against)
-const SOLO_GAMES = ['drawline', 'oddone', 'niche', 'ballpark', 'clout', 'typerace', 'spell', 'pitch', 'slice', 'faces', 'tune'];
+const SOLO_GAMES = ['drawline', 'oddone', 'niche', 'ballpark', 'clout', 'typerace', 'spell', 'pitch', 'slice', 'faces', 'tune', 'clock'];
 
 // The show always runs in this order.
 const LINEUP = process.env.ANSWERS_LINEUP
   ? process.env.ANSWERS_LINEUP.split(',').filter(id => MODES[id]) // for testing one game at a time
-  : ['drawline', 'oddone', 'niche', 'ballpark', 'clout', 'typerace', 'spell', 'pitch', 'kickoff', 'slice', 'faces', 'tune', 'poker'];
+  : ['drawline', 'oddone', 'niche', 'ballpark', 'clout', 'typerace', 'spell', 'pitch', 'clock', 'kickoff', 'slice', 'faces', 'tune', 'poker'];
 
 // Average distance from the real line as a share of the chart's height.
 // Off by 5% on average → 875 points, off by 40% or more → 0.
