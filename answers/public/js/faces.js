@@ -118,6 +118,7 @@
     $('mashReveal').hidden = !answered;
     if (answered && p.people && $('mashReveal').dataset.i !== String(i)) {
       $('mashReveal').dataset.i = i;
+      A.sawFace && A.sawFace(p.people.map(x => x.face).sort().join('+')); // don't serve this pair to this browser again
       $('mashReveal').innerHTML = '';
       $('mashReveal').innerHTML = [0, 1].map(j => `<figure><img src="${url('people/' + p.people[j].face)}" alt="">
         <figcaption><b>${A.escape(p.people[j].name)}</b><small>Photo: ${A.escape(p.people[j].credit)}</small></figcaption></figure>`).join('');

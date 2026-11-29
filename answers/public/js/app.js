@@ -8,10 +8,13 @@ window.A = (() => {
   let source = null;
 
   // ---------- helpers ----------
+  // Face Mash pictures this browser has already shown, so future games pick ones you haven't seen
+  A.seenFaces = () => { try { return JSON.parse(localStorage.getItem('partynight-seen-faces') || '[]'); } catch { return []; } };
+  A.sawFace = file => { const s = A.seenFaces().filter(f => f !== file); s.push(file); localStorage.setItem('partynight-seen-faces', JSON.stringify(s.slice(-600))); };
   A.api = async (action, body = {}) => {
     const res = await fetch('/api/' + action, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: A.session && A.session.code, playerId: A.session && A.session.playerId, ...body }),
+      body: JSON.stringify({ code: A.session && A.session.code, playerId: A.session && A.session.playerId, ...(/^(create|join|solo)$/.test(action) ? { seenFaces: A.seenFaces() } : {}), ...body }),
     });
     const data = await res.json().catch(() => ({ error: 'Something went wrong.' }));
     if (!res.ok || data.error) {

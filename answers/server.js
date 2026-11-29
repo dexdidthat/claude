@@ -391,6 +391,11 @@ MODES.faces = {
     room.usedMerges = room.usedMerges || new Set();
     let fresh = MERGES.map((_, i) => i).filter(i => !room.usedMerges.has(i));
     if (fresh.length < MASH.count) { room.usedMerges.clear(); fresh = MERGES.map((_, i) => i); }
+    // Faces nobody in the room has seen before (on any night) come first; ones someone has seen only if we run out
+    const seen = new Set(round.players.flatMap(id => [...((room.players.get(id) || {}).seenFaces || [])]));
+    const pairKey = i => MERGES[i].people.map(p => p.face).sort().join('+'); // the two people, whatever the file is called
+    const unseen = fresh.filter(i => !seen.has(pairKey(i)));
+    if (unseen.length >= MASH.count) fresh = unseen;
     const picks = [], people = new Set();
     for (const i of shuffle(fresh)) {
       // Nobody shows up twice in one game
@@ -2453,7 +2458,9 @@ function addPlayer(room, name, prefs = {}) {
     : COLORS.find(c => !used.has(c)) || COLORS[room.players.size % COLORS.length];
   const id = crypto.randomUUID();
   const look = Looks.clean(prefs.look, id);
-  room.players.set(id, { id, name: cleanName(name), color, look, total: 0, prevTotal: 0, connections: 0 });
+  // seenFaces: Face Mash pictures this person has already had (their browser remembers), so games skip them
+  const seenFaces = Array.isArray(prefs.seenFaces) ? prefs.seenFaces.filter(f => typeof f === 'string' && /^[0-9a-f]{10}\.jpg\+[0-9a-f]{10}\.jpg$/.test(f)).slice(-600) : [];
+  room.players.set(id, { id, name: cleanName(name), color, look, total: 0, prevTotal: 0, connections: 0, seenFaces: new Set(seenFaces) });
   return id;
 }
 

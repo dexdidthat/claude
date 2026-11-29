@@ -33,6 +33,7 @@ ONLY = [int(x) for x in sys.argv[3:] if x.isdigit()]
 MERGES = json.load(open(os.path.join(ROOT, 'public/faces/merges.json')))
 PEOPLE = json.loads(subprocess.check_output(['node', '-e', 'console.log(JSON.stringify(require("./people.js")))'], cwd=ROOT))
 STRENGTH = float(os.environ.get('STRENGTH', '0.42'))
+STYLE = os.environ.get('STYLE', '')  # 'studio': repaint the whole picture as a studio portrait
 ID_SCALE = float(os.environ.get('ID_SCALE', '0.85'))
 TRIES = int(os.environ.get('TRIES', '3'))
 STEPS = int(os.environ.get('STEPS', '30'))
@@ -171,7 +172,10 @@ def describe(wikis, who):
 
 def paint(init, emb, who, seed):
     pos = torch.from_numpy(emb).float().reshape(1, 1, 1, 512)
-    prompt = f'candid photo of a {who}, real skin texture with pores and fine lines, natural lighting, sharp focus, raw photo, dslr, photorealistic'
+    if STYLE == 'studio':  # a fresh portrait (like faces.wtf's): plain backdrop, even light, nothing left of either photo's setting
+        prompt = f'studio portrait photo of a {who}, head and shoulders, looking at the camera, plain soft grey backdrop, soft even studio lighting, real skin texture, sharp focus, photorealistic, 85mm'
+    else:
+        prompt = f'candid photo of a {who}, real skin texture with pores and fine lines, natural lighting, sharp focus, raw photo, dslr, photorealistic'
     g = torch.Generator().manual_seed(seed)
     if LCM: return pipe(prompt=prompt, image=init, strength=STRENGTH, num_inference_steps=max(STEPS, int(round(6 / STRENGTH))), guidance_scale=1.5,
                 ip_adapter_image_embeds=[torch.cat([torch.zeros_like(pos), pos])], generator=g).images[0]
