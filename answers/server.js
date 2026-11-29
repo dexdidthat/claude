@@ -14,6 +14,8 @@ const WORDS = require('./spelling-words');
 const BALLPARK = require('./ballpark-questions');
 let CARS = [];
 try { CARS = require('./cars').filter(c => c.price >= 1e6); } catch { CARS = []; } // Going Once's auction lots (tools/fetch-cars.py)
+let NEW_CARS = [];
+try { NEW_CARS = require('./everyday-cars'); } catch { NEW_CARS = []; } // and everyday cars at their new price (tools/fetch-everyday-cars.py)
 const wiki = require('./wiki');
 const itunes = require('./itunes');
 
@@ -1727,16 +1729,17 @@ function dotNext(room, round) {
 // ---- Going Once: guess what a real car sold for at auction ----
 // Five lots. Each is a real sale (photo, year, model, auction house); everyone bids what they think it
 // went for. Closeness is a ratio, like Ballpark; within 2% is "on the money".
-const GAV = { rounds: 5, leadIn: 900, answer: 25, show: 9, max: 240, closest: 40, money: 80, lo: 500000, hi: 200000000 };
+const GAV = { rounds: 5, leadIn: 900, answer: 25, show: 9, max: 240, closest: 40, money: 80, lo: 10000, hi: 200000000, everyday: 3 };
 MODES.gavel = {
   name: 'Going Once',
-  howTo: 'Guess what each car sold for at auction. The closer your bid, the more points.',
+  howTo: 'Guess what each car costs: brand new, or what a legend sold for at auction. Closer scores more.',
   seconds: 60,
   setup(room, round) {
     room.usedCars = room.usedCars || new Set();
-    let choices = CARS.filter(c => !room.usedCars.has(c.id));
-    if (choices.length < GAV.rounds) { room.usedCars.clear(); choices = CARS; }
-    round.lots = shuffle(choices.slice()).slice(0, GAV.rounds);
+    // Mostly everyday cars (what a new one costs), plus a couple of record-breaking auction legends
+    const pick = (list, n) => { let c = list.filter(x => !room.usedCars.has(x.id)); if (c.length < n) { list.forEach(x => room.usedCars.delete(x.id)); c = list; } return shuffle(c.slice()).slice(0, n); };
+    const everyday = pick(NEW_CARS, Math.min(NEW_CARS.length, CARS.length ? GAV.everyday : GAV.rounds));
+    round.lots = shuffle(everyday.concat(pick(CARS, GAV.rounds - everyday.length)));
     round.lots.forEach(c => room.usedCars.add(c.id));
     round.bids = new Map(); // playerId → [dollars or null] per lot
     round.shown = [];
@@ -1747,7 +1750,7 @@ MODES.gavel = {
     const q = round.q, c = q >= 0 ? round.lots[q] : null;
     return {
       stage: round.stage, q, count: round.lots.length, qStart: round.qStart || 0, lo: GAV.lo, hi: GAV.hi,
-      lot: c ? { id: c.id, name: c.name, year: c.year, sold: c.sold, auction: c.auction, where: c.where, credit: c.credit } : null,
+      lot: c ? { id: c.id, kind: c.kind || 'auction', name: c.name, year: c.year, sold: c.sold, auction: c.auction, where: c.where, credit: c.credit } : null,
       locked: q >= 0 ? [...round.bids].filter(([, b]) => b[q] != null).map(([id]) => id) : [],
       results: round.shown.slice(),
     };
@@ -1792,7 +1795,7 @@ function gavEnd(room, round, i) {
     // Full marks for the exact price, nothing at 5× off either way
     bids[id] = { value: b[i], pct: Math.round((b[i] / c.price - 1) * 1000) / 10, win, money, points: Math.round(GAV.max * Math.max(0, 1 - o / 0.7)) + (win ? GAV.closest : 0) + (money ? GAV.money : 0) };
   }
-  round.shown[i] = { id: c.id, name: c.name, year: c.year, price: c.price, sold: c.sold, auction: c.auction, bids };
+  round.shown[i] = { id: c.id, kind: c.kind || 'auction', name: c.name, year: c.year, price: c.price, sold: c.sold, auction: c.auction, bids };
   round.stage = 'show';
   round.deadline = Date.now() + GAV.show * 1000;
   round.ctx.setTimer(room, GAV.show * 1000, () => gavNext(room, round));

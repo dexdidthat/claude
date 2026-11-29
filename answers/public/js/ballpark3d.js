@@ -369,14 +369,60 @@ function play(host, q) {
   let fired = false, boardShown = false, roared = false;
   const cracked = new Set();
 
-  // On the money: a fireworks show across the whole sky, a gold banner, the scoreboard going wild
+  // On the money: the biggest moment in the game. A gold flash and freeze at contact, the ball burning a
+  // trail of sparks out of the park, then it bursts into a huge gold firework, the stadium lights strobe
+  // gold, coins and dollar bills rain down over the field, and ON THE MONEY slams in letter by letter.
+  const goldFlash = () => {
+    const f = document.createElement('div'); f.className = 'b3-goldflash'; wrap.appendChild(f);
+    setTimeout(() => f.remove(), 1400);
+  };
+  // Money rain: spinning gold coins and green bills, falling over the whole field
+  const cashTex = (() => {
+    const mk = draw => { const c = document.createElement('canvas'); c.width = 128; c.height = 128; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const coin = mk(x => { const g = x.createRadialGradient(54, 50, 6, 64, 64, 60); g.addColorStop(0, '#fff6c0'); g.addColorStop(0.5, '#ffd23f'); g.addColorStop(1, '#b8860b'); x.fillStyle = g; x.beginPath(); x.arc(64, 64, 58, 0, 7); x.fill(); x.strokeStyle = '#8a6100'; x.lineWidth = 6; x.stroke(); x.fillStyle = '#8a6100'; x.font = '900 70px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('$', 64, 68); });
+    const bill = mk(x => { x.fillStyle = '#5fae5a'; x.fillRect(4, 34, 120, 60); x.strokeStyle = '#2f6b2c'; x.lineWidth = 5; x.strokeRect(8, 38, 112, 52); x.fillStyle = '#d8f0c9'; x.beginPath(); x.ellipse(64, 64, 18, 20, 0, 0, 7); x.fill(); x.fillStyle = '#2f6b2c'; x.font = '900 28px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('$', 64, 66); });
+    return { coin, bill };
+  })();
+  const RAIN = 220;
+  const rain = ['coin', 'bill'].map(k => { const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(k === 'coin' ? 1.4 : 2.4, k === 'coin' ? 1.4 : 2.4), new THREE.MeshBasicMaterial({ map: cashTex[k], transparent: true, side: THREE.DoubleSide, depthWrite: false }), RAIN); m.visible = false; m.frustumCulled = false; scene.add(m); return { m, d: [] }; });
+  let rainT0 = null;
+  const startRain = () => {
+    rainT0 = 0;
+    for (const r of rain) { r.m.visible = true; r.d = Array.from({ length: RAIN }, () => ({ x: (Math.random() - 0.5) * 160, y: 45 + Math.random() * 70, z: -10 - Math.random() * 130, vy: 6 + Math.random() * 6, sw: Math.random() * 6, rx: Math.random() * 6, ry: Math.random() * 6, sp: 2 + Math.random() * 4 })); }
+  };
+  const rainM = new THREE.Matrix4(), rainQ = new THREE.Quaternion(), rainE = new THREE.Euler(), rainP = new THREE.Vector3(), rainS = new THREE.Vector3(1, 1, 1);
+  const tickRain = dt => {
+    if (rainT0 == null) return;
+    rainT0 += dt;
+    for (const r of rain) {
+      r.d.forEach((q, i) => {
+        q.y -= q.vy * dt; q.rx += q.sp * dt; q.ry += q.sp * 0.7 * dt;
+        rainP.set(q.x + Math.sin(rainT0 * 1.5 + q.sw) * 2, Math.max(-5, q.y), q.z);
+        rainQ.setFromEuler(rainE.set(q.rx, q.ry, 0)); rainM.compose(rainP, rainQ, rainS); r.m.setMatrixAt(i, rainM);
+      });
+      r.m.instanceMatrix.needsUpdate = true;
+      if (rainT0 > 14) r.m.visible = false;
+    }
+  };
   const onTheMoney = h => {
-    const hues = [0.12, 0.14, 0.0, 0.55, 0.8, 0.33];
-    for (let k = 0; k < 14; k++) setTimeout(() => cur && burst((Math.random() - 0.5) * 120, 40 + Math.random() * 40, -WALL - 20 - Math.random() * 60, hues[k % hues.length], 200, 11), k * 220);
-    shake = 1;
-    sound.roar(); setTimeout(() => cur && sound.roar(), 1200); sound.fanfare();
-    const b = document.createElement('div'); b.className = 'b3-money'; b.innerHTML = `<small>${h.g.name} nailed it</small><b>💰 ON THE MONEY! 💰</b>`; wrap.appendChild(b);
-    let flips = 0; const flip = () => { if (!cur || flips++ > 9) { if (cur) drawBoard(true); return; } drawBoard(true, flips % 2 ? '💰 ON THE MONEY' : null); setTimeout(flip, 320); }; flip();
+    // the ball bursts into a giant gold firework where it left the park, then the whole sky goes off
+    burst(h.land.x, h.land.y, h.land.z, 0.11, 600, 18);
+    setTimeout(() => cur && burst(h.land.x, h.land.y + 8, h.land.z, 0.13, 400, 12), 180);
+    const hues = [0.12, 0.14, 0.1, 0.55, 0.8, 0.33];
+    for (let k = 0; k < 18; k++) setTimeout(() => cur && burst((Math.random() - 0.5) * 140, 40 + Math.random() * 45, -WALL - 20 - Math.random() * 60, hues[k % hues.length], 220, 12), 300 + k * 200);
+    shake = 1.2;
+    startRain();
+    sound.roar(); setTimeout(() => cur && sound.roar(), 1200); setTimeout(() => cur && sound.roar(), 2600); sound.fanfare();
+    if (A.sfx) { A.sfx.play('sold'); setTimeout(() => A.sfx && A.sfx.play('great'), 500); }
+    // gold strobes across the screen, like the stadium lights going crazy
+    const strobe = document.createElement('div'); strobe.className = 'b3-strobe'; wrap.appendChild(strobe); setTimeout(() => strobe.remove(), 3600);
+    // the banner: every letter slams in on its own
+    const word = 'ON THE MONEY!';
+    const b = document.createElement('div'); b.className = 'b3-money big';
+    b.innerHTML = `<small>${h.g.name} nailed it</small><b>${[...word].map((ch, i) => `<span style="--i:${i}">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('')}</b>`;
+    wrap.appendChild(b);
+    setTimeout(() => { b.style.opacity = 0; setTimeout(() => b.remove(), 700); }, 5600);
+    let flips = 0; const flip = () => { if (!cur || flips++ > 13) { if (cur) drawBoard(true); return; } drawBoard(true, flips % 2 ? '💰 ON THE MONEY' : null); setTimeout(flip, 260); }; flip();
   };
   const resize = () => { const w = wrap.clientWidth || 800, h = wrap.clientHeight || 500; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   const ro = new ResizeObserver(resize); ro.observe(wrap); resize();
@@ -403,7 +449,7 @@ function play(host, q) {
     let speed = 1;
     for (const h of hits) {
       const s = simT - h.contact;
-      if (s >= 0 && s < 0.09) speed = Math.min(speed, 0.12);
+      if (s >= 0 && s < (h.money ? 0.35 : 0.09)) speed = Math.min(speed, h.money ? 0.05 : 0.12); // a money hit freezes for a beat
       if (h.money) { const k = s / h.dur; if (k > 0.1 && k < 0.95) speed = Math.min(speed, 0.55); } // the whole flight in slow motion
       else if (h.homer && h.feature) { const k = s / h.dur; if (k > 0.62 && k < 0.9) speed = Math.min(speed, 0.4); }
     }
@@ -444,7 +490,8 @@ function play(host, q) {
       if (pk >= 0 && pk < 1) { h.ball.visible = true; h.ball.position.lerpVectors(MOUND, h.cp, pk); h.ball.position.y += Math.sin(pk * Math.PI) * 0.25; h.ball.rotation.x -= dt * 40; }
       // Contact!
       if (s >= 0 && h.stage === 0) {
-        h.stage = 1; flash.material.opacity = 1; flash.scale.setScalar(h.homer ? 9 : 5);
+        h.stage = 1; flash.material.opacity = 1; flash.scale.setScalar(h.money ? 16 : h.homer ? 9 : 5);
+        if (h.money) { flash.material.color.set(0xffd23f); goldFlash(); } else flash.material.color.set(0xfff4d0);
         shake = h.homer ? 0.6 : h.feature ? 0.35 : 0.15;
         if (!cracked.has(h.contact)) { cracked.add(h.contact); sound.crack(Math.max(...hits.filter(x => x.contact === h.contact).map(x => acc(x.g.value)))); } // one crack for everyone
         if (h.homer && !roared) { roared = true; sound.roar(); }
@@ -455,6 +502,8 @@ function play(host, q) {
       if (h.stage === 1) {
         flight(h, s, bp);
         h.ball.visible = true; h.ball.position.copy(bp);
+        // On the money: the ball burns gold and sheds sparks the whole way out of the park
+        if (h.money && dt > 0) for (let q = 0; q < 6; q++) { const i = pn; pn = (pn + 1) % MAXP; pPos.set([bp.x + (Math.random() - 0.5) * 0.6, bp.y + (Math.random() - 0.5) * 0.6, bp.z + (Math.random() - 0.5) * 0.6], i * 3); pVel.set([(Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3], i * 3); const c = new THREE.Color().setHSL(0.09 + Math.random() * 0.06, 1, 0.55 + Math.random() * 0.2); pCol.set([c.r, c.g, c.b], i * 3); pLife[i] = 0.5 + Math.random() * 0.6; }
         h.ball.rotation.x += dt * 30; h.ball.rotation.y += dt * 11;
         h.trail.forEach((sp, k) => {
           const back = (k + 1) * 0.028, s2 = s - back;
@@ -500,6 +549,7 @@ function play(host, q) {
       pPos[i * 3] += pVel[i * 3] * dt; pPos[i * 3 + 1] += pVel[i * 3 + 1] * dt; pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt;
     }
     pGeo.attributes.position.needsUpdate = true;
+    tickRain(dt);
     if (Math.random() < 0.3) { for (let i = 0; i < 9; i++) { const k = (Math.random() * CN) | 0; flashPos.set([cPos[k * 3], cPos[k * 3 + 1], cPos[k * 3 + 2]], i * 3); } flashes.geometry.attributes.position.needsUpdate = true; }
 
     // Camera: a broadcast view behind the plate; it chases the big hits from behind and above the

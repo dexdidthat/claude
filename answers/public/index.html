@@ -386,8 +386,20 @@
               <h2 id="bpPrompt"></h2>
               <form id="bpForm" class="bp-form" autocomplete="off">
                 <div class="bp-field"><span id="bpDollar" hidden>$</span><input id="bpInput" inputmode="decimal" maxlength="30" spellcheck="false" placeholder="Your guess"><em id="bpUnit"></em></div>
+                <button id="bpCalcBtn" class="bp-calcbtn" type="button" title="Calculator">🧮</button>
                 <button class="btn primary" type="submit">Lock it in</button>
               </form>
+              <div id="bpCalc" class="bp-calc" hidden>
+                <div id="bpCalcShow" class="bp-calcshow"><span></span><b>0</b></div>
+                <div class="bp-keys">
+                  <button type="button" data-k="C" class="fn">C</button><button type="button" data-k="(" class="fn">(</button><button type="button" data-k=")" class="fn">)</button><button type="button" data-k="/" class="op">÷</button>
+                  <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="*" class="op">×</button>
+                  <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="-" class="op">−</button>
+                  <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="+" class="op">+</button>
+                  <button type="button" data-k="0">0</button><button type="button" data-k=".">.</button><button type="button" data-k="del" class="fn">⌫</button><button type="button" data-k="use" class="use">Use ↵</button>
+                  <button type="button" data-k="k" class="unit">thousand</button><button type="button" data-k="m" class="unit">million</button><button type="button" data-k="b" class="unit">billion</button><button type="button" data-k="t" class="unit">trillion</button>
+                </div>
+              </div>
               <p id="bpPreview" class="bp-preview"></p>
               <div id="bpLocked" class="niche-locked" hidden><span>Your guess:</span> <b id="bpMine"></b> <button id="bpChange" class="btn small ghost" type="button">Change</button></div>
               <div id="bpWho" class="niche-who"></div>
@@ -433,10 +445,10 @@
               </figure>
               <div class="gv-side">
                 <div id="gvBidBox" class="gv-bidbox">
-                  <div class="gv-label">Your bid</div>
+                  <div class="gv-label" id="gvLabelTop">Your bid</div>
                   <div id="gvAmount" class="gv-amount"></div>
                   <input id="gvSlider" class="gv-slider" type="range" min="0" max="1000" step="1" aria-label="Your bid">
-                  <div class="gv-scale"><span>$500K</span><span>$5M</span><span>$50M</span><span>$200M</span></div>
+                  <div class="gv-scale"><span>$10K</span><span>$100K</span><span>$1M</span><span>$10M</span><span>$200M</span></div>
                   <div class="gv-nudge"><button type="button" data-nudge="-1">− a bit</button><button type="button" data-nudge="1">+ a bit</button></div>
                   <button id="gvBid" class="btn primary" type="button">Place bid 🔨</button>
                 </div>

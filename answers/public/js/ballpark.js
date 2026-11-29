@@ -8,14 +8,32 @@
   const player = id => A.state.players.find(p => p.id === id);
 
   // "3 billion", "3b", "43k", "$2,077,618,725", "1.5 million" → a number
+  // A guess can be a plain number ("2500", "43k", "3 billion") or a sum worked out right in the box
+  // ("365*24", "3.2 billion / 4", "(12+8)*1.5k"): + − × ÷ and brackets, with k / m / b / t on any number.
+  const MULT = { k: 1e3, thousand: 1e3, m: 1e6, mil: 1e6, million: 1e6, b: 1e9, bil: 1e9, billion: 1e9, t: 1e12, trillion: 1e12 };
+  function calc(text) {
+    const src = String(text).toLowerCase().replace(/[$,\s]/g, '').replace(/dollars?/g, '').replace(/[×x]/g, '*').replace(/[÷]/g, '/').replace(/[−–]/g, '-');
+    let i = 0;
+    const num = () => {
+      const m = /^(\d*\.?\d+)(thousand|million|billion|trillion|mil|bil|k|m|b|t)?/.exec(src.slice(i));
+      if (!m) throw 0;
+      i += m[0].length;
+      return parseFloat(m[1]) * (MULT[m[2]] || 1);
+    };
+    const atom = () => {
+      if (src[i] === '(') { i++; const v = sum(); if (src[i++] !== ')') throw 0; return v; }
+      if (src[i] === '-') { i++; return -atom(); }
+      return num();
+    };
+    const product = () => { let v = atom(); while (src[i] === '*' || src[i] === '/') { const op = src[i++], w = atom(); v = op === '*' ? v * w : v / w; } return v; };
+    const sum = () => { let v = product(); while (src[i] === '+' || src[i] === '-') { const op = src[i++], w = product(); v = op === '+' ? v + w : v - w; } return v; };
+    try { const v = sum(); return i === src.length ? v : null; } catch { return null; }
+  }
   function parse(text) {
-    const t = String(text).toLowerCase().replace(/[$,\s]/g, '').replace(/dollars?$/, '');
-    const m = /^(\d*\.?\d+)(k|thousand|m|mil|million|b|bil|billion|t|trillion)?$/.exec(t);
-    if (!m) return null;
-    const mult = { k: 1e3, thousand: 1e3, m: 1e6, mil: 1e6, million: 1e6, b: 1e9, bil: 1e9, billion: 1e9, t: 1e12, trillion: 1e12 }[m[2]] || 1;
-    const n = parseFloat(m[1]) * mult;
+    const n = calc(text);
     return n > 0 && isFinite(n) ? n : null;
   }
+  A.calc = calc;
   const commas = n => Math.round(n).toLocaleString('en-US');
   function words(n) {
     for (const [v, w] of [[1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million']]) if (n >= v) return `${+(n / v).toFixed(n / v < 10 ? 2 : 1)} ${w}`;
@@ -106,10 +124,37 @@
 
   function preview() {
     const n = parse($('bpInput').value);
-    $('bpPreview').textContent = $('bpInput').value.trim() ? (n ? `${commas(n)}${n >= 1e6 ? ` (${words(n)})` : ''}` : 'Type a number, like 2500, 43k or 3 billion') : '';
+    const sum = /[-+*/×x÷()]/.test($('bpInput').value.replace(/^\s*-/, ''));
+    $('bpPreview').textContent = $('bpInput').value.trim() ? (n ? `${sum ? '= ' : ''}${commas(n)}${n >= 1e6 ? ` (${words(n)})` : ''}` : 'Type a number (2500, 43k, 3 billion) or a sum (365*24)') : '';
     $('bpPreview').classList.toggle('bad', !!$('bpInput').value.trim() && !n);
   }
   $('bpInput').addEventListener('input', preview);
+  // The calculator: a keypad that works out a sum and drops the answer into your guess
+  let calcText = '';
+  const showCalc = () => {
+    const v = A.calc(calcText);
+    $('bpCalcShow').querySelector('span').textContent = calcText.replace(/\*/g, '×').replace(/\//g, '÷') || ' ';
+    $('bpCalcShow').querySelector('b').textContent = calcText ? (v != null && isFinite(v) ? v.toLocaleString('en-US', { maximumFractionDigits: 4 }) : '…') : '0';
+  };
+  $('bpCalcBtn').onclick = () => {
+    const open = $('bpCalc').hidden;
+    $('bpCalc').hidden = !open;
+    $('bpCalcBtn').classList.toggle('on', open);
+    if (open) { calcText = $('bpInput').value.trim(); showCalc(); }
+  };
+  $('bpCalc').addEventListener('click', e => {
+    const b = e.target.closest('[data-k]'); if (!b) return;
+    const k = b.dataset.k;
+    if (k === 'C') calcText = '';
+    else if (k === 'del') calcText = calcText.slice(0, -1);
+    else if (k === 'use') {
+      const v = A.calc(calcText);
+      if (v > 0 && isFinite(v)) { $('bpInput').value = String(Math.round(v * 1000) / 1000); preview(); $('bpCalc').hidden = true; $('bpCalcBtn').classList.remove('on'); $('bpInput').focus(); }
+      else { $('bpCalcShow').classList.remove('shake'); void $('bpCalcShow').offsetWidth; $('bpCalcShow').classList.add('shake'); }
+      return;
+    } else calcText += k;
+    showCalc();
+  });
   $('bpForm').addEventListener('submit', async e => {
     e.preventDefault();
     const d = data(), n = parse($('bpInput').value);

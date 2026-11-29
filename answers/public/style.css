@@ -2403,3 +2403,37 @@ body[data-screen="game"][data-mode="gavel"] { background: radial-gradient(1100px
 #pkCards.mine:not(.peeking) .pk-card.back { animation: none; }
 #pkCards.mine:not(.peeking):hover .pk-card.back { transform: translateY(-4px); }
 .pk-potbig { padding: 3px 16px 5px; } .pk-potbig b { font-size: clamp(1.3rem, 2.4vw, 1.9rem); }
+
+/* Ballpark: the calculator */
+.bp-calcbtn { flex: none; width: 52px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); font-size: 1.4rem; cursor: pointer; }
+.bp-calcbtn.on { background: #f2c14e; border-color: #f2c14e; }
+.bp-calc { margin: 10px auto 0; width: min(360px, 100%); padding: 12px; border-radius: 18px; background: #0d1018; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 18px 40px rgba(0,0,0,.5); animation: dotUp .2s both; }
+.bp-calcshow { padding: 8px 12px 10px; border-radius: 12px; background: #05070c; text-align: right; margin-bottom: 10px; font-family: ui-monospace, Menlo, monospace; overflow: hidden; }
+.bp-calcshow span { display: block; color: rgba(255,255,255,.5); font-size: .9rem; min-height: 1.2em; white-space: nowrap; overflow: hidden; }
+.bp-calcshow b { display: block; color: #fff; font-size: 1.7rem; font-family: var(--display); font-variant-numeric: tabular-nums; }
+.bp-calcshow.shake { animation: bpShake .3s; }
+@keyframes bpShake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.bp-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.bp-keys button { padding: 11px 0; border-radius: 11px; border: 0; background: #1c2130; color: #fff; font: 700 1.15rem var(--display); cursor: pointer; transition: transform .06s, background .1s; }
+.bp-keys button:active { transform: scale(.94); }
+.bp-keys button.op { background: #3a2f12; color: #f2c14e; }
+.bp-keys button.fn { background: #262b3a; color: #b9c3dc; }
+.bp-keys button.use { background: #f2c14e; color: #1a1406; }
+.bp-keys button.unit { font-size: .78rem; padding: 8px 0; background: #161a26; color: #9fb4d9; }
+
+/* Ballpark: on the money */
+.b3-goldflash { position: absolute; inset: 0; z-index: 5; pointer-events: none; background: radial-gradient(circle at 50% 70%, rgba(255,240,180,.95), rgba(255,200,40,.55) 35%, rgba(255,170,0,0) 75%); animation: b3gold 1.3s ease-out forwards; }
+@keyframes b3gold { 0% { opacity: 0; } 8% { opacity: 1; } 100% { opacity: 0; } }
+.b3-strobe { position: absolute; inset: 0; z-index: 4; pointer-events: none; mix-blend-mode: screen;
+  background: radial-gradient(60% 50% at 15% 0%, rgba(255,210,63,.55), transparent 70%), radial-gradient(60% 50% at 85% 0%, rgba(255,210,63,.55), transparent 70%);
+  animation: b3strobe .3s steps(2) 11 both; }
+@keyframes b3strobe { 0% { opacity: 1; } 100% { opacity: 0; } }
+.b3-money.big { top: 16%; animation: none; }
+.b3-money.big b span { display: inline-block; animation: b3slam .5s cubic-bezier(.2,1.6,.4,1) both; animation-delay: calc(.15s + var(--i) * .07s); }
+@keyframes b3slam { 0% { opacity: 0; transform: translateY(-80px) scale(2.4) rotate(-12deg); } 60% { opacity: 1; } 100% { transform: none; } }
+.b3-money.big small { animation: b3fade .4s .1s both; }
+.b3-money.big em { display: block; margin-top: 6px; font: 800 1.3rem var(--display); color: #7dffb0; font-style: normal; text-shadow: 0 2px 10px rgba(0,0,0,.8); animation: b3fade .4s 1.2s both; }
+@keyframes b3fade { from { opacity: 0; transform: translateY(8px); } }
+.b3-money.big { transition: opacity .6s; }
+.b3-money.big b { background: none; -webkit-background-clip: initial; background-clip: initial; color: inherit; }
+.b3-money.big b span { background: linear-gradient(180deg, #fff6c0, #ffd23f 45%, #ff9a00); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 #7a4b00) drop-shadow(0 0 18px rgba(255,190,40,.7)); }

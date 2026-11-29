@@ -80,8 +80,10 @@
       const lot = d.lot;
       $('gvImg').src = url('cars/' + lot.id + '.jpg');
       $('gvLotNo').textContent = `LOT ${d.q + 1}`;
-      $('gvName').textContent = `${lot.year} ${lot.name}`;
-      $('gvSale').textContent = `${lot.auction}${lot.where ? ' · ' + lot.where : ''} · ${lot.sold}`;
+      const isNew = lot.kind === 'new';
+      $('gvName').textContent = isNew ? lot.name : `${lot.year} ${lot.name}`;
+      $('gvSale').textContent = isNew ? '🆕 Brand new · starting price (US, 2025)' : `🔨 Sold at auction · ${lot.auction}${lot.where ? ' · ' + lot.where : ''} · ${lot.sold}`;
+      $('gvLabelTop').textContent = isNew ? 'What does a new one cost?' : 'What did it sell for?';
       $('gvCredit').textContent = 'Photo: ' + lot.credit + ' · a car of this model, not always the one sold';
       const card = $('gvCard'); card.classList.remove('in'); void card.offsetWidth; card.classList.add('in');
       if (A.sfx) A.sfx.play('slide');
@@ -97,16 +99,17 @@
       local.shown = d.q;
       const rows = Object.entries(res.bids).sort((a, b) => Math.abs(Math.log(1 + a[1].pct / 100)) - Math.abs(Math.log(1 + b[1].pct / 100)));
       const P = Object.fromEntries(A.state.players.map(p => [p.id, p]));
-      $('gvReveal').innerHTML = `<div class="gv-label">Hammer price</div><div class="gv-price" id="gvPrice"></div>
+      $('gvReveal').innerHTML = `<div class="gv-label">${res.kind === 'new' ? 'Starting price' : 'Hammer price'}</div><div class="gv-price" id="gvPrice"></div>
         <ol class="gv-bids">${rows.map(([id, b], i) => P[id] ? `<li class="${b.win ? 'win' : ''} ${b.money ? 'money' : ''}" style="--c:${P[id].color}; --i:${i}">${A.avatar(P[id])}<b>${A.escape(nameOf(id))}</b><span>${short(b.value)}</span><em>${b.money ? '🎯 on the money' : `${b.pct > 0 ? '+' : ''}${b.pct}%`}</em><strong>+${b.points}</strong></li>` : '').join('')}</ol>
         ${rows.length ? '' : '<p class="gv-none">No bids on this one.</p>'}`;
       rollPrice($('gvPrice'), res.price);
       // The gavel comes down once the price has landed
       setTimeout(() => {
         if (local.shown !== d.q) return;
+        $('gvStamp').textContent = res.kind === 'new' ? 'PRICED' : 'SOLD';
         $('gvStamp').hidden = false;
         const me = res.bids[A.myId()];
-        if (A.sfx) { A.sfx.play('sold'); setTimeout(() => A.sfx.play(me && me.money ? 'great' : me && me.win ? 'good' : me ? 'pop' : 'pop'), 600); }
+        if (A.sfx) { A.sfx.play(res.kind === 'new' ? 'great' : 'sold'); setTimeout(() => A.sfx.play(me && me.money ? 'great' : me && me.win ? 'good' : me ? 'pop' : 'pop'), 600); }
       }, 1500);
     }
     const me = res && res.bids[A.myId()];

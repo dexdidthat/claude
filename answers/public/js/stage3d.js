@@ -1764,19 +1764,29 @@ props.clock = (() => {
   return g;
 })();
 props.gavel = (() => {
-  // An auctioneer's gavel tapping its sound block
+  // An auctioneer's gavel: it lifts slowly, then comes down hard on its sound block (a little bounce)
   const g = new THREE.Group();
   const block = outlined(new THREE.CylinderGeometry(1.1, 1.2, 0.35, 40), 0x7a4a2a, 0.05); block.position.y = -0.9; g.add(block);
   const ring = outlined(new THREE.TorusGeometry(1.0, 0.05, 8, 40), 0xe0b04a, 0.02); ring.rotation.x = Math.PI / 2; ring.position.y = -0.72; g.add(ring);
-  const arm = new THREE.Group(); arm.position.set(1.5, -0.4, 0); g.add(arm);
-  const handle = outlined(new THREE.CylinderGeometry(0.11, 0.14, 2.6, 16), 0x8b5a33, 0.04); handle.rotation.z = Math.PI / 2; handle.position.x = -1.3; arm.add(handle);
-  const head = outlined(new THREE.CylinderGeometry(0.42, 0.42, 1.2, 24), 0x6a3d20, 0.05); head.position.x = -2.4; arm.add(head);
-  for (const sx of [-0.62, 0.62]) { const band = outlined(new THREE.CylinderGeometry(0.44, 0.44, 0.12, 24), 0xe0b04a, 0.02); band.position.set(-2.4, sx * 0.75, 0); arm.add(band); }
+  // The pivot is at the grip; the head sits crosswise at the far end, right over the block
+  const arm = new THREE.Group(); arm.position.set(2.4, -0.3, 0); g.add(arm);
+  const handle = outlined(new THREE.CylinderGeometry(0.1, 0.13, 2.2, 16), 0x8b5a33, 0.04); handle.rotation.z = Math.PI / 2; handle.position.x = -1.1; arm.add(handle);
+  const head = outlined(new THREE.CylinderGeometry(0.42, 0.42, 1.15, 28), 0x6a3d20, 0.05); head.rotation.x = Math.PI / 2; head.position.x = -2.4; arm.add(head);
+  for (const z of [-0.42, 0.42]) { const band = outlined(new THREE.CylinderGeometry(0.44, 0.44, 0.1, 28), 0xe0b04a, 0.02); band.rotation.x = Math.PI / 2; band.position.set(-2.4, 0, z); arm.add(band); }
+  const ease = x => x * x * (3 - 2 * x);
   g.userData.tick = t => {
-    const k = (t * 1.1) % 1; // a quick tap down, then a slow lift
-    arm.rotation.z = k < 0.12 ? 0.55 * (1 - k / 0.12) : 0.55 * Math.min(1, (k - 0.12) / 0.5);
-    block.position.y = -0.9 - (k < 0.16 && k > 0.1 ? 0.04 : 0);
-    g.rotation.y = Math.sin(t * 0.5) * 0.4;
+    const k = (t * 0.8) % 1;
+    // up slowly (0 → 0.55), hold, then a fast strike (0.7 → 0.78), a tiny bounce, rest
+    let lift;
+    if (k < 0.55) lift = 0.75 * ease(k / 0.55);
+    else if (k < 0.7) lift = 0.75;
+    else if (k < 0.78) lift = 0.75 * (1 - Math.pow((k - 0.7) / 0.08, 2));
+    else if (k < 0.86) lift = 0.08 * Math.sin((k - 0.78) / 0.08 * Math.PI);
+    else lift = 0;
+    arm.rotation.z = -lift;
+    const hit = k >= 0.78 && k < 0.82;
+    block.position.y = -0.9 - (hit ? 0.04 : 0); ring.position.y = block.position.y + 0.18;
+    g.rotation.y = Math.sin(t * 0.5) * 0.35;
   };
   return g;
 })();
