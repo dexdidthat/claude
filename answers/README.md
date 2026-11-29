@@ -87,7 +87,7 @@ Everyone hunts in the **same crowd at the same moment**, and the first person to
 
 The crowds are packed so tightly that faces pile on top of each other. The odd one sits in the middle of the pile, so other faces keep sliding over it and hiding it.
 
-The odd one is a completely different face: different eyes, mouth and accessory. A small picture shows what everyone else looks like. A wrong tap freezes you for 1.5 seconds. When someone finds it, everyone's crowd stops with a ring around the odd one and "Ava found it! 2.4s". If nobody finds it in 25 seconds, it shows where it was. The round winner gets up to 330 points (faster is more). The crowd is the same size on every screen, so everyone really is looking at the same board.
+The odd one is a completely different face: different eyes, mouth and accessory. A small picture shows what everyone else looks like. The crowd only appears when the round starts, so nobody can scan it during the countdown. A wrong tap freezes you for 1.5 seconds. When someone finds it, everyone's crowd stops with a ring around the odd one and "Ava found it! 2.4s". If nobody finds it in 25 seconds, it shows where it was. The round winner gets up to 330 points (faster is more). The crowd is the same size on every screen, so everyone really is looking at the same board.
 
 ### Game 3: Niche (a rocket launch)
 
@@ -105,7 +105,7 @@ To rebuild the lists (for example a few months later, so new games show up):
    `curl -s https://dumps.wikimedia.org/other/pageview_complete/monthly/2026/2026-10/pageviews-202610-user.bz2 | lbzip2 -dc | awk '$1=="en.wikipedia" {v[$2]+=$5} END {for (t in v) if (v[t]>=20) print t "\t" v[t]}' > views.tsv`
 2. `NODE_USE_ENV_PROXY=1 node tools/build-niche.js .niche-cache views.tsv` rewrites `niche-prompts.js`. Wikipedia limits how fast you can ask for the lists, so the first run takes a while; everything it fetched is cached.
 
-The final reveal shows all three questions side by side with everyone's answers and a few deep cuts nobody said.
+The final reveal shows all three questions side by side with everyone's answers and a few deep cuts nobody said. Some popular titles that Wikipedia's lists miss (big anime like Tokyo Ghoul, for one) are added by hand in `niche-prompts.js`, with estimated views and common short names.
 
 ### Ballpark
 
@@ -116,6 +116,8 @@ Four questions with a number for an answer, one at a time, like "How many iPhone
 - **💰 On the money:** guess within 1% and your ball turns gold, flies in slow motion with a gold trail, lands deep in the stands and sets off a huge fireworks show, a fanfare and a double crowd roar, with a giant "ON THE MONEY!" banner and the scoreboard flashing. It's worth +100 points on top.
 - **Points follow how close you were:** a perfect guess gets 260, and it slides down smoothly to 0 at 10× off, so two nearly identical guesses get nearly identical points. The closest guess gets a 40-point bonus on top (ties share it).
 - Closeness is measured by ratio, so guessing 2 billion for 3 billion counts the same as 200 for 300.
+- **🧮 Calculator:** the guess box does sums ("12*3+4", "330m/12", brackets, k/m/b/t), showing "= result" underneath, and the 🧮 button opens a keypad with a **Use** button that puts the result in your guess.
+- The on-the-money moment is a full celebration: a freeze-frame and gold flash at contact, a spark trail, a giant burst and 18 fireworks, coins and bills raining down, a strobe and a letter-by-letter "ON THE MONEY" banner.
 - The reveal shows the real answer on the scoreboard, where it comes from (with a link where there is one), and each player's guess with the points it earned. There's no "how far off" or distance markers: players learn the scale by playing.
 - 127 questions in `ballpark-questions.js` (sports records, space, the human body, buildings, games, money and more), each with a source and an "as of" date for numbers that change. Each room avoids repeats.
 
@@ -127,6 +129,7 @@ Two cards face off: the **defending** topic shows how many people look it up eac
 
 - Miss and you're out (💀), but everyone gets **one lifeline** (🛟) that saves them the first time. If everyone still in misses, nobody goes out.
 - The revealed topic then defends against the next challenger. Matchups start far apart (8× or more) and get closer every round: Warm-up, 🌶️ Spicy, 🌶️🌶️ Hot, then 🔥🔥🔥 Too close to call.
+- **Your call shows on its side:** while everyone picks, each player's face moves to the ▲ HIGHER or ▼ LOWER side they chose, live, so it's obvious who picked what.
 - **The verdict doesn't take sides:** the reveal says which way it went ("It was ▼ LOWER by 7.7×") and names who called it ("✓ Ava, Leo called it"), and each right player's face gets a ✓ badge, so anyone watching (or already out) sees at a glance who got it right.
 - Points by finishing place, like the Spelling Bee: last one standing 1000, then 750, 550 and so on.
 - **The numbers** are free for now: monthly English Wikipedia page views (average day over the last 60 days, ×30), for about 780 topics in music, sports, movies and TV, people, food, animals, tech and games, places and random stuff. The list is in `tools/clout-topics.js`; `tools/fetch-clout.js` refreshes the numbers into `clout-data.js`. Later this can switch to real Google search volumes from a paid keyword service by changing only how `fetch-clout.js` looks numbers up.
@@ -162,10 +165,11 @@ A light comes on, glows and hums for a while, and goes off. No clock, no numbers
 
 ### Going Once (car auction)
 
-Five real cars that sold at real auctions. Each lot slides in with a photo, the year and model, and the auction house, place and year. Everyone bids what they think it went for on a slider that clicks through round amounts from $500K to $200M (or nudge it a step at a time). Then the hammer price rolls up digit by digit, the gavel comes down (SOLD!) and everyone's bid lines up against it.
+Five cars, mostly everyday ones: three are brand-new cars at their US starting price (a Corolla, a Tacoma, a Cybertruck, an Escalade…, labelled "🆕 Brand new · starting price") and two are record-breaking auction legends (with the auction house, place and year). Each lot slides in with a photo. Everyone bids on a slider that clicks through round amounts from $10K to $200M (or nudge it a step at a time). Then the hammer price rolls up digit by digit, the gavel comes down (SOLD!) and everyone's bid lines up against it.
 
 - Points follow how close your bid was as a ratio, like Ballpark (exact = 240, 5× off = 0), plus 40 for the closest bid and 80 for being within 2% ("on the money").
 - The lots come from Wikipedia's "List of most expensive cars sold at auction" (prices include the buyer's premium), one sale per model. The photo is a freely licensed picture of that model from its Wikipedia article, credited on screen, so it isn't always the exact car that sold. `tools/fetch-cars.py` rebuilds `cars.js` and `public/cars/`.
+- The everyday cars are in `everyday-cars.js` (18 models with each one's 2025 starting price, rounded to $500, and a freely licensed photo of the model). `tools/fetch-everyday-cars.py` rebuilds it; Wikimedia often refuses quick downloads from cloud servers, so models whose photo didn't download are left out, and running it again later picks them up.
 
 ### Sounds
 
@@ -226,11 +230,13 @@ Type either name (full name, nickname or just the surname). A guess that fully n
 - **The merges are made ahead of time, in two steps:**
   1. `tools/make-merges.py` does a real face morph: about 480 points are found on each face (MediaPipe Face Landmarker), both faces are warped into the shape halfway between them, skin tones are matched and the result is blended into one head. Heads turned opposite ways are mirrored to match, and pairs that won't merge cleanly are skipped.
   2. `tools/make-ai-merges.py` makes **one photoreal person who is genuinely half of each star**. It starts from a real-photo morph (one star's hair, lighting and backdrop, the face blended 50/50) and repaints it lightly at full quality, so the result keeps real skin texture. A face-recognition model (InsightFace) reads each star's face as an "identity" and a photoreal image model (Stable Diffusion 1.5, Realistic Vision, with IP-Adapter FaceID) repaints the blend toward a mix of the two. Free models, CPU only, about 2 minutes a face. (`LCM=1` is a faster mode, but it makes faces look airbrushed.)
+     **`STYLE=studio` (used for the current set)** repaints the whole picture instead (`STRENGTH=0.72`) as a fresh studio portrait: a new pose, plain backdrop, lighting and clothes. That way no merge carries over the hair, background or framing of either star's well-known photo, so the face alone has to give them away. The prompt always describes the pair's skin tone, so darker pairs stay true to it. About 5–10 minutes a face.
 - **`tools/make-mash-set.py` builds the whole set**, with two rules so friends can actually spot both people:
   - **Same complexion only.** Every person has a complexion rating from 1 to 6 (`tools/merge-skin.json`), and only people within one step of each other are paired. Mixing very different skin tones never looks like a real person, and the AI always drifted to one of them.
   - **The balance gate.** The face-recognition model scores how much the painted face looks like each star. Both scores must be strong (0.22 or more) and within 0.08 of each other. The picture starting from one star's head pulls toward that star, so the AI's identity mix starts leaning the other way, and every try steers it toward whoever is missing. If it still leans after four tries, it starts again from the other star's head; if that fails too, the pair is dropped.
-  - People used least are paired first, so everyone turns up about as often, and no pair repeats. Work is saved as it goes in `public/faces/next/` (not committed), so the job can be stopped and resumed; the finished set replaces `public/faces/merges/` in one go.
-- 200 merges of 54 people are in `public/faces/` (about 10 MB): every pair the same or a neighbouring complexion and within the balance gate. The builder made 250; the 50 with a visible flaw (a smeared or doubled face edge, a pale patch, a hand in the way) were taken out by eye. Each room works through them without repeats.
+  - People used least are paired first, so everyone turns up about as often, and no pair repeats. Work is saved as it goes in `public/faces/next/` (`MASH_NEXT=studio` uses `public/faces/studio/`; neither is committed), so the job can be stopped and resumed; the finished set replaces `public/faces/merges/` in one go.
+- 118 studio-style merges are in `public/faces/` (`tools/make-mash-set.py <models> <photos>` with `STYLE=studio STRENGTH=0.72 TARGET=120 MASH_NEXT=studio`): every pair the same or a neighbouring complexion and within the balance gate. The builder made 120; two were taken out by eye (a side profile and a face cropped too tight). Each room works through them without repeats.
+- **Faces you've seen aren't shown again:** your browser remembers every pair you've been shown (`partynight-seen-faces` in local storage) and sends the list when you create, join or start a daily. The server picks pairs nobody in the room has seen first, and only repeats once the room has seen them all.
 - Photos are each person's lead Wikipedia photo (freely licensed). `tools/merge-skip.json` lists people whose photo doesn't merge well (sunglasses, a microphone, a hand, a turned head); give them a better photo to bring them back.
 
 ### The finale vote
@@ -255,6 +261,8 @@ The poker finale: you play Texas Hold'em against each other with the points you'
 - **Fair for everyone:** side pots mean you can only win from each player what you put in yourself, and ties split. Short on points? You play with 100: the house covers it, so you can win with it but a loss never takes you below zero.
 - What you won or lost is added to your final score, so the leader can blow it and someone behind can steal the win. In practice mode the bots bet on how strong their hand is, bluff now and then, and call when the price is right.
 
+- **Keep your cards to yourself:** your two cards sit face down; hold them (or the P key) to peek, so a friend looking at your screen (or a screen share) can't read your hand. The pot is shown big in the middle of the screen, and everyone's seat faces the table.
+
 Hands are scored by `public/js/shared/poker.js` (best five of seven, plus the odds), shared by the server and the browser; the table is `public/js/poker3d.js`.
 
 ### Game 5: Earworm
@@ -274,7 +282,7 @@ Each show plays 5 songs, mixed across categories, never the same song (or two ve
 
 **Where the music comes from:** each song is a free 30-second preview from Apple's iTunes catalog, the same previews music stores play. The server finds the song, downloads the preview and streams it to players from its own address, so no title, link or video ever shows on screen. Apple allows about 20 searches a minute, so the server keeps spare songs in reserve, skips any that won't load, and remembers lookups in `.song-cache.json` (not committed).
 
-The server needs to reach `itunes.apple.com`, `audio-ssl.itunes.apple.com` and the album-art host `is*-ssl.mzstatic.com`. Normal hosting allows that. Behind a corporate proxy, start Node with `NODE_USE_ENV_PROXY=1`. Songs are listed in `songs.js`: add one with its category, the answer, a search term and a bit of text that must appear in the right recording's artist or title.
+The server needs to reach `itunes.apple.com`, `audio-ssl.itunes.apple.com` and the album-art host `is*-ssl.mzstatic.com`. Normal hosting allows that. Behind a corporate proxy, start Node with `NODE_USE_ENV_PROXY=1`. **It doesn't depend on Apple answering searches:** Apple blocks song searches from most cloud servers, so `song-index.json` ships every song's preview link already looked up, and the server only fetches the audio. If a clip still won't download, it tries again once and then hands the browser Apple's preview link directly. Songs are listed in `songs.js`: add one with its category, the answer, a search term and a bit of text that must appear in the right recording's artist or title.
 
 ## Look and feel
 
@@ -298,7 +306,7 @@ Every player is a **Noodle**: a tall rubber-hose cartoon character with noodle a
 - 👄 **Mouth**: smile, grin, open, shocked, smirk, tongue out, meh
 - 🦷 **Teeth**: none, buck teeth, gap tooth, braces, gold tooth, fangs, snaggle tooth
 - 🎩 **Hat**: party hat, cap, crown, top hat, beanie, cowboy, chef, viking, propeller (it spins), headphones, halo (it floats), flower, antenna, bow, horns, leaf
-- 🕶️ **Face**: specs, shades, star glasses, monocle, eyepatch, mustache, big blush
+- 🕶️ **Face**: specs, shades, star glasses, monocle, eyepatch, mustache, big blush (on a cyclops, glasses become one centered lens)
 - 👟 **Shoes**: bare feet, sneakers, boots
 
 **How the characters move:** each leg has a hip and a bending knee with its own shoe, so characters really walk: one foot in front of the other, knees bending, arms swinging opposite the legs and a gentle bob, with the step timed to the distance covered so feet don't slide. Walkers steer around each other and curve in front of the row instead of walking through people. In Niche each pilot sits in a seat in the cockpit (knees bent, hands on knees) inside the glass dome. In the lobby people now and then wander a step or two toward the audience (only to a free spot) and stroll back. At the finale the top three walk on from the wings (third, second, then the winner jogging in) and hop up onto their pedestals while everyone else walks in beside them. Moods: the biggest scorer of a round and the overall winner cheer with happy bounces, and whoever is in last place slumps, head hung and arms dangling.
@@ -312,7 +320,9 @@ There's also a 🎲 "Surprise me" button. Changes show up on the 3D stage for ev
 - **Standings:** 3D columns grow from each player's old score to their new one, with the player standing on top.
 - **Final:** an awards ceremony on the theater stage: round, fluted pedestals in gold, silver and bronze with gold trim and a medal (with ribbon) on the front of each, a spotlight beam on each of the top three, the sweeping theater lights and camera flashes, the winner bouncing and 3D confetti.
 
-If a browser can't do 3D, those screens fall back to flat versions.
+If a browser can't do 3D, those screens fall back to flat versions. **No hardware acceleration?** The game notices a software renderer (or a low frame rate) and switches every 3D scene to a light mode: lower resolution, no antialiasing and no shadows, with a tip to turn hardware acceleration on in the browser settings.
+
+**Timers stay fair:** each browser measures its clock against the server's several times and keeps the most reliable reading, so a slow connection can't eat into anyone's answer time.
 
 **Detail:** every hat and extra is built with real construction and painted textures: a knitted beanie with a ribbed cuff and a fluffy pom-pom, a stitched six-panel cap with a button and a star patch, a gold crown with faceted gems over a velvet cap, a felt top hat with a satin band and bow, a leather cowboy hat with a pinched crown and studded band, a riveted viking helmet with a nose guard and ridged horns, a spring antenna with a glowing bulb, a glowing halo with sparkles, padded headphones, and more. Teeth are rounded and shiny (braces have brackets on a wire, the gold tooth sparkles, fangs curve), glasses have frames, lens glare and arms that run back to the ears, the monocle has a chain, the mustache is a curled handlebar. Eyes have coloured irises and two catchlights, gloves have stitched fingers, sneakers have laces and treads, boots have laces. Shading is a crisper four-band toon with a rim light, and heads and bodies have a soft glossy highlight.
 
