@@ -8,7 +8,12 @@ const lookups = new Map(); // term → Promise<result | null>
 // Remember lookups on disk: Apple only allows about 20 searches a minute.
 let saved = {};
 try { saved = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8')); } catch {}
-for (const [k, v] of Object.entries(saved)) lookups.set(k, Promise.resolve(v));
+// song-index.json ships with the game: every song already looked up, so a fresh server (like a new Render
+// deploy) never has to search Apple, which limits searches and often refuses cloud servers outright.
+// Only the 30-second clips are downloaded at game time.
+let shipped = {};
+try { shipped = JSON.parse(fs.readFileSync(path.join(__dirname, 'song-index.json'), 'utf8')); } catch {}
+for (const [k, v] of Object.entries({ ...shipped, ...saved })) if (v) lookups.set(k, Promise.resolve(v));
 let saveTimer = null;
 function remember(key, value) {
   saved[key] = value;
@@ -47,8 +52,8 @@ function find(song) {
 
 function clip(previewUrl) {
   if (!clips.has(previewUrl)) {
-    const p = fetch(previewUrl, { signal: AbortSignal.timeout(15000) })
-      .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('preview ' + r.status))))
+    const get = () => fetch(previewUrl, { signal: AbortSignal.timeout(15000) }).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('preview ' + r.status))));
+    const p = get().catch(() => new Promise(r => setTimeout(r, 800)).then(get)) // one retry for a blip
       .then(b => Buffer.from(b))
       .catch(err => { clips.delete(previewUrl); throw err; });
     clips.set(previewUrl, p);

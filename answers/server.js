@@ -794,7 +794,8 @@ MODES.tune = {
         if (!info) continue;
         // Never the same recording (or the same answer) twice in one game
         if (round.songs.some(s => s.info.previewUrl === info.previewUrl || s.answer === x.song.answer)) continue;
-        try { await itunes.clip(info.previewUrl); } catch { continue; }
+        // Fetch the clip ahead of time; if this server can't, players' browsers fetch it from Apple themselves
+        try { await itunes.clip(info.previewUrl); } catch {}
         room.usedSongs.add(x.i);
         round.songs.push({ ...x.song, info });
         round.solves.push(new Map());
@@ -2815,7 +2816,7 @@ async function serveAudio(req, res, url) {
     return send(res, 404, { error: 'No such song.' });
   }
   let buf;
-  try { buf = await itunes.clip(r.songs[n].info.previewUrl); } catch { return send(res, 502, { error: 'Could not load the song.' }); }
+  try { buf = await itunes.clip(r.songs[n].info.previewUrl); } catch { res.writeHead(302, { Location: r.songs[n].info.previewUrl, 'Cache-Control': 'no-store' }); return res.end(); } // the browser gets it straight from Apple
   const headers = { 'Content-Type': 'audio/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=600' };
   const range = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
   if (range) {
