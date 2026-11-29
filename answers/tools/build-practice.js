@@ -51,7 +51,7 @@ const PUB = path.join(ROOT, 'public');
   const mods = {};
   const wrap = src => `function (module, exports, require, process, setInterval) {\nconst __dirname = '.';\n${src}\n}`;
   for (const name of ['server', 'datasets', 'niche-prompts', 'passages', 'people', 'songs', 'spelling-words', 'ballpark-questions', 'clout-data', 'cars', 'everyday-cars']) {
-    mods[name] = fs.readFileSync(path.join(ROOT, name + '.js'), 'utf8');
+    if (fs.existsSync(path.join(ROOT, name + '.js'))) mods[name] = fs.readFileSync(path.join(ROOT, name + '.js'), 'utf8'); // (optional lists may not be built yet)
   }
   mods['public/js/shared/objects'] = fs.readFileSync(path.join(PUB, 'js/shared/objects.js'), 'utf8');
   mods['public/js/shared/looks'] = fs.readFileSync(path.join(PUB, 'js/shared/looks.js'), 'utf8');
