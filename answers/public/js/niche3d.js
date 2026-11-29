@@ -157,8 +157,9 @@ function play(host, lanes, opts = {}) {
   host.innerHTML = ''; host.appendChild(wrap);
   const canvas = wrap.querySelector('canvas');
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch { wrap.remove(); return false; }
-  renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: A.gfx.aa() }); } catch { wrap.remove(); return false; }
+  renderer.setPixelRatio(A.gfx.ratio(1.5));
+  A.gfx.onChange(() => { try { renderer.setPixelRatio(A.gfx.ratio(1.5)); } catch {} });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();

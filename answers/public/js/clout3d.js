@@ -52,8 +52,9 @@ function build(host) {
   wrap.className = 'c3';
   wrap.innerHTML = '<canvas></canvas><div class="c3-labels"></div><div class="c3-ui"></div>';
   host.appendChild(wrap);
-  const renderer = new THREE.WebGLRenderer({ canvas: wrap.querySelector('canvas'), antialias: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const renderer = new THREE.WebGLRenderer({ canvas: wrap.querySelector('canvas'), antialias: A.gfx.aa() });
+  renderer.setPixelRatio(A.gfx.ratio(2));
+  A.gfx.onChange(() => { try { renderer.setPixelRatio(A.gfx.ratio(2)); } catch {} });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();

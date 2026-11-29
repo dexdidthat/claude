@@ -64,11 +64,12 @@ function build(host) {
   wrap.className = 'p3';
   wrap.innerHTML = '<canvas></canvas><div class="p3-labels"></div>';
   host.appendChild(wrap);
-  const renderer = new THREE.WebGLRenderer({ canvas: wrap.querySelector('canvas'), antialias: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const renderer = new THREE.WebGLRenderer({ canvas: wrap.querySelector('canvas'), antialias: A.gfx.aa() });
+  renderer.setPixelRatio(A.gfx.ratio(2));
+  A.gfx.onChange(low => { try { renderer.setPixelRatio(A.gfx.ratio(2)); renderer.shadowMap.enabled = !low; } catch {} });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !A.gfx.low; // shadows are the first thing to go on a slow computer
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0b0807);
   scene.fog = new THREE.Fog(0x0b0807, 22, 48);

@@ -1028,12 +1028,13 @@ function animateNoodle(b, t) {
 const canvas = document.getElementById('stage3d');
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: A.gfx.aa(), alpha: true });
 } catch (e) {
   document.body.classList.add('no3d');
   throw e;
 }
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.setPixelRatio(A.gfx.ratio(2));
+A.gfx.onChange(() => { try { renderer.setPixelRatio(A.gfx.ratio(2)); } catch {} });
 renderer.setClearColor(0x000000, 0);
 
 const scene = new THREE.Scene();

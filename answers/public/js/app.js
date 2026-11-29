@@ -76,6 +76,47 @@ window.A = (() => {
     for (const it of items) if (it.top != null) it.top = Math.max(4, it.top); // never pushed off the top of the screen
     for (const it of items) if (it.top != null) it.el.style.transform = `translate(${it.x}px, ${it.top}px) translate(-50%, 0)`;
   };
+  // ---------- graphics quality ----------
+  // Some computers draw 3D without the graphics card (hardware acceleration off, or no GPU driver). On those,
+  // every 3D scene switches to a light mode: fewer pixels, no edge smoothing, no shadows. It's picked from what
+  // the browser reports, and also turned on if the frame rate stays low for a few seconds.
+  A.gfx = (() => {
+    const g = { low: false, software: false, listeners: [] };
+    try {
+      const c = document.createElement('canvas');
+      g.software = !c.getContext('webgl', { failIfMajorPerformanceCaveat: true }) && !!c.getContext('webgl');
+      const gl = c.getContext('webgl');
+      const info = gl && gl.getExtension('WEBGL_debug_renderer_info');
+      const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+      if (/swiftshader|llvmpipe|softpipe|software|basic render|microsoft basic/i.test(name)) g.software = true;
+    } catch {}
+    const pref = localStorage.getItem('partynight-gfx');
+    g.low = pref === 'low' || (pref !== 'high' && g.software);
+    g.ratio = max => (g.low ? 0.85 : Math.min(max || 2, window.devicePixelRatio || 1));
+    g.aa = () => !g.low;
+    g.onChange = fn => g.listeners.push(fn);
+    g.set = low => { if (g.low === low) return; g.low = low; g.listeners.forEach(fn => { try { fn(low); } catch {} }); };
+    // Watch the frame rate while 3D is on screen: under ~22 fps for 4 seconds switches to light mode
+    let frames = 0, since = performance.now(), slow = 0;
+    (function watch(now) {
+      requestAnimationFrame(watch);
+      frames++;
+      if (now - since >= 1000) {
+        const fps = frames * 1000 / (now - since); frames = 0; since = now;
+        const busy = document.visibilityState === 'visible' && document.body.classList.contains('has3d-scene') || document.querySelector('.b3, .n3, .p3, .c3');
+        slow = busy && fps < 22 ? slow + 1 : 0;
+        if (slow >= 4 && !g.low && localStorage.getItem('partynight-gfx') !== 'high') { g.set(true); tip(); }
+      }
+    })(performance.now());
+    let tipped = false;
+    function tip() {
+      if (tipped || sessionStorage.getItem('gfx-tip')) return;
+      tipped = true; sessionStorage.setItem('gfx-tip', '1');
+      setTimeout(() => A.toast && A.toast('Running slow? Turn on hardware acceleration in your browser settings (Settings → System) for smooth 3D. Light mode is on for now.'), 1500);
+    }
+    if (g.software) tip();
+    return g;
+  })();
   A.cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
   // ---------- theme ----------

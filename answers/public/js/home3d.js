@@ -94,8 +94,9 @@ function build(host) {
   const { makeNoodle } = A.stage3d;
   const wrap = document.createElement('div'); wrap.className = 'home3d';
   host.querySelector('.home-wall').after(wrap);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const renderer = new THREE.WebGLRenderer({ antialias: A.gfx.aa(), alpha: true });
+  renderer.setPixelRatio(A.gfx.ratio(2));
+  A.gfx.onChange(() => { try { renderer.setPixelRatio(A.gfx.ratio(2)); } catch {} });
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   wrap.appendChild(renderer.domElement);

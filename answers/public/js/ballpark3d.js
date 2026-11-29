@@ -152,8 +152,9 @@ function play(host, q) {
   wrap.innerHTML = `<canvas></canvas><div class="b3-q">${q.questionHtml || ''}</div><div class="b3-labels"></div><div class="b3-answer"></div>${q.footHtml ? `<div class="b3-foot">${q.footHtml}</div>` : ''}`;
   host.innerHTML = ''; host.appendChild(wrap);
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas: wrap.querySelector('canvas'), antialias: true }); } catch { wrap.remove(); return false; }
-  renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1)); // sharper than 1, much smoother than 2
+  try { renderer = new THREE.WebGLRenderer({ canvas: wrap.querySelector('canvas'), antialias: A.gfx.aa() }); } catch { wrap.remove(); return false; }
+  renderer.setPixelRatio(A.gfx.ratio(1.5)); // sharper than 1, much smoother than 2
+  A.gfx.onChange(() => { try { renderer.setPixelRatio(A.gfx.ratio(1.5)); resize && resize(); } catch {} });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();
