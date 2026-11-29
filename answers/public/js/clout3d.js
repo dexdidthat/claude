@@ -171,6 +171,7 @@ function frame() {
   // People: in the middle row while picking; on their pad at the reveal; the wrong pad drops them
   const alive = v.players.filter(p => p.alive || p.fate === 'out');
   const row = alive.filter(p => !(sinceReveal >= 0 && p.pick));
+  const tags = [];
   alive.forEach(p => {
     const a = actor(p), n = a.n, u = n.userData;
     let tx, tz;
@@ -204,9 +205,10 @@ function frame() {
     if (a.label.dataset.t !== lab) { a.label.dataset.t = lab; a.label.textContent = lab; }
     const vv = new THREE.Vector3(a.x, a.y + 2.9, a.z).project(S.camera);
     a.label.style.opacity = n.visible ? '' : 0;
-    a.label.style.transform = `translate(${(vv.x * 0.5 + 0.5) * S.wrap.clientWidth}px, ${(-vv.y * 0.5 + 0.5) * S.wrap.clientHeight}px) translate(-50%, -100%)`;
     a.label.style.setProperty('--c', p.color);
+    tags.push({ el: a.label, x: (vv.x * 0.5 + 0.5) * S.wrap.clientWidth, y: (-vv.y * 0.5 + 0.5) * S.wrap.clientHeight });
   });
+  A.placeTags(tags); // never let two names sit on top of each other
   for (const [id, a] of S.actors) if (!alive.some(p => p.id === id)) { a.n.visible = false; a.label.style.opacity = 0; }
   // Confetti
   for (let i = 0; i < S.MAXP; i++) {

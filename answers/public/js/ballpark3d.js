@@ -316,7 +316,8 @@ function play(host, q) {
       } catch { who = null; }
     }
     const label = document.createElement('div');
-    label.className = 'b3-label' + (g.win ? ' win' : '');
+    label.className = 'b3-label tag' + (g.win ? ' win' : '');
+    label.style.setProperty('--c', g.color);
     label.innerHTML = `<b>${g.name}</b><span>${g.text}</span><small>${g.sub}</small><em>${money ? '💰 ON THE MONEY!' : 'HOME RUN!'}</em>`;
     wrap.querySelector('.b3-labels').appendChild(label);
     if (homer) label.classList.add('homer');
@@ -339,7 +340,7 @@ function play(host, q) {
         nd.position.set(3.6 + (i % 6) * 2.1, 0.04, 2.6 - Math.floor(i / 6) * 2.6);
         nd.rotation.y = -0.25; // facing the camera nd.scale.setScalar(0.9); nd.userData.phase = i * 1.3;
         scene.add(nd);
-        const label = document.createElement('div'); label.className = 'b3-label in idle'; label.innerHTML = `<b>${p.name}</b>`;
+        const label = document.createElement('div'); label.className = 'b3-label in idle'; label.style.setProperty('--c', p.color); label.innerHTML = `<b>${p.name}</b>`;
         wrap.querySelector('.b3-labels').appendChild(label);
         lineup.push({ id: p.id, nd, label, locked: false });
       } catch {}
@@ -389,7 +390,9 @@ function play(host, q) {
   const camPos = HOME_CAM.clone(), camLook = HOME_LOOK.clone(), camVel = new THREE.Vector3(), lookVel = new THREE.Vector3();
   // A smooth spring toward a target (no jerks when the target jumps)
   const spring = (pos, vel, target, dt, k) => { const w = k, x = pos.clone().sub(target); const a = x.multiplyScalar(-w * w).sub(vel.clone().multiplyScalar(2 * w)); vel.addScaledVector(a, dt); pos.addScaledVector(vel, dt); };
-  const project = (p, el, dy = 0) => { v.copy(p); v.y += dy; v.project(camera); const vis = v.z < 1; el.style.opacity = vis ? '' : 0; el.style.transform = `translate(${(v.x * 0.5 + 0.5) * wrap.clientWidth}px, ${(-v.y * 0.5 + 0.5) * wrap.clientHeight}px) translate(-50%, -100%)`; };
+  // Every name tag this frame goes through A.placeTags, so tags that land close together stack instead of overlapping
+  let tags = [];
+  const project = (p, el, dy = 0) => { v.copy(p); v.y += dy; v.project(camera); const vis = v.z < 1; el.style.opacity = vis ? '' : 0; if (vis) tags.push({ el, x: (v.x * 0.5 + 0.5) * wrap.clientWidth, y: (-v.y * 0.5 + 0.5) * wrap.clientHeight }); };
   const flashPos = new Float32Array(9 * 3); flashes.geometry.setAttribute('position', new THREE.BufferAttribute(flashPos, 3));
 
   const frame = () => {
@@ -407,6 +410,7 @@ function play(host, q) {
     const dt = cur.hold != null ? 0 : rdt * speed; if (cur.hold != null) simT = cur.hold; simT += dt;
     const t = simT;
     let focus = null;
+    tags = [];
     for (const h of hits) {
       const s = t - h.contact;
       // Batter steps in, waits, swings
@@ -427,6 +431,13 @@ function play(host, q) {
           h.bat.quaternion.setFromUnitVectors(X_AXIS, batDir);
           A.stage3d.animateNoodle(h.who, t);
         }
+      }
+      // Name tags: over the batter at the plate, then riding along with the ball, so you always know whose hit it is
+      if (h.stage < 2) {
+        const atPlate = h.who ? t > h.pitchAt - 0.7 && s < 0.25 : false;
+        if (atPlate) { h.label.classList.add('in'); project(new THREE.Vector3(h.batX, 2.55, 0.15), h.label); }
+        else if (h.stage === 1) { h.label.classList.add('in'); project(h.ball.position, h.label, 1.1); }
+        else h.label.classList.remove('in');
       }
       // The pitch
       const pk = (t - h.pitchAt) / PITCH;
@@ -453,7 +464,7 @@ function play(host, q) {
         if (!focus || h.feature) focus = h;
         if (s >= h.dur) {
           h.stage = 2; h.ball.visible = false; h.trail.forEach(sp => (sp.visible = false));
-          h.label.classList.add('in', 'scored');
+          h.label.classList.remove('tag'); h.label.classList.add('in', 'scored');
           if (h.money) onTheMoney(h);
           if (h.homer) { burst(h.land.x, h.land.y + 6, h.land.z, 0.12); setTimeout(() => cur && burst(h.land.x - 5, h.land.y + 10, h.land.z, 0.55), 250); if (h.who) h.who.userData.mood = 'cheer'; }
           else { puff(h.land.x, h.land.z); sound.thud(); }
@@ -475,6 +486,7 @@ function play(host, q) {
       project(new THREE.Vector3(m.nd.position.x, 2.9, m.nd.position.z), m.label);
       m.label.classList.toggle('locked', m.locked);
     }
+    A.placeTags(tags.filter(x => x.el.classList.contains('in')));
     flash.material.opacity = Math.max(0, flash.material.opacity - rdt * 6);
     // The scoreboard flips to the answer before anyone bats
     if (!boardShown && t > 0.8 && hits.length) { boardShown = true; drawBoard(true); }

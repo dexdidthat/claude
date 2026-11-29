@@ -443,7 +443,7 @@ body[data-screen="game"] { padding-bottom: 0; }
 .results { overflow: auto; flex: 1; padding: 6px 4px 10px; }
 
 /* Player tray */
-.tray { display: flex; justify-content: center; align-items: flex-end; gap: 6px; padding: 30px 240px 10px; min-height: 140px; }
+.tray { display: flex; justify-content: center; align-items: flex-end; gap: 6px; padding: 44px 240px 10px; min-height: 154px; position: relative; z-index: 4; }
 .token { position: relative; width: 92px; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .token .av { width: 76px; height: 76px; animation: bob 2.6s ease-in-out infinite; animation-delay: calc(var(--i) * -.37s); }
 .av-dot { display: block; border-radius: 50%; border: var(--border); }
@@ -451,7 +451,7 @@ body[data-screen="game"] { padding-bottom: 0; }
 .ttotal { font-size: .95rem; color: var(--muted); line-height: 1; }
 .token.me .tname { text-decoration: underline wavy var(--c); text-underline-offset: 3px; }
 .bubble {
-  position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, 4px); white-space: nowrap; font-size: 1rem;
+  position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, -10px); white-space: nowrap; font-size: 1rem; z-index: 2;
   background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0 9px; box-shadow: 0 6px 18px var(--shade);
 }
 .bubble::after { content: ''; position: absolute; left: 50%; top: 100%; width: 8px; height: 8px; background: var(--card);
@@ -2222,3 +2222,59 @@ body.has3d #final .screen-title { visibility: hidden; } /* the marquee over the 
 [data-theme="light"] .sm-card { background: #fff; }
 [data-theme="light"] .sm-presets button, [data-theme="light"] .sm-grid button, [data-theme="light"] .sm-order li, [data-theme="light"] .sm-finale { background: #f4f4f7; }
 body.setup-open #emoteBar, body.setup-open #masterVol { display: none !important; }
+
+/* Name tags that follow players through the animations, in the player's own color */
+.b3-label { border-color: var(--c, rgba(255,255,255,.12)); }
+.b3-label b::before, .c3-label::before, .n3-label b::before { content: ''; display: inline-block; width: .55em; height: .55em; border-radius: 50%; background: var(--c, transparent); margin-right: .35em; vertical-align: .05em; box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
+.b3-label.tag { padding: 3px 9px; transition: opacity .2s; }
+.b3-label.tag span, .b3-label.tag small, .b3-label.tag em { display: none; }
+.b3-label.tag b { font-size: .82rem; }
+.n3-who { position: absolute; left: 0; top: 0; padding: 2px 9px; border-radius: 9px; font-size: .8rem; font-weight: 800; color: #fff; white-space: nowrap; background: rgba(6,8,18,.8); border: 1.5px solid var(--c, #fff); opacity: 0; transition: opacity .25s; pointer-events: none; }
+.n3-who.in { opacity: 1; }
+.n3-who::before { content: ''; display: inline-block; width: .55em; height: .55em; border-radius: 50%; background: var(--c); margin-right: .35em; }
+.s3-label { box-shadow: 0 6px 18px var(--shade), inset 0 -4px 0 var(--c, transparent); padding-bottom: 6px; }
+.s3-label b::before { content: ''; display: inline-block; width: .6em; height: .6em; border-radius: 50%; background: var(--c, transparent); margin-right: .35em; vertical-align: .05em; }
+
+/* ---------- Pitch Finder: the scope ---------- */
+.pf-scope-wrap { width: min(1100px, 100%); margin-top: 28px; }
+.pf-scope { position: relative; height: clamp(200px, calc(100vh - 430px), 440px); border-radius: 22px; overflow: hidden; cursor: ns-resize; touch-action: none; user-select: none;
+  background: radial-gradient(120% 90% at 50% 50%, #0d1830 0%, #070b16 60%, #04060c 100%);
+  border: 1px solid rgba(120,200,255,.22); box-shadow: inset 0 0 60px rgba(40,120,255,.12), 0 18px 50px rgba(0,0,0,.45), 0 0 0 6px rgba(255,255,255,.03); }
+.pf-scope::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px); box-shadow: inset 0 0 90px rgba(0,0,0,.55); }
+.pf-scope .pf-wave { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: normal; opacity: 1; }
+.pf-scope .pf-ticks { position: absolute; right: 0; top: 10%; bottom: 10%; left: auto; width: 54px; pointer-events: none; inset: 10% 0 10% auto; }
+.pf-scope .pf-ticks i { position: absolute; right: 0; bottom: 0; left: auto; height: 1px; width: 8px; background: rgba(160,220,255,.28); }
+.pf-scope .pf-ticks i.sharp { width: 5px; height: 1px; background: rgba(160,220,255,.16); }
+.pf-scope .pf-ticks i.mid { width: 14px; background: rgba(160,220,255,.5); }
+.pf-scope .pf-ticks i.big { width: 20px; height: 2px; background: rgba(200,235,255,.8); }
+.pf-scope .pf-ticks em { display: block; position: absolute; right: 24px; bottom: 50%; left: auto; translate: 0 50%; font-style: normal; font-size: .7rem; font-weight: 700; color: rgba(200,235,255,.75); font-family: ui-monospace, Menlo, monospace; }
+.pf-scope .pf-knob { position: absolute; right: 8px; left: auto; top: auto; bottom: 50%; width: 22px; height: 22px; margin: 0; translate: 0 50%; border-radius: 50%;
+  background: var(--c, #fff); box-shadow: 0 0 0 3px rgba(255,255,255,.85), 0 0 22px var(--c, #fff), 0 0 44px var(--c, #fff); transition: bottom .06s linear; }
+.pf-scope .pf-read { position: absolute; right: 44px; left: auto; bottom: 50%; translate: 0 50%; display: flex; align-items: baseline; gap: 6px; padding: 4px 10px; border-radius: 10px;
+  background: rgba(4,8,18,.82); border: 1px solid rgba(160,220,255,.3); pointer-events: none; transition: bottom .06s linear; }
+.pf-scope-wrap.show .pf-knob, .pf-scope-wrap.show .pf-read, .pf-scope-wrap.listen .pf-knob, .pf-scope-wrap.listen .pf-read, .pf-scope-wrap.listen .pf-ticks { display: none; }
+.pf-scope .pf-shh { position: absolute; inset: 0; width: auto; height: auto; display: grid; place-content: center; gap: 6px; pointer-events: none; }
+.pf-scope .pf-shh b { font-size: clamp(2rem, 5vw, 3.2rem); text-shadow: 0 0 30px rgba(120,200,255,.6); translate: 0 -70px; }
+.pf-scope .pf-shh span { color: #9fc8ee; translate: 0 -70px; }
+.pf-hint { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; padding: 6px 14px; border-radius: 999px; font-size: .9rem; color: #cfe8ff; background: rgba(4,8,18,.7); border: 1px solid rgba(160,220,255,.25); pointer-events: none; animation: pfHint 1.6s ease-in-out infinite; }
+@keyframes pfHint { 50% { translate: -50% -5px; } }
+.pf-scope .pf-pins { position: absolute; inset: 0; pointer-events: none; }
+.pf-scope .pf-truth { position: absolute; left: auto; right: 64px; top: 0; bottom: auto; width: auto; height: auto; margin: 0; translate: 0 -150%; background: none; box-shadow: none; }
+.pf-scope .pf-truth span { position: static; transform: none; display: inline-block; padding: 3px 10px; border-radius: 999px; background: #ffd23f; color: #1b1300; font-family: var(--display); font-weight: 800; font-size: .85rem; box-shadow: 0 0 18px rgba(255,210,63,.6); }
+.pf-scope .pf-pin { position: absolute; left: 12px; top: 0; translate: 0 -50%; flex-direction: row; gap: 6px; padding: 2px 10px 2px 3px; border-radius: 999px; background: rgba(4,8,18,.85); border: 1.5px solid var(--c); animation: pfPinIn .4s ease-out both; }
+.pf-scope .pf-pin::before { display: none; }
+.pf-scope .pf-pin .av { width: 24px; height: 24px; }
+.pf-scope .pf-pin.best { box-shadow: 0 0 16px var(--c); }
+@keyframes pfPinIn { from { opacity: 0; translate: -14px -50%; } }
+.pf-scope-wrap.show .pf-verdict { margin-top: 14px; }
+.pf-stage .pf-verdict { margin-top: 12px; }
+/* Results: cards share the row so 6 players fit on one line (they still wrap for big groups) */
+.rcard { flex: 1 1 150px; min-width: 140px; max-width: 210px; width: auto; }
+/* Listening: the words sit on a dark card so the static never runs through them */
+.pf-scope .pf-shh { place-content: start center; padding-top: 18px; }
+.pf-scope .pf-shh b, .pf-scope .pf-shh span { translate: none; }
+.pf-scope .pf-shh b { padding: 4px 22px 0; border-radius: 16px 16px 0 0; background: rgba(4,8,18,.82); }
+.pf-scope .pf-shh span { padding: 0 22px 8px; border-radius: 0 0 16px 16px; background: rgba(4,8,18,.82); margin-top: -6px; text-align: center; }
+.token.me .tname { text-underline-offset: 2px; text-decoration-thickness: 1.5px; }
+.ttotal { margin-top: 3px; }

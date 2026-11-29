@@ -425,12 +425,16 @@
         <div id="mode-pitch" class="mode" hidden>
           <div id="pfStage" class="pf-stage">
             <div id="pfSteps" class="niche-steps"></div>
-            <div id="pfShh" class="pf-shh" hidden><b id="pfShhBig"></b><span id="pfShhSub"></span><i></i><i></i><i></i></div>
-            <div id="pfMeterWrap" class="pf-meter-wrap">
-              <div class="pf-ends"><span>Low</span><span>High</span></div>
-              <div id="pfMeter" class="pf-meter"><div id="pfFill" class="pf-fill"></div><canvas id="pfWave" class="pf-wave"></canvas><div id="pfTicks" class="pf-ticks"></div><div id="pfKnob" class="pf-knob"></div><div id="pfRead" class="pf-read"></div><div id="pfPins" class="pf-pins"></div></div>
-              <canvas id="pfKeys" class="pf-keys"></canvas>
-              <div id="pfHz" class="pf-hz"></div>
+            <div id="pfMeterWrap" class="pf-scope-wrap">
+              <div id="pfMeter" class="pf-scope">
+                <canvas id="pfWave" class="pf-wave"></canvas>
+                <div id="pfTicks" class="pf-ticks"></div>
+                <div id="pfKnob" class="pf-knob"><i></i></div>
+                <div id="pfRead" class="pf-read"></div>
+                <div id="pfPins" class="pf-pins"></div>
+                <div id="pfShh" class="pf-shh" hidden><b id="pfShhBig"></b><span id="pfShhSub"></span></div>
+                <div id="pfHint" class="pf-hint">↕ Drag the wave up or down</div>
+              </div>
               <p id="pfVerdict" class="pf-verdict"></p>
             </div>
             <div id="pfControls" class="pf-controls" hidden>

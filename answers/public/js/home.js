@@ -5,12 +5,12 @@
 (() => {
   const { $ } = A;
   const GAMES = [
-    { id: 'drawline', long: 'Each chart stops halfway. Draw where you think the line goes, then ride your track and see how close you got.', name: 'Track Record', desc: 'Draw the rest of the chart, then ride it.', color: '#ff5c7a' },
-    { id: 'oddone', long: 'A crowd of faces that all look the same, except one. Spot it before the clock runs out. Three rounds, each one busier.', name: 'Odd One Out', desc: 'Find the one face that doesn\'t match.', color: '#ff9fbd' },
+    { id: 'drawline', long: 'Each chart stops partway through. Draw where you think the line goes next. The closer your line is to what really happened, the more points you score.', name: 'Track Record', desc: 'Draw where the chart goes next.', color: '#ff5c7a' },
+    { id: 'oddone', long: 'A crowd of faces that all look the same, except one. Find it and tap it before time runs out. Three rounds, each one busier. Faster finds score more.', name: 'Odd One Out', desc: 'Find the one face that doesn\'t match.', color: '#ff9fbd' },
     { id: 'niche', long: 'Name something in the category that nobody else would think of. The deeper the cut, the bigger the score.', name: 'Niche', desc: 'Name the thing nobody else would.', color: '#4de1ff' },
-    { id: 'ballpark', long: 'Four questions with a number for an answer. Get close and you hit it out of the park. Way off and it barely leaves the bat.', name: 'Ballpark', desc: 'Guess the number. Hit it out of the park.', color: '#f2c14e' },
+    { id: 'ballpark', long: 'You get four questions, each with a number for an answer. Type your best guess. The closer you are to the real number, the more points you score.', name: 'Ballpark', desc: 'Guess the number. Closer scores more.', color: '#f2c14e' },
     { id: 'clout', long: 'Two things, one question: which gets looked up more? Call higher or lower and see how long your streak lasts.', name: 'Clout', desc: 'Higher or lower? How long can you last?', color: '#ff2e88' },
-    { id: 'typerace', long: 'One passage, one track. Type it fast and clean to cross the line first.', name: 'Keyboard Derby', desc: 'Type the passage as fast as you can.', color: '#ff8c42' },
+    { id: 'typerace', long: 'Type the passage as fast and accurately as you can. Faster and cleaner typing scores more points.', name: 'Keyboard Derby', desc: 'Type the passage as fast as you can.', color: '#ff8c42' },
     { id: 'spell', long: 'Hear the word, then spell it. Ask for a sentence if you need one. One slip and you’re out.', name: 'Spelling Bee', desc: 'Hear the word. Spell it. Don\'t slip.', color: '#ffd23f' },
     { id: 'pitch', long: 'Listen to a note, then slide along the keys to find it again. Closer is more points.', name: 'Pitch Finder', desc: 'Hear a note, then find it again.', color: '#2ec4b6' },
     { id: 'slice', long: 'One cut through an odd-shaped thing. Make both sides weigh the same.', name: 'Fair Split', desc: 'Cut it so both sides weigh the same.', color: '#ffb627' },

@@ -230,6 +230,11 @@ function play(host, lanes, opts = {}) {
     s.done = false; s.boomed = false; s.r.visible = true;
     s.label.className = 'n3-label' + (idle ? ' idle in' : '') + (s.bad ? ' bad' : '') + (tier ? ' t-' + tier.key : '');
     s.label.innerHTML = idle ? `<b>${l.title || ''}</b>` : `${tier ? `<em>${tier.name}</em>` : ''}<b>${l.title || ''}</b><small>${l.sub || ''}</small>`;
+    s.label.style.setProperty('--c', l.color);
+    // Before it lands, a small tag with the player's name rides along with the rocket
+    const p = A.state && A.state.players && A.state.players.find(x => x.id === l.id);
+    s.who.textContent = p ? (A.myId && p.id === A.myId() ? 'You' : p.name) : '';
+    s.who.style.setProperty('--c', l.color);
   };
   const ships = lanes.map((l, i) => {
     const x = xOf(i);
@@ -237,7 +242,9 @@ function play(host, lanes, opts = {}) {
     const tw = tower(); tw.position.set(x - 1.9, 0.3, -0.2); scene.add(tw);
     const label = document.createElement('div');
     wrap.querySelector('.n3-labels').appendChild(label);
-    const s = { i, x, r, tw, label, id: l.id };
+    const who = document.createElement('div'); who.className = 'n3-who';
+    wrap.querySelector('.n3-labels').appendChild(who);
+    const s = { i, x, r, tw, label, who, id: l.id };
     setup(s, l);
     return s;
   });
@@ -315,6 +322,12 @@ function play(host, lanes, opts = {}) {
       v.set(s.r.position.x + 1.6, (s.boomed ? Math.max(2, y + 2) : y + 4), 0).project(camera);
       s.label.style.transform = `translate(${(v.x * 0.5 + 0.5) * wrap.clientWidth}px, ${(-v.y * 0.5 + 0.5) * wrap.clientHeight}px) translate(0, -50%)`;
       s.label.style.visibility = v.z < 1 && v.y > -1.2 && v.y < 1.2 ? '' : 'hidden';
+      const tagOn = !idle && !s.done && !s.boomed && k > -0.6 && !!s.who.textContent && !(s.l.quiet && opts.final);
+      s.who.classList.toggle('in', tagOn);
+      if (tagOn) {
+        v.set(s.r.position.x, y + 3.4, 0).project(camera);
+        s.who.style.transform = `translate(${(v.x * 0.5 + 0.5) * wrap.clientWidth}px, ${(-v.y * 0.5 + 0.5) * wrap.clientHeight}px) translate(-50%, -100%)`;
+      }
     }
     // Particles
     for (const P of [fire, smoke]) {

@@ -2170,7 +2170,7 @@ function placeBee(state) {
     a.x = x; a.z = z; a.y = 0;
     a.scale = p.id === speller ? 0.95 : 0.6;
     a.beeGone = false; a.walkOff = gone;
-    a.labelText = p.id === speller ? null : `<b>${A.escape(p.name)}</b>`;
+    a.labelText = `<b>${A.escape(p.name)}</b>${p.id === speller ? '<span>🎤 spelling</span>' : ''}`;
     a.placed = true;
     groups.bee.add(a.blob);
   });
@@ -2411,6 +2411,7 @@ function loop() {
     Object.values(props).forEach(p => { if (p.visible) { p.userData.tick(t); const k = p.userData.fit * ease(since / 0.6); p.scale.setScalar(k); p.position.y = 0.5 - p.userData.cy * k; } });
   }
 
+  const tags = [];
   for (const a of actors.values()) {
     const b = a.blob;
     if (!b.parent) continue;
@@ -2491,10 +2492,11 @@ function loop() {
       if (mode === 'bee') v.set(a.labelX, (b.userData.height || 2.75) * a.ps + 0.2, a.labelZ).project(camera);
       const x = (v.x + 1) / 2 * window.innerWidth, yy = (1 - v.y) / 2 * window.innerHeight;
       a.label.style.display = mode === 'final' && a.rank === 0 ? 'none' : 'block'; // the champion's name is on the marquee
-      a.label.style.transform = `translate(${x}px, ${yy}px) translate(-50%, ${mode === 'lobby' ? '0' : '-100%'})`;
+      tags.push({ el: a.label, x, y: yy, below: mode === 'lobby' });
     } else a.label.style.display = 'none';
 
   }
+  A.placeTags(tags); // names that would overlap stack up instead, so everyone stays readable
   if (mode === 'final') confetti.tick(dt, t);
   renderer.render(scene, camera);
 }

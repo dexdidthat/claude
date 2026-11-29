@@ -50,6 +50,30 @@ window.A = (() => {
       <div class="rcells">${cells(p).join('')}</div>
       <div class="rpts">+${points[p.id] || 0}</div>
     </div>`).join('')}</div>`;
+  // Name tags over 3D characters: place each one (anchored at its bottom centre, x/y in pixels) and nudge
+  // any that would overlap upward, so two people standing close together never hide each other's names.
+  // items: [{ el, x, y }] with el already showing; the tags' sizes are measured once and cached.
+  A.placeTags = items => {
+    const live = items.filter(it => it.el.style.display !== 'none' && it.el.style.opacity !== '0' && it.el.style.visibility !== 'hidden');
+    for (const it of live) {
+      const key = it.el.className + it.el.innerHTML;
+      if (!it.el._tw || it.el._tt !== key) { it.el._tt = key; it.el._tw = it.el.offsetWidth; it.el._th = it.el.offsetHeight; }
+      it.w = it.el._tw; it.h = it.el._th; it.top = it.below ? it.y : it.y - it.h;
+    }
+    live.sort((a, b) => b.y - a.y); // lowest on screen first: those keep their spot, the ones behind move up
+    for (let i = 0; i < live.length; i++) {
+      const a = live[i];
+      for (let pass = 0; pass < 4; pass++) {
+        let moved = false;
+        for (let j = 0; j < i; j++) {
+          const b = live[j];
+          if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 4 && a.top + a.h > b.top - 3 && a.top < b.top + b.h) { a.top = b.top - a.h - 3; moved = true; }
+        }
+        if (!moved) break;
+      }
+    }
+    for (const it of items) if (it.top != null) it.el.style.transform = `translate(${it.x}px, ${it.top}px) translate(-50%, 0)`;
+  };
   A.cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
   // ---------- theme ----------

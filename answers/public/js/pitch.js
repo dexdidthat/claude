@@ -68,7 +68,7 @@
     const m = 69 + 12 * Math.log2(hz / 440), r = Math.round(m);
     return { name: NAMES[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1), cents: Math.round((m - r) * 100), midi: r };
   }
-  // The ruler under the meter: a tick for every semitone, note names on the Cs and As, Hz marks
+  // The rail up the right side of the scope: a tick for every semitone, note names on the Cs and As
   function ruler() {
     const d = data();
     if (!d.lo || local.ruler === d.lo + ':' + d.hi) return;
@@ -76,36 +76,46 @@
     let html = '';
     for (let m = Math.ceil(69 + 12 * Math.log2(d.lo / 440)); m <= 69 + 12 * Math.log2(d.hi / 440); m++) {
       const hz = 440 * Math.pow(2, (m - 69) / 12), pos = hzToPos(hz) * 100, n = noteOf(hz), big = n.name[0] === 'C' && !n.name.includes('♯'), a = n.name.startsWith('A') && !n.name.includes('♯');
-      html += `<i class="${big ? 'big' : a ? 'mid' : n.name.includes('♯') ? 'sharp' : ''}" style="left:${pos}%">${big || a ? `<em>${n.name}</em>` : ''}</i>`;
+      html += `<i class="${big ? 'big' : a ? 'mid' : n.name.includes('♯') ? 'sharp' : ''}" style="bottom:${pos}%">${big || a ? `<em>${n.name}</em>` : ''}</i>`;
     }
     $('pfTicks').innerHTML = html;
-    $('pfHz').innerHTML = [100, 150, 200, 300, 400, 500, 700, 1000].filter(h => h >= d.lo && h <= d.hi).map(h => `<span style="left:${hzToPos(h) * 100}%">${h} Hz</span>`).join('');
   }
+  // Where the wave sits: low notes at the bottom of the scope, high at the top
+  const PAD = 0.1; // keep the wave off the very top and bottom edges
+  const yOfPos = (p, H) => H * (1 - PAD - p * (1 - 2 * PAD));
   function setPos(p, sound) {
     local.pos = Math.max(0, Math.min(1, p));
-    $('pfKnob').style.left = (local.pos * 100) + '%';
-    $('pfFill').style.width = (local.pos * 100) + '%';
-    if (data().lo) { const hz = posToHz(local.pos), n = noteOf(hz); $('pfRead').innerHTML = `<b>${n.name}</b><span>${n.cents >= 0 ? '+' : ''}${n.cents}¢</span><small>${Math.round(hz)} Hz</small>`; $('pfRead').style.left = (local.pos * 100) + '%'; }
+    const pct = (PAD + local.pos * (1 - 2 * PAD)) * 100;
+    $('pfKnob').style.bottom = pct + '%';
+    if (data().lo) { const hz = posToHz(local.pos), n = noteOf(hz); $('pfRead').innerHTML = `<b>${n.name}</b><span>${n.cents >= 0 ? '+' : ''}${n.cents}¢</span><small>${Math.round(hz)} Hz</small>`; $('pfRead').style.bottom = pct + '%'; }
     if (sound) { if (!live) live = tone(posToHz(local.pos), 0, 0, 0.2); else live.set(posToHz(local.pos)); }
   }
   const stopLive = () => { if (live) { live.stop(); live = null; } };
   const meter = $('pfMeter');
-  const fromEvent = e => { const r = meter.getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
+  const fromEvent = e => { const r = meter.getBoundingClientRect(); return ((1 - PAD) - (e.clientY - r.top) / r.height) / (1 - 2 * PAD); };
   meter.addEventListener('pointerdown', e => {
     if (!canPlay() || data().stage !== 'answer') return;
-    meter.setPointerCapture(e.pointerId); local.dragging = true; local.touched = true;
+    meter.setPointerCapture(e.pointerId); local.dragging = true; local.touched = true; $('pfHint').hidden = true;
     setPos(fromEvent(e), true); e.preventDefault();
   });
   meter.addEventListener('pointermove', e => { if (local.dragging) setPos(fromEvent(e), true); });
   const endDrag = () => { local.dragging = false; stopLive(); };
   meter.addEventListener('pointerup', endDrag);
   meter.addEventListener('pointercancel', endDrag);
+  // The mouse wheel nudges it too, a little at a time
+  meter.addEventListener('wheel', e => {
+    if (!canPlay() || data().stage !== 'answer') return;
+    e.preventDefault(); local.touched = true;
+    setPos(local.pos - Math.sign(e.deltaY) * (e.shiftKey ? 0.002 : 0.008), true);
+    clearTimeout(local.keyStop); local.keyStop = setTimeout(stopLive, 500);
+  }, { passive: false });
   window.addEventListener('keydown', e => {
     if (!active() || data().stage !== 'answer' || !canPlay() || e.target.matches('input, textarea')) return;
     const step = e.shiftKey ? 0.002 : 0.01;
-    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+    const up = e.code === 'ArrowUp' || e.code === 'ArrowRight', down = e.code === 'ArrowDown' || e.code === 'ArrowLeft';
+    if (up || down) {
       e.preventDefault(); local.touched = true;
-      setPos(local.pos + (e.code === 'ArrowRight' ? step : -step), true);
+      setPos(local.pos + (up ? step : -step), true);
       clearTimeout(local.keyStop); local.keyStop = setTimeout(stopLive, 500);
     } else if (e.code === 'Enter') { e.preventDefault(); lock(); }
   });
@@ -123,12 +133,17 @@
     $('pfSteps').innerHTML = Array.from({ length: d.count }, (_, k) => `<span class="${k < d.q || (k === d.q && d.stage === 'show') ? 'done' : k === d.q ? 'now' : ''}">Note ${k + 1}</span>`).join('');
   }
 
-  function pins(res) {
-    // Everyone's guess as a pin on the meter, and the real note as a gold line
+  // At the reveal everyone's wave is drawn on the scope with the real note's gold wave; these are the
+  // name tags at the left end of each wave (nudged apart so they never cover each other)
+  function pins(res, H) {
     const P = Object.fromEntries(A.state.players.map(p => [p.id, p]));
-    const entries = Object.entries(res.guesses).sort((a, b) => Math.abs(a[1].off) - Math.abs(b[1].off));
-    return `<div class="pf-truth" style="left:${hzToPos(res.hz) * 100}%"><span>The note</span></div>` +
-      entries.map(([id, g], i) => P[id] ? `<div class="pf-pin ${i === 0 ? 'best' : ''}" style="left:${hzToPos(g.hz) * 100}%; --c:${P[id].color}; --row:${i % 3}">${A.avatar(P[id])}<b>${A.escape(id === A.myId() ? 'You' : P[id].name)}</b><small>+${g.points}</small></div>` : '').join('');
+    const entries = Object.entries(res.guesses).filter(([id]) => P[id]).sort((a, b) => Math.abs(a[1].off) - Math.abs(b[1].off));
+    const tags = entries.map(([id, g], i) => ({ id, g, i, y: yOfPos(hzToPos(g.hz), H) }));
+    tags.sort((a, b) => a.y - b.y);
+    for (let k = 1; k < tags.length; k++) if (tags[k].y - tags[k - 1].y < 30) tags[k].y = tags[k - 1].y + 30;
+    const over = tags.length ? Math.max(0, tags[tags.length - 1].y - (H - 16)) : 0;
+    return `<div class="pf-truth" style="top:${yOfPos(hzToPos(res.hz), H)}px"><span>🎯 The note · ${noteOf(res.hz).name}</span></div>` +
+      tags.map(t => `<div class="pf-pin ${t.i === 0 ? 'best' : ''}" style="top:${t.y - over}px; --c:${P[t.id].color}">${A.avatar(P[t.id])}<b>${A.escape(t.id === A.myId() ? 'You' : P[t.id].name)}</b><small>${Math.abs(t.g.off) < 25 ? '🎯 ' : ''}+${t.g.points}</small></div>`).join('');
   }
 
   function offText(c) {
@@ -159,19 +174,21 @@
     const listening = d.stage === 'listen', answering = d.stage === 'answer', showing = d.stage === 'show';
     $('pfShh').hidden = !listening;
     $('pfMeterWrap').classList.toggle('show', showing);
-    $('pfMeterWrap').hidden = listening;
+    $('pfMeterWrap').classList.toggle('listen', listening);
+    $('pfHint').hidden = !answering || !canPlay() || local.touched;
     $('pfControls').hidden = !answering || !canPlay();
     $('hudTimer').hidden = !answering;
     if (listening) {
       const before = now < d.toneAt;
       $('pfShh').className = 'pf-shh ' + (before ? '' : 'playing');
-      $('pfShhBig').textContent = before ? '🤫 Shhh…' : '🔊 Listen';
+      $('pfShhBig').textContent = before ? '🤫 Shhh…' : '🔊 Listen…';
       $('pfShhSub').textContent = before ? `Note ${d.q + 1} in ${Math.max(1, Math.ceil((d.toneAt - now) / 1000))}` : 'Remember this note';
     }
     const mine = local.locked[d.q];
     $('pfLock').textContent = mine ? 'Change my answer' : 'Lock it in';
-    $('pfMsg').textContent = answering ? (mine ? '✓ Locked in. You can still slide and change it.' : 'Drag along the meter (or use ← →) to hear each pitch. Find the one you heard.') : '';
-    $('pfPins').innerHTML = showing && d.results[d.q] ? pins(d.results[d.q]) : '';
+    $('pfMsg').textContent = answering ? (mine ? '✓ Locked in. You can still slide and change it.' : 'Drag the wave up or down (or use ↑ ↓) to change its pitch. Match the note you heard.') : '';
+    const pinsHtml = showing && d.results[d.q] ? pins(d.results[d.q], meter.clientHeight || 360) : '';
+    if ($('pfPins').dataset.h !== pinsHtml) { $('pfPins').dataset.h = pinsHtml; $('pfPins').innerHTML = pinsHtml; }
     if (showing && d.results[d.q] && local.shown !== d.q) {
       local.shown = d.q; stopLive();
       tone(d.results[d.q].hz, 0, 1.4, 0.2); // hear the real note again
@@ -195,71 +212,105 @@
     }));
   }
 
-  // ---------- the bar comes alive: a glowing wave and a piano under it ----------
-  // The wave only ever shows YOUR slider's pitch (never the note you heard): it tightens as you go
-  // higher, and swells around the knob while you're playing. The key under the knob lights up.
-  const wave = $('pfWave'), keys = $('pfKeys');
+  // ---------- the scope: a sound wave you steer ----------
+  // Your note is a glowing wave across the screen. Drag it up and it climbs, tightens and turns from
+  // warm red to icy violet; drag it down and it stretches out, deep and slow. It's quiet and lazy until
+  // you touch it, then it swells and throws sparks off its peaks. While the note plays everyone sees the
+  // same scrambled static pulsing to the beat of the sound (no peeking at the answer), and at the reveal
+  // the real note comes in as a gold wave with everybody's wave in their own color beside it.
+  const wave = $('pfWave');
   const sizeCanvas = (cv, cssW, cssH) => {
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (cv.width !== Math.round(cssW * dpr) || cv.height !== Math.round(cssH * dpr)) { cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr); }
     const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return x;
   };
-  let energy = 0, phase = 0, lastT = performance.now();
+  const hueOf = p => 8 + p * 262; // red at the bottom, through gold and green, to violet at the top
+  let energy = 0, phase = 0, lastT = performance.now(), shownY = null, sparks = [], showT = 0, showQ = -1;
+  const levelBuf = new Uint8Array(1024);
+  // One wave: centred on y, `cycles` across the screen, swelling where `focus` is
+  function drawWave(x, W, H, y, cycles, ph, amp, color, width, glow, alpha = 1, focus = null) {
+    const k = (cycles * Math.PI * 2) / W;
+    for (const [lw, a, blur] of [[width * 4.5, 0.12, 0], [width * 2, 0.35, 0], [width, 1, glow]]) {
+      x.beginPath();
+      for (let px = 0; px <= W; px += 2) {
+        const env = focus == null ? 1 : 0.35 + 0.65 * Math.exp(-Math.pow((px - focus) / (W * 0.33), 2));
+        const yy = y + Math.sin(px * k - ph) * amp * env * Math.min(1, px / 40, (W - px) / 40);
+        px ? x.lineTo(px, yy) : x.moveTo(px, yy);
+      }
+      x.globalAlpha = a * alpha; x.strokeStyle = color; x.lineWidth = lw; x.shadowColor = color; x.shadowBlur = blur;
+      x.stroke();
+    }
+    x.globalAlpha = 1; x.shadowBlur = 0;
+  }
   (function animate() {
     requestAnimationFrame(animate);
-    if (!active() || $('mode-pitch').hidden || $('pfMeterWrap').hidden || !data().lo) return;
+    if (!active() || $('mode-pitch').hidden || !data().lo) return;
     const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
     const W = meter.clientWidth, H = meter.clientHeight;
     if (!W) return;
-    const playing = !!live || local.dragging;
-    energy += ((playing ? 1 : 0.18) - energy) * Math.min(1, dt * 6);
-    const hz = posToHz(local.pos), kx = local.pos * W;
-    phase += dt * (2 + hz / 60);
-    // The wave
-    const x = sizeCanvas(wave, W, H);
+    const d = data(), x = sizeCanvas(wave, W, H);
     x.clearRect(0, 0, W, H);
-    const cycles = 3 + (Math.log(hz / data().lo) / Math.log(data().hi / data().lo)) * 26; // more waves higher up
-    const k = (cycles * Math.PI * 2) / W;
-    for (const [lw, alpha, blur] of [[7, 0.18, 0], [3.2, 0.5, 0], [1.6, 1, 8]]) {
+    // The scope's grid
+    x.strokeStyle = 'rgba(120,200,255,.07)'; x.lineWidth = 1;
+    for (let gx = 0; gx <= W; gx += W / 16) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, H); x.stroke(); }
+    for (let gy = 0; gy <= H; gy += H / 8) { x.beginPath(); x.moveTo(0, gy); x.lineTo(W, gy); x.stroke(); }
+    x.strokeStyle = 'rgba(120,200,255,.14)'; x.beginPath(); x.moveTo(0, H / 2); x.lineTo(W, H / 2); x.stroke();
+
+    if (d.stage === 'listen') {
+      // Static that pulses with how loud the note is right now: you can feel it, but not read it
+      let lvl = 0;
+      if (analyser) { analyser.getByteTimeDomainData(levelBuf); for (const v of levelBuf) lvl = Math.max(lvl, Math.abs(v - 128) / 128); }
       x.beginPath();
-      for (let px = 0; px <= W; px += 2) {
-        const env = 0.12 + 0.88 * Math.exp(-Math.pow((px - kx) / (W * 0.18), 2));
-        const y = H / 2 + Math.sin(px * k - phase) * (H * 0.36) * env * (0.25 + 0.75 * energy);
-        px ? x.lineTo(px, y) : x.moveTo(px, y);
+      for (let px = 0; px <= W; px += 3) { const yy = H / 2 + (Math.random() * 2 - 1) * (4 + lvl * H * 0.6) * Math.sin(px / W * Math.PI); px ? x.lineTo(px, yy) : x.moveTo(px, yy); }
+      x.strokeStyle = 'rgba(160,220,255,.75)'; x.lineWidth = 1.6; x.shadowColor = '#7fd4ff'; x.shadowBlur = 10; x.stroke(); x.shadowBlur = 0;
+      return;
+    }
+    const lo = d.lo, hi = d.hi, cyc = p => 2.2 + p * 15; // more waves across the screen the higher it goes
+    if (d.stage === 'show' && d.results[d.q]) {
+      // The reveal: the real note in gold, everyone else's wave in their color, the closest drawn last
+      if (showQ !== d.q) { showQ = d.q; showT = now; }
+      const k = Math.min(1, (now - showT) / 900), res = d.results[d.q];
+      phase += dt * 2.4;
+      const P = Object.fromEntries(A.state.players.map(p => [p.id, p]));
+      const entries = Object.entries(res.guesses).filter(([id]) => P[id]).sort((a, b) => Math.abs(b[1].off) - Math.abs(a[1].off));
+      for (const [id, g] of entries) {
+        const p = hzToPos(g.hz);
+        drawWave(x, W, H, yOfPos(p, H), cyc(p), phase, H * 0.05, P[id].color, id === A.myId() ? 2.6 : 1.8, 8, 0.85);
       }
-      x.strokeStyle = `rgba(255,255,255,${alpha * (0.45 + 0.55 * energy)})`; x.lineWidth = lw; x.shadowColor = 'rgba(255,255,255,.9)'; x.shadowBlur = blur;
-      x.stroke();
+      const tp = hzToPos(res.hz), ty = yOfPos(tp, H);
+      // The gold wave sweeps in from the left
+      x.save(); x.beginPath(); x.rect(0, 0, W * k, H); x.clip();
+      drawWave(x, W, H, ty, cyc(tp), phase, H * 0.075, '#ffd23f', 3.4, 22);
+      x.restore();
+      return;
     }
-    x.shadowBlur = 0;
-    // Glow around the knob while playing
-    const g = x.createRadialGradient(kx, H / 2, 0, kx, H / 2, H * 1.2);
-    g.addColorStop(0, `rgba(255,255,255,${0.35 * energy})`); g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g; x.fillRect(0, 0, W, H);
-    // The piano
-    const KH = 46, y = sizeCanvas(keys, W, KH), d = data();
-    y.clearRect(0, 0, W, KH);
-    const m0 = Math.ceil(69 + 12 * Math.log2(d.lo / 440)), m1 = Math.floor(69 + 12 * Math.log2(d.hi / 440));
-    const xOf = m => hzToPos(440 * Math.pow(2, (m - 69) / 12)) * W;
-    const black = m => [1, 3, 6, 8, 10].includes(((m % 12) + 12) % 12);
-    const near = noteOf(hz).midi;
-    // White keys reach halfway to the next white key on each side
-    const whites = []; for (let m = m0 - 1; m <= m1 + 1; m++) if (!black(m)) whites.push(m);
-    for (let i = 1; i < whites.length - 1; i++) {
-      const m = whites[i], l = (xOf(whites[i - 1]) + xOf(m)) / 2, r = (xOf(m) + xOf(whites[i + 1])) / 2;
-      const lit = m === near;
-      const gr = y.createLinearGradient(0, 0, 0, KH);
-      gr.addColorStop(0, lit ? '#ffe9a8' : '#f4f4f6'); gr.addColorStop(1, lit ? '#f2c14e' : '#cfd2da');
-      y.fillStyle = gr; y.fillRect(l + 0.5, 0, r - l - 1, KH - 2);
-      if (lit) { y.shadowColor = '#f2c14e'; y.shadowBlur = 14; y.fillRect(l + 0.5, 0, r - l - 1, KH - 2); y.shadowBlur = 0; }
-      y.fillStyle = 'rgba(0,0,0,.25)'; y.fillRect(l + 0.5, KH - 6, r - l - 1, 4);
-      const nm = noteOf(440 * Math.pow(2, (m - 69) / 12)).name;
-      if (nm.startsWith('C') || lit) { y.fillStyle = lit ? '#5a3a00' : '#6b6f7a'; y.font = '600 10px system-ui, sans-serif'; y.textAlign = 'center'; y.fillText(nm, (l + r) / 2, KH - 10); }
+    // Answering: your wave
+    const p = local.pos, playing = !!live || local.dragging;
+    energy += ((playing ? 1 : 0.3) - energy) * Math.min(1, dt * 5);
+    const hz = posToHz(p);
+    phase += dt * (1.5 + hz / 70) * (0.4 + 0.6 * energy);
+    const ty = yOfPos(p, H);
+    shownY = shownY == null ? ty : shownY + (ty - shownY) * Math.min(1, dt * 18);
+    const hue = hueOf(p), col = `hsl(${hue}, 95%, 64%)`;
+    const amp = H * (0.05 + 0.1 * energy);
+    // A soft band of light along the wave
+    const band = x.createLinearGradient(0, shownY - amp * 2.2, 0, shownY + amp * 2.2);
+    band.addColorStop(0, 'rgba(0,0,0,0)'); band.addColorStop(0.5, `hsla(${hue}, 95%, 60%, ${0.08 + 0.1 * energy})`); band.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = band; x.fillRect(0, shownY - amp * 2.2, W, amp * 4.4);
+    drawWave(x, W, H, shownY, cyc(p), phase, amp, col, 2.6, 18, 1, W * 0.62);
+    // A fainter echo a beat behind
+    drawWave(x, W, H, shownY, cyc(p), phase - 0.9, amp * 0.55, col, 1.2, 0, 0.35, W * 0.62);
+    // Sparks fly off the peaks while you're playing
+    if (playing && Math.random() < 0.7) {
+      const kk = (cyc(p) * Math.PI * 2) / W, n = Math.floor(Math.random() * cyc(p)), px = ((n + 0.25) * Math.PI * 2 + phase) / kk % W;
+      sparks.push({ x: px, y: shownY - amp, vx: (Math.random() - 0.5) * 60, vy: -40 - Math.random() * 80, life: 0.7, hue });
     }
-    for (let m = m0; m <= m1; m++) if (black(m)) {
-      const cx = xOf(m), bw = Math.max(5, (xOf(m + 1) - xOf(m - 1)) * 0.32), lit = m === near;
-      y.fillStyle = lit ? '#f2c14e' : '#1b1d24'; y.fillRect(cx - bw / 2, 0, bw, KH * 0.6);
-      y.fillStyle = 'rgba(255,255,255,.12)'; y.fillRect(cx - bw / 2 + 1, 1, bw - 2, 3);
+    sparks = sparks.filter(s => (s.life -= dt) > 0);
+    for (const s of sparks) {
+      s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 160 * dt;
+      x.fillStyle = `hsla(${s.hue}, 100%, 75%, ${s.life / 0.7})`; x.beginPath(); x.arc(s.x, s.y, 1.8, 0, Math.PI * 2); x.fill();
     }
+    $('pfKnob').style.setProperty('--c', col);
   })();
 
   A.modes.pitch = {

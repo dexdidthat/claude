@@ -37,7 +37,7 @@ const MODES = {
   // by drawing it, bet on how sure you are, then ride the real track and see who was closest.
   drawline: {
     name: 'Track Record',
-    howTo: 'Draw the rest of the track, bet on it, then ride the real one.',
+    howTo: 'Draw where the chart goes next, then bet on how close you are.',
     seconds: 40,
     rounds: 3, leadIn: 800, max: [180, 180, 200],
     setup(room, round) {

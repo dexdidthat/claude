@@ -210,7 +210,7 @@ Type either name (full name, nickname or just the surname). A guess that fully n
   - **Same complexion only.** Every person has a complexion rating from 1 to 6 (`tools/merge-skin.json`), and only people within one step of each other are paired. Mixing very different skin tones never looks like a real person, and the AI always drifted to one of them.
   - **The balance gate.** The face-recognition model scores how much the painted face looks like each star. Both scores must be strong (0.22 or more) and within 0.08 of each other. The picture starting from one star's head pulls toward that star, so the AI's identity mix starts leaning the other way, and every try steers it toward whoever is missing. If it still leans after four tries, it starts again from the other star's head; if that fails too, the pair is dropped.
   - People used least are paired first, so everyone turns up about as often, and no pair repeats. Work is saved as it goes in `public/faces/next/` (not committed), so the job can be stopped and resumed; the finished set replaces `public/faces/merges/` in one go.
-- 126 merges of 47 people are in `public/faces/` (about 5 MB). Each room works through them without repeats.
+- 217 merges of 54 people are in `public/faces/` (about 11 MB): every pair the same or a neighbouring complexion and within the balance gate. The builder made 250; the 33 with a visible flaw (a smeared or doubled face edge, a hand in the way) were taken out by eye. Each room works through them without repeats.
 - Photos are each person's lead Wikipedia photo (freely licensed). `tools/merge-skip.json` lists people whose photo doesn't merge well (sunglasses, a microphone, a hand, a turned head); give them a better photo to bring them back.
 
 ### The finale vote
