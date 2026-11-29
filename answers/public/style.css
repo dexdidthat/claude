@@ -2437,3 +2437,4 @@ body[data-screen="game"][data-mode="gavel"] { background: radial-gradient(1100px
 .b3-money.big { transition: opacity .6s; }
 .b3-money.big b { background: none; -webkit-background-clip: initial; background-clip: initial; color: inherit; }
 .b3-money.big b span { background: linear-gradient(180deg, #fff6c0, #ffd23f 45%, #ff9a00); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 #7a4b00) drop-shadow(0 0 18px rgba(255,190,40,.7)); }
+.gv-msg { margin: 0; text-align: center; font-size: .9rem; }
