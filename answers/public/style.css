@@ -2295,3 +2295,13 @@ body[data-screen="game"]:is([data-mode="faces"], [data-mode="kickoff"], [data-mo
 .hub-test input:checked + span::after { transform: translateX(15px); }
 .hub-test input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
 .hub-test:has(input:checked) { color: #ffb38a; }
+/* The question cards over the 3D night scenes (Ballpark, Niche) are always dark, so their text is always
+   light, whichever theme the page is in */
+.bp-one #bpAsk, .niche-stage.n3-on #nicheAsk { color: #f4f6fb; }
+.bp-one #bpAsk h2, .niche-stage.n3-on #nicheAsk h2 { color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.45); }
+.bp-one #bpAsk .bp-field, .niche-stage.n3-on #nicheAsk input { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.22); color: #fff; }
+.bp-one #bpAsk .bp-field input, .niche-stage.n3-on #nicheAsk input { color: #fff; }
+.bp-one #bpAsk .bp-field input::placeholder, .niche-stage.n3-on #nicheAsk input::placeholder { color: rgba(255,255,255,.45); }
+.bp-one #bpAsk .bp-field em, .bp-one #bpAsk .bp-field span { color: rgba(255,255,255,.6); }
+/* Niche's page is deep space in both themes, so its title badge keeps light text */
+body[data-mode="niche"] .hud-title, body[data-mode="niche"] .hud-title b { color: #eaf6ff; }
