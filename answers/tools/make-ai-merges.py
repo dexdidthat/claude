@@ -166,7 +166,7 @@ def describe(wikis, who):
     t = [SKIN.get(w) for w in wikis]
     if None in t: return who
     a = sum(t) / 2
-    if abs(t[0] - t[1]) < 2: return who  # similar colouring: the photo already carries it
+    if abs(t[0] - t[1]) < 2 and STYLE != 'studio': return who  # similar colouring: the photo already carries it (a studio repaint doesn't, so it's always said)
     tone = 'fair' if a <= 1.4 else 'light' if a <= 2.2 else 'tan' if a <= 2.7 else 'light brown' if a <= 3.6 else 'brown' if a <= 4.8 else 'dark brown'
     return f'{who} with {tone} skin'
 

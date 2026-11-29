@@ -26,7 +26,7 @@ spec = importlib.util.spec_from_file_location('ai', os.path.join(HERE, 'make-ai-
 ai = importlib.util.module_from_spec(spec); spec.loader.exec_module(ai)  # loads the models
 mm, ROOT = ai.mm, ai.ROOT
 FACES = os.path.join(ROOT, 'public/faces')
-NEXT = os.path.join(FACES, 'next')
+NEXT = os.path.join(FACES, os.environ.get('MASH_NEXT', 'next'))  # where work in progress is saved
 TARGET = int(os.environ.get('TARGET', '250'))
 GATE, FLOOR = 0.08, 0.22          # max lean, min likeness to each star
 TRIES = int(os.environ.get('TRIES', '4'))  # paintings per starting head
@@ -48,7 +48,7 @@ state = json.load(open(STATE)) if os.path.exists(STATE) else {'kept': [], 'made'
 save = lambda: json.dump(state, open(STATE, 'w'), indent=1)
 
 # 1. Keep the existing merges that already pass
-if not state['kept'] and not state['made']:
+if not state['kept'] and not state['made'] and ai.STYLE != 'studio':  # a studio rebuild starts fresh
     old = json.load(open(os.path.join(FACES, 'merges.json')))
     bal = {b['file']: b for b in json.load(open(os.path.join(FACES, 'morphs/balance.json')))} if os.path.exists(os.path.join(FACES, 'morphs/balance.json')) else {}
     for m in old:
