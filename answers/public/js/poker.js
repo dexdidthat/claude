@@ -24,6 +24,16 @@
   }
   const setHtml = (el, html) => { if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; } };
 
+  // Peeking at your cards: press and hold them (or hold the P key)
+  const peekOn = e => { if (e) e.preventDefault(); if (!local.peek) { local.peek = true; render(); } };
+  const peekOff = () => { if (local.peek) { local.peek = false; render(); } };
+  $('pkCards').addEventListener('pointerdown', e => { $('pkCards').setPointerCapture(e.pointerId); peekOn(e); });
+  $('pkCards').addEventListener('pointerup', peekOff);
+  $('pkCards').addEventListener('pointercancel', peekOff);
+  window.addEventListener('keydown', e => { if ((e.key === 'p' || e.key === 'P') && !e.repeat && A.state && A.state.round && A.state.round.mode === 'poker' && !e.target.matches('input')) peekOn(); });
+  window.addEventListener('keyup', e => { if (e.key === 'p' || e.key === 'P') peekOff(); });
+  window.addEventListener('blur', peekOff);
+
   // Ask the server for my two cards (once per hand)
   async function fetchHand(h) {
     if (local.fetching === h) return;
@@ -145,9 +155,14 @@
     // My cards and the board
     const cards = local.cards || [];
     const best = res && res.players[id] && res.players[id].best;
-    setHtml($('pkCards'), cards.length ? cards.map((c, i) => cardHtml(c, i, { lit: best && runDone && best.includes(c), dim: folded })).join('') : cardHtml(null) + cardHtml(null));
+    // Your cards stay face down unless you're holding them to peek (or it's the showdown), so nobody
+    // looking at your screen, or watching you stream it, can read them
+    const peek = local.peek || (d.stage === 'show' && runDone);
+    $('pkCards').classList.toggle('peeking', !!local.peek);
+    setHtml($('pkCards'), cards.length && peek ? cards.map((c, i) => cardHtml(c, i, { lit: best && runDone && best.includes(c), dim: folded, delay: 0 })).join('') : cardHtml(null) + cardHtml(null));
     setHtml($('pkBoard'), [0, 1, 2, 3, 4].map(i => (shownBoard[i] ? cardHtml(shownBoard[i], i, { delay: 0, lit: best && runDone && best.includes(shownBoard[i]) }) : cardHtml(null, i, { empty: true }))).join(''));
-    $('pkMyHand').textContent = folded ? 'Folded' : cards.length ? P.best(cards.concat(shownBoard)).name : '';
+    $('pkMyHand').textContent = folded ? 'Folded' : cards.length && peek ? P.best(cards.concat(shownBoard)).name : cards.length ? '👁 Hold your cards to peek' : '';
+    $('pkPotBig').innerHTML = `<small>POT</small><b>${fmt(res ? res.pot : d.pot || 0)}</b>`;
     // The 3D table
     if (A.poker3d) {
       A.poker3d.update($('pkTable'), {

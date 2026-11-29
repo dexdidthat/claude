@@ -1901,6 +1901,7 @@ MODES.clout = {
       ...(process.env.ANSWERS_DEBUG && round.challenger && round.champ ? { debugAnswer: round.challenger.views > round.champ.views ? 'higher' : 'lower' } : {}), // automated tests only
       alive: [...round.alive], out: Object.fromEntries(round.out), lifeline: [...round.lifeline],
       locked: round.stage === 'pick' ? [...round.picks.keys()] : [],
+      picks: round.stage === 'pick' ? Object.fromEntries(round.picks) : {}, // shown live: everyone sees who went which way
       last: showing ? round.history[round.history.length - 1] || null : null,
       history: round.history.map(h => ({ champ: h.champ, challenger: h.challenger, answer: h.answer })),
       places: round.places ? Object.fromEntries(round.places) : null, winners: round.winners || null,

@@ -63,7 +63,7 @@
 
   function crowd(d, revealed) {
     const alive = new Set(d.alive), last = revealed ? d.last : null;
-    const pick = id => (last ? last.picks[id] : (id === A.myId() ? local.pick : null));
+    const pick = id => (last ? last.picks[id] : (id === A.myId() && local.pick) ? local.pick : (d.picks || {})[id] || null);
     const face = (p, cls = '') => `<span class="cl-face ${cls}" style="--c:${p.color}" title="${A.escape(p.name)}">${A.avatar(p)}<i>${A.escape(p.id === A.myId() ? 'You' : p.name)}</i>${(d.lifeline || []).includes(p.id) ? '<em title="Lifeline left">🛟</em>' : ''}</span>`;
     const everyone = A.state.players.filter(p => p.playing);
     const inPlay = everyone.filter(p => alive.has(p.id) || (last && last.outs.includes(p.id)));
@@ -71,8 +71,9 @@
       const cls = last ? (last.outs.includes(p.id) ? 'out' : last.saved.includes(p.id) ? 'saved' : last.answer === s ? 'right' : last.everyone ? 'saved' : '') : '';
       return face(p, cls);
     }).join('');
-    put($('clHigherCrowd'), revealed ? side('higher') : '');
-    put($('clLowerCrowd'), revealed ? side('lower') : '');
+    // Everyone's face sits on the side they picked, as soon as they pick it
+    put($('clHigherCrowd'), side('higher'));
+    put($('clLowerCrowd'), side('lower'));
     // The survivors' row along the top: who's still standing, who has a lifeline left
     put($('clSurvivors'), `<b>${alive.size}</b> still standing` + everyone.map(p => face(p, alive.has(p.id) ? ((d.locked || []).includes(p.id) && !revealed ? 'locked' : '') : 'gone')).join(''));
     const noPick = revealed && last ? inPlay.filter(p => !last.picks[p.id]).map(p => A.escape(p.name)) : [];

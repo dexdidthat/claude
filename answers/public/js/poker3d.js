@@ -129,12 +129,12 @@ function seatFor(p) {
   s = { group: new THREE.Group(), cards: [], stack: new THREE.Group(), bet: new THREE.Group(), label: document.createElement('div') };
   // Chair
   const wood = new THREE.MeshStandardMaterial({ color: 0x3b2418, roughness: 0.6 });
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.14, 1.2), new THREE.MeshStandardMaterial({ color: 0x7a1d2a, roughness: 0.7 })); seat.position.set(0, 0.95, 0.15);
-  const back = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.5, 0.14), wood); back.position.set(0, 1.7, 0.78);
-  for (const [lx, lz] of [[-0.55, -0.4], [0.55, -0.4], [-0.55, 0.7], [0.55, 0.7]]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.95), wood); leg.position.set(lx, 0.47, lz); s.group.add(leg); }
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.14, 1.2), new THREE.MeshStandardMaterial({ color: 0x7a1d2a, roughness: 0.7 })); seat.position.set(0, 0.95, -0.15);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.5, 0.14), wood); back.position.set(0, 1.7, -0.78);
+  for (const [lx, lz] of [[-0.55, 0.4], [0.55, 0.4], [-0.55, -0.7], [0.55, -0.7]]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.95), wood); leg.position.set(lx, 0.47, lz); s.group.add(leg); }
   s.group.add(seat, back);
   // The player, seated
-  if (A.stage3d && A.stage3d.makeNoodle) { try { s.who = A.stage3d.makeNoodle(p.color, p.look); s.who.userData.sitting = true; s.who.position.set(0, 1.02, 0.15); s.group.add(s.who); } catch {} }
+  if (A.stage3d && A.stage3d.makeNoodle) { try { s.who = A.stage3d.makeNoodle(p.color, p.look); s.who.userData.sitting = true; s.who.position.set(0, 1.02, -0.15); s.group.add(s.who); } catch {} }
   S.scene.add(s.group);
   // Two cards and chips on the table in front of the seat (in world space, set each frame)
   for (let i = 0; i < 2; i++) { const card = makeCard(1.15); S.scene.add(card); s.cards.push(card); }
@@ -159,7 +159,7 @@ function frame() {
     const ex = Math.cos(ang), ez = Math.sin(ang);
     const sx = ex * (RX + 1.6), sz = ez * (RZ + 1.6);
     s.group.position.set(sx, 0, sz);
-    s.group.rotation.y = Math.atan2(-sx, -sz) + Math.PI; // face the middle of the table
+    s.group.rotation.y = Math.atan2(-sx, -sz); // face the middle of the table (characters look along +z)
     if (s.who) { s.who.userData.mood = v.stage === 'show' && v.runDone && sinceStage > (v.result.uncontested ? 1 : 3.6 + (v.result.board.length - v.result.shownBefore) * 1.5) && winners.includes(p.id) ? 'cheer' : null; A.stage3d.animateNoodle(s.who, t); }
     // Cards: two in front of the seat, dealt in from the middle at the start of a hand; folded cards slide away
     const cx = ex * (RX - 1.5), cz = ez * (RZ - 1.1), face = Math.atan2(-cx, -cz);

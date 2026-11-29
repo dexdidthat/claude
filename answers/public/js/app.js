@@ -35,6 +35,7 @@ window.A = (() => {
   A.me = () => A.state && A.state.players.find(p => p.id === A.myId());
   A.isHost = () => A.state && A.state.hostId === A.myId();
   A.serverNow = () => Date.now() + A.clockOffset;
+  const offsets = [];
   // A player's 3D blob as a picture (falls back to a colored dot without 3D).
   A.avatar = (p, cls = '') => {
     const url = A.avatarURL && A.avatarURL(p);
@@ -115,7 +116,11 @@ window.A = (() => {
       if (msg.tick) { if (A.onTick) A.onTick(msg.tick); return; }
       const prev = A.state;
       A.state = msg;
-      A.clockOffset = A.state.serverNow - Date.now();
+      // The server's clock: a message that arrives late makes the server look behind, which would make
+      // the timer show more time than is really left. So keep the best (least delayed) reading of the last
+      // twenty, letting old ones expire in case either clock drifts.
+      offsets.push(A.state.serverNow - Date.now()); if (offsets.length > 20) offsets.shift();
+      A.clockOffset = Math.max(...offsets);
       if (!window.ANSWERS_PRACTICE && location.pathname !== '/' + A.state.code) history.replaceState(null, '', '/' + A.state.code);
       A.render(prev);
     };

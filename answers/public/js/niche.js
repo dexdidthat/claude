@@ -155,25 +155,16 @@
   $('nicheChange').onclick = () => { local.editing = true; renderPlay(); $('nicheInput').focus(); $('nicheInput').select(); };
   setInterval(() => { if (local.key && A.state && A.state.phase === 'playing' && round().mode === 'niche' && data().stage === 'answer') renderPlay(); }, 250);
 
-  // The finale: everyone dives to their total depth across all three missions
+  // The end of the game: everyone's score and what they said on each question
   function renderResults() {
     const d = data(), pts = round().points || {};
     if ($('nicheResults').dataset.key === local.key) return;
     $('nicheResults').dataset.key = local.key;
-    const players = A.state.players.filter(p => p.playing).sort((a, b) => (pts[a.id] || 0) - (pts[b.id] || 0));
-    const top = players.length ? pts[players[players.length - 1].id] || 0 : 0;
-    const lanes = players.map((p, i) => {
-      const total = pts[p.id] || 0, depth = Math.min(1, total / Math.max(1, round().multiplier * 1000) / 0.85);
-      const said = (d.results || []).map(r => (r.groups.find(g => g.players.includes(p.id)) || {}).answer).filter(Boolean);
-      return lane(p, depth, 0.5 + i * 0.9, `<b>${total === top && top > 0 ? '👑 ' : ''}${A.escape(p.id === A.myId() ? 'You' : p.name)}</b><small>${total}</small>`, total === top && top > 0 ? 'best' : '');
-    }).join('');
-    const l3 = players.map((p, i) => {
-      const total = pts[p.id] || 0;
-      return { id: p.id, color: p.color, look: p.look || p.id, depth: Math.min(1, total / Math.max(1, round().multiplier * 1000) / 0.85), delay: i * 0.6,
-        title: `${total === top && top > 0 ? '👑 ' : ''}${A.escape(p.id === A.myId() ? 'You' : p.name)}`, sub: `${total} points` };
-    }).reduce((acc, l, i) => (i % 2 ? acc.push(l) : acc.unshift(l), acc), []);
-    $('nicheResults').innerHTML = '<div class="ns-space n3-host"></div>';
-    if (!(A.niche3d && A.niche3d.play($('nicheResults').firstChild, l3, { title: 'Final altitude', final: true }))) $('nicheResults').innerHTML = `<div class="ns-space">${space('Final depth', lanes)}</div>`;
+    const players = A.state.players.filter(p => p.playing).sort((a, b) => (pts[b.id] || 0) - (pts[a.id] || 0));
+    $('nicheResults').innerHTML = A.resultCards(players, pts, p => (d.results || []).map((r, i) => {
+      const g = (r.groups || []).find(x => x.players.includes(p.id));
+      return g ? `<span class="${g.players.length === 1 ? 'best' : ''}">${A.escape(g.answer)}${g.players.length > 1 ? ' <small>(shared)</small>' : ''}</span>` : `<span class="miss">Q${i + 1}: —</span>`;
+    }));
   }
 
   function render() {

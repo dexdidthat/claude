@@ -2389,3 +2389,17 @@ body[data-screen="game"][data-mode="gavel"] { background: radial-gradient(1100px
 .gv-lot { align-items: start; }
 .gv-photo { aspect-ratio: auto; height: clamp(170px, calc(100vh - 480px), 440px); max-height: none; }
 .gv-card figcaption { padding: 10px 16px 12px; }
+.cl-call:has(.cl-face) { opacity: 1; } /* picks show the moment someone makes one */
+
+/* Final Hand: the pot, big over the middle of the table; your cards hidden until you peek */
+.pk-potbig { position: absolute; left: 50%; top: 40%; translate: -50% -50%; z-index: 2; pointer-events: none; display: flex; flex-direction: column; align-items: center;
+  padding: 6px 22px 8px; border-radius: 16px; background: radial-gradient(circle at 50% 30%, rgba(40,26,8,.9), rgba(12,8,4,.85)); border: 2px solid rgba(242,193,78,.55);
+  box-shadow: 0 0 30px rgba(242,193,78,.25), 0 10px 24px rgba(0,0,0,.5); }
+.pk-potbig small { font: 800 .72rem var(--display); letter-spacing: .3em; color: #cdb98a; }
+.pk-potbig b { font: 900 clamp(1.6rem, 3vw, 2.4rem) var(--display); color: #f2c14e; text-shadow: 0 0 16px rgba(242,193,78,.5); font-variant-numeric: tabular-nums; }
+.pk-potbig b::before { content: '🪙 '; font-size: .7em; }
+#pkCards.mine { cursor: grab; user-select: none; touch-action: none; }
+#pkCards.mine.peeking .pk-card { transform: translateY(-10px); box-shadow: 0 0 0 3px #7dffb0, 0 16px 30px rgba(0,0,0,.55); }
+#pkCards.mine:not(.peeking) .pk-card.back { animation: none; }
+#pkCards.mine:not(.peeking):hover .pk-card.back { transform: translateY(-4px); }
+.pk-potbig { padding: 3px 16px 5px; } .pk-potbig b { font-size: clamp(1.3rem, 2.4vw, 1.9rem); }

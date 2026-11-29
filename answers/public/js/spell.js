@@ -176,8 +176,10 @@
     // Only the speller gets the box, and only once the word has been read
     const showForm = mine && !result;
     $('beeForm').hidden = !showForm;
-    $('beeInput').disabled = listening;
-    if (showForm && !listening && document.activeElement !== $('beeInput')) $('beeInput').focus();
+    // The box stays live (and focused) for the whole turn, even while the word is read out: switching it off
+    // and back on dropped any letter typed right as it came back. Enter just can't lock in until it's time.
+    $('beeInput').disabled = false;
+    if (showForm && document.activeElement !== $('beeInput')) $('beeInput').focus();
 
     // Everyone, in or out
     const alive = new Set(d.alive || []);
@@ -199,6 +201,8 @@
   $('beeForm').addEventListener('submit', e => {
     e.preventDefault();
     if (!myTurn()) return;
+    const t = data().turn;
+    if (t && A.serverNow() < t.spellStart) return; // still listening
     clearTimeout(b.typeTimer);
     A.api('act', { type: 'submit', turn: data().turnNo, text: $('beeInput').value }).catch(err => A.toast(err.message));
   });

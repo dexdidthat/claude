@@ -415,9 +415,12 @@ TEX.lens = () => paintTex('lens', 128, 128, (x, w, h) => {
   x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.moveTo(20, 0); x.lineTo(48, 0); x.lineTo(10, h); x.lineTo(-18, h); x.fill();
   x.fillStyle = 'rgba(255,255,255,.25)'; x.beginPath(); x.moveTo(60, 0); x.lineTo(70, 0); x.lineTo(32, h); x.lineTo(22, h); x.fill();
 });
-function makeFace(kind) {
+function makeFace(kind, eyes) {
   const g = new THREE.Group();
-  const ex = EX, ey = EY, front = surf(ex, ey) + 0.2;
+  // A one-eyed (cyclops) character gets a single big lens in the middle instead of a pair
+  const one = eyes === 'cyclops';
+  const ex = EX, ey = EY, front = (one ? surf(0, ey + 0.04) + 0.14 : surf(ex, ey)) + 0.2; // the big eye bulges, so sit further out
+  const LENS = one ? [0] : [-ex, ex], K = one ? 1.75 : 1, ly = one ? ey + 0.04 : ey;
   const frameMat = toonTex(0x1d1a2e, null), glass = new THREE.MeshBasicMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.22 });
   // Arms from the outer edge of each lens back along the side of the head to the ear
   // Arms from the outer edge of each lens, hugging the side of the head back to the ear
@@ -430,58 +433,60 @@ function makeFace(kind) {
   };
   const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 });
   if (kind === 'specs') {
-    for (const sd of [-1, 1]) {
-      const rim = inked(new THREE.TorusGeometry(0.2, 0.034, 14, 48), frameMat, 0.2);
-      g.add(at(rim, sd * ex, ey, front, [1, 0.88, 1]));
-      g.add(at(new THREE.Mesh(new THREE.CircleGeometry(0.19, 40), glass), sd * ex, ey, front - 0.005, [1, 0.88, 1]));
+    for (const cx of LENS) {
+      const rim = inked(new THREE.TorusGeometry(0.2 * K, 0.034 * Math.sqrt(K), 14, 48), frameMat, 0.2);
+      g.add(at(rim, cx, ly, front, [1, 0.88, 1]));
+      g.add(at(new THREE.Mesh(new THREE.CircleGeometry(0.19 * K, 40), glass), cx, ly, front - 0.005, [1, 0.88, 1]));
       const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.035, 0.18), shineMat); sh.rotation.z = -0.6;
-      g.add(at(sh, sd * ex - 0.06, ey + 0.04, front + 0.01));
+      g.add(at(sh, cx - 0.06 * K, ly + 0.04 * K, front + 0.01));
     }
-    g.add(taper([[-0.12, ey + 0.03, front], [0, ey + 0.07, front + 0.03], [0.12, ey + 0.03, front]], 0.024, 0.024, frameMat, 0.35, 12));
-    arms(ey, frameMat, ex + 0.2);
+    if (!one) g.add(taper([[-0.12, ey + 0.03, front], [0, ey + 0.07, front + 0.03], [0.12, ey + 0.03, front]], 0.024, 0.024, frameMat, 0.35, 12));
+    arms(ly, frameMat, one ? 0.2 * K : ex + 0.2);
   }
   if (kind === 'shades') {
     const lens = new THREE.MeshBasicMaterial({ map: TEX.lens() });
-    for (const sd of [-1, 1]) {
+    for (const cx of LENS) {
       const l = new THREE.Group();
       const o = new THREE.Mesh(SMALL_SPHERE, inkMat); o.scale.setScalar(1.1);
       l.add(o, new THREE.Mesh(SMALL_SPHERE, lens));
-      g.add(at(l, sd * ex, ey + 0.01, front - 0.02, [0.28, 0.21, 0.045]));
-      const rimTop = taper([[sd * ex - 0.27, ey + 0.13, front - 0.02], [sd * ex, ey + 0.2, front + 0.01], [sd * ex + 0.27, ey + 0.13, front - 0.02]], 0.028, 0.028, frameMat, 0.3, 16);
+      g.add(at(l, cx, ly + 0.01, front - 0.02, [0.28 * K, 0.21 * K, 0.045]));
+      const rimTop = taper([[cx - 0.27 * K, ly + 0.13 * K, front - 0.02], [cx, ly + 0.2 * K, front + 0.01], [cx + 0.27 * K, ly + 0.13 * K, front - 0.02]], 0.028, 0.028, frameMat, 0.3, 16);
       g.add(rimTop);
     }
-    g.add(taper([[-0.1, ey + 0.08, front], [0, ey + 0.1, front + 0.02], [0.1, ey + 0.08, front]], 0.026, 0.026, frameMat, 0.3, 12));
-    arms(ey + 0.08, frameMat, ex + 0.26);
+    if (!one) g.add(taper([[-0.1, ey + 0.08, front], [0, ey + 0.1, front + 0.02], [0.1, ey + 0.08, front]], 0.026, 0.026, frameMat, 0.3, 12));
+    arms(ly + 0.08 * K, frameMat, one ? 0.27 * K : ex + 0.26);
   }
   if (kind === 'starglasses') {
     const pink = toonTex(0xff5d8f, null), tint = new THREE.MeshBasicMaterial({ color: 0xff9ec2, transparent: true, opacity: 0.35 });
-    for (const sd of [-1, 1]) {
-      const sh = starShape(0.3, 0.155);
-      sh.holes.push(new THREE.Path(starShape(0.22, 0.11).getPoints().reverse()));
-      g.add(at(inked(flat3(sh, 0.04), pink, 0.06), sd * ex, ey, front));
-      g.add(at(new THREE.Mesh(new THREE.ShapeGeometry(starShape(0.22, 0.11)), tint), sd * ex, ey, front - 0.01));
-      for (let k = 0; k < 3; k++) g.add(at(new THREE.Mesh(SMALL_SPHERE, new THREE.MeshBasicMaterial({ color: 0xffffff })), sd * ex + Math.cos(k * 2.1) * 0.22, ey + Math.sin(k * 2.1) * 0.22, front + 0.035, 0.016)); // rhinestones
+    for (const cx of LENS) {
+      const sh = starShape(0.3 * K, 0.155 * K);
+      sh.holes.push(new THREE.Path(starShape(0.22 * K, 0.11 * K).getPoints().reverse()));
+      g.add(at(inked(flat3(sh, 0.04), pink, 0.06), cx, ly, front));
+      g.add(at(new THREE.Mesh(new THREE.ShapeGeometry(starShape(0.22 * K, 0.11 * K)), tint), cx, ly, front - 0.01));
+      for (let k = 0; k < 3; k++) g.add(at(new THREE.Mesh(SMALL_SPHERE, new THREE.MeshBasicMaterial({ color: 0xffffff })), cx + Math.cos(k * 2.1) * 0.22 * K, ly + Math.sin(k * 2.1) * 0.22 * K, front + 0.035, 0.016)); // rhinestones
     }
-    g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.035, 0.035), pink), 0, ey + 0.02, front));
-    arms(ey, pink, ex + 0.28);
+    if (!one) g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.035, 0.035), pink), 0, ey + 0.02, front));
+    arms(ly, pink, one ? 0.3 * K : ex + 0.28);
   }
   if (kind === 'monocle') {
+    const mx = one ? 0 : ex, my = ly, M = one ? 1.6 : 1;
     const gold = metal(0xffc93a, 0.2);
-    g.add(at(inked(new THREE.TorusGeometry(0.22, 0.038, 14, 48), gold, 0.2), ex, ey, front));
-    g.add(at(new THREE.Mesh(new THREE.CircleGeometry(0.21, 40), glass), ex, ey, front - 0.005));
-    const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.04, 0.2), shineMat); sh.rotation.z = -0.6; g.add(at(sh, ex - 0.07, ey + 0.05, front + 0.01));
+    g.add(at(inked(new THREE.TorusGeometry(0.22 * M, 0.038, 14, 48), gold, 0.2), mx, my, front));
+    g.add(at(new THREE.Mesh(new THREE.CircleGeometry(0.21 * M, 40), glass), mx, my, front - 0.005));
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.04, 0.2), shineMat); sh.rotation.z = -0.6; g.add(at(sh, mx - 0.07 * M, my + 0.05 * M, front + 0.01));
     // A little chain hanging from the rim down past the cheek
-    const pts = []; for (let i = 0; i <= 14; i++) { const t = i / 14, x = ex + 0.2 + t * 0.28, y = ey - 0.12 - Math.sin(t * Math.PI) * 0.32 - t * 0.12; pts.push([x, y, surf(Math.min(0.95, x), y) + 0.05]); }
+    const pts = []; for (let i = 0; i <= 14; i++) { const t = i / 14, x = mx + 0.2 * M + t * 0.28, y = my - 0.12 - Math.sin(t * Math.PI) * 0.32 - t * 0.12; pts.push([x, y, surf(Math.min(0.95, x), y) + 0.05]); }
     g.add(taper(pts, 0.014, 0.014, gold, 0.3, 28));
   }
   if (kind === 'eyepatch') {
+    const px = one ? 0 : -ex, P = one ? 1.6 : 1; // over the only eye on a cyclops
     const patch = inked(new THREE.SphereGeometry(1, 32, 16), toonTex(0x1a1822, 'felt'), 0.08);
-    g.add(at(patch, -ex, ey, front - 0.03, [0.23, 0.2, 0.05]));
-    const stitch = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.006, 6, 40), new THREE.MeshBasicMaterial({ color: 0x77738a }));
-    g.add(at(stitch, -ex, ey, front + 0.022, [1.05, 0.9, 1]));
-    const pts = []; for (let i = 0; i <= 16; i++) { const t = i / 16, x = -ex - t * 0.62, y = ey + t * 0.42; pts.push([x, y, surf(x, y) + 0.025]); }
+    g.add(at(patch, px, ly, front - 0.03, [0.23 * P, 0.2 * P, 0.05]));
+    const stitch = new THREE.Mesh(new THREE.TorusGeometry(0.155 * P, 0.006, 6, 40), new THREE.MeshBasicMaterial({ color: 0x77738a }));
+    g.add(at(stitch, px, ly, front + 0.022, [1.05, 0.9, 1]));
+    const pts = []; for (let i = 0; i <= 16; i++) { const t = i / 16, x = px - 0.2 * (P - 1) - t * 0.62, y = ly + t * 0.42; pts.push([x, y, surf(x, y) + 0.025]); }
     g.add(taper(pts, 0.026, 0.026, toonTex(0x1a1822, null), 0.3, 24));
-    const pts2 = []; for (let i = 0; i <= 10; i++) { const t = i / 10, x = -ex + 0.18 + t * 0.6, y = ey + 0.04 + t * 0.32; pts2.push([x, y, surf(Math.min(0.9, x), y) + 0.025]); }
+    const pts2 = []; for (let i = 0; i <= 10; i++) { const t = i / 10, x = px + 0.18 * P + t * 0.6, y = ly + 0.04 + t * 0.32; pts2.push([x, y, surf(Math.min(0.9, x), y) + 0.025]); }
     g.add(taper(pts2, 0.024, 0.024, toonTex(0x1a1822, null), 0.3, 16));
   }
   if (kind === 'mustache') {
@@ -785,7 +790,7 @@ function makeBlob(color, lookIn) {
     cheek.lookAt(s * 1.3, -0.2, 2);
     face.add(cheek);
   }
-  face.add(makeFace(look.face));
+  face.add(makeFace(look.face, look.eyes));
 
   // Headphones wrap the whole head; everything else sits on top.
   const hat = makeHat(look.hat === 'headphones' ? 'none' : look.hat);
@@ -919,7 +924,7 @@ function makeNoodle(color, lookIn) {
     cheek.lookAt(s * 1.3, -0.2, 2);
     face.add(cheek);
   }
-  face.add(makeFace(look.face));
+  face.add(makeFace(look.face, look.eyes));
   const hat = makeHat(look.hat === 'headphones' ? 'none' : look.hat);
   hat.position.y = 0.96;
   head.add(hat);

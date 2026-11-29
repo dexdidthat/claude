@@ -366,6 +366,8 @@
     }
     else if (now < g.frozenUntil) overlay('🧊 Frozen!<small>Not that one</small>', 'bad');
     else overlay(null);
+    // During the countdown the crowd stays hidden, so nobody can start looking before the hunt begins
+    if (d.stage === 'hunt' && huntT() < 0) { g.raf = requestAnimationFrame(frame); return; }
 
     const sp = spritesFor(i, scale);
     const found = d.stage === 'found';

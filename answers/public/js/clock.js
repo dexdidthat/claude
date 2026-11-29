@@ -100,6 +100,8 @@
       setTimeout(() => A.sfx && A.sfx.play('tap'), Math.max(0, d.onAt - A.serverNow()));
       setTimeout(() => A.sfx && A.sfx.play('tap'), Math.max(0, d.onAt + len - A.serverNow()));
     }
+    // The countdown would give away when the light goes off, so it only shows while you hold
+    $('hudTimer').hidden = !holding;
     const mine = local.sent[d.q];
     $('dotHold').hidden = !holding || !canPlay() || mine != null;
     $('dotBars').hidden = !showing;
