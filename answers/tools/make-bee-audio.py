@@ -12,10 +12,11 @@ list doesn't spell out the answers.
 
 Why the words aren't recorded on their own: a speech voice reading one lone word tends to tack a junk
 syllable on the front ("often" came out as "I'm often", "people" as "and people"). So each word is
-spoken inside a short phrase ("The word is often.") and cut out at the exact moment the word starts,
-using the voice's own word timings. Every word clip is then checked by a speech recognizer
-(faster-whisper, free, offline); if it can't make the word out, other phrasings and voices are tried
-and the clearest take is kept. Words that never pass are listed at the end.
+spoken inside a short phrase with a pause ("The word is... often.") and cut out in the quietest moment
+of that pause, found near the voice's own timing for the word. Every word clip is then checked by a speech recognizer
+(faster-whisper, free, offline) exactly as it will be saved; if it can't make the word out, other phrasings and voices are tried
+and the first clear take is kept. Words that never pass are listed at the end (in practice only rare
+words the recognizer spells by sound, like "Sargent" for sergeant, and "8" for eight).
 
     WORDS_ONLY=1   re-record only the word clips (not the sentences or the judge's lines)
 """
@@ -53,19 +54,28 @@ def heard(audio):
 
 
 def word_take(pipe, word, voice, carrier, speed):
-    """Say the word inside a carrier phrase and cut it out where the word starts."""
+    """Say the word inside a carrier phrase and cut it out in the quiet gap just before it."""
     rs = list(pipe(carrier.format(word), voice=voice, speed=speed))
     if not rs: return None
-    r = rs[-1]; audio = np.asarray(r.audio)
+    r = rs[-1]; audio = np.asarray(r.audio, np.float32)
     want = re.sub(r'[^a-z]', '', word.lower())
     hits = [t for t in (r.tokens or []) if re.sub(r'[^a-z]', '', t.text.lower()) == want and t.start_ts is not None]
     if not hits: return None
-    start = max(0, int((hits[-1].start_ts - 0.03) * RATE))
-    return audio[start:]
+    # The voice's word timings are only roughly right, so look around the word's start for the
+    # quietest 15 ms (the pause after "The word is...") and cut there: nothing of the carrier is left
+    at = int(hits[-1].start_ts * RATE)
+    lo, hi = max(0, at - int(0.35 * RATE)), min(len(audio), at + int(0.06 * RATE))
+    win = int(0.015 * RATE)
+    if hi - lo > win:
+        energy = np.convolve(audio[lo:hi] ** 2, np.ones(win) / win, mode='valid')
+        cut = lo + int(np.argmin(energy)) + win // 2
+    else:
+        cut = at
+    return audio[cut:]
 
 
-TAKES = [('af_heart', 'The word is {}.', 0.85), ('af_heart', 'Please spell {}.', 0.85), ('am_michael', 'The word is {}.', 0.85),
-         ('af_bella', 'The word is {}.', 0.85), ('am_fenrir', 'Your word is {}.', 0.85), ('af_heart', 'The word is {}.', 0.75)]
+TAKES = [('af_heart', 'The word is... {}.', 0.85), ('af_heart', 'Please spell... {}.', 0.85), ('am_michael', 'The word is... {}.', 0.85),
+         ('af_bella', 'The word is... {}.', 0.85), ('am_fenrir', 'Your word is... {}.', 0.85), ('af_heart', 'The word is... {}.', 0.75)]
 
 
 def best_word(pipes, word):
@@ -78,20 +88,29 @@ def best_word(pipes, word):
         a = word_take(pipe, word, voice, carrier, speed)
         if a is None: continue
         if first is None: first = a
-        h = heard(a)
+        h = heard(finish(a))
         if h is None or h == want: return a, True
     return first, False
 
 
+def finish(audio):
+    """The word clip as it will sound: a little silence up front, soft edges, peak level at -1 dB."""
+    a = np.asarray(audio, np.float32).copy()
+    fi, fo = int(0.012 * RATE), int(0.08 * RATE)
+    a[:fi] *= np.linspace(0, 1, fi); a[-fo:] *= np.linspace(1, 0, fo)
+    a *= 0.89 / max(1e-6, np.abs(a).max())
+    return np.concatenate([np.zeros(int(0.12 * RATE), np.float32), a])
+
+
 def save(audio, dest, short):
-    # A little silence up front (some speakers swallow the first moment), a soft fade so nothing clicks.
-    # Short word clips get a plain volume match instead of loudness normalising, which pumps on tiny clips.
-    audio = np.concatenate([np.zeros(int(0.12 * RATE), np.float32), np.asarray(audio, np.float32)])
+    # Word clips get a plain volume match (loudness normalising pumps and drags up breaths on tiny clips)
     with tempfile.NamedTemporaryFile(suffix='.wav') as tmp:
-        sf.write(tmp.name, audio, RATE)
-        level = 'dynaudnorm=f=150:g=5,volume=-1dB' if short else 'loudnorm=I=-18:TP=-2'
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', tmp.name, '-af', f'afade=t=in:d=0.01,areverse,afade=t=in:d=0.08,areverse,{level}',
-                        '-ac', '1', '-ar', str(RATE), '-b:a', '64k', dest], check=True)
+        if short:  # word clips: already finished; just encode
+            sf.write(tmp.name, finish(audio), RATE); af = []
+        else:
+            sf.write(tmp.name, np.asarray(audio, np.float32), RATE)
+            af = ['-af', 'afade=t=in:d=0.02,areverse,afade=t=in:d=0.08,areverse,loudnorm=I=-18:TP=-2']
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', tmp.name, *af, '-ac', '1', '-ar', str(RATE), '-b:a', '96k', dest], check=True)
 
 
 def main(voice='af_heart'):
@@ -112,6 +131,7 @@ def main(voice='af_heart'):
     for n, (name, text, speed) in enumerate(jobs):
         dest = os.path.join(OUT, name + '.mp3')
         if os.environ.get('ONLY_NEW') and os.path.exists(dest): continue  # ONLY_NEW=1: just record words added since last time
+        if os.environ.get('ONLY') and text.lower() not in os.environ['ONLY'].split(','): continue  # ONLY=word,word: just these
         if speed is None:  # a word clip
             audio, ok = best_word(pipes, text)
             if not ok: failed.append(text)

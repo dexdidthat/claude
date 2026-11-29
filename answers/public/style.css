@@ -2278,3 +2278,10 @@ body.setup-open #emoteBar, body.setup-open #masterVol { display: none !important
 .pf-scope .pf-shh span { padding: 0 22px 8px; border-radius: 0 0 16px 16px; background: rgba(4,8,18,.82); margin-top: -6px; text-align: center; }
 .token.me .tname { text-underline-offset: 2px; text-decoration-thickness: 1.5px; }
 .ttotal { margin-top: 3px; }
+body[data-screen="game"][data-mode="typerace"] #playerTray { display: none; } /* the race track already shows everyone by name */
+/* Room for the host's button at the bottom right in games without the player tray */
+body[data-screen="game"]:is([data-mode="faces"], [data-mode="kickoff"], [data-mode="slice"], [data-mode="clout"], [data-mode="oddone"], [data-mode="typerace"]) .playfield { margin-bottom: 62px; }
+/* Face Mash reveal: the photos fit in the space with their names and credits showing */
+#mode-faces .mash-reveal img { max-height: min(30vh, 240px); object-fit: cover; object-position: 50% 25%; }
+/* Spelling Bee: "Up next" sits under the "Now spelling" card, off the stage, so it never covers anybody */
+#mode-spell .bee-queue { position: absolute; top: 158px; left: 18px; z-index: 6; flex-wrap: wrap; max-width: 300px; }

@@ -72,6 +72,7 @@ window.A = (() => {
         if (!moved) break;
       }
     }
+    for (const it of items) if (it.top != null) it.top = Math.max(4, it.top); // never pushed off the top of the screen
     for (const it of items) if (it.top != null) it.el.style.transform = `translate(${it.x}px, ${it.top}px) translate(-50%, 0)`;
   };
   A.cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
