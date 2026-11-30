@@ -105,6 +105,8 @@ async function checkPrompt(p) {
         const samePage = old > 0 && now > 0 && Math.max(old, now) / Math.min(old, now) < 3;
         r[a] = samePage ? x : { keep: true, title: null, kept: 'different page' };
       }
+      // No page under that name or the usual endings, and no count either: not a real answer (an episode title, a deleted page)
+      for (const [i, a] of p.answers.entries()) if (r[a] && r[a].unchecked && !(p.views[i] > 0)) r[a] = { keep: false, why: 'no page' };
       // Answers with no count at all get the list's typical count, so they don't pass for the deepest cuts
       for (const [i, a] of p.answers.entries()) if (r[a] && !r[a].title && !(p.views[i] > 0)) r[a].fallback = typical;
       // Several list entries can turn out to be one page ("Hunter × Hunter" and "Hunter x Hunter"): keep one
