@@ -40,7 +40,7 @@ const RULES = {
   dogs: { desc: /\bdogs?\b|breed/i, not: /fictional|character|film|cat breed|horse|cattle|sheep|pig|goat|chicken|rabbit|\bsongs?\b|band|individual/i, tail: ['dog', 'dog breed'] },
   cocktails: { desc: /cocktail|mixed drink|drink|beverage|punch|liqueur|highball|shooter/i, not: /\bsongs?\b|film|album|band|soft drink|energy drink|company/i, tail: ['cocktail', 'drink'] },
   states: { desc: /state of the United States|U\.S\. state|state in the/i, tail: ['state', 'U.S. state'] },
-  countries: { desc: /country|nation|sovereign|kingdom|republic|island state|city-state|principality/i, not: /city\b|capital|music|singer|band|\bsongs?\b|film|county|province|region of|territory of/i, tail: ['country'] },
+  countries: { desc: /country|nation|sovereign|kingdom|republic|island state|city-state|microstate|principality/i, not: /\bcity\b(?!-state)|capital|music|singer|band|\bsongs?\b|film|county|province|region of|territory of/i, tail: ['country'] },
   nfl: { desc: /american football|football player|gridiron|quarterback|linebacker|running back|wide receiver|tight end|offensive|defensive|cornerback|safety|kicker|punter|NFL/i, not: /team|stadium|season|game\b|league|executive|owner|commentator|announcer|referee/i, tail: ['American football', 'quarterback', 'running back', 'wide receiver', 'linebacker'] },
   soccer: { desc: /footballer|soccer|association football|football (player|manager)|goalkeeper|midfielder|striker|defender|forward/i, not: /american football|club|team\b|stadium|season|league|tournament|referee|commentator|executive|owner/i, tail: ['footballer', 'soccer', 'footballer, born'] },
   disney: { desc: /animat/i, need: /Disney|Pixar/i, not: /series\b|short\b|character|studio|company/i, tail: ['film', 'Disney film'] },
