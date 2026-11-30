@@ -51,7 +51,7 @@ const RULES = {
   presidents: { desc: /president of the United States|U\.S\. president/i, tail: [] },
   beer: { desc: /beer|brewery|brewing|lager|\bale\b|pilsner|stout|porter|\bipa\b|brewer|brand of/i, not: /\bsongs?\b|film|band|person|founder/i, tail: ['beer', 'brewery'] },
   broadway: { desc: /musical/i, not: /film|album|\bsongs?\b|soundtrack|actor|actress|composer|lyricist|instrument|group|genre|theatre\b|theater\b(?! production)/i, tail: ['musical'] },
-  dinosaurs: { desc: /dinosaur|sauropod|theropod|ornithopod|ceratops|hadrosaur|ankylosaur|stegosaur|pachycephalosaur|ornithischian|saurischian|tyrannosaur|raptor/i, not: /film|character|toy|band|\bsongs?\b|video game/i, tail: ['dinosaur'] },
+  dinosaurs: { loose: /extinct|fossil|genus|reptile|archosaur|spinosaur|dromaeosaur|pterosaur|pterodactyl/i, desc: /dinosaur|sauropod|theropod|ornithopod|ceratops|hadrosaur|ankylosaur|stegosaur|pachycephalosaur|ornithischian|saurischian|tyrannosaur|raptor/i, not: /film|character|toy|band|\bsongs?\b|video game|mammal|therapsid|synapsid|bird\b|birds\b(?!.*dinosaur)/i, tail: ['dinosaur'] },
   sports: { desc: /sport|athletic|martial art|racing|discipline|game played|team game|ball game/i, not: /team\b|league|club|video game|player|event\b|tournament|championship|season|stadium|venue|governing body|federation|association\b/i, tail: ['sport'] },
   cheese: { desc: /cheese/i, not: /company|film|\bsongs?\b|band|person/i, tail: ['cheese'] },
   instruments: { desc: /instrument|percussion|aerophone|chordophone|idiophone|membranophone|electrophone|\bdrum|\bflute|\bhorn\b|guitar|\blute\b|zither|\bharp\b|\borgan\b|synthesizer|keyboard/i, not: /album|\bsongs?\b|band|player\b|musician|company|manufacturer|brand|piece\b/i, tail: ['instrument', 'musical instrument'] },
