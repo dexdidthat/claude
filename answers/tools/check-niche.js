@@ -86,13 +86,31 @@ async function checkPrompt(p) {
   if (process.argv[3] === '--write') {
     const VIEWS = new Map();
     for (const line of fs.readFileSync(process.argv[4], 'utf8').split('\n')) { const tab = line.indexOf('\t'); if (tab > 0) VIEWS.set(line.slice(0, tab), Number(line.slice(tab + 1))); }
-    const viewsOf = (r, old) => r.title ? VIEWS.get(r.title.replace(/ /g, '_')) || 0 : old;
+    const viewsOf = (r, old) => r.title ? VIEWS.get(r.title.replace(/ /g, '_')) || 0 : old > 0 ? old : r.fallback || 0;
     const out = PROMPTS.map(p => {
-      const r = report[p.id];
-      if (!r) return p;
+      const r0 = report[p.id];
+      if (!r0) return p;
+      // The lists were first built from the right pages, but only the short name was kept ("Thief", "Air"),
+      // and that name alone can land on another page (the crime, the gas). If that page's views are far from
+      // the list's own count, it's a different page: keep the answer and its count. Only when it's clearly the
+      // same page, and clearly the wrong kind of thing, is it taken off (Donald Trump under reality shows).
+      const known = p.views.filter(v => v > 0).sort((a, b) => a - b);
+      const typical = known.length ? known[Math.floor(known.length / 2)] : 0;
+      const r = {};
+      for (const [i, a] of p.answers.entries()) {
+        const x = r0[a]; if (!x) continue;
+        const old = p.views[i];
+        if (x.keep || x.why === 'disambiguation') { r[a] = x.why === 'disambiguation' ? { keep: true, title: null } : x; continue; }
+        const now = VIEWS.get(x.title.replace(/ /g, '_')) || 0;
+        const samePage = old > 0 && now > 0 && Math.max(old, now) / Math.min(old, now) < 3;
+        r[a] = samePage ? x : { keep: true, title: null, kept: 'different page' };
+      }
+      // Answers with no count at all get the list's typical count, so they don't pass for the deepest cuts
+      for (const [i, a] of p.answers.entries()) if (r[a] && !r[a].title && !(p.views[i] > 0)) r[a].fallback = typical;
       // Several list entries can turn out to be one page ("Hunter × Hunter" and "Hunter x Hunter"): keep one
       const seen = new Set();
       const kept = p.answers.map((a, i) => ({ a, r: r[a] ? { ...r[a], views: viewsOf(r[a], p.views[i]) } : { keep: true, views: p.views[i] } }))
+        .map(x => (x.r.keep && x.r.title && !x.r.views && p.views[p.answers.indexOf(x.a)] > 0 ? { ...x, r: { ...x.r, views: p.views[p.answers.indexOf(x.a)] } } : x)) // no views this month: the old count
         .filter(x => x.r.keep && !(x.r.title && seen.has(x.r.title)) && (x.r.title ? seen.add(x.r.title) : true))
         .sort((x, y) => y.r.views - x.r.views);
       const answers = kept.map(x => x.a), set = new Set(answers);
