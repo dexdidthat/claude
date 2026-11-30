@@ -2522,9 +2522,11 @@ function newCode() {
   let code;
   do {
     code = Array.from({ length: 4 }, () => letters[crypto.randomInt(letters.length)]).join('');
-  } while (rooms.has(code));
+  } while (rooms.has(code) || RUDE.test(code));
   return code;
 }
+// Room codes are read out loud and shown on stream: never a rude word (or one inside it)
+const RUDE = /ANUS|ANAL|ARSE|ASS|BUTT|BOOB|COCK|CUM|CUNT|DICK|DAMN|DUMB|FAG|FART|FUCK|FUK|FCK|GAY|GOD|HELL|HOE|JEW|JIZZ|KKK|KILL|NAZI|NIG|NUT|PEE|PENIS|PISS|POO|PORN|PUBE|PUSS|RAPE|SEX|SHAG|SHIT|SLUT|SUCK|TIT|TWAT|WANK|WTF|XXX|DIE|DED|FUC|CUCK|NUDE|SPERM|HORNY|PUTA|PUTO|MUFF|DYKE|HOMO|LSD|THC|DRUG|METH|GUN|FAT|UGLY|STD|FUX/;
 
 function cleanName(name) {
   return String(name || '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Player';
