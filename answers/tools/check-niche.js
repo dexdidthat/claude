@@ -43,16 +43,28 @@ async function get(url) {
   throw new Error('Wikipedia kept saying it was busy');
 }
 
-// Look up many titles, 50 to a request; returns title asked → page (or null)
+// Every title ever looked up → its page (or null), so a changed rule never asks for the same title twice.
+// Built from the saved answers too (which titles they answered is in their redirects and pages).
+const KNOWN = new Map();
+function remember(json) {
+  const q = json.query || {};
+  const { resolve } = C.readPages(json);
+  const asked = new Set([...(q.normalized || []).map(n => n.from), ...(q.redirects || []).map(n => n.from), ...(q.pages || []).map(p => p.title)]);
+  for (const t of asked) KNOWN.set(t, resolve(t));
+}
+for (const f of fs.readdirSync(CACHE)) { try { const j = JSON.parse(fs.readFileSync(path.join(CACHE, f), 'utf8')); if (j.query && !j.query.searchinfo) remember(j); } catch {} }
+
+// Look up many titles, 50 to a request (only ones not looked up before); returns title asked → page (or null)
 async function lookup(titles) {
-  const out = new Map();
-  for (let i = 0; i < titles.length; i += 50) {
-    const part = titles.slice(i, i + 50);
-    const { resolve } = C.readPages(await get(C.pagesQuery(part, false, false)));
-    for (const t of part) out.set(t, resolve(t));
+  const fresh = [...new Set(titles.filter(t => !KNOWN.has(t)))];
+  for (let i = 0; i < fresh.length; i += 50) {
+    const part = fresh.slice(i, i + 50);
+    const json = await get(C.pagesQuery(part, false, false));
+    remember(json);
+    for (const t of part) if (!KNOWN.has(t)) KNOWN.set(t, C.readPages(json).resolve(t));
     process.stderr.write('.');
   }
-  return out;
+  return new Map(titles.map(t => [t, KNOWN.get(t) || null]));
 }
 
 async function checkPrompt(p) {
