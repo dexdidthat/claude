@@ -12,50 +12,50 @@ const STATES = 'Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|
 // desc: the page's short description must match (or one of its categories must match cat).
 // need: categories it must have as well (checked live only: offline the lists already come from them).
 // not: a description that rules it out even if desc matches. tail: title endings Wikipedia uses for it.
-const SCREEN = /character|episode|season \d|actor|actress|voice actor|director|producer|soundtrack|album|song|single by|novel by|book by/i;
+const SCREEN = /character|episode|season \d|actor|actress|voice actor|director|producer|soundtrack|album|\bsongs?\b|single by|novel by|book by/i;
 const RULES = {
   games: { desc: /game|visual novel|interactive (movie|fiction|film)|simulator|expansion pack|downloadable content|franchise/i, need: /PlayStation 5 games|Xbox Series X and Series S games|Nintendo Switch (2 )?games/i, not: /character|console|company|developer|publisher|engine|film\b|novel by|tv series|television series/i, tail: ['video game'] },
   franchises: { desc: /game|franchise|metaseries/i, not: /character|company|developer|publisher|console|letter of|film\b(?!.*game)|board game|card game|tour\b/i, tail: ['franchise', 'video game series', 'series'] },
-  rappers: { desc: /rapper|hip[- ]hop|\bmc\b|emcee|drill|trap (musician|artist)|grime/i, not: /album|song|record label|film|group\b.*album/i, tail: ['rapper', 'musician'] },
-  popsingers: { desc: /singer|vocalist|pop (star|musician|artist)|recording artist|songwriter|entertainer|musician/i, not: /album|song\b|single by|band\b|tour\b/i, tail: ['singer', 'musician'] },
+  rappers: { loose: /rapper|hip[- ]hop|musician|singer|record producer|\bdj\b|songwriter|entertainer|recording artist/i, desc: /rapper|hip[- ]hop|\bmc\b|emcee|drill|trap (musician|artist)|grime/i, not: /album|\bsongs?\b|record label|film|group\b.*album/i, tail: ['rapper', 'musician'] },
+  popsingers: { loose: /singer|musician|songwriter|entertainer|recording artist/i, desc: /singer|vocalist|pop (star|musician|artist)|recording artist|songwriter|entertainer|musician/i, not: /album|\bsongs?\b|single by|band\b|tour\b/i, tail: ['singer', 'musician'] },
   wrestlers: { desc: /wrestl|luchador/i, not: /promotion|event|championship|title\b|pay-per-view|tag team match/i, tail: ['wrestler'] },
   fastfood: { desc: /restaurant|fast[- ]?food|food chain|chain of|coffee|pizz|burger|diner|steakhouse|bakery|bakeries|caf[eé]|doughnut|donut|sandwich|chicken|taco|food (service|company)|eatery|convenience store|ice cream/i, not: /dish\b|recipe|person|founder|businessman/i, tail: ['restaurant', 'restaurant chain', 'company'] },
-  candy: { desc: /confection|candy|candies|chocolate|sweets?\b|lollipop|chewing gum|toffee|caramel|licorice|liquorice|\bmints?\b|marshmallow|fudge|nougat|gumm|jelly bean|bonbon|praline|brittle/i, not: /film|song|company founder|person/i, tail: ['confectionery', 'chocolate bar', 'candy', 'chocolate'] },
+  candy: { desc: /confection|candy|candies|chocolate|sweets?\b|lollipop|chewing gum|toffee|caramel|licorice|liquorice|\bmints?\b|marshmallow|fudge|nougat|gumm|jelly bean|bonbon|praline|brittle/i, not: /film|\bsongs?\b|company founder|person/i, tail: ['confectionery', 'chocolate bar', 'candy', 'chocolate'] },
   cereal: { desc: /cereal|granola|muesli|porridge|breakfast|\boats?\b|flakes|krispies|puffs|\bo's\b/i, not: /company|corporation|conglomerate|film|character|mascot|businessman|businesswoman|grain crop|plant species/i, tail: ['cereal', 'breakfast cereal'] },
-  soda: { desc: /soft drink|soda|\bcola\b|carbonated|beverage|drink|lemonade|root beer|ginger ale|energy drink|tonic|sparkling/i, not: /alcoholic|beer\b|wine|cocktail|liquor|whisk|company founder|song|film/i, tail: ['soft drink', 'drink', 'beverage'] },
+  soda: { desc: /soft drink|soda|\bcola\b|carbonated|beverage|drink|lemonade|root beer|ginger ale|energy drink|tonic|sparkling/i, not: /alcoholic|beer\b|wine|cocktail|liquor|whisk|company founder|\bsongs?\b|film/i, tail: ['soft drink', 'drink', 'beverage'] },
   carbrands: { desc: /automo|car (manufacturer|maker|company|brand|marque)|carmaker|automaker|vehicle manufacturer|marque|motor (company|corporation)|motors\b|sports cars?|luxury (car|vehicle)|electric vehicles?|manufacturer of (cars|automobiles|vehicles)/i, not: /model|racing team|engine\b|person|founder/i, tail: ['automobile', 'company', 'marque', 'automaker'] },
-  carmodels: { desc: /\bcars?\b|automobile|sedan|saloon|hatchback|coup[eé]|\bsuv\b|sport utility|pickup|truck|minivan|\bvan\b|crossover|roadster|supercar|hypercar|convertible|station wagon|estate car|vehicle/i, not: /manufacturer|company|automaker|brand|marque|racing (team|series)|race\b|engine\b|platform|video game|film|song|band/i, tail: ['automobile', 'car'] },
+  carmodels: { desc: /\bcars?\b|automobile|sedan|saloon|hatchback|coup[eé]|\bsuv\b|sport utility|pickup|truck|minivan|\bvan\b|crossover|roadster|supercar|hypercar|convertible|station wagon|estate car|vehicle/i, not: /manufacturer|company|automaker|brand|marque|racing (team|series)|race\b|engine\b|platform|video game|film|\bsongs?\b|band/i, tail: ['automobile', 'car'] },
   sitcoms: { desc: /sitcom|situation comedy|comedy(-drama)? (television |tv |web |streaming )?(series|show|programme)|television comedy|comedy series|mockumentary/i, not: SCREEN, tail: ['TV series', 'American TV series', 'British TV series'] },
   cartoons: { desc: /animated|cartoon|animation/i, not: /film\b|movie|studio|company|character|episode/i, also: /series|show|programme|sitcom|shorts|serial/i, tail: ['TV series', 'animated series', 'American TV series'] },
   animated: { desc: /animat/i, also: /film|movie|feature/i, not: /series\b|studio|company|character|short film series/i, tail: ['film'] },
   superheroes: { desc: /superhero|superheroine|comic|fictional character|vigilante|marvel|\bdc\b|mutant/i, not: /film\b|television|series\b|actor|actress|video game|supervillain|villain|comic book (series|title)|publisher|company|writer|artist/i, tail: ['character', 'comics', 'Marvel Comics', 'DC Comics'] },
   villains: { desc: /villain|comic|fictional character|marvel|\bdc\b|antagonist|mutant/i, not: /film\b|television|series\b|actor|actress|video game|publisher|company|writer|artist/i, tail: ['character', 'comics', 'Marvel Comics', 'DC Comics'] },
   netflix: { desc: /series|film|show|documentar|special|programme|movie|docuseries|miniseries|anime/i, need: /Netflix/i, not: /character|episode|actor|actress|company/i, tail: ['TV series', 'film', 'miniseries'] },
-  anime: { desc: /anime|manga|light novel|visual novel|japanese animat|donghua|original net animation|\bOVA\b/i, not: /character|episode|voice act|seiyu|studio|company|manga(ka| artist)|illustrator|artist|writer|author|composer|singer|band|song|soundtrack|album|magazine|publisher|convention|term\b|genre|style|technique|fandom/i, tail: ['manga', 'TV series', 'anime', 'novel series', 'film', 'franchise'] },
+  anime: { desc: /anime|manga|light novel|visual novel|japanese animat|donghua|original net animation|\bOVA\b/i, not: /character|episode|voice act|seiyu|studio|company|manga(ka| artist)|illustrator|artist|writer|author|composer|singer|band|\bsongs?\b|soundtrack|album|magazine|publisher|convention|term\b|genre|style|technique|fandom/i, tail: ['manga', 'TV series', 'anime', 'novel series', 'film', 'franchise'] },
   reality: { desc: /reality|competition (television |tv )?(series|show|programme)|game show|dating (show|series)|talent show|cooking (show|competition)|makeover|docu-?soap|docuseries/i, not: /personality|actor|actress|singer|businessman|businesswoman|politician|president|model\b|rapper|contestant|host\b|presenter|judge\b|chef\b|season \d|series \d|episode/i, tail: ['TV series', 'American TV series', 'franchise'] },
   boardgames: { desc: /game/i, not: /video game|sport\b|television|film|character|card game\b|tournament|championship|player|designer|company|publisher/i, tail: ['game', 'board game'] },
-  bands: { desc: /\bband\b|rock group|musical group|\bgroup\b|\bduo\b|\btrio\b|quartet|quintet|ensemble/i, not: /album|song|single|member\b|musician|singer|guitarist|drummer|bassist|tribute|ethnic|company|record label/i, tail: ['band', 'American band', 'English band'] },
-  country: { desc: /country/i, also: /singer|musician|artist|songwriter|vocalist|music|entertainer|fiddler|guitarist/i, not: /album|song\b|single by|award|band\b|group\b|duo\b/i, tail: ['singer', 'musician'] },
+  bands: { desc: /\bband\b|rock group|musical group|\bgroup\b|\bduo\b|\btrio\b|quartet|quintet|ensemble/i, not: /album|\bsongs?\b|single|member\b|musician|singer|guitarist|drummer|bassist|tribute|ethnic|company|record label/i, tail: ['band', 'American band', 'English band'] },
+  country: { loose: /singer|musician|songwriter|entertainer|fiddler|guitarist|recording artist/i, desc: /country/i, also: /singer|musician|artist|songwriter|vocalist|music|entertainer|fiddler|guitarist/i, not: /album|\bsongs?\b|single by|award|band\b|group\b|duo\b/i, tail: ['singer', 'musician'] },
   nba: { desc: /basketball/i, not: /team|league|season|arena|game\b|draft|referee|announcer|commentator|executive|owner/i, tail: ['basketball'] },
-  dogs: { desc: /\bdogs?\b|breed/i, not: /fictional|character|film|cat breed|horse|cattle|sheep|pig|goat|chicken|rabbit|song|band|individual/i, tail: ['dog', 'dog breed'] },
-  cocktails: { desc: /cocktail|mixed drink|drink|beverage|punch|liqueur|highball|shooter/i, not: /song|film|album|band|soft drink|energy drink|company/i, tail: ['cocktail', 'drink'] },
+  dogs: { desc: /\bdogs?\b|breed/i, not: /fictional|character|film|cat breed|horse|cattle|sheep|pig|goat|chicken|rabbit|\bsongs?\b|band|individual/i, tail: ['dog', 'dog breed'] },
+  cocktails: { desc: /cocktail|mixed drink|drink|beverage|punch|liqueur|highball|shooter/i, not: /\bsongs?\b|film|album|band|soft drink|energy drink|company/i, tail: ['cocktail', 'drink'] },
   states: { desc: /state of the United States|U\.S\. state|state in the/i, tail: ['state', 'U.S. state'] },
-  countries: { desc: /country|nation|sovereign|kingdom|republic|island state|city-state|principality/i, not: /city\b|capital|music|singer|band|song|film|county|province|region of|territory of/i, tail: ['country'] },
+  countries: { desc: /country|nation|sovereign|kingdom|republic|island state|city-state|principality/i, not: /city\b|capital|music|singer|band|\bsongs?\b|film|county|province|region of|territory of/i, tail: ['country'] },
   nfl: { desc: /american football|football player|gridiron|quarterback|linebacker|running back|wide receiver|tight end|offensive|defensive|cornerback|safety|kicker|punter|NFL/i, not: /team|stadium|season|game\b|league|executive|owner|commentator|announcer|referee/i, tail: ['American football', 'quarterback', 'running back', 'wide receiver', 'linebacker'] },
   soccer: { desc: /footballer|soccer|association football|football (player|manager)|goalkeeper|midfielder|striker|defender|forward/i, not: /american football|club|team\b|stadium|season|league|tournament|referee|commentator|executive|owner/i, tail: ['footballer', 'soccer', 'footballer, born'] },
   disney: { desc: /animat/i, need: /Disney|Pixar/i, not: /series\b|short\b|character|studio|company/i, tail: ['film', 'Disney film'] },
   horror: { desc: /horror/i, also: /film|movie/i, not: /series\b|novel|video game|character|franchise|genre|director|actor|actress/i, tail: ['film'] },
-  fruit: { desc: /fruit|berry|berries|citrus|melon|drupe|\bpome\b/i, cat: /fruit|berries|citrus|melons/i, not: /company|brand|film|song|band|fly\b|bat\b/i, tail: ['fruit', 'plant'] },
-  vegetables: { desc: /vegetable|tuber|legume|leaf|root|squash|gourd|cabbage|onion|\bbeans?\b|\bpeas?\b|pepper|cultivar|brassica/i, cat: /vegetables|edible plants|leaf vegetables|root vegetables/i, not: /company|brand|film|song|band/i, tail: ['vegetable', 'plant'] },
+  fruit: { desc: /fruit|berry|berries|citrus|melon|drupe|\bpome\b/i, cat: /fruit|berries|citrus|melons/i, not: /company|brand|film|\bsongs?\b|band|fly\b|bat\b/i, tail: ['fruit', 'plant'] },
+  vegetables: { desc: /vegetable|tuber|legume|leaf|root|squash|gourd|cabbage|onion|\bbeans?\b|\bpeas?\b|pepper|cultivar|brassica/i, cat: /vegetables|edible plants|leaf vegetables|root vegetables/i, not: /company|brand|film|\bsongs?\b|band/i, tail: ['vegetable', 'plant'] },
   uscities: { desc: new RegExp(`(city|town|village|borough|municipality|place|community|capital)\\b.*\\b(United States|U\\.S\\.|${STATES})`, 'i'), not: /county\b(?!.*seat)|neighborhood|neighbourhood|district of\b/i, tail: [] },
   presidents: { desc: /president of the United States|U\.S\. president/i, tail: [] },
-  beer: { desc: /beer|brewery|brewing|lager|\bale\b|pilsner|stout|porter|\bipa\b|brewer|brand of/i, not: /song|film|band|person|founder/i, tail: ['beer', 'brewery'] },
-  broadway: { desc: /musical/i, not: /film|album|song|soundtrack|actor|actress|composer|lyricist|instrument|group|genre|theatre\b|theater\b(?! production)/i, tail: ['musical'] },
-  dinosaurs: { desc: /dinosaur|sauropod|theropod|ornithopod|ceratops|hadrosaur|ankylosaur|stegosaur|pachycephalosaur|ornithischian|saurischian|tyrannosaur|raptor/i, not: /film|character|toy|band|song|video game/i, tail: ['dinosaur'] },
+  beer: { desc: /beer|brewery|brewing|lager|\bale\b|pilsner|stout|porter|\bipa\b|brewer|brand of/i, not: /\bsongs?\b|film|band|person|founder/i, tail: ['beer', 'brewery'] },
+  broadway: { desc: /musical/i, not: /film|album|\bsongs?\b|soundtrack|actor|actress|composer|lyricist|instrument|group|genre|theatre\b|theater\b(?! production)/i, tail: ['musical'] },
+  dinosaurs: { desc: /dinosaur|sauropod|theropod|ornithopod|ceratops|hadrosaur|ankylosaur|stegosaur|pachycephalosaur|ornithischian|saurischian|tyrannosaur|raptor/i, not: /film|character|toy|band|\bsongs?\b|video game/i, tail: ['dinosaur'] },
   sports: { desc: /sport|athletic|martial art|racing|discipline|game played|team game|ball game/i, not: /team\b|league|club|video game|player|event\b|tournament|championship|season|stadium|venue|governing body|federation|association\b/i, tail: ['sport'] },
-  cheese: { desc: /cheese/i, not: /company|film|song|band|person/i, tail: ['cheese'] },
-  instruments: { desc: /instrument|percussion|aerophone|chordophone|idiophone|membranophone|electrophone|\bdrum|\bflute|\bhorn\b|guitar|\blute\b|zither|\bharp\b|\borgan\b|synthesizer|keyboard/i, not: /album|song|band|player\b|musician|company|manufacturer|brand|piece\b/i, tail: ['instrument', 'musical instrument'] },
-  comedians: { desc: /comedian|comedy|comic\b|humorist|satirist|comedienne/i, not: /film|series|show\b|album|special|club|festival|troupe|group\b/i, tail: ['comedian'] },
+  cheese: { desc: /cheese/i, not: /company|film|\bsongs?\b|band|person/i, tail: ['cheese'] },
+  instruments: { desc: /instrument|percussion|aerophone|chordophone|idiophone|membranophone|electrophone|\bdrum|\bflute|\bhorn\b|guitar|\blute\b|zither|\bharp\b|\borgan\b|synthesizer|keyboard/i, not: /album|\bsongs?\b|band|player\b|musician|company|manufacturer|brand|piece\b/i, tail: ['instrument', 'musical instrument'] },
+  comedians: { loose: /actor|actress|writer|entertainer|performer|television host|podcaster|impressionist/i, desc: /comedian|comedy|comic\b|humorist|satirist|comedienne/i, not: /film|series|show\b|album|special|club|festival|troupe|group\b/i, tail: ['comedian'] },
   youtubers: { desc: /youtuber|youtube|internet personality|streamer|content creator|vlogger|v-?tuber|influencer|online (personality|creator|video)|web (series|personality)|twitch|gamer|let's play/i, not: /company|network\b|channel network|web series|television series/i, tail: ['YouTuber'] },
 };
 
@@ -179,4 +179,12 @@ async function check(id, text, get) {
   return hit ? { label: label(hit.title), title: hit.title, views: hit.views } : null;
 }
 
-module.exports = { RULES, fits, check, titlesFor, pagesQuery, readPages, getAll, label, norm };
+// The lists were built from Wikipedia's own categories ("American rappers"), so a listed person whose
+// description just says "musician" stays on: the offline check uses each rule's loose test for them.
+function fitsListed(id, page) {
+  if (fits(id, page)) return true;
+  const r = RULES[id], d = (page && page.description) || '';
+  return !!(r && r.loose && !page.missing && !page.disambiguation && r.loose.test(d) && !(r.not && r.not.test(d)));
+}
+
+module.exports = { RULES, fits, fitsListed, check, titlesFor, pagesQuery, readPages, getAll, label, norm };

@@ -63,14 +63,14 @@ async function checkPrompt(p) {
   const retry = [];
   for (const [i, l] of labels.entries()) {
     const page = first.get(l);
-    if (page && C.fits(p.id, page)) res[l] = { keep: true, title: page.title };
+    if (page && C.fitsListed(p.id, page)) res[l] = { keep: true, title: page.title };
     else retry.push(l);
   }
   // 2. The ones that didn't fit: with the usual title endings ("Monster (manga)", "Oasis (band)")
   const tails = (C.RULES[p.id].tail || []).map(t => ` (${t})`);
   const second = tails.length ? await lookup(retry.flatMap(l => tails.map(t => l + t))) : new Map();
   for (const l of retry) {
-    const hits = tails.map(t => second.get(l + t)).filter(pg => pg && C.fits(p.id, pg));
+    const hits = tails.map(t => second.get(l + t)).filter(pg => pg && C.fitsListed(p.id, pg));
     const page = first.get(l);
     if (hits.length) res[l] = { keep: true, title: hits[0].title };
     // A real page that's clearly something else: off the list. Not found at all: keep it, with its old count.
