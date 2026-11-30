@@ -6,6 +6,8 @@ const path = require('path');
 const crypto = require('crypto');
 const DATASETS = require('./datasets');
 const PROMPTS = require('./niche-prompts');
+const NicheCheck = require('./niche-check');
+const promptIndex = new Map(); // each Niche question's answers by every way to type them (see indexFor) // is an answer that's not on the list really one? (asks Wikipedia)
 const SplitObjects = require('./public/js/shared/objects');
 const SONGS = require('./songs');
 const PASSAGES = require('./passages');
@@ -215,7 +217,15 @@ MODES.niche = {
     if (Date.now() < round.qStart - 200) return { error: 'Wait for it…' };
     const prompt = PROMPTS.find(p => p.id === round.prompts[i]);
     const answer = matchAnswer(prompt, body.text);
-    if (!answer) return { ok: false, rejected: true };
+    if (!answer) {
+      // Not on the list: ask Wikipedia, so a right answer is never turned away just because the list missed it
+      return nicheLookup(prompt, body.text).then(found => {
+        if (found === undefined) return { ok: false, rejected: true, unchecked: true }; // couldn't reach Wikipedia
+        if (!found) return { ok: false, rejected: true };
+        if (round.stage !== 'answer' || round.q !== i || room.round !== round) return { error: 'Time is up.' };
+        return MODES.niche.act(round, player, { prompt: i, text: found }, room);
+      });
+    }
     const list = round.answers.get(player.id) || [null, null, null];
     list[i] = answer;
     round.answers.set(player.id, list);
@@ -271,15 +281,83 @@ function nextNicheQuestion(room, round) {
 // As people play, the server also keeps a tally of what players really say (in .niche-tally.json),
 // and answers that keep coming up count as less niche over time.
 function viewObscurity(prompt, answer) {
-  if (!prompt.obscurity) {
-    const v = prompt.views || prompt.answers.map((_, i) => prompt.answers.length - i);
+  if (!prompt.curve) {
+    // The scale is set by the list as it shipped: the 3rd most-read answer is fully obvious, and an
+    // answer as little-read as the one 30% of the way down the list is fully niche
+    const v = (prompt.views || prompt.answers.map((_, i) => prompt.answers.length - i)).slice().sort((a, b) => b - a);
     const n = v.length;
-    const top = v[Math.min(2, n - 1)], low = v[Math.min(n - 1, Math.max(25, Math.floor(n * 0.3)))];
-    const span = Math.log(Math.max(top, 1) / Math.max(low, 1)) || 1;
-    // The curve bends a little so well-known answers stay low and the real deep cuts pull away
-    prompt.obscurity = new Map(prompt.answers.map((a, i) => [a, Math.pow(Math.max(0, Math.min(1, Math.log(Math.max(top, 1) / Math.max(v[i], 1)) / span)), 1.3)]));
+    const top = Math.max(1, v[Math.min(2, n - 1)]), low = Math.max(1, v[Math.min(n - 1, Math.max(25, Math.floor(n * 0.3)))]);
+    prompt.curve = { top, span: Math.log(top / low) || 1 };
+    prompt.viewsOf = new Map(prompt.answers.map((a, i) => [a, prompt.views ? prompt.views[i] : n - i]));
   }
-  return prompt.obscurity.get(answer) ?? 1;
+  const views = prompt.viewsOf.get(answer);
+  if (views == null) return 1;
+  // The curve bends a little so well-known answers stay low and the real deep cuts pull away
+  return Math.pow(Math.max(0, Math.min(1, Math.log(prompt.curve.top / Math.max(views, 1)) / prompt.curve.span)), 1.3);
+}
+
+// ---- Answers the lists missed ----
+// A typed answer that isn't on a question's list is checked against Wikipedia (niche-check.js): if its
+// page is the right kind of thing, it counts, scored by its real page views like everything else, and
+// it's added to the list for good (saved in .niche-learned.json). Wrong answers are remembered for a day.
+const nicheLearned = (() => {
+  const FILE = path.join(__dirname, '.niche-learned.json');
+  let saved = {};
+  try { saved = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch {}
+  const add = (prompt, label, views) => {
+    if (prompt.answers.includes(label)) return;
+    viewObscurity(prompt, prompt.answers[0]); // fix the scale before the list grows
+    prompt.answers.push(label);
+    if (prompt.views) prompt.views.push(views);
+    prompt.viewsOf.set(label, views);
+    const map = promptIndex.get(prompt.id);
+    if (map) { map.set(normalize(label), label); map.set(normalize(label).replace(/ /g, ''), label); }
+  };
+  for (const p of PROMPTS) for (const [label, views] of Object.entries(saved[p.id] || {})) add(p, label, views);
+  let timer = null;
+  return {
+    remember(prompt, typed, label, views) {
+      add(prompt, label, views);
+      const map = indexFor(prompt);
+      if (!map.has(normalize(typed))) map.set(normalize(typed), label); // the way it was typed finds it next time too
+      (saved[prompt.id] = saved[prompt.id] || {})[label] = views;
+      clearTimeout(timer);
+      timer = setTimeout(() => { try { fs.writeFile(FILE, JSON.stringify(saved), () => {}); } catch {} }, 500);
+    },
+  };
+})();
+const nicheMisses = new Map(); // "prompt|typed" → time it was found to be wrong
+const nicheAsking = new Map(); // the same question being asked by several players at once: ask once
+// Wikipedia sometimes says "slow down": try twice more, quickly, before giving up
+const wikiGet = async url => {
+  for (let k = 0; ; k++) {
+    try {
+      const r = await fetch(url, { headers: typeof window === 'undefined' ? { 'User-Agent': 'AnswersPartyGame/1.0 (https://github.com/dexdidthat/claude)' } : {}, signal: AbortSignal.timeout(5000) });
+      if (r.ok) return await r.json();
+      if (r.status !== 429 && r.status < 500) throw new Error('Wikipedia said ' + r.status);
+      if (k >= 2) throw new Error('Wikipedia said ' + r.status);
+    } catch (e) { if (k >= 2 || /said 4/.test(e.message)) throw e; }
+    await new Promise(res => setTimeout(res, 700 * (k + 1)));
+  }
+};
+function nicheLookup(prompt, text) {
+  const typed = normalize(text).slice(0, 60);
+  if (typed.length < 2) return Promise.resolve(null);
+  const key = prompt.id + '|' + typed;
+  if ((nicheMisses.get(key) || 0) > Date.now() - 24 * 3600e3) return Promise.resolve(null);
+  if (nicheAsking.has(key)) return nicheAsking.get(key);
+  const job = NicheCheck.check(prompt.id, text, wikiGet).then(found => {
+    if (!found) { nicheMisses.set(key, Date.now()); return null; }
+    // Already on the list under its page name ("Monster (manga)" is listed as "Monster")
+    const listed = matchAnswer(prompt, found.label);
+    if (listed) { indexFor(prompt).set(typed, listed); return listed; }
+    nicheLearned.remember(prompt, text, found.label, found.views);
+    console.log(`niche: learned "${found.label}" for ${prompt.id} (${found.views} views a month)`);
+    return found.label;
+  }).catch(e => { console.log('niche: couldn\'t check', JSON.stringify(text), '-', e.message); return undefined; })
+    .finally(() => nicheAsking.delete(key));
+  nicheAsking.set(key, job);
+  return job;
 }
 
 const nicheTally = (() => {
@@ -920,7 +998,6 @@ function normalize(s) {
     .replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^the /, '');
 }
 
-const promptIndex = new Map();
 function indexFor(prompt) {
   if (promptIndex.has(prompt.id)) return promptIndex.get(prompt.id);
   const map = new Map();
@@ -984,7 +1061,9 @@ function nicheResults(round, prompt, i, max) {
   const n = prompt.answers.length;
   const groups = [...byAnswer].map(([answer, players]) => {
     const obscurity = nicheTally.obscurity(prompt, answer);
-    return { answer, players, obscurity, points: Math.round(max * (0.4 + 0.6 * obscurity) / players.length) };
+    viewObscurity(prompt, answer);
+    const views = prompt.viewsOf.get(answer); // how many people read its Wikipedia page a month: what "niche" is measured by
+    return { answer, players, obscurity, views: views == null ? null : views, points: Math.round(max * (0.4 + 0.6 * obscurity) / players.length) };
   }).sort((a, b) => b.points - a.points);
   // A few deep cuts nobody thought of, for the reveal.
   const said = new Set(byAnswer.keys());
@@ -2703,14 +2782,16 @@ const actions = {
     return { ok: true };
   },
 
-  act(body) {
+  async act(body) {
     const { room, player, error } = getRoomAndPlayer(body);
     if (error) return { error };
     enterRoom(room);
     const r = room.round;
     if (room.phase !== 'playing') return { error: 'Time is up.' };
     if (!r.players.includes(player.id)) return { error: 'You join in from the next game.' };
-    const result = MODES[r.mode].act(r, player, body, room);
+    let result = MODES[r.mode].act(r, player, body, room);
+    if (result && typeof result.then === 'function') { result = await result; enterRoom(room); } // a Niche answer being checked
+    if (room.round !== r || room.phase !== 'playing') return result.error ? result : { error: 'Time is up.' };
     if (!result.error && !result.quiet) {
       broadcast(room);
       maybeRevealEarly(room);
@@ -2877,7 +2958,7 @@ const server = http.createServer(async (req, res) => {
     const action = actions[url.pathname.slice(5)];
     if (!action) return send(res, 404, { error: 'Unknown action' });
     try {
-      const result = action(await readBody(req));
+      const result = await action(await readBody(req));
       return send(res, result.error ? 400 : 200, result);
     } catch (e) {
       return send(res, 400, { error: 'Bad request' });

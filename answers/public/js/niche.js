@@ -34,6 +34,8 @@
       `<span class="${k < d.q || (k === d.q && d.stage !== 'answer') ? 'done' : k === d.q ? 'now' : ''}"></span>`).join('');
   }
 
+  // How many people read about it a month (on Wikipedia): what decides how niche it is
+  const reads = v => v == null ? '' : ` · ${v >= 1e6 ? (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'K' : v} reads/mo`;
   // The deep-space shaft: depth markers down the side, planets drifting past, stars
   function space(title, inner) {
     return `<div class="ns-sky"><div class="ns-stars a"></div><div class="ns-stars b"></div>
@@ -65,7 +67,7 @@
         const p = player(id);
         if (!p) continue;
         lanes += lane(p, g.obscurity, 0.6 + k * 0.85,
-          `<b>${top ? '👑 ' : ''}${A.escape(g.answer)}</b><small>+${g.points}${g.players.length > 1 ? ' · split' : ''}</small>`,
+          `<b>${top ? '👑 ' : ''}${A.escape(g.answer)}</b><small>+${g.points}${g.players.length > 1 ? ' · split' : ''}${reads(g.views)}</small>`,
           (top ? 'best ' : '') + (g.players.length > 1 ? 'shared' : ''));
       }
       k++;
@@ -86,7 +88,7 @@
       for (const id of g.players) {
         const p = player(id); if (!p) continue;
         out.push({ id, color: p.color, look: p.look || p.id, depth: g.obscurity, delay: k * 0.55,
-          title: `${g.obscurity === best ? '👑 ' : ''}${A.escape(g.answer)}`, sub: `${A.escape(id === A.myId() ? 'You' : p.name)} · +${g.points}${g.players.length > 1 ? ' · split' : ''}` });
+          title: `${g.obscurity === best ? '👑 ' : ''}${A.escape(g.answer)}`, sub: `${A.escape(id === A.myId() ? 'You' : p.name)} · +${g.points}${g.players.length > 1 ? ' · split' : ''}${reads(g.views)}` });
       }
       k++;
     }
@@ -124,7 +126,7 @@
       $('nicheLocked').hidden = editing || !mine;
       $('nicheMine').textContent = mine || '';
       $('nicheChange').hidden = !canPlay();
-      $('nicheMsg').textContent = local.rejected ? `“${local.rejected}” isn't on our list. Try another.` : '';
+      $('nicheMsg').textContent = local.checking ? `Checking “${local.checking}”…` : local.rejected ? (local.unchecked ? `Couldn't check “${local.rejected}” just now. Try again.` : `“${local.rejected}” doesn't count here. Try another.`) : '';
       if (editing && !waiting && document.activeElement !== $('nicheInput')) $('nicheInput').focus();
       // The rockets wait on their pads; a rocket fires up its engine when its player locks in
       const locked = new Set(d.locked || []);
@@ -143,10 +145,12 @@
     e.preventDefault();
     const d = data(), text = $('nicheInput').value;
     if (!text.trim() || !canPlay()) return;
+    if (local.checking) return;
     try {
-      const res = await A.api('act', { prompt: d.q, text });
+      local.checking = text.trim(); local.rejected = null; renderPlay(); // an answer not on the list is looked up, which takes a moment
+      const res = await A.api('act', { prompt: d.q, text }).finally(() => { local.checking = null; });
       if (res.rejected) {
-        local.rejected = text.trim();
+        local.rejected = text.trim(); local.unchecked = !!res.unchecked;
         document.querySelector('.ns-console').classList.remove('shake'); void document.querySelector('.ns-console').offsetWidth; document.querySelector('.ns-console').classList.add('shake');
       } else { local.answers[d.q] = res.answer; local.rejected = null; local.editing = false; }
       renderPlay();

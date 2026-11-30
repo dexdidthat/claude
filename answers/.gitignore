@@ -9,3 +9,5 @@ __pycache__/
 public/faces/next/
 download/
 public/faces/studio/
+.niche-learned.json
+tools/.niche-check-cache/
