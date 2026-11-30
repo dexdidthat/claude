@@ -1716,7 +1716,18 @@ function ballNext(room, round) {
 // a button for what feels like the same time. Closest to the real length scores the most.
 const DOT = { rounds: 5, leadIn: 1500, gap: 900, hold: 14, show: 7, max: 220, bonus: 40 };
 // Each round's length: short ones first, longer and harder later
-const DOT_RANGES = [[0.8, 2.0], [1.4, 3.0], [2.2, 4.2], [3.0, 5.6], [4.0, 7.5]];
+// One light from each band, short to long, then shuffled so there's no rhythm to catch: never three in a
+// row going the same way, and back to back they're at least 0.6 s apart. The wait before each light varies too.
+const DOT_RANGES = [[0.7, 1.6], [1.6, 2.8], [2.8, 4.2], [4.2, 5.8], [5.8, 8.0]];
+function dotDurations() {
+  const base = DOT_RANGES.map(([a, b]) => Math.round((a + rnd() * (b - a)) * 100) / 100);
+  for (let tries = 0; ; tries++) {
+    const d = shuffle(base);
+    const steady = d.some((x, i) => i >= 2 && Math.sign(d[i - 1] - d[i - 2]) === Math.sign(x - d[i - 1]));
+    const close = d.some((x, i) => i && Math.abs(x - d[i - 1]) < 0.6);
+    if ((!steady && !close) || tries > 200) return d;
+  }
+}
 const DOT_QUIPS = [
   [0.02, 'Right on the dot.'], [0.05, 'Basically a metronome.'], [0.1, 'Tight. Very tight.'], [0.18, 'Close enough to brag about.'],
   [0.3, 'In the neighbourhood.'], [0.5, 'Your inner clock needs a battery.'], [Infinity, 'Were you even watching?'],
@@ -1731,7 +1742,8 @@ MODES.clock = {
   howTo: 'Watch how long the light stays on. Then hold the button for the same time.',
   seconds: 60,
   setup(room, round) {
-    round.durs = DOT_RANGES.map(([a, b]) => Math.round((a + rnd() * (b - a)) * 100) / 100);
+    round.durs = dotDurations();
+    round.leads = round.durs.map(() => 900 + rndInt(2100)); // how long before each light comes on
     round.holds = new Map(); // playerId → [ms or null] per round
     round.shown = [];
     round.q = -1;
@@ -1775,7 +1787,7 @@ MODES.clock = {
 function dotStart(room, round, i) {
   round.q = i;
   round.stage = 'watch';
-  round.onAt = Date.now() + DOT.leadIn;
+  round.onAt = Date.now() + (round.leads ? round.leads[i] : DOT.leadIn);
   round.offAt = round.onAt + round.durs[i] * 1000;
   round.deadline = round.offAt;
   round.ctx.setTimer(room, round.offAt - Date.now() + DOT.gap, () => dotHold(room, round, i));

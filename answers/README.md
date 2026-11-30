@@ -161,7 +161,7 @@ Three notes, one at a time. Everyone goes quiet ("Shhh…" with a soft shushing 
 
 ### On The Dot (how long was that?)
 
-A light comes on, glows and hums for a while, and goes off. No clock, no numbers. Then everyone presses and holds a big button (or the space bar) for what feels like the same length of time. Five rounds, from about a second up to seven and a half, getting longer as you go. At the reveal everyone's hold replays as a bar racing the real light's gold bar, so you see who stopped right on the dot, with a line about how you did ("Basically a metronome", "Were you even watching?").
+A light comes on, glows and hums for a while, and goes off. No clock, no numbers. Then everyone presses and holds a big button (or the space bar) for what feels like the same length of time. Five rounds: one short light (under two seconds), one long one (up to eight) and three in between, in a shuffled order. Never three in a row getting longer or shorter, back-to-back lights at least 0.6 s apart, and the wait before each light comes on changes too (1 to 3 seconds), so there's no rhythm to catch. At the reveal everyone's hold replays as a bar racing the real light's gold bar, so you see who stopped right on the dot, with a line about how you did ("Basically a metronome", "Were you even watching?").
 
 - Points follow how close you were as a share of the real length (exact = 220, 60% off or worse = 0), plus 40 for being within 3%.
 - The light's length is sent to every screen at the start, lightly scrambled, so it switches off at the same moment everywhere. Your hold is timed on your own device.
