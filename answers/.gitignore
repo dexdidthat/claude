@@ -11,3 +11,4 @@ download/
 public/faces/studio/
 .niche-learned.json
 tools/.niche-check-cache/
+tools/niche-report.json
