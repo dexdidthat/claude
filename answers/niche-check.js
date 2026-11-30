@@ -15,7 +15,7 @@ const STATES = 'Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|
 const SCREEN = /character|episode|season \d|actor|actress|voice actor|director|producer|soundtrack|album|song|single by|novel by|book by/i;
 const RULES = {
   games: { desc: /game|visual novel|interactive (movie|fiction|film)|simulator|expansion pack|downloadable content|franchise/i, need: /PlayStation 5 games|Xbox Series X and Series S games|Nintendo Switch (2 )?games/i, not: /character|console|company|developer|publisher|engine|film\b|novel by|tv series|television series/i, tail: ['video game'] },
-  franchises: { desc: /video game (series|franchise)|game (series|franchise)|media franchise|franchise/i, not: /character|company|film$/i, tail: ['franchise', 'video game series', 'series'] },
+  franchises: { desc: /game|franchise|metaseries/i, not: /character|company|developer|publisher|console|letter of|film\b(?!.*game)|board game|card game|tour\b/i, tail: ['franchise', 'video game series', 'series'] },
   rappers: { desc: /rapper|hip[- ]hop|\bmc\b|emcee|drill|trap (musician|artist)|grime/i, not: /album|song|record label|film|group\b.*album/i, tail: ['rapper', 'musician'] },
   popsingers: { desc: /singer|vocalist|pop (star|musician|artist)|recording artist|songwriter|entertainer|musician/i, not: /album|song\b|single by|band\b|tour\b/i, tail: ['singer', 'musician'] },
   wrestlers: { desc: /wrestl|luchador/i, not: /promotion|event|championship|title\b|pay-per-view|tag team match/i, tail: ['wrestler'] },
