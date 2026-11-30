@@ -18,6 +18,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { execFile } = require('child_process');
 const C = require('../niche-check');
+const SOURCES = require('./niche-sources');
 const ROOT = path.join(__dirname, '..');
 const CACHE = process.argv[2] || path.join(__dirname, '.niche-check-cache');
 const REPORT = path.join(__dirname, 'niche-report.json');
@@ -50,9 +51,9 @@ function remember(json) {
   const q = json.query || {};
   const { resolve } = C.readPages(json);
   const asked = new Set([...(q.normalized || []).map(n => n.from), ...(q.redirects || []).map(n => n.from), ...(q.pages || []).map(p => p.title)]);
-  for (const t of asked) KNOWN.set(t, resolve(t));
+  for (const t of asked) { const pg = resolve(t); if (pg || !KNOWN.has(t)) KNOWN.set(t, pg); } // a page found once stays found (some saved answers were partial)
 }
-for (const f of fs.readdirSync(CACHE)) { try { const j = JSON.parse(fs.readFileSync(path.join(CACHE, f), 'utf8')); if (j.query && !j.query.searchinfo) remember(j); } catch {} }
+for (const f of fs.readdirSync(CACHE)) { try { const j = JSON.parse(fs.readFileSync(path.join(CACHE, f), 'utf8')); if (j.query && !j.query.searchinfo && !j.continue && !(j.query.pages || []).some(p => 'pageviews' in p)) remember(j); } catch {} } // (not the early runs' answers: those asked for views and came in pieces)
 
 // Look up many titles, 50 to a request (only ones not looked up before); returns title asked → page (or null)
 async function lookup(titles) {
@@ -82,7 +83,8 @@ async function checkPrompt(p) {
   const tails = (C.RULES[p.id].tail || []).map(t => ` (${t})`);
   const second = tails.length ? await lookup(retry.flatMap(l => tails.map(t => l + t))) : new Map();
   for (const l of retry) {
-    const hits = tails.map(t => second.get(l + t)).filter(pg => pg && C.fitsListed(p.id, pg));
+    // A title ending must match the question strictly: "Girls (TV series)" is a show, but not an anime
+    const hits = tails.map(t => second.get(l + t)).filter(pg => pg && C.fits(p.id, pg));
     const page = first.get(l);
     if (hits.length) res[l] = { keep: true, title: hits[0].title };
     // A real page that's clearly something else: off the list. Not found at all: keep it, with its old count.
@@ -98,7 +100,13 @@ async function checkPrompt(p) {
   if (process.argv[3] === '--write') {
     const VIEWS = new Map();
     for (const line of fs.readFileSync(process.argv[4], 'utf8').split('\n')) { const tab = line.indexOf('\t'); if (tab > 0) VIEWS.set(line.slice(0, tab), Number(line.slice(tab + 1))); }
-    const viewsOf = (r, old) => r.title ? VIEWS.get(r.title.replace(/ /g, '_')) || 0 : old > 0 ? old : r.fallback || 0;
+    // A page whose views are far off the list's own count (5× or more) is most likely a different page
+    // with the same name: keep the list's count then
+    const viewsOf = (r, old) => {
+      if (!r.title) return old > 0 ? old : r.fallback || 0;
+      const now = VIEWS.get(r.title.replace(/ /g, '_')) || 0;
+      return old > 0 && now > 0 && Math.max(old, now) / Math.min(old, now) >= 5 ? old : now;
+    };
     const out = PROMPTS.map(p => {
       const r0 = report[p.id];
       if (!r0) return p;
@@ -115,7 +123,10 @@ async function checkPrompt(p) {
         if (x.keep || x.why === 'disambiguation') { r[a] = x.why === 'disambiguation' ? { keep: true, title: null } : x; continue; }
         const now = VIEWS.get(x.title.replace(/ /g, '_')) || 0;
         const samePage = old > 0 && now > 0 && Math.max(old, now) / Math.min(old, now) < 3;
-        r[a] = samePage ? x : { keep: true, title: null, kept: 'different page' };
+        // The name leads to a page by another name ("…Sasuke vs Naruto" → "List of Naruto episodes"): it's part of
+        // something else, not an answer of its own
+        const elsewhere = C.norm(C.label(x.title)) !== C.norm(a);
+        r[a] = samePage || elsewhere ? x : { keep: true, title: null, kept: 'different page' };
       }
       // No page under that name or the usual endings, and no count either: not a real answer (an episode title, a deleted page)
       for (const [i, a] of p.answers.entries()) if (r[a] && r[a].unchecked && !(p.views[i] > 0)) r[a] = { keep: false, why: 'no page' };
@@ -128,11 +139,16 @@ async function checkPrompt(p) {
         .filter(x => x.r.keep && !(x.r.title && seen.has(x.r.title)) && (x.r.title ? seen.add(x.r.title) : true))
         .sort((x, y) => y.r.views - x.r.views);
       const answers = kept.map(x => x.a), set = new Set(answers);
-      const aliases = Object.fromEntries(Object.entries(p.aliases || {}).filter(([, a]) => set.has(a)));
+      // Other ways to type an answer: the hand-made ones from tools/niche-sources.js always count; made-up ones
+      // only when they're more than one short word ("guy" isn't a way to say an anime)
+      const src = (SOURCES.find(x => x.id === p.id) || {}).aliases || {};
+      const byTitle = new Map(kept.map(x => [x.r.title, x.a]));
+      const aliases = Object.fromEntries(Object.entries(p.aliases || {}).filter(([k, a]) => set.has(a) && (k.includes(' ') || k.length >= 5) && !/^\d+$/.test(k)));
+      for (const [k, target] of Object.entries(src)) { const a = set.has(target) ? target : byTitle.get(target); if (a) aliases[C.norm(k)] = a; }
       return { id: p.id, text: p.text, answers, views: kept.map(x => x.r.views), aliases };
     });
     const head = fs.readFileSync(path.join(ROOT, 'niche-prompts.js'), 'utf8').split('\n').filter(l => l.startsWith('//')).join('\n');
-    fs.writeFileSync(path.join(ROOT, 'niche-prompts.js'), head + '\n// Checked by tools/check-niche.js on ' + new Date().toISOString().slice(0, 10) + ': every answer\'s page fits its question (niche-check.js); views are the last 60 days.\nmodule.exports = [\n' + out.map(p => '  ' + JSON.stringify(p)).join(',\n') + '\n];\n');
+    fs.writeFileSync(path.join(ROOT, 'niche-prompts.js'), head + '\n// Checked by tools/check-niche.js on ' + new Date().toISOString().slice(0, 10) + ': every answer\'s page fits its question (niche-check.js); views are English Wikipedia page views for October 2026.\nmodule.exports = [\n' + out.map(p => '  ' + JSON.stringify(p)).join(',\n') + '\n];\n');
     for (const p of out) console.log(p.id.padEnd(12), PROMPTS.find(x => x.id === p.id).answers.length, '→', p.answers.length);
     return;
   }

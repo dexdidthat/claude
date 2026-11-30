@@ -1005,7 +1005,7 @@ function indexFor(prompt) {
     map.set(normalize(a), a);
     if (prompt.nicknames) map.set(normalize(a.split(' ').slice(-1)[0]), a);
   }
-  for (const [alias, a] of Object.entries(prompt.aliases || {})) map.set(normalize(alias), a);
+  for (const [alias, a] of Object.entries(prompt.aliases || {})) if (!map.has(normalize(alias))) map.set(normalize(alias), a); // an answer's own name always wins
   // "kitkat" and "kit kat" are the same answer
   for (const [k, a] of [...map]) { const squashed = k.replace(/ /g, ''); if (!map.has(squashed)) map.set(squashed, a); }
   promptIndex.set(prompt.id, map);
