@@ -2228,21 +2228,31 @@ function placeBee(state) {
   return sp;
 }
 
+// Standings are a moment, not a chart: everyone starts in last game's order, the columns grow to the new
+// totals, then whoever moved swaps places (climbers pass in front, fallers behind) and the rank badges flip
+// with a big ▲2 / ▼1. Timing (seconds from the start): grow 0.3–1.7, swap 2.0–3.0, arrows at 3.0.
+const SWAP = { at: 2.0, dur: 1.0 };
 function placeStandings(players, max) {
   const sorted = players.slice().sort((a, b) => b.total - a.total);
+  const before = players.slice().sort((a, b) => b.prevTotal - a.prevTotal).map(p => p.id);
   const n = sorted.length;
   const spread = Math.min(2.4, 14 / Math.max(1, n));
+  const slot = i => (i - (n - 1) / 2) * spread;
   sorted.forEach((p, i) => {
     const a = actorFor(p);
-    a.x = (i - (n - 1) / 2) * spread;
+    const was = before.indexOf(p.id), moved = was - i; // + climbed, − dropped
+    a.fromX = slot(was); a.toX = slot(i); a.moved = moved;
+    a.x = a.toX;
     a.z = 0;
     a.scale = Math.min(0.85, spread / 2.6);
     a.fromH = 0.2 + 3.4 * (p.prevTotal / max);
     a.toH = 0.2 + 3.4 * (p.total / max);
     const gain = p.total - p.prevTotal;
     const bestGain = Math.max(...sorted.map(q => q.total - q.prevTotal));
-    a.mood = gain > 0 && gain === bestGain ? 'cheer' : (n >= 3 && i === n - 1) ? 'slump' : null;
-    a.labelText = `<i>#${i + 1}</i><b>${A.escape(p.name)}</b><span>${p.total}${gain ? ` <em>+${gain}</em>` : ''}</span>`;
+    a.mood = moved > 0 || (gain > 0 && gain === bestGain) ? 'cheer' : moved < 0 || (n >= 3 && i === n - 1) ? 'slump' : null;
+    const badge = moved ? `<i class="sd-rank"><s class="sd-was">#${was + 1}</s><s class="sd-now">#${i + 1}</s></i>` : `<i>#${i + 1}</i>`;
+    const arrow = moved > 0 ? `<u class="sd-mv up">▲${moved}</u>` : moved < 0 ? `<u class="sd-mv down">▼${-moved}</u>` : '';
+    a.labelText = `${badge}${arrow}<b>${A.escape(p.name)}</b><span>${p.total}${gain ? ` <em>+${gain}</em>` : ''}</span>`;
     if (!a.column) {
       a.column = outlined(new THREE.BoxGeometry(1, 1, 1), new THREE.Color(p.color).getHex(), 0.04);
     }
@@ -2318,7 +2328,7 @@ function sync(state, prev) {
     setCamera(0, 1.4, 12.5, 0, 0.75, 0, changed);
   } else if (mode === 'standings') {
     placeStandings(players, Math.max(1, ...players.map(p => p.total)));
-    setCamera(0, 3.4, 22, 0, 3.1, 0, changed);
+    setCamera(0, 4.6, 23.5, 0, 4.5, 0, changed); // aimed a little high, so the tallest column's name stays clear of the title
   } else if (mode === 'final') {
     placeFinal(players);
     finaleSet.set(players);
@@ -2326,7 +2336,8 @@ function sync(state, prev) {
     if (changed) confetti.reset(players.map(p => p.color).concat(['#ffd23f', '#ff5d8f']));
   }
   tidy();
-  for (const a of actors.values()) if (a.labelText) { a.label.innerHTML = a.labelText; a.label.style.setProperty('--c', a.color); }
+  // (only when the text changes: re-setting it would replay the standings' rank flip)
+  for (const a of actors.values()) if (a.labelText && a.label.dataset.t !== a.labelText) { a.label.innerHTML = a.labelText; a.label.dataset.t = a.labelText; a.label.style.setProperty('--c', a.color); }
   if (changed) for (const a of actors.values()) a.blob.userData.hopAt = performance.now() / 1000 + Math.random() * 0.6;
 }
 
@@ -2471,8 +2482,14 @@ function loop() {
     if (mode === 'standings') {
       const k = ease((since - 0.3) / 1.4);
       const h = a.fromH + (a.toH - a.fromH) * k;
+      // Swap places: slide along the row, climbers arcing in front of the others and fallers behind
+      const ks = ease((since - SWAP.at) / SWAP.dur), fromX = a.fromX == null ? a.x : a.fromX;
+      a.sx = fromX + (a.x - fromX) * ks;
+      a.sz = a.z + Math.sin(Math.PI * ks) * (a.moved > 0 ? 1.5 : a.moved < 0 ? -1.5 : 0);
+      a.swapping = a.moved && ks > 0 && ks < 1;
+      if (a.moved && since >= SWAP.at && a.hopKey !== startedAt) { a.hopKey = startedAt; b.userData.hopAt = t; }
       a.column.scale.y = h;
-      a.column.position.set(a.x, h / 2, a.z);
+      a.column.position.set(a.sx, h / 2, a.sz);
       y = h;
     }
     if (mode === 'bee') {
@@ -2513,6 +2530,7 @@ function loop() {
       let px = a.x, pz = a.z, face = null, dropY = drop * drop * 8;
       if (mode === 'final') { const r = finalStep(a, b, t, dt); px = r.x; pz = r.z; y = r.y; face = r.face; dropY = 0; }
       else if (mode === 'lobby') { face = lobbyStep(a, b, t, dt); px = a.wx; pz = a.wz; }
+      else if (mode === 'standings') { px = a.sx; pz = a.sz; face = a.swapping ? (a.x > a.fromX ? Math.PI / 2 : -Math.PI / 2) : null; b.userData.walk = 0; a.wx = px; a.wz = pz; }
       else { b.userData.walk = 0; a.wx = a.x; a.wz = a.z; }
       b.position.set(px, y + dropY, pz);
       b.scale.setScalar(a.scale);
@@ -2522,7 +2540,7 @@ function loop() {
       b.rotation.y += diff * (face != null ? 0.15 : 0.08);
       a.labelX = px; a.labelZ = pz; a.labelY = y; a.px = null;
     }
-    b.userData.mood = mode === 'standings' || mode === 'final' ? a.mood : null;
+    b.userData.mood = mode === 'standings' ? (since > SWAP.at + SWAP.dur ? a.mood : null) : mode === 'final' ? a.mood : null; // standings: cheer or slump once they've moved
     if (mode === 'final' && a.fin && a.fin.state !== 'stand') b.userData.mood = null;
     // Emotes (jump, spin, dance), sent by the player and seen by everyone
     if (a.emote && a.emote.at !== a.emoteSeen) {

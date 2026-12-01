@@ -334,9 +334,48 @@ window.A = (() => {
         <span class="total">${p.total}${gain ? `<small>+${gain}</small>` : ''}</span>
       </li>`;
     }).join('');
+    standingsCall(list, before, r, fresh);
     const fills = [...document.querySelectorAll('#standingsList .fill')];
     fills.forEach(f => { f.style.width = (fresh ? f.dataset.from : f.dataset.to) + '%'; });
     if (fresh) requestAnimationFrame(() => requestAnimationFrame(() => fills.forEach(f => { f.style.width = f.dataset.to + '%'; })));
+  }
+
+  // The headline after each game: the biggest story first (a new leader, a big climb, a drop to last, the
+  // leader holding on), then a line just for you. It lands once everyone has swapped places (~3 s in).
+  const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10]);
+  function standingsCall(list, before, r, fresh) {
+    const box = $('standingsCall');
+    if (list.length < 2) { box.hidden = true; return; }
+    const name = p => p.id === A.myId() ? 'You' : A.escape(p.name);
+    const moved = p => before.indexOf(p.id) - list.indexOf(p);
+    const lead = list[0], wasLead = before[0], last = list[list.length - 1];
+    const climber = list.slice().sort((a, b) => moved(b) - moved(a))[0];
+    const gap = lead.total - list[1].total;
+    let head, tone = 'great';
+    if (r.number === 1) head = `👑 ${name(lead)} ${lead.id === A.myId() ? 'take' : 'takes'} an early lead`;
+    else if (lead.id !== wasLead) head = `👑 ${name(lead)} ${lead.id === A.myId() ? 'take' : 'takes'} the lead!`;
+    else if (moved(climber) > 0) head = `🚀 ${name(climber)} ${climber.id === A.myId() ? 'climb' : 'climbs'} ${moved(climber) > 1 ? moved(climber) + ' spots' : 'a spot'} to ${ordinal(list.indexOf(climber) + 1)}`;
+    else if (list.length >= 3 && before[before.length - 1] !== last.id) { head = `📉 ${name(last)} ${last.id === A.myId() ? 'drop' : 'drops'} to last`; tone = 'bad'; }
+    else { head = `👑 ${name(lead)} ${lead.id === A.myId() ? 'hold' : 'holds'} on to the lead`; tone = 'good'; }
+    if (r.number > 1 && gap <= Math.max(20, lead.total * 0.03)) head += ` · it's neck and neck`;
+    else if (r.number > 1) head += ` · ${gap} ahead`;
+    // Your own line, unless the headline is already about you
+    const me = list.find(p => p.id === A.myId());
+    let mine = '';
+    if (me && !head.includes('You')) {
+      const m = moved(me), place = ordinal(list.indexOf(me) + 1);
+      mine = r.number === 1 ? `You're ${place}` : m > 0 ? `You climbed to ${place} ▲${m}` : m < 0 ? `You dropped to ${place} ▼${-m}` : `You're still ${place}`;
+    }
+    $('standingsHead').innerHTML = head;
+    $('standingsMe').textContent = mine;
+    $('standingsMe').hidden = !mine;
+    box.hidden = false;
+    if (fresh) {
+      box.classList.remove('in'); void box.offsetWidth; box.classList.add('in');
+      clearTimeout(standingsCall.t1); clearTimeout(standingsCall.t2);
+      if (list.some(p => moved(p))) standingsCall.t1 = setTimeout(() => A.sfx && A.sfx.play('slide'), 2000);
+      standingsCall.t2 = setTimeout(() => A.sfx && A.sfx.play(tone), 3200);
+    }
   }
 
   function renderFinal(prev) {
