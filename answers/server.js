@@ -1903,6 +1903,170 @@ function gavNext(room, round) {
   else { round.stage = 'done'; round.ctx.reveal(room); }
 }
 
+// ---- Who Am I? ----
+// Everyone gets a secret card from the same category (a board of 20 everyone can see) and can see
+// everyone's card but their own. Ask yes/no questions to work out who you are: quick questions the game
+// answers from each card's facts, or your own questions that pop up for the others to answer. First to
+// guess right scores most. In a daily, it's just you: fewer questions, more points.
+let WHO = []; try { WHO = require('./who-data').CATEGORIES; } catch { WHO = []; }
+const WHOC = { board: 20, time: 150, soloTime: 120, leadIn: 1500, show: 9, askGap: 1800, lock: 5000, askOpen: 12000,
+  places: [1000, 750, 550, 400, 300, 220, 160, 120, 90, 60, 40, 20], solo: { max: 1000, free: 3, perQ: 60, wrong: 120, floor: 150 } };
+MODES.who = {
+  name: 'Who Am I?',
+  howTo: "Everyone can see who you are but you. Ask yes/no questions, then guess who's on your head.",
+  seconds: 150,
+  setup(room, round) {
+    room.usedWho = room.usedWho || [];
+    let choices = WHO.filter(c => !room.usedWho.includes(c.id));
+    if (!choices.length) { room.usedWho = []; choices = WHO; }
+    const cat = choices[rndInt(choices.length)];
+    room.usedWho.push(cat.id);
+    round.cat = cat;
+    round.board = shuffle(cat.cards.slice()).slice(0, Math.min(cat.cards.length, WHOC.board)).map(c => c.name).sort();
+    round.cards = new Map();   // playerId → their card's name
+    round.done = new Map();    // playerId → { place, at, questions, wrong }
+    round.asked = new Map();   // playerId → number of questions asked
+    round.wrong = new Map();   // playerId → wrong guesses
+    round.lockUntil = new Map();
+    round.lastAsk = new Map();
+    round.feed = [];           // what everyone asked and what the answer was, newest last
+    round.asks = new Map();    // open questions players asked each other
+    round.nextAsk = 1;
+  },
+  begin(room, round, ctx) {
+    round.ctx = ctx;
+    // Each player gets a different card from the board
+    const deck = shuffle(round.board.slice());
+    round.players.forEach((id, k) => round.cards.set(id, deck[k % deck.length]));
+    round.solo = !!room.solo;
+    round.stage = 'play';
+    round.startAt = Date.now() + WHOC.leadIn;
+    const secs = round.solo ? WHOC.soloTime : WHOC.time;
+    round.deadline = round.startAt + secs * 1000;
+    ctx.setTimer(room, WHOC.leadIn + secs * 1000, () => whoEnd(room, round));
+    ctx.broadcast(room);
+  },
+  publicData(round) {
+    const shown = round.stage === 'show' || round.stage === 'done';
+    return {
+      stage: round.stage, startAt: round.startAt || 0, solo: round.solo,
+      category: round.cat ? { id: round.cat.id, name: round.cat.name, emoji: round.cat.emoji, questions: round.cat.questions } : null,
+      board: round.board,
+      // Each board card's facts (which card is yours stays secret), so your board can dim the ones your answers rule out
+      facts: round.cat ? Object.fromEntries(round.cat.cards.filter(c => round.board.includes(c.name)).map(c => [c.name, c.tags])) : {},
+      feed: round.feed.slice(-40),
+      asks: [...round.asks.values()].filter(a => !a.closed).map(a => ({ id: a.id, from: a.from, text: a.text, answered: [...a.answers.keys()] })),
+      done: Object.fromEntries([...round.done].map(([id, d]) => [id, { place: d.place, questions: d.questions, wrong: d.wrong, card: round.cards.get(id) }])),
+      asked: Object.fromEntries(round.asked),
+      locked: Object.fromEntries([...round.lockUntil].filter(([, t]) => t > Date.now())),
+      cards: shown ? Object.fromEntries(round.cards) : null,
+    };
+  },
+  act(round, player, body, room) {
+    const id = player.id, now = Date.now();
+    // Everyone's card but your own (yours once you've guessed it), sent only to you
+    if (body.type === 'view') {
+      const cards = {};
+      for (const [pid, c] of round.cards) if (pid !== id || round.done.has(pid) || round.stage !== 'play') cards[pid] = c;
+      return { ok: true, quiet: true, cards };
+    }
+    if (body.type === 'answer') { // answering someone else's question about themselves
+      const a = round.asks.get(Number(body.ask));
+      if (!a || a.closed || a.from === id) return { ok: true, quiet: true };
+      const v = ['yes', 'no', 'kinda'].includes(body.value) ? body.value : 'kinda';
+      a.answers.set(id, v);
+      const others = round.players.filter(p => p !== a.from && (room.players.get(p) || {}).connections > 0);
+      if (others.every(p => a.answers.has(p))) whoCloseAsk(room, round, a);
+      return { ok: true };
+    }
+    if (round.stage !== 'play' || now < round.startAt) return { error: 'Not yet.' };
+    if (round.done.has(id)) return { error: 'You already got it!' };
+    if (body.type === 'ask') {
+      if (now - (round.lastAsk.get(id) || 0) < WHOC.askGap) return { error: 'One question at a time.' };
+      const mine = round.cat.cards.find(c => c.name === round.cards.get(id));
+      if (body.key) { // a quick question: the game answers it from the card
+        const q = round.cat.questions.find(x => x.key === body.key);
+        if (!q) return { error: 'Unknown question.' };
+        const yes = mine.tags.includes(q.key);
+        round.lastAsk.set(id, now);
+        round.asked.set(id, (round.asked.get(id) || 0) + 1);
+        round.feed.push({ at: now, who: id, q: q.text, key: q.key, a: yes ? 'yes' : 'no', kind: 'quick' });
+        return { ok: true, answer: yes ? 'yes' : 'no' };
+      }
+      // Your own question: everyone else answers it
+      const text = String(body.text || '').replace(/\s+/g, ' ').trim().slice(0, 90);
+      if (text.length < 3) return { error: 'Type a question.' };
+      const others = round.players.filter(p => p !== id && (room.players.get(p) || {}).connections > 0);
+      if (!others.length) return { error: 'Nobody else is here to answer. Use the quick questions.' };
+      round.lastAsk.set(id, now);
+      round.asked.set(id, (round.asked.get(id) || 0) + 1);
+      const a = { id: round.nextAsk++, from: id, text: text.endsWith('?') ? text : text + '?', answers: new Map(), closed: false, at: now };
+      round.asks.set(a.id, a);
+      // (its own timer: the room's one timer is the round clock)
+      setTimeout(() => { enterRoom(room); whoCloseAsk(room, round, a); }, WHOC.askOpen);
+      return { ok: true, ask: a.id };
+    }
+    if (body.type === 'guess') {
+      if ((round.lockUntil.get(id) || 0) > now) return { error: 'Wait a moment before guessing again.' };
+      const name = whoMatch(round, body.name);
+      if (!name) return { error: "That's not on the board." };
+      const right = name === round.cards.get(id);
+      round.feed.push({ at: now, who: id, guess: name, right, kind: 'guess' });
+      if (!right) {
+        round.wrong.set(id, (round.wrong.get(id) || 0) + 1);
+        round.lockUntil.set(id, now + WHOC.lock);
+        return { ok: true, right: false };
+      }
+      round.done.set(id, { place: round.done.size + 1, at: now, questions: round.asked.get(id) || 0, wrong: round.wrong.get(id) || 0 });
+      const left = round.players.filter(p => !round.done.has(p) && (room.players.get(p) || {}).connections > 0);
+      if (!left.length) round.ctx.setTimer(room, quick(room, 1500), () => whoEnd(room, round));
+      return { ok: true, right: true, place: round.done.size };
+    }
+    return { error: 'Unknown move.' };
+  },
+  skip(room, round) {
+    if (round.stage === 'play') whoEnd(room, round);
+    else if (round.stage === 'show') { round.stage = 'done'; round.ctx.reveal(room); }
+  },
+  score(round) {
+    for (const id of round.players) {
+      const d = round.done.get(id);
+      let pts = 0;
+      if (d && round.solo) { const S = WHOC.solo; pts = Math.max(S.floor, S.max - S.perQ * Math.max(0, d.questions - S.free) - S.wrong * d.wrong); }
+      else if (d) pts = WHOC.places[d.place - 1] || 10;
+      round.points.set(id, pts);
+    }
+  },
+};
+function whoMatch(round, text) {
+  const n = normalize(text);
+  if (!n) return null;
+  const cards = round.cat.cards.filter(c => round.board.includes(c.name));
+  for (const c of cards) if (normalize(c.name) === n || c.aka.some(a => normalize(a) === n) || normalize(c.name).replace(/ /g, '') === n.replace(/ /g, '')) return c.name;
+  if (n.length < 4) return null;
+  let best = null, bestD = Infinity, tie = false;
+  for (const c of cards) { const d = typoDistance(n, normalize(c.name)); if (d < bestD) { best = c.name; bestD = d; tie = false; } else if (d === bestD) tie = true; }
+  return bestD <= (n.length >= 9 ? 2 : 1) && !tie ? best : null;
+}
+function whoCloseAsk(room, round, a) {
+  if (a.closed || room.round !== round) return;
+  a.closed = true;
+  const tally = { yes: 0, no: 0, kinda: 0 };
+  for (const v of a.answers.values()) tally[v]++;
+  const top = Object.entries(tally).sort((x, y) => y[1] - x[1]);
+  const answer = !a.answers.size ? 'none' : top[0][1] === top[1][1] ? 'split' : top[0][0];
+  round.feed.push({ at: Date.now(), who: a.from, q: a.text, a: answer, tally, kind: 'own' });
+  round.ctx.broadcast(room);
+}
+function whoEnd(room, round) {
+  if (room.round !== round || round.stage !== 'play') return;
+  for (const a of round.asks.values()) if (!a.closed) whoCloseAsk(room, round, a);
+  round.stage = 'show';
+  round.deadline = Date.now() + WHOC.show * 1000;
+  round.ctx.setTimer(room, WHOC.show * 1000, () => { if (room.round === round && round.stage === 'show') { round.stage = 'done'; round.ctx.reveal(room); } });
+  round.ctx.broadcast(room);
+}
+
 // ---- Track Record helpers ----
 // Bets: a sure thing pays more, but a bad miss costs you.
 const TRACK_BETS = {
@@ -2366,7 +2530,7 @@ function gameStats(r) {
   return s;
 }
 
-const QUIZ_GAMES = ['niche', 'ballpark', 'gavel', 'clout', 'spell', 'faces', 'tune', 'drawline'];
+const QUIZ_GAMES = ['niche', 'ballpark', 'gavel', 'who', 'clout', 'spell', 'faces', 'tune', 'drawline'];
 const ACTION_GAMES = ['oddone', 'typerace', 'pitch', 'clock', 'kickoff', 'slice', 'hockey'];
 // Every award: how it's measured (one number per player, highest wins) and how it reads on screen
 const AWARDS = [
@@ -2507,12 +2671,12 @@ function votePublic(room) {
 }
 
 // Games you can play alone as a daily (the others need people to play against)
-const SOLO_GAMES = ['drawline', 'oddone', 'niche', 'ballpark', 'clout', 'typerace', 'spell', 'pitch', 'slice', 'faces', 'tune', 'clock', 'gavel'];
+const SOLO_GAMES = ['drawline', 'oddone', 'niche', 'ballpark', 'clout', 'typerace', 'spell', 'pitch', 'slice', 'faces', 'tune', 'clock', 'gavel', 'who'];
 
 // The show always runs in this order.
 const LINEUP = process.env.ANSWERS_LINEUP
   ? process.env.ANSWERS_LINEUP.split(',').filter(id => MODES[id]) // for testing one game at a time
-  : ['drawline', 'oddone', 'niche', 'ballpark', 'gavel', 'clout', 'typerace', 'spell', 'pitch', 'clock', 'kickoff', 'slice', 'faces', 'tune', 'poker'];
+  : ['drawline', 'oddone', 'niche', 'ballpark', 'gavel', 'clout', 'typerace', 'spell', 'who', 'pitch', 'clock', 'kickoff', 'slice', 'faces', 'tune', 'poker'];
 
 // Average distance from the real line as a share of the chart's height.
 // Off by 5% on average → 875 points, off by 40% or more → 0.

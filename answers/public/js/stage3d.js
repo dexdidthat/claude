@@ -1764,6 +1764,31 @@ props.clock = (() => {
   };
   return g;
 })();
+props.who = (() => {
+  // Who Am I?: a round head with a sticky note on its forehead (a big "?"), eyes glancing up at it
+  const g = new THREE.Group();
+  const head = outlined(new THREE.SphereGeometry(1.35, 40, 28), 0xff9f43, 0.05); g.add(head);
+  const eyes = [];
+  for (const x of [-0.45, 0.45]) {
+    const white = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffffff })); white.position.set(x, -0.15, 1.17); white.scale.z = 0.5; g.add(white);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), new THREE.MeshBasicMaterial({ color: 0x1d1a2e })); pupil.position.set(x, -0.1, 1.31); g.add(pupil); eyes.push(pupil);
+  }
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.05, 8, 20, Math.PI), new THREE.MeshBasicMaterial({ color: 0x1d1a2e })); mouth.position.set(0, -0.62, 1.15); mouth.rotation.z = Math.PI; g.add(mouth);
+  // The note, drawn on a canvas
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d');
+  x.fillStyle = '#ffd23f'; x.fillRect(0, 0, 256, 256); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(0, 0, 256, 40);
+  x.fillStyle = '#2b2100'; x.font = '800 190px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', 128, 150);
+  const note = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.DoubleSide }));
+  const pin = new THREE.Group(); pin.position.set(0, 1.2, 1.05); pin.add(note); note.position.set(0, -0.5, 0.42); note.rotation.x = -0.35; g.add(pin);
+  g.userData.tick = t => {
+    pin.rotation.z = Math.sin(t * 1.7) * 0.12; pin.rotation.x = Math.sin(t * 2.3) * 0.08; // the note flutters
+    const up = (Math.sin(t * 0.9) + 1) / 2; for (const e of eyes) e.position.y = -0.14 + 0.1 * up; // glancing up at it
+    g.position.y = Math.sin(t * 1.4) * 0.08;
+    g.rotation.y = Math.sin(t * 0.6) * 0.4;
+  };
+  return g;
+})();
 props.gavel = (() => {
   // An auctioneer's gavel: it lifts slowly, then comes down hard on its sound block (a little bounce)
   const g = new THREE.Group();

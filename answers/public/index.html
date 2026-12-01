@@ -460,6 +460,28 @@
           <div id="gvResults" class="results" hidden></div>
         </div>
 
+        <div id="mode-who" class="mode" hidden>
+          <div id="whoStage" class="who-stage">
+            <div class="who-top"><div id="whoCat" class="who-cat"></div><p id="whoHint" class="who-hint"></p><p id="whoMsg" class="who-msg"></p></div>
+            <div id="whoHeads" class="who-heads"></div>
+            <div class="who-main">
+              <div class="who-boardwrap">
+                <div id="whoBoard" class="who-board"></div>
+                <div id="whoGuessBar" class="who-guessbar"><span id="whoPick"></span><button id="whoCross" type="button" class="btn ghost" hidden>Cross out</button><button id="whoGuess" type="button" class="btn primary">That's me! 🎯</button></div>
+              </div>
+              <div class="who-side">
+                <div class="who-qhead">Quick questions <small id="whoAsked"></small></div>
+                <div id="whoQs" class="who-qs"></div>
+                <form id="whoOwn" class="who-own"><input id="whoOwnInput" type="text" maxlength="90" autocomplete="off" placeholder="Or ask the others your own question…"><button class="btn" type="submit">Ask</button></form>
+                <p id="whoWaiting" class="who-waiting" hidden></p>
+                <ol id="whoFeed" class="who-feed"></ol>
+              </div>
+            </div>
+            <div id="whoAsk" class="who-popup" hidden></div>
+          </div>
+          <div id="whoResults" class="results" hidden></div>
+        </div>
+
         <div id="mode-clock" class="mode" hidden>
           <div id="dotStage" class="dot-stage">
             <div id="dotSteps" class="niche-steps"></div>
@@ -774,6 +796,7 @@
   <script src="/js/pitch.js"></script>
   <script src="/js/clock.js"></script>
   <script src="/js/gavel.js"></script>
+  <script src="/js/who.js"></script>
   <script src="/js/ballpark.js"></script>
   <script src="/js/clout.js"></script>
   <script src="/js/vote.js"></script>

@@ -4,8 +4,8 @@
 (() => {
   const { $ } = A;
   const ICON = { drawline: '🎢', oddone: '🔍', niche: '🚀', ballpark: '⚾', clout: '📈', typerace: '⌨️', spell: '🐝', pitch: '🎵',
-    clock: '⏱️', gavel: '🔨', kickoff: '🏈', slice: '🔪', faces: '🧬', tune: '🎧', hockey: '🏒' };
-  const MINUTES = { drawline: 4, oddone: 2, niche: 4, ballpark: 4, clout: 3, typerace: 2, spell: 4, pitch: 3, clock: 3, gavel: 3, kickoff: 4, slice: 3, faces: 4, tune: 3, poker: 5 };
+    clock: '⏱️', gavel: '🔨', who: '🏷️', kickoff: '🏈', slice: '🔪', faces: '🧬', tune: '🎧', hockey: '🏒' };
+  const MINUTES = { drawline: 4, oddone: 2, niche: 4, ballpark: 4, clout: 3, typerace: 2, spell: 4, pitch: 3, clock: 3, gavel: 3, who: 3, kickoff: 4, slice: 3, faces: 4, tune: 3, poker: 5 };
   let order = [], finale = true, preset = 'classic', pick = 6;
 
   const games = () => A.state.lineup.filter(g => g.id !== 'poker');
@@ -43,7 +43,7 @@
 
   A.openSetup = () => {
     if (!A.isHost()) return;
-    LINEUP_ORDER = ['drawline', 'oddone', 'niche', 'ballpark', 'gavel', 'clout', 'typerace', 'spell', 'pitch', 'clock', 'kickoff', 'slice', 'faces', 'tune'];
+    LINEUP_ORDER = ['drawline', 'oddone', 'niche', 'ballpark', 'gavel', 'clout', 'typerace', 'spell', 'who', 'pitch', 'clock', 'kickoff', 'slice', 'faces', 'tune'];
     // Start from whatever the lobby has now
     order = A.state.lineup.filter(g => g.on && g.id !== 'poker').map(g => g.id);
     finale = A.state.lineup.some(g => g.id === 'poker' && g.on);

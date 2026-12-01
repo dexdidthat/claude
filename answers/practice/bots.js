@@ -244,6 +244,44 @@
           break;
         }
 
+        case 'who': {
+          if (r.stage !== 'play' || now < r.startAt) break;
+          const cat = r.cat, facts = Object.fromEntries(cat.cards.map(c => [c.name, c.tags]));
+          // Answer other players' own questions: match the words to a quick question about their card
+          for (const a of r.asks.values()) {
+            if (a.closed || a.from === bot.id || a.answers.has(bot.id)) continue;
+            plan(bot, k + 'ans' + a.id, rand(1500, 5000), () => {
+              if (a.closed) return;
+              const words = s2 => new Set(s2.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(w => w.length > 3 && !['they', 'their', 'from', 'with', 'have', 'does', 'were', 'what', 'this', 'that', 'main', 'colors', 'usually'].includes(w)));
+              const asked = words(a.text);
+              let best = null, bestN = 0;
+              for (const q of cat.questions) { const n = [...words(q.text)].filter(w => asked.has(w) || asked.has(w.replace(/s$/, ''))).length; if (n > bestN) { best = q; bestN = n; } }
+              const card = facts[r.cards.get(a.from)] || [];
+              act(bot, { type: 'answer', ask: a.id, value: best ? (card.includes(best.key) ? 'yes' : 'no') : 'kinda' });
+            });
+          }
+          if (r.done.has(bot.id)) break;
+          // Ask the question that splits what's left best (weaker bots pick worse ones), then guess
+          const n = r.asked.get(bot.id) || 0, wrong = r.wrong.get(bot.id) || 0;
+          plan(bot, k + 'q' + n + ':' + wrong, rand(2600, 6500) / (0.6 + s), () => {
+            if (room.round !== r || r.stage !== 'play' || r.done.has(bot.id)) return;
+            const mine = r.feed.filter(f => f.who === bot.id);
+            const answers = Object.fromEntries(mine.filter(f => f.kind === 'quick').map(f => [f.key, f.a]));
+            const tried = new Set(mine.filter(f => f.kind === 'guess').map(f => f.guess));
+            const left = r.board.filter(nm => !tried.has(nm) && Object.entries(answers).every(([key, v]) => (v === 'yes') === facts[nm].includes(key)));
+            if (left.length <= 1 || (left.length === 2 && Math.random() < 0.5) || (left.length <= 3 && Math.random() < 0.25 * (1 - s))) {
+              act(bot, { type: 'guess', name: left[Math.floor(Math.random() * left.length)] || r.board[0] });
+              return;
+            }
+            const open = cat.questions.filter(q => !(q.key in answers));
+            const split = q => Math.abs(left.filter(nm => facts[nm].includes(q.key)).length - left.length / 2);
+            const ranked = open.slice().sort((a, b) => split(a) - split(b));
+            const q = ranked[Math.random() < s ? 0 : Math.floor(Math.random() * Math.min(ranked.length, 4))];
+            if (q) act(bot, { type: 'ask', key: q.key });
+          });
+          break;
+        }
+
         case 'faces': {
           if (r.stage !== 'look' || r.current < 0) break;
           const i = r.current, pair = r.pairs[i];

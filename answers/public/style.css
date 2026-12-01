@@ -2457,3 +2457,82 @@ body[data-screen="game"][data-mode="gavel"] { background: radial-gradient(1100px
 .s3-label .sd-mv.up { background: #22b765; }
 .s3-label .sd-mv.down { background: #e5484d; }
 @keyframes sdMv { from { transform: scale(0) rotate(-20deg); opacity: 0; } }
+
+/* ============================================================
+   Who Am I?
+   ============================================================ */
+body[data-screen="game"][data-mode="who"] #playerTray { display: none; }
+.who-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 0 22px 62px; position: relative; } /* (room for the host button at the bottom) */
+.who-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.who-cat { font: 800 1.15rem var(--display); padding: 6px 16px; border-radius: 999px; background: #ff9f43; color: #241200; box-shadow: 0 4px 14px rgba(255,159,67,.3); }
+.who-cat span { margin-right: 4px; }
+.who-hint { margin: 0; color: var(--muted); font-size: .92rem; }
+.who-msg { margin: 0 0 0 auto; font-weight: 700; color: var(--good, #2ecc71); }
+/* The heads: a sticky note over each player */
+.who-heads { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; padding-top: 6px; }
+.who-head { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 104px; }
+.who-head .avatar, .who-head img { width: 52px; height: 52px; }
+.who-head > b { font-size: .9rem; margin-top: 2px; }
+.who-head > em { font-style: normal; font-size: .75rem; color: var(--muted); }
+.who-head > em.got { color: var(--good, #2ecc71); font-weight: 800; }
+.who-head > em.wait { color: #e5484d; font-weight: 700; }
+.who-note { margin-bottom: 6px; padding: 7px 12px 8px; max-width: 150px; text-align: center; font: 800 .95rem/1.1 var(--display); color: #2b2100;
+  background: linear-gradient(180deg, #ffe680, #ffd23f); border-radius: 4px; box-shadow: 0 6px 14px rgba(0,0,0,.35); transform: rotate(-3deg);
+  border-top: 6px solid rgba(255,255,255,.35); animation: whoNote .5s cubic-bezier(.2,1.6,.4,1) both; }
+.who-head:nth-child(even) .who-note { transform: rotate(3deg); }
+.who-note.secret { background: linear-gradient(180deg, #3a3550, #2a2640); color: #fff; font-size: 1.2rem; letter-spacing: .12em; }
+.who-head.me .who-note.secret { animation: whoNote .5s both, whoWobble 2.6s ease-in-out .6s infinite; }
+.who-head.got .who-note { background: linear-gradient(180deg, #9ff0b8, #4fd17f); }
+@keyframes whoNote { from { opacity: 0; transform: translateY(-14px) rotate(-12deg) scale(.7); } }
+@keyframes whoWobble { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+/* Board and questions */
+.who-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr); gap: 16px; }
+.who-boardwrap { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.who-board { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 7px; align-content: start; }
+.who-tile { position: relative; min-height: 46px; padding: 6px 8px; border-radius: 10px; border: var(--border); background: var(--card); color: var(--text); font: 700 .9rem/1.15 var(--body, inherit);
+  cursor: pointer; transition: transform .15s, opacity .25s, filter .25s; text-align: center; }
+.who-tile:hover { transform: translateY(-2px); }
+.who-tile.out { opacity: .28; filter: grayscale(1); }
+.who-tile.out span { text-decoration: line-through; }
+.who-tile.pick { outline: 3px solid #ff9f43; background: rgba(255,159,67,.16); }
+.who-tile.mine { outline: 3px solid var(--good, #2ecc71); background: rgba(46,204,113,.18); }
+.who-tile i { position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--c); border: 2px solid var(--bg, #111); }
+.who-tile i + i { right: 8px; }
+.who-guessbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 14px; background: var(--card); border: var(--border); }
+.who-guessbar span { flex: 1; color: var(--muted); }
+.who-guessbar span b { color: var(--text); }
+.who-side { display: flex; flex-direction: column; gap: 7px; min-height: 0; }
+.who-qhead { font: 800 .8rem var(--display); text-transform: uppercase; letter-spacing: .12em; color: #ff9f43; }
+.who-qhead small { text-transform: none; letter-spacing: 0; color: var(--muted); font: 600 .78rem var(--body, inherit); margin-left: 6px; }
+.who-qs { display: flex; flex-wrap: wrap; gap: 5px; max-height: 46%; overflow: auto; }
+.who-q { padding: 5px 10px; border-radius: 999px; border: var(--border); background: var(--card); color: var(--text); font-size: .82rem; cursor: pointer; }
+.who-q:hover:not(:disabled) { border-color: #ff9f43; }
+.who-q:disabled { cursor: default; }
+.who-q b { margin-left: 6px; font: 800 .75rem var(--display); }
+.who-q.a-yes { background: rgba(46,204,113,.18); border-color: #2ecc71; }
+.who-q.a-yes b { color: #2ecc71; }
+.who-q.a-no { background: rgba(229,72,77,.14); border-color: #e5484d; opacity: .8; }
+.who-q.a-no b { color: #e5484d; }
+.who-own { display: flex; gap: 6px; }
+.who-own input { flex: 1; min-width: 0; }
+.who-waiting { margin: 0; font-size: .82rem; color: #ff9f43; }
+.who-feed { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 8px 10px; list-style: none; border-radius: 12px; background: rgba(0,0,0,.18); font-size: .85rem; }
+.who-feed li { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.05); animation: whoFeed .3s ease both; }
+.who-feed li.empty { color: var(--muted); }
+.who-feed li.right { color: #2ecc71; font-weight: 700; }
+.who-feed li.wrong { color: var(--muted); }
+.who-feed em { font: 800 .72rem var(--display); font-style: normal; padding: 1px 6px; border-radius: 5px; margin-left: 4px; color: #fff; }
+.who-feed em.y { background: #22b765; } .who-feed em.n { background: #e5484d; } .who-feed em.k { background: #8a7fb0; }
+.who-feed small { color: var(--muted); margin-left: 4px; }
+@keyframes whoFeed { from { opacity: 0; transform: translateX(10px); } }
+/* Someone's asking you about themselves */
+.who-popup { position: absolute; z-index: 6; right: 26px; top: 64px; width: min(360px, 90vw); padding: 14px 16px; border-radius: 16px; background: var(--card); border: 2px solid #ff9f43;
+  box-shadow: 0 18px 40px rgba(0,0,0,.5); animation: whoPop .4s cubic-bezier(.2,1.6,.4,1) both; }
+.who-ask-q { font: 700 1.05rem var(--display); }
+.who-ask-card { margin: 6px 0 10px; color: var(--muted); }
+.who-ask-card b { color: #ffd23f; }
+.who-ask-btns { display: flex; gap: 8px; }
+.who-ask-btns .btn { flex: 1; }
+.who-ask-btns .y { background: #22b765; color: #fff; } .who-ask-btns .n { background: #e5484d; color: #fff; }
+@keyframes whoPop { from { opacity: 0; transform: translateY(-16px) scale(.9); } }
+@media (max-width: 860px) { .who-main { grid-template-columns: 1fr; } }

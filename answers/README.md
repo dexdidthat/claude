@@ -174,6 +174,18 @@ Five cars, mostly everyday ones: three are brand-new cars at their US starting p
 - The lots come from Wikipedia's "List of most expensive cars sold at auction" (prices include the buyer's premium), one sale per model. The photo is a freely licensed picture of that model from its Wikipedia article, credited on screen, so it isn't always the exact car that sold. `tools/fetch-cars.py` rebuilds `cars.js` and `public/cars/`.
 - The everyday cars are in `everyday-cars.js` (18 models with each one's 2025 starting price, rounded to $500, and a freely licensed photo of the model). `tools/fetch-everyday-cars.py` rebuilds it; Wikimedia often refuses quick downloads from cloud servers, so models whose photo didn't download are left out, and running it again later picks them up.
 
+### Who Am I?
+
+Everyone gets a secret card from the same category (video game characters, superheroes, animals, countries, food or music stars) and can see everyone's card but their own: a sticky note floats over each player's head, and yours just says **???**. Ask yes/no questions to work out who you are, then guess. First to get it scores 1000, then 750, 550 and so on (2½ minutes).
+
+- **Quick questions** ("Are they from a Nintendo series?", "Does its flag have a star?") are answered by the game instantly from each card's facts (`who-data.js`). Only questions with a clear answer for every card are there, and every card differs from every other on at least one (`node -e "require('./who-data').check()"`).
+- **Your own questions** ("Am I a plumber?") pop up on everyone else's screen, showing them who you are, with Yes / No / Sort of. The majority answer lands in the feed with the vote count.
+- **The board** has 20 cards (everyone's is somewhere on it). Your answers dim the cards they rule out (right-click or "Cross out" to do it yourself); tap a card and **That's me!** to guess. A wrong guess locks you out for 5 seconds. A coloured dot marks cards that are on other players' heads.
+- **The feed** shows everyone's questions, answers and guesses as they happen, so you can learn from theirs too.
+- Your own card is never sent to your screen until you've guessed it (or time's up): the others' cards come to you privately.
+- **Daily:** you alone, the same card for everyone that day, quick questions only. The first 3 questions are free, then each costs 60, and a wrong guess 120 (1000 at best, 150 at worst if you get it).
+- In practice mode the computer players ask the question that splits what's left best (the weaker ones less so), guess when they're down to one or two, and answer your own questions by matching them to a quick question.
+
 ### Sounds
 
 Everything you touch makes a small, satisfying sound, made on the spot in the browser (no sound files): a soft tap on buttons, a deep "thock" when you lock in an answer, a light tick on each key while typing, ticks as sliders move and numbers roll, a whoosh as screens and cards slide in, a pop when someone joins the lobby, and a chime (or a sparkle if you won) when a game's results come in. They follow the volume control and stay under the games' own sounds (`public/js/sfx.js`).
