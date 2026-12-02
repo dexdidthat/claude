@@ -268,9 +268,9 @@
             const mine = r.feed.filter(f => f.who === bot.id);
             const answers = Object.fromEntries(mine.filter(f => f.kind === 'quick').map(f => [f.key, f.a]));
             const tried = new Set(mine.filter(f => f.kind === 'guess').map(f => f.guess));
-            const left = r.board.filter(nm => !tried.has(nm) && Object.entries(answers).every(([key, v]) => (v === 'yes') === facts[nm].includes(key)));
+            const left = cat.cards.map(c => c.name).filter(nm => !tried.has(nm) && Object.entries(answers).every(([key, v]) => (v === 'yes') === facts[nm].includes(key)));
             if (left.length <= 1 || (left.length === 2 && Math.random() < 0.5) || (left.length <= 3 && Math.random() < 0.25 * (1 - s))) {
-              act(bot, { type: 'guess', name: left[Math.floor(Math.random() * left.length)] || r.board[0] });
+              act(bot, { type: 'guess', name: left[Math.floor(Math.random() * left.length)] || cat.cards[0].name });
               return;
             }
             const open = cat.questions.filter(q => !(q.key in answers));

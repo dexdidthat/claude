@@ -1904,17 +1904,17 @@ function gavNext(room, round) {
 }
 
 // ---- Who Am I? ----
-// Everyone gets a secret card from the same category (a board of 20 everyone can see) and can see
-// everyone's card but their own. Ask yes/no questions to work out who you are: quick questions the game
+// Everyone gets a secret card from the same category and can see everyone's card but their own. All you
+// know is the category: there's no list of who it could be. Ask yes/no questions to work out who you are: quick questions the game
 // answers from each card's facts, or your own questions that pop up for the others to answer. First to
 // guess right scores most. In a daily, it's just you: fewer questions, more points.
 let WHO = []; try { WHO = require('./who-data').CATEGORIES; } catch { WHO = []; }
-const WHOC = { board: 20, time: 150, soloTime: 120, leadIn: 1500, show: 9, askGap: 1800, lock: 5000, askOpen: 12000,
-  places: [1000, 750, 550, 400, 300, 220, 160, 120, 90, 60, 40, 20], solo: { max: 1000, free: 3, perQ: 60, wrong: 120, floor: 150 } };
+const WHOC = { time: 180, soloTime: 180, leadIn: 1500, show: 9, askGap: 1800, lock: 5000, askOpen: 12000,
+  places: [1000, 750, 550, 400, 300, 220, 160, 120, 90, 60, 40, 20], solo: { max: 1000, free: 5, perQ: 50, wrong: 100, floor: 150 } };
 MODES.who = {
   name: 'Who Am I?',
   howTo: "Everyone can see who you are but you. Ask yes/no questions, then guess who's on your head.",
-  seconds: 150,
+  seconds: 180,
   setup(room, round) {
     room.usedWho = room.usedWho || [];
     let choices = WHO.filter(c => !room.usedWho.includes(c.id));
@@ -1922,7 +1922,6 @@ MODES.who = {
     const cat = choices[rndInt(choices.length)];
     room.usedWho.push(cat.id);
     round.cat = cat;
-    round.board = shuffle(cat.cards.slice()).slice(0, Math.min(cat.cards.length, WHOC.board)).map(c => c.name).sort();
     round.cards = new Map();   // playerId → their card's name
     round.done = new Map();    // playerId → { place, at, questions, wrong }
     round.asked = new Map();   // playerId → number of questions asked
@@ -1935,8 +1934,8 @@ MODES.who = {
   },
   begin(room, round, ctx) {
     round.ctx = ctx;
-    // Each player gets a different card from the board
-    const deck = shuffle(round.board.slice());
+    // Each player gets a different card from the category
+    const deck = shuffle(round.cat.cards.map(c => c.name));
     round.players.forEach((id, k) => round.cards.set(id, deck[k % deck.length]));
     round.solo = !!room.solo;
     round.stage = 'play';
@@ -1951,9 +1950,6 @@ MODES.who = {
     return {
       stage: round.stage, startAt: round.startAt || 0, solo: round.solo,
       category: round.cat ? { id: round.cat.id, name: round.cat.name, emoji: round.cat.emoji, questions: round.cat.questions } : null,
-      board: round.board,
-      // Each board card's facts (which card is yours stays secret), so your board can dim the ones your answers rule out
-      facts: round.cat ? Object.fromEntries(round.cat.cards.filter(c => round.board.includes(c.name)).map(c => [c.name, c.tags])) : {},
       feed: round.feed.slice(-40),
       asks: [...round.asks.values()].filter(a => !a.closed).map(a => ({ id: a.id, from: a.from, text: a.text, answered: [...a.answers.keys()] })),
       done: Object.fromEntries([...round.done].map(([id, d]) => [id, { place: d.place, questions: d.questions, wrong: d.wrong, card: round.cards.get(id) }])),
@@ -2009,7 +2005,7 @@ MODES.who = {
     if (body.type === 'guess') {
       if ((round.lockUntil.get(id) || 0) > now) return { error: 'Wait a moment before guessing again.' };
       const name = whoMatch(round, body.name);
-      if (!name) return { error: "That's not on the board." };
+      if (!name) return { error: `That's not one of our ${round.cat.name.toLowerCase()}. Check the spelling, or try another.` };
       const right = name === round.cards.get(id);
       round.feed.push({ at: now, who: id, guess: name, right, kind: 'guess' });
       if (!right) {
@@ -2041,7 +2037,7 @@ MODES.who = {
 function whoMatch(round, text) {
   const n = normalize(text);
   if (!n) return null;
-  const cards = round.cat.cards.filter(c => round.board.includes(c.name));
+  const cards = round.cat.cards;
   for (const c of cards) if (normalize(c.name) === n || c.aka.some(a => normalize(a) === n) || normalize(c.name).replace(/ /g, '') === n.replace(/ /g, '')) return c.name;
   if (n.length < 4) return null;
   let best = null, bestD = Infinity, tie = false;
