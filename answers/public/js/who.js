@@ -58,11 +58,13 @@
   // cheering once they've got it, a slump just after a wrong guess
   function statusFor(d) {
     const now = A.serverNow(), out = {}, done = d.done || {};
-    for (const p of A.state.players) out[p.id] = { got: !!done[p.id], tag: done[p.id] ? `✓ got it ${ordinal(done[p.id].place)}` : `${(d.asked || {})[p.id] || 0} asked` };
+    for (const p of A.state.players) out[p.id] = { got: !!done[p.id], place: done[p.id] ? ordinal(done[p.id].place) : '', asked: (d.asked || {})[p.id] || 0, tag: done[p.id] ? `✓ got it ${ordinal(done[p.id].place)}` : `${(d.asked || {})[p.id] || 0} asked` };
     const feed = d.feed || [];
     for (const f of feed) {
       const st = out[f.who]; if (!st) continue;
+      if (f.kind === 'guess') { if (f.right) st.gotAt = f.at; else st.wrongAt = f.at; } // (for the table: confetti, a shake)
       const age = now - f.at;
+      if (age < 4000) st.speaking = true;
       if (age > 6500) continue;
       st.hop = f.at;
       if (f.kind === 'guess') {
@@ -77,8 +79,8 @@
     }
     // Open questions players asked each other: the asker's bubble waits, and whoever's answered raises a hand
     for (const a of d.asks || []) {
-      const st = out[a.from]; if (st) { st.bubble = `${A.escape(a.text)} <span class="dots">…</span>`; st.bubbleKind = 'q open'; st.hop = 'ask' + a.id; }
-      for (const id of a.answered) if (out[id] && !out[id].bubble) out[id].bubble = '✋';
+      const st = out[a.from]; if (st) { st.bubble = `${A.escape(a.text)} <span class="dots">…</span>`; st.bubbleKind = 'q open'; st.hop = 'ask' + a.id; st.speaking = true; }
+      for (const id of a.answered) if (out[id] && !out[id].bubble) { out[id].bubble = '✋'; out[id].bubbleKind = 'hand'; }
     }
     return out;
   }
@@ -106,7 +108,7 @@
     const status = statusFor(d);
     const has3d = !!(A.who3d && A.stage3d);
     $('whoHeads').hidden = has3d;
-    if (has3d) A.who3d.update($('whoTable'), { players: ps, me: me(), cards, category: d.category, status, over: showing });
+    if (has3d) A.who3d.update($('whoTable'), { players: ps, me: me(), cards, category: d.category, status, over: showing, startAt: d.startAt, deadline: round().deadline || 0 });
     else put('whoHeads', ps.map(p => {
       const mine = p.id === me(), dn = done[p.id], card = cards[p.id], st = status[p.id] || {};
       const note = mine && !dn && !showing ? '???' : card ? A.escape(card) : '…';

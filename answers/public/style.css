@@ -2469,19 +2469,24 @@ body[data-screen="game"][data-mode="who"] #playerTray { display: none; }
 .w3 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .w3-labels { position: absolute; inset: 0; pointer-events: none; }
 .w3-label { position: absolute; left: 0; top: 0; text-align: center; white-space: nowrap; display: flex; flex-direction: column; align-items: center; }
-.w3-label > b { font-size: .82rem; color: #fff; padding: 1px 9px; border-radius: 8px; background: rgba(12,8,20,.75); border-bottom: 2px solid var(--c, #fff); }
-.w3-label > small { font-size: .7rem; color: #d8c9ff; margin-top: 1px; text-shadow: 0 1px 3px #000; }
-.w3-bubble { position: relative; max-width: 230px; white-space: normal; margin-bottom: 8px; padding: 6px 11px; border-radius: 14px; background: #fff; color: #1d1530;
-  font: 700 .82rem/1.2 var(--body, inherit); box-shadow: 0 6px 18px rgba(0,0,0,.45); animation: w3Bubble .35s cubic-bezier(.2,1.6,.4,1) both; }
-.w3-bubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); border: 7px solid transparent; border-bottom: 0; border-top-color: #fff; }
-.w3-bubble.right { background: #c9f7d8; } .w3-bubble.right::after { border-top-color: #c9f7d8; }
-.w3-bubble.wrong { background: #ffd4d6; } .w3-bubble.wrong::after { border-top-color: #ffd4d6; }
-.w3-bubble em { font: 800 .7rem var(--display); font-style: normal; padding: 1px 6px; border-radius: 5px; color: #fff; margin-left: 3px; }
+.w3-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(10,4,20,.55) 100%); }
+/* Comic speech bubbles: ink outline, a tail, the speaker's colour along the bottom */
+.w3-bubble { position: relative; max-width: 250px; white-space: normal; margin-bottom: 12px; padding: 8px 13px 9px; border-radius: 18px; background: #fffdf7; color: #1d1a2e;
+  font: 800 .88rem/1.2 var(--display, system-ui); border: 3px solid #1d1a2e; box-shadow: 0 5px 0 var(--c, #ff9f43), 0 12px 24px rgba(0,0,0,.45);
+  animation: w3Bubble .4s cubic-bezier(.2,1.7,.4,1) both; }
+.w3-bubble::before { content: ''; position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); border: 11px solid transparent; border-bottom: 0; border-top-color: #1d1a2e; }
+.w3-bubble::after { content: ''; position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); border: 8px solid transparent; border-bottom: 0; border-top-color: #fffdf7; }
+.w3-bubble.right { background: #d4f8df; } .w3-bubble.right::after { border-top-color: #d4f8df; }
+.w3-bubble.wrong { background: #ffe0e1; } .w3-bubble.wrong::after { border-top-color: #ffe0e1; }
+.w3-bubble.hand { padding: 4px 10px; font-size: 1.3rem; border-radius: 50%; animation: w3Bubble .4s cubic-bezier(.2,1.7,.4,1) both, w3Wave 1s ease-in-out .4s infinite; }
+.w3-bubble.mine { max-width: 340px; font-size: .95rem; }
+.w3-bubble em { font: 900 .72rem var(--display); font-style: normal; padding: 2px 7px; border-radius: 6px; color: #fff; margin-left: 4px; vertical-align: 1px; }
 .w3-bubble em.y { background: #22b765; } .w3-bubble em.n { background: #e5484d; } .w3-bubble em.k { background: #8a7fb0; }
-.w3-bubble small { color: #6b6280; }
+.w3-bubble small { color: #6b6280; font-weight: 700; }
 .w3-bubble .dots { animation: w3Dots 1.2s steps(3) infinite; display: inline-block; overflow: hidden; vertical-align: bottom; }
-@keyframes w3Bubble { from { opacity: 0; transform: translateY(8px) scale(.7); } }
+@keyframes w3Bubble { from { opacity: 0; transform: translateY(10px) scale(.6); } }
 @keyframes w3Dots { 0% { width: .3em; } 100% { width: 1.1em; } }
+@keyframes w3Wave { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(10deg); } }
 .who-over { position: absolute; z-index: 2; left: 14px; right: 14px; top: 12px; display: flex; align-items: center; gap: 12px; pointer-events: none; }
 .who-cat { font: 800 1.05rem var(--display); padding: 6px 16px; border-radius: 999px; background: #ff9f43; color: #241200; box-shadow: 0 4px 14px rgba(255,159,67,.35); white-space: nowrap; }
 .who-cat span { margin-right: 4px; }
@@ -2537,3 +2542,12 @@ body[data-screen="game"][data-mode="who"] #playerTray { display: none; }
 .who-ask-btns .y { background: #22b765; color: #fff; } .who-ask-btns .n { background: #e5484d; color: #fff; }
 @keyframes whoPop { from { opacity: 0; transform: translate(-60%, -16px) scale(.9); } }
 @media (max-width: 860px) { .who-play { grid-template-columns: 1fr; grid-template-rows: minmax(260px, 1fr) auto; } }
+/* Bubbles beside a card: the tail points sideways at the player */
+.w3-bubble.side-r, .w3-bubble.side-l { margin-bottom: 0; max-width: 210px; }
+.w3-bubble.side-r::before { left: -14px; top: 50%; bottom: auto; transform: translateY(-50%); border: 11px solid transparent; border-left: 0; border-right-color: #1d1a2e; }
+.w3-bubble.side-r::after { left: -8px; top: 50%; bottom: auto; transform: translateY(-50%); border: 8px solid transparent; border-left: 0; border-right-color: #fffdf7; }
+.w3-bubble.side-l::before { left: auto; right: -14px; top: 50%; bottom: auto; transform: translateY(-50%); border: 11px solid transparent; border-right: 0; border-left-color: #1d1a2e; }
+.w3-bubble.side-l::after { left: auto; right: -8px; top: 50%; bottom: auto; transform: translateY(-50%); border: 8px solid transparent; border-right: 0; border-left-color: #fffdf7; }
+.w3-bubble.right.side-r::after { border-right-color: #d4f8df; } .w3-bubble.right.side-l::after { border-left-color: #d4f8df; }
+.w3-bubble.wrong.side-r::after { border-right-color: #ffe0e1; } .w3-bubble.wrong.side-l::after { border-left-color: #ffe0e1; }
+.w3-bubble.hand.side-r::before, .w3-bubble.hand.side-r::after, .w3-bubble.hand.side-l::before, .w3-bubble.hand.side-l::after { display: none; }

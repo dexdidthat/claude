@@ -968,7 +968,7 @@ function makeNoodle(color, lookIn) {
   root.add(shadow);
 
   root.userData = {
-    kind: 'noodle', body: char, eyes, look, shadow, hat, pose, legPose, head, hipY: hipY * NOODLE_SCALE,
+    kind: 'noodle', body: char, eyes, look, shadow, hat, pose, legPose, head, hipY: hipY * NOODLE_SCALE, arms, hands, shoulder: sh, bodyHipY: hipY,
     walk: 0, stride: 0, sitting: false, // set walk 0..1 and advance stride (radians) to walk; sitting = seated pose
     headY: headY * NOODLE_SCALE, height: (headY + B.head[1] + 0.3) * NOODLE_SCALE,
     phase: Math.random() * 10, hopAt: -10, spinAt: -10, blinkAt: 2 + Math.random() * 4,
@@ -1765,26 +1765,36 @@ props.clock = (() => {
   return g;
 })();
 props.who = (() => {
-  // Who Am I?: a round head with a sticky note on its forehead (a big "?"), eyes glancing up at it
+  // Who Am I?: a round head wearing a headband with a card clipped to the front (the back of it: a big "?"),
+  // eyes glancing up at it
   const g = new THREE.Group();
   const head = outlined(new THREE.SphereGeometry(1.35, 40, 28), 0xff9f43, 0.05); g.add(head);
   const eyes = [];
   for (const x of [-0.45, 0.45]) {
-    const white = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffffff })); white.position.set(x, -0.15, 1.17); white.scale.z = 0.5; g.add(white);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), new THREE.MeshBasicMaterial({ color: 0x1d1a2e })); pupil.position.set(x, -0.1, 1.31); g.add(pupil); eyes.push(pupil);
+    const white = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffffff })); white.position.set(x, -0.25, 1.17); white.scale.z = 0.5; g.add(white);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), new THREE.MeshBasicMaterial({ color: 0x1d1a2e })); pupil.position.set(x, -0.2, 1.31); g.add(pupil); eyes.push(pupil);
   }
-  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.05, 8, 20, Math.PI), new THREE.MeshBasicMaterial({ color: 0x1d1a2e })); mouth.position.set(0, -0.62, 1.15); mouth.rotation.z = Math.PI; g.add(mouth);
-  // The note, drawn on a canvas
-  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.05, 8, 20, Math.PI), new THREE.MeshBasicMaterial({ color: 0x1d1a2e })); mouth.position.set(0, -0.72, 1.12); mouth.rotation.z = Math.PI; g.add(mouth);
+  // the headband
+  const band = outlined(new THREE.TorusGeometry(1.36, 0.11, 12, 56), 0x7a3f12, 0.12); band.rotation.x = Math.PI / 2 - 0.22; band.position.y = 0.45; g.add(band);
+  // the card: candy stripes and a "?"
+  const c = document.createElement('canvas'); c.width = 256; c.height = 360;
   const x = c.getContext('2d');
-  x.fillStyle = '#ffd23f'; x.fillRect(0, 0, 256, 256); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(0, 0, 256, 40);
-  x.fillStyle = '#2b2100'; x.font = '800 190px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', 128, 150);
-  const note = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.DoubleSide }));
-  const pin = new THREE.Group(); pin.position.set(0, 1.2, 1.05); pin.add(note); note.position.set(0, -0.5, 0.42); note.rotation.x = -0.35; g.add(pin);
+  x.fillStyle = '#fffdf7'; x.beginPath(); x.roundRect(0, 0, 256, 360, 26); x.fill();
+  x.save(); x.beginPath(); x.roundRect(13, 13, 230, 334, 17); x.clip(); x.fillStyle = '#ff5d8f'; x.fillRect(0, 0, 256, 360);
+  x.strokeStyle = 'rgba(255,255,255,.25)'; x.lineWidth = 13; for (let i = -360; i < 620; i += 32) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i - 360, 360); x.stroke(); } x.restore();
+  x.fillStyle = '#fffdf7'; x.beginPath(); x.arc(128, 170, 76, 0, Math.PI * 2); x.fill(); x.lineWidth = 6; x.strokeStyle = '#1d1a2e'; x.stroke();
+  x.fillStyle = '#ff5d8f'; x.font = '900 116px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', 128, 176);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const card = new THREE.Group();
+  const edge = outlined(new THREE.BoxGeometry(1.2, 1.68, 0.05), 0xfffdf7, 0.04); card.add(edge);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 1.66), new THREE.MeshBasicMaterial({ map: tex })); face.position.z = 0.03; card.add(face);
+  const pin = new THREE.Group(); pin.position.set(0, 0.62, 1.22); g.add(pin);
+  card.position.set(0, 0.86, 0.05); card.rotation.x = -0.12; pin.add(card);
+  const clip = outlined(new THREE.BoxGeometry(0.34, 0.24, 0.14), 0x2b2b33, 0.12); clip.position.set(0, 0.04, 0.02); pin.add(clip);
   g.userData.tick = t => {
-    pin.rotation.z = Math.sin(t * 1.7) * 0.12; pin.rotation.x = Math.sin(t * 2.3) * 0.08; // the note flutters
-    const up = (Math.sin(t * 0.9) + 1) / 2; for (const e of eyes) e.position.y = -0.14 + 0.1 * up; // glancing up at it
-    g.position.y = Math.sin(t * 1.4) * 0.08;
+    pin.rotation.z = Math.sin(t * 1.7) * 0.06; // the card wobbles on its clip
+    const up = (Math.sin(t * 0.9) + 1) / 2; for (const e of eyes) e.position.y = -0.24 + 0.1 * up; // glancing up at it
     g.rotation.y = Math.sin(t * 0.6) * 0.4;
   };
   return g;
@@ -2659,7 +2669,7 @@ const shot = (() => {
   };
 })();
 
-A.stage3d = { sync, makeNoodle, animateNoodle, THREE };
+A.stage3d = { sync, makeNoodle, animateNoodle, THREE, toon, outlined, inked, gradient, INK, NOODLE_SCALE }; // (the cartoon look, for scenes of their own: who3d)
 
 // Pictures of each game's intro prop, for the Daily Games cards
 A.propShot = (() => {

@@ -1913,6 +1913,7 @@ const WHOC = { time: 180, soloTime: 180, leadIn: 1500, show: 9, askGap: 1800, lo
   places: [1000, 750, 550, 400, 300, 220, 160, 120, 90, 60, 40, 20], solo: { max: 1000, free: 5, perQ: 50, wrong: 100, floor: 150 } };
 MODES.who = {
   name: 'Who Am I?',
+  ownEnd: true,
   howTo: "Everyone can see who you are but you. Ask yes/no questions, then guess who's on your head.",
   seconds: 180,
   setup(room, round) {
@@ -2015,7 +2016,7 @@ MODES.who = {
       }
       round.done.set(id, { place: round.done.size + 1, at: now, questions: round.asked.get(id) || 0, wrong: round.wrong.get(id) || 0 });
       const left = round.players.filter(p => !round.done.has(p) && (room.players.get(p) || {}).connections > 0);
-      if (!left.length) round.ctx.setTimer(room, quick(room, 1500), () => whoEnd(room, round));
+      if (!left.length) round.ctx.setTimer(room, round.solo ? 2800 : 1800, () => whoEnd(room, round)); // (time to see the card come down)
       return { ok: true, right: true, place: round.done.size };
     }
     return { error: 'Unknown move.' };
@@ -2058,8 +2059,9 @@ function whoEnd(room, round) {
   if (room.round !== round || round.stage !== 'play') return;
   for (const a of round.asks.values()) if (!a.closed) whoCloseAsk(room, round, a);
   round.stage = 'show';
-  round.deadline = Date.now() + WHOC.show * 1000;
-  round.ctx.setTimer(room, WHOC.show * 1000, () => { if (room.round === round && round.stage === 'show') { round.stage = 'done'; round.ctx.reveal(room); } });
+  const show = (round.solo ? 3 : WHOC.show) * 1000;
+  round.deadline = Date.now() + show;
+  round.ctx.setTimer(room, show, () => { if (room.round === round && round.stage === 'show') { round.stage = 'done'; round.ctx.reveal(room); } });
   round.ctx.broadcast(room);
 }
 
@@ -2846,6 +2848,7 @@ function reveal(room) {
 function maybeRevealEarly(room) {
   if (room.phase !== 'playing') return;
   const r = room.round;
+  if (MODES[r.mode].ownEnd) return; // (this game ends itself, with its own moment first)
   const waiting = r.players.filter(id => {
     const p = room.players.get(id);
     return p && p.connections > 0 && !r.done.has(id);
