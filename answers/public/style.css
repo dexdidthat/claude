@@ -2551,3 +2551,12 @@ body[data-screen="game"][data-mode="who"] #playerTray { display: none; }
 .w3-bubble.right.side-r::after { border-right-color: #d4f8df; } .w3-bubble.right.side-l::after { border-left-color: #d4f8df; }
 .w3-bubble.wrong.side-r::after { border-right-color: #ffe0e1; } .w3-bubble.wrong.side-l::after { border-left-color: #ffe0e1; }
 .w3-bubble.hand.side-r::before, .w3-bubble.hand.side-r::after, .w3-bubble.hand.side-l::before, .w3-bubble.hand.side-l::after { display: none; }
+/* Going Once: the reveal lists everyone's bids, so the player strip isn't needed, and on a short screen
+   (a phone on its side) it sat right over the Place bid button */
+body[data-screen="game"][data-mode="gavel"] #playerTray { display: none; }
+@media (max-height: 700px) {
+  .gv-stage { overflow-y: auto; }
+  .gv-bidbox, .gv-reveal { padding: 14px 18px; }
+  .gv-amount { margin: 0 0 4px; }
+  .gv-nudge { margin: 8px 0; }
+}
