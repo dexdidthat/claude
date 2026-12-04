@@ -26,8 +26,10 @@ const PUBLIC = path.join(__dirname, 'public');
 // Bright colors that read on both the dark and the light theme.
 const Looks = require('./public/js/shared/looks');
 const Poker = require('./public/js/shared/poker');
+const Bots = require('./bots-core');
 const COLORS = Looks.COLORS;
 const MAX_PLAYERS = 12;
+const MIN_SEATS = 4; // shows start with at least this many players; computer players fill the gap
 const ROOM_IDLE_MS = 2 * 60 * 60 * 1000;
 // In a Daily Game there's nobody else to wait for: once you've answered, the next step comes right away
 const quick = (room, ms) => (room.solo ? 150 : ms);
@@ -2938,7 +2940,7 @@ function maybeRevealEarly(room) {
 function pickHost(room) {
   const host = room.players.get(room.hostId);
   if (host && host.connections > 0) return;
-  const next = [...room.players.values()].find(p => p.connections > 0);
+  const next = [...room.players.values()].find(p => p.connections > 0 && !p.bot); // bots never host
   if (next) room.hostId = next.id;
 }
 
@@ -3032,6 +3034,7 @@ const actions = {
     const { room, error } = hostOnly(body);
     if (error) return { error };
     if (room.phase !== 'lobby' && room.phase !== 'final') return { error: 'The game already started.' };
+    Bots.fill(room, MIN_SEATS); // fewer than four people? computer players take the empty seats
     for (const p of room.players.values()) { p.total = 0; p.prevTotal = 0; }
     room.history = [];
     startRound(room, 1);
@@ -3239,5 +3242,7 @@ if (require.main === module) {
   server.listen(PORT, () => console.log(`Answers is running at http://localhost:${PORT}`));
   // Face Mash uses ready-made merges now (public/faces), so no photos are fetched while running
 }
+
+Bots.attach({ rooms, actions });
 
 module.exports = { server, rooms, actions, drawlineScore, MODES, LINEUP, matchAnswer, tuneMatch, personMatch, weeklyPairs, weekNumber };
