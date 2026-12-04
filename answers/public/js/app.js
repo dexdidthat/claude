@@ -179,6 +179,15 @@ window.A = (() => {
   };
 
   // ---------- screens ----------
+  // The join screen's backdrop: three slow rows of game covers drifting past
+  (() => {
+    const wall = $('splashWall'); if (!wall) return;
+    const ids = ['drawline', 'oddone', 'niche', 'ballpark', 'clout', 'clock', 'gavel', 'typerace', 'spell', 'who', 'pitch', 'slice', 'faces', 'tune', 'hockey', 'kickoff', 'poker', 'bonus'];
+    for (let r = 0; r < 3; r++) {
+      const row = ids.slice(r * 6).concat(ids.slice(0, r * 6)), half = row.map(id => `<img src="img/daily/small/${id}.jpg" alt="" loading="lazy">`).join('');
+      wall.insertAdjacentHTML('beforeend', `<div class="sw-row" style="--d:${r % 2 ? 'reverse' : 'normal'};--t:${150 + r * 30}s">${half}${half}</div>`);
+    }
+  })();
   const SCREENS = ['home', 'soloHub', 'soloDone', 'splash', 'lobby', 'intro', 'game', 'standings', 'vote', 'final'];
   A.showScreen = name => {
     for (const s of SCREENS) $(s).hidden = s !== name;
@@ -244,6 +253,10 @@ window.A = (() => {
     $('waitHost').hidden = A.isHost();
   }
 
+  // Each game's colour (the Daily Games list has most of them)
+  const EXTRA_COLORS = { hockey: '#4d8bff', kickoff: '#3fbf5a', poker: '#e0b04a', bonus: '#ffd23f' };
+  A.gameColor = mode => ((A.homeGames || []).find(g => g.id === mode) || {}).color || EXTRA_COLORS[mode] || '#f2c14e';
+
   function renderIntro() {
     const r = A.state.round;
     A.showScreen('intro');
@@ -252,7 +265,16 @@ window.A = (() => {
     $('introBonus').hidden = !(r.multiplier > 1);
     $('introBonus').textContent = r.multiplier >= 3 ? '⚡ TRIPLE POINTS! ⚡' : r.multiplier >= 2 ? '⚡ DOUBLE POINTS! ⚡' : `⚡ ${r.multiplier}× POINTS ⚡`;
     $('introHow').textContent = r.howTo;
-    document.getElementById('intro').dataset.mode = r.mode;
+    const intro = document.getElementById('intro');
+    if (intro.dataset.mode !== r.mode || intro.dataset.n !== String(r.number)) {
+      intro.dataset.mode = r.mode; intro.dataset.n = r.number;
+      intro.style.setProperty('--c', A.gameColor(r.mode));
+      const art = $('introArt');
+      art.parentElement.classList.remove('in'); art.parentElement.hidden = false;
+      art.onload = () => { void art.offsetWidth; art.parentElement.classList.add('in'); };
+      art.onerror = () => { art.parentElement.hidden = true; };
+      art.src = `img/daily/${r.mode}.jpg`;
+    }
     tick();
   }
 

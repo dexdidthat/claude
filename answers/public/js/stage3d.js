@@ -2359,7 +2359,7 @@ function sync(state, prev) {
     // High and looking down a little, so the stage sits in the top half above the word panel
     setCamera(0, 4.1, 15.5, 0, -0.55, 0, changed);
   } else if (mode === 'intro') {
-    Object.entries(props).forEach(([k, p]) => { p.visible = k === state.round.mode; });
+    Object.entries(props).forEach(([k, p]) => { p.visible = false; }); // (the intro shows the game's cover picture now)
     setCamera(0, 1.4, 12.5, 0, 0.75, 0, changed);
   } else if (mode === 'standings') {
     placeStandings(players, Math.max(1, ...players.map(p => p.total)));
@@ -2669,7 +2669,7 @@ const shot = (() => {
   };
 })();
 
-A.stage3d = { sync, makeNoodle, animateNoodle, THREE, toon, outlined, inked, gradient, INK, NOODLE_SCALE }; // (the cartoon look, for scenes of their own: who3d)
+A.stage3d = { sync, makeNoodle, animateNoodle, makeBlob, animateBlob, glove, props, THREE, toon, outlined, inked, gradient, INK, NOODLE_SCALE }; // (the cartoon look, for scenes of their own: who3d)
 
 // Pictures of each game's intro prop, for the Daily Games cards
 A.propShot = (() => {

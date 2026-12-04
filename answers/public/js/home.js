@@ -140,7 +140,7 @@
   // ---------- Daily Games: a showcase ----------
   // One game fills the top of the screen (today's pick, or whichever you click below), and every game
   // sits in one strip of in-game pictures underneath, all visible at once.
-  const pic = id => `img/daily/${id}.jpg`;
+  const pic = id => `img/daily/${id}.jpg`, thumb = id => `img/daily/small/${id}.jpg`;
   let featured = null, heroFlip = false;
   // Today's pick: the next game you haven't played today, starting from a different one each day
   function todaysPick() {
@@ -178,8 +178,8 @@
     $('hubName').value = localStorage.getItem('answers-name') || '';
     $('hubGrid').innerHTML = GAMES.map((g, i) => {
       const rec = s[g.id] || {}, t = rec.days ? rec.days[day] : null;
-      return `<button type="button" class="hub-tile" data-game="${g.id}" style="--i:${i}">
-        <span class="hub-shot"><img src="${pic(g.id)}" alt="" loading="lazy">${t != null ? `<span class="hub-done">✓ ${fmt(t)}</span>` : ''}</span>
+      return `<button type="button" class="hub-tile" data-game="${g.id}" style="--i:${i}; --tc:${g.color}">
+        <span class="hub-shot"><img src="${thumb(g.id)}" alt="" loading="lazy">${t != null ? `<span class="hub-done">✓ ${fmt(t)}</span>` : ''}</span>
         <span class="hub-label"><b>${g.name}</b><span>${rec.best != null ? 'Best ' + fmt(rec.best) : 'New'}</span></span>
       </button>`;
     }).join('');

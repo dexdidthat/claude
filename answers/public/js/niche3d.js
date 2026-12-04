@@ -56,6 +56,16 @@ function canvasTex(w, h, draw, srgb = true) {
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 let TEX = null;
+// The cartoon look (the same as the characters): toon shading in a few flat bands, and ink outlines
+let GRAD = null;
+function tm(color, o = {}) {
+  if (!GRAD) {
+    GRAD = (A.stage3d && A.stage3d.gradient) || (() => { const t = new THREE.DataTexture(new Uint8Array([95, 165, 215, 255]), 4, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+  }
+  return new THREE.MeshToonMaterial({ color, gradientMap: GRAD, ...o });
+}
+const INKM = new THREE.MeshBasicMaterial({ color: 0x1d1a2e, side: THREE.BackSide });
+function inked(mesh, k = 0.05) { const o = new THREE.Mesh(mesh.geometry, INKM); o.scale.setScalar(1 + k); mesh.add(o); return mesh; }
 function textures() {
   if (TEX) return TEX;
   const glow = canvasTex(256, 256, (x, W) => {
@@ -65,13 +75,11 @@ function textures() {
   });
   // A soft, lumpy puff for clouds and smoke
   const puff = canvasTex(256, 256, (x, W) => {
-    const r = rng(21);
-    for (let i = 0; i < 14; i++) {
-      const px = W / 2 + (r() - 0.5) * W * 0.45, py = W / 2 + (r() - 0.5) * W * 0.3, rad = W * (0.14 + r() * 0.16);
-      const g = x.createRadialGradient(px, py, 0, px, py, rad);
-      g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      x.fillStyle = g; x.fillRect(0, 0, W, W);
-    }
+    // a cartoon cloud: round lobes with crisp edges, a little shade underneath
+    const r = rng(21), lobes = [];
+    for (let i = 0; i < 9; i++) lobes.push([W / 2 + (r() - 0.5) * W * 0.5, W * 0.54 + (r() - 0.5) * W * 0.16 - (1 - Math.abs(i - 4) / 4) * W * 0.08, W * (0.12 + r() * 0.08)]);
+    x.fillStyle = 'rgba(200,214,235,1)'; for (const [px, py, rad] of lobes) { x.beginPath(); x.arc(px, py + rad * 0.18, rad, 0, Math.PI * 2); x.fill(); }
+    x.fillStyle = '#ffffff'; for (const [px, py, rad] of lobes) { x.beginPath(); x.arc(px, py, rad * 0.94, 0, Math.PI * 2); x.fill(); }
   });
   const galaxy = canvasTex(512, 512, (x, W) => {
     x.translate(W / 2, W / 2);
@@ -92,11 +100,13 @@ function textures() {
     for (let i = 0; i < 220; i++) { const px = rr() * W, py = rr() * H, rad = 1 + rr() * 7; x.strokeStyle = 'rgba(70,70,80,.45)'; x.lineWidth = 1.2; x.beginPath(); x.arc(px, py, rad, 0, Math.PI * 2); x.stroke(); }
   });
   const ground = canvasTex(512, 512, (x, W) => {
+    // freshly mown stripes and a few flowers
     const rr = rng(5);
-    x.fillStyle = '#5d6b45'; x.fillRect(0, 0, W, W);
-    for (let i = 0; i < 6000; i++) { x.fillStyle = `rgba(${rr() < 0.5 ? '40,50,25' : '150,140,100'},${0.08 + rr() * 0.12})`; x.fillRect(rr() * W, rr() * W, 3, 3); }
+    for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#6fc24c' : '#62b543'; x.fillRect(0, i * W / 8, W, W / 8); }
+    for (let i = 0; i < 40; i++) { x.fillStyle = ['#ffffff', '#ffd23f', '#ff8fb1'][i % 3]; x.beginPath(); x.arc(rr() * W, rr() * W, 3, 0, Math.PI * 2); x.fill(); }
+    for (let i = 0; i < 120; i++) { x.strokeStyle = 'rgba(40,110,40,.5)'; x.lineWidth = 2; const px = rr() * W, py = rr() * W; x.beginPath(); x.moveTo(px, py); x.lineTo(px - 3, py - 8); x.moveTo(px, py); x.lineTo(px + 3, py - 7); x.stroke(); }
   });
-  ground.wrapS = ground.wrapT = THREE.RepeatWrapping; ground.repeat.set(30, 30);
+  ground.wrapS = ground.wrapT = THREE.RepeatWrapping; ground.repeat.set(40, 40);
   TEX = { glow, puff, galaxy, moon, ground };
   return TEX;
 }
@@ -111,21 +121,22 @@ function stop() {
 function rocket(color) {
   const g = new THREE.Group();
   const c = new THREE.Color(color);
-  const white = new THREE.MeshStandardMaterial({ color: 0xf3f4f6, roughness: 0.45, metalness: 0.15 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.5, metalness: 0.4 });
-  const paint = new THREE.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.2 });
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 6.4, 32), white); body.position.y = 3.6; g.add(body);
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.9, 32), white); nose.position.y = 7.75; g.add(nose);
+  const white = tm(0xf6f4ef);
+  const dark = tm(0x2b2b38);
+  const paint = tm(c);
+  const body = inked(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 6.4, 32), white), 0.06); body.position.y = 3.6; g.add(body);
+  const nose = inked(new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.9, 32), paint), 0.07); nose.position.y = 7.75; g.add(nose);
   const tip = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 16), dark); tip.position.y = 8.6; g.add(tip);
   for (const [y, h, m] of [[6.2, 0.55, paint], [1.3, 0.35, dark], [4.6, 0.12, dark]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.635, 0.635, h, 32), m); b.position.y = y; g.add(b); }
   // A little porthole near the top
-  const port = new THREE.Mesh(new THREE.CircleGeometry(0.17, 20), new THREE.MeshStandardMaterial({ color: 0x9fd8ff, emissive: 0x2a5a80, roughness: 0.1 })); port.position.set(0, 5.4, 0.625); g.add(port);
+  const port = new THREE.Mesh(new THREE.CircleGeometry(0.2, 20), new THREE.MeshBasicMaterial({ color: 0x9fd8ff })); port.position.set(0, 5.4, 0.63); g.add(port);
+  const rim = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.27, 24), new THREE.MeshBasicMaterial({ color: 0x1d1a2e })); rim.position.set(0, 5.4, 0.632); g.add(rim);
   for (let i = 0; i < 4; i++) {
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.6, 1.05), paint);
+    const fin = inked(new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.6, 1.05), paint), 0.08);
     const a = i * Math.PI / 2 + Math.PI / 4;
     fin.position.set(Math.cos(a) * 0.95, 1.15, Math.sin(a) * 0.95); fin.rotation.y = -a; g.add(fin);
   }
-  const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.55, 0.7, 24, 1, true), dark); bell.position.y = 0.05; g.add(bell);
+  const bell = inked(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.55, 0.7, 24, 1, false), dark), 0.06); bell.position.y = 0.05; g.add(bell);
   // The flame: two additive cones, flickered every frame
   const flame = new THREE.Mesh(new THREE.ConeGeometry(0.55, 3.2, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
   flame.rotation.x = Math.PI; flame.position.y = -1.6; g.add(flame);
@@ -140,10 +151,10 @@ function rocket(color) {
 // A launch tower: a lattice mast with an arm reaching to the rocket
 function tower() {
   const g = new THREE.Group();
-  const m = new THREE.MeshStandardMaterial({ color: 0x8a3b2a, roughness: 0.7, metalness: 0.4 });
-  for (const [x, z] of [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 10, 0.12), m); p.position.set(x, 5, z); g.add(p); }
-  for (let y = 0.8; y < 10; y += 1.2) { const r = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.08, 1.02), m); r.position.y = y; g.add(r); }
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.14, 0.3), m); arm.position.set(1.1, 7.2, 0); g.add(arm);
+  const m = tm(0xe2553f);
+  for (const [x, z] of [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]]) { const p = inked(new THREE.Mesh(new THREE.BoxGeometry(0.14, 10, 0.14), m), 0.25); p.children[0].scale.y = 1.004; p.position.set(x, 5, z); g.add(p); }
+  for (let y = 0.8; y < 10; y += 1.2) { const r = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.1, 1.04), m); r.position.y = y; g.add(r); }
+  const arm = inked(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.16, 0.3), m), 0.1); arm.position.set(1.1, 7.2, 0); g.add(arm);
   g.userData = { arm };
   return g;
 }
@@ -161,25 +172,32 @@ function play(host, lanes, opts = {}) {
   renderer.setPixelRatio(A.gfx.ratio(1.5));
   A.gfx.onChange(() => { try { renderer.setPixelRatio(A.gfx.ratio(1.5)); } catch {} });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();
   const skyCol = new THREE.Color(SKY[0][1]);
   scene.background = skyCol;
   scene.fog = new THREE.Fog(skyCol, 60, 260);
   const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 3000);
-  const hemi = new THREE.HemisphereLight(0xcfe6ff, 0x4a5a38, 1.1); scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff2dd, 2.4); sun.position.set(-40, 60, 40); scene.add(sun);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x9fc47a, 1.5); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff2dd, 2.2); sun.position.set(-40, 60, 40); scene.add(sun);
+  const rimL = new THREE.DirectionalLight(0xbcd4ff, 1.0); rimL.position.set(30, 30, -60); scene.add(rimL);
 
   // The ground and the launch site
-  const groundM = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ map: T.ground, roughness: 1 }));
+  const groundM = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), tm(0xffffff, { map: T.ground }));
   groundM.rotation.x = -Math.PI / 2; scene.add(groundM);
   const N = Math.max(1, lanes.length), gap = 7, W = (N - 1) * gap;
   const xOf = i => -W / 2 + i * gap;
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(W + 12, 0.3, 12), new THREE.MeshStandardMaterial({ color: 0x9a9a96, roughness: 0.9 }));
+  // The pad: pale concrete with a hazard-striped edge and a big painted circle under each rocket
+  const padTex = canvasTex(1024, 256, (x, w, h) => {
+    x.fillStyle = '#ddd8cc'; x.fillRect(0, 0, w, h);
+    const band = 22; for (let i = -h; i < w + h; i += 40) { x.fillStyle = '#ffd23f'; x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 20, 0); x.lineTo(i + 20 - band, band); x.lineTo(i - band, band); x.fill(); x.beginPath(); x.moveTo(i, h - band); x.lineTo(i + 20, h - band); x.lineTo(i + 20 - band, h); x.lineTo(i - band, h); x.fill(); }
+    x.fillStyle = '#1d1a2e'; x.fillRect(0, band, w, 4); x.fillRect(0, h - band - 4, w, 4);
+  });
+  const apron = inked(new THREE.Mesh(new THREE.BoxGeometry(W + 12, 0.3, 12), [tm(0xc9c3b6), tm(0xc9c3b6), tm(0xffffff, { map: padTex }), tm(0xc9c3b6), tm(0xc9c3b6), tm(0xc9c3b6)]), 0.004);
   apron.position.y = 0.15; scene.add(apron);
+  for (let i = 0; i < N; i++) { const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.8, 40), new THREE.MeshBasicMaterial({ color: 0xffffff })); ring.rotation.x = -Math.PI / 2; ring.position.set(xOf(i), 0.31, 0); scene.add(ring); }
   // Distant hills on the horizon
   const hr = rng(8);
-  for (let i = 0; i < 18; i++) { const h = new THREE.Mesh(new THREE.ConeGeometry(30 + hr() * 50, 12 + hr() * 25, 6), new THREE.MeshStandardMaterial({ color: 0x55643f, roughness: 1, flatShading: true })); h.position.set((hr() - 0.5) * 700, 4, -250 - hr() * 200); scene.add(h); }
+  for (let i = 0; i < 18; i++) { const h = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), tm([0x58b04a, 0x4da244, 0x6cc24c][i % 3])); h.scale.set(40 + hr() * 60, 14 + hr() * 26, 30 + hr() * 20); h.position.set((hr() - 0.5) * 700, 0, -230 - hr() * 220); scene.add(h); }
 
   // Clouds: a layer of puffs the rockets punch through
   const clouds = [];

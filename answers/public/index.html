@@ -156,6 +156,7 @@
     </div>
     <div class="sticker" style="left:28%; top:6%; animation-delay:-.8s"><svg width="60" height="60" viewBox="0 0 60 60"><path d="M30 3 l7 18 l20 2 l-15 13 l5 20 l-17 -11 l-17 11 l5 -20 l-15 -13 l20 -2z" fill="#ffd23f" stroke="#1d1a2e" stroke-width="4" stroke-linejoin="round"/></svg></div>
     <div class="sticker" style="right:28%; top:14%; animation-delay:-2s"><svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="#ff5d8f" stroke="#1d1a2e" stroke-width="4"/><text x="32" y="44" text-anchor="middle" font-family="Lilita One" font-size="34" fill="#fff" stroke="#1d1a2e" stroke-width="2" paint-order="stroke">?</text></svg></div>
+    <div class="splash-wall" id="splashWall" aria-hidden="true"></div>
     <div class="splash-center">
       <h1 id="multiTitle" class="neon-sign small" aria-label="Party Night"></h1>
       <div class="splash-tag">Host a game night, or join your friends with their 4-letter code.</div>
@@ -251,13 +252,15 @@
 
     <!-- Round intro -->
     <section id="intro" class="screen scene-screen intro" hidden>
-      <div id="introNumber" class="intro-number"></div>
-      <h2 id="introName" class="intro-name"></h2>
-      <div id="introBonus" class="intro-bonus" hidden></div>
-      <div class="intro-gap"></div>
-      <div class="intro-foot">
-        <div id="introCount" class="intro-count"></div>
-        <p id="introHow" class="intro-how"></p>
+      <div class="ix">
+        <div class="ix-copy">
+          <div id="introNumber" class="intro-number"></div>
+          <h2 id="introName" class="intro-name"></h2>
+          <div id="introBonus" class="intro-bonus" hidden></div>
+          <p id="introHow" class="intro-how"></p>
+          <div class="ix-count"><div id="introCount" class="intro-count"></div><span>Get ready…</span></div>
+        </div>
+        <figure class="ix-art"><img id="introArt" alt=""></figure>
       </div>
     </section>
 
