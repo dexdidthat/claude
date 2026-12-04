@@ -23,7 +23,8 @@ const PUB = path.join(ROOT, 'public');
   for (const f of fs.readdirSync(path.join(PUB, 'audio/bee'))) if (f.endsWith('.mp3')) pack[f.slice(0, -4)] = fs.readFileSync(path.join(PUB, 'audio/bee', f)).toString('base64');
   fs.writeFileSync(path.join(OUT, 'audio/bee-pack.json'), JSON.stringify(pack));
   fs.mkdirSync(path.join(OUT, 'img/daily'), { recursive: true });
-  for (const f of fs.readdirSync(path.join(PUB, 'img/daily'))) copy('img/daily/' + f); // the Daily Games pictures
+  for (const f of fs.readdirSync(path.join(PUB, 'img/daily'))) if (f.endsWith('.jpg')) copy('img/daily/' + f); // the Daily Games pictures
+  for (const f of fs.readdirSync(path.join(PUB, 'img/daily/small'))) copy('img/daily/small/' + f); // and their thumbnails
   // Claude pages can't serve .bin files, so the face detector's weights travel inside a .js file
   // and shim.js hands them out when the detector asks for them.
   const models = {};
