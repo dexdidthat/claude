@@ -598,34 +598,191 @@
     return finish(scene, camera([0, 5.0, 21], [0, 4.8, 0], 36));
   };
 
-  // ---------- Fair Split: a chef lines up the knife; the scale waits to see if it's fair ----------
-  SCENES.slice = () => {
-    const pal = { a: 0xffb627, b: 0xff5d8f, bg: 0x2c1a0c, floor: 0x5a3a1c, glow: 0xffb627 };
-    const scene = setStage(pal, { focus: [0.5, 0.4] });
-    const sc = prop('slice', 0.2, 1.75, -1.6, 0, -1.2, 0.0);
-    scene.add(sc);
-    const bb = new THREE.Box3().setFromObject(sc); sc.position.y -= bb.min.y;
-    // the chef with a big knife
-    const chef = guy(0xff5a5f, { eyes: 'angry', mouth: 'smirk', hat: 'chef', face: 'mustache', shape: 'round' }, { arms: [[-0.55, 2.6, 0.8], [0.6, 3.6, 0.7]], head: [0.1, -0.3, 0] });
-    at(chef, 6.0, 0, 2.6, 1.45); chef.rotation.y = -0.6; scene.add(chef);
-    const knife = new THREE.Group();
-    const bl = new THREE.Shape(); bl.moveTo(0, 0); bl.lineTo(2.6, 0); bl.quadraticCurveTo(3.1, 0.1, 3.2, 0.62); bl.lineTo(0, 0.62); bl.lineTo(0, 0);
-    knife.add(outlined(new THREE.ExtrudeGeometry(bl, { depth: 0.06, bevelEnabled: false }), 0xdfe6ee, 0.04));
-    knife.add(at(outlined(roundBox(1.3, 0.36, 0.22, 0.08), 0x2b2b33, 0.05), -0.65, 0.3, 0.03));
-    knife.scale.setScalar(0.7); knife.rotation.set(0, Math.PI, 0.9); hold(chef, 1, knife, [0.1, 0.1, 0.2]);
-    if (false) {
-    const scale = new THREE.Group();
-    scale.add(at(outlined(new THREE.CylinderGeometry(0.12, 0.12, 3.2, 12), 0xe0b04a, 0.08), 0, 1.6, 0));
-    scale.add(at(outlined(new THREE.CylinderGeometry(0.8, 0.9, 0.25, 24), 0xe0b04a, 0.05), 0, 0.12, 0));
-    scale.add(at(outlined(new THREE.BoxGeometry(3.8, 0.12, 0.12), 0xe0b04a, 0.08), 0, 3.2, 0));
-    for (const x of [-1.8, 1.8]) { const pan = outlined(new THREE.SphereGeometry(0.75, 24, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 0xe0b04a, 0.05); scale.add(at(pan, x, 2.2, 0)); for (const dx of [-0.5, 0.5]) { const str = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.0, 4), basic(INK)); str.rotation.z = dx * 0.5; scale.add(at(str, x + dx * 0.55, 2.7, 0)); } }
-    at(scale, -7.6, 0, 2.2, 1.1); scene.add(shadows(scale));
+  // ---------- Detailed objects (shaded like real things, with reflections), for covers that need more than the cartoon props ----------
+  // An environment for reflections: a dark room with a warm softbox above and a cool strip behind
+  function studio(scene, warm = 0xfff0d8, cool = 0x9fc8ff) {
+    const env = new THREE.Scene();
+    env.add(new THREE.Mesh(new THREE.SphereGeometry(30, 32, 16), new THREE.MeshBasicMaterial({ color: 0x1a1412, side: THREE.BackSide })));
+    const box = (c, w, h, x, y, z, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: C(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m); };
+    box(warm, 14, 8, 6, 16, 8, 4); box(0xfff4e0, 24, 24, 0, 22, 0, 1.6); box(cool, 20, 3, -14, 6, -10, 2.2); box(warm, 8, 8, -12, 4, 10, 1.1); box(0xffffff, 30, 2, 0, -6, 14, 0.5);
+    const pm = new THREE.PMREMGenerator(renderer());
+    scene.environment = pm.fromScene(env, 0.035).texture;
+  }
+  const std = (o) => new THREE.MeshStandardMaterial(o);
+  // Wood: long grain with a few darker streaks
+  function woodTex(base = '#8a5a33', w = 1024, h = 256, seed = 11) {
+    let sd = seed; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    return canvas(w, h, (x) => {
+      x.fillStyle = base; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 140; i++) {
+        const y0 = r() * h, a = 2 + r() * 6, f = 0.002 + r() * 0.006, ph = r() * 6;
+        x.strokeStyle = r() < 0.5 ? `rgba(40,20,8,${0.08 + r() * 0.16})` : `rgba(255,220,170,${0.04 + r() * 0.08})`;
+        x.lineWidth = 0.8 + r() * 2.5; x.beginPath();
+        for (let xx = 0; xx <= w; xx += 8) { const yy = y0 + Math.sin(xx * f + ph) * a + Math.sin(xx * f * 3.1 + ph) * a * 0.3; xx ? x.lineTo(xx, yy) : x.moveTo(xx, yy); }
+        x.stroke();
+      }
+    });
+  }
+  // A pineapple, lengthwise in half: the skin in rows of eyes, the cut face juicy with its pale core
+  const PH = 2.3, PR = 0.8;
+  const pr = y => { const t = Math.min(1, Math.max(0, y / PH)), u = Math.abs(2 * t - 1) * (t < 0.5 ? 0.97 : 1); return Math.max(0.001, PR * Math.pow(Math.max(0, 1 - Math.pow(u, 2.3)), 0.45) * (1 - 0.07 * t)); };
+  function skinTex(bump) {
+    return canvas(1024, 1024, (x, w, h) => {
+      const cols = 7, rows = 11;
+      x.fillStyle = bump ? '#202020' : '#5a3510'; x.fillRect(0, 0, w, h);
+      for (let rr = -1; rr <= rows; rr++) for (let c = -1; c <= cols; c++) {
+        const cx = (c + (rr % 2 ? 0.5 : 0) + 0.25) / cols * w, cy = (rr + 0.5) / rows * h, ew = w / cols * 0.47, eh = h / rows * 0.56;
+        x.save(); x.translate(cx, cy);
+        x.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + Math.PI / 6; x.lineTo(Math.cos(a) * ew, Math.sin(a) * eh); } x.closePath();
+        const g = x.createRadialGradient(0, -eh * 0.15, 0, 0, 0, ew * 1.1);
+        const bottom = cy / h; // greener toward the base
+        if (bump) { g.addColorStop(0, '#f0f0f0'); g.addColorStop(0.7, '#a0a0a0'); g.addColorStop(1, '#404040'); }
+        else { g.addColorStop(0, mix('#e9b24a', '#9db04a', Math.max(0, bottom - 0.65) * 1.6)); g.addColorStop(0.65, mix('#c98a2c', '#7f8f38', Math.max(0, bottom - 0.65) * 1.6)); g.addColorStop(1, '#7a4a18'); }
+        x.fillStyle = g; x.fill();
+        // the little spiky bract at the top of each eye
+        x.fillStyle = bump ? '#303030' : '#4a2a0c'; x.beginPath(); x.moveTo(-ew * 0.35, -eh * 0.25); x.quadraticCurveTo(0, -eh * 0.05, ew * 0.35, -eh * 0.25); x.lineTo(0, -eh * 0.75); x.closePath(); x.fill();
+        if (!bump) { x.fillStyle = 'rgba(255,240,190,.35)'; x.beginPath(); x.ellipse(-ew * 0.25, eh * 0.25, ew * 0.22, eh * 0.12, -0.4, 0, 7); x.fill(); }
+        x.restore();
+      }
+    });
+  }
+  function fleshTex() {
+    // drawn over the cut face's own outline: x across [-PR, PR], y up [0, PH]
+    const w = 512, h = Math.round(512 * PH / (2 * PR));
+    const X = v => (v / PR * 0.5 + 0.5) * w, Y = v => (1 - v / PH) * h;
+    return canvas(w, h, (x) => {
+      const g = x.createLinearGradient(0, 0, w, 0);
+      g.addColorStop(0, '#f2c23a'); g.addColorStop(0.5, '#fbe07c'); g.addColorStop(1, '#f2c23a');
+      x.fillStyle = g; x.fillRect(0, 0, w, h);
+      let sd = 5; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      // juicy fibres fanning out from the core
+      for (let i = 0; i < 520; i++) {
+        const y0 = 0.08 * PH + r() * 0.84 * PH, side = r() < 0.5 ? -1 : 1, len = pr(y0) * (0.5 + r() * 0.5);
+        x.strokeStyle = r() < 0.5 ? `rgba(255,250,210,${0.25 + r() * 0.3})` : `rgba(214,150,20,${0.12 + r() * 0.2})`;
+        x.lineWidth = 1 + r() * 2.2; x.beginPath(); x.moveTo(X(side * 0.12), Y(y0)); x.quadraticCurveTo(X(side * len * 0.5), Y(y0 + 0.05), X(side * len), Y(y0 + 0.1 + r() * 0.08)); x.stroke();
+      }
+      // the core: a pale stripe up the middle
+      const cg = x.createLinearGradient(X(-0.16), 0, X(0.16), 0);
+      cg.addColorStop(0, 'rgba(255,246,200,0)'); cg.addColorStop(0.3, 'rgba(255,246,200,.9)'); cg.addColorStop(0.7, 'rgba(255,246,200,.9)'); cg.addColorStop(1, 'rgba(255,246,200,0)');
+      x.fillStyle = cg; x.fillRect(X(-0.16), Y(PH * 0.93), X(0.16) - X(-0.16), Y(PH * 0.06) - Y(PH * 0.93));
+      // the rind: a darker rim around the edge with the eye pits poking in
+      x.beginPath();
+      for (let i = 0; i <= 60; i++) { const yy = i / 60 * PH; x.lineTo(X(pr(yy)), Y(yy)); }
+      for (let i = 60; i >= 0; i--) { const yy = i / 60 * PH; x.lineTo(X(-pr(yy)), Y(yy)); }
+      x.closePath(); x.strokeStyle = '#d4a234'; x.lineWidth = 34; x.stroke(); x.strokeStyle = '#8a5a1c'; x.lineWidth = 10; x.stroke();
+      for (let i = 1; i < 14; i++) for (const sd2 of [-1, 1]) { const yy = i / 14 * PH; x.fillStyle = 'rgba(120,70,20,.75)'; x.beginPath(); x.ellipse(X(sd2 * (pr(yy) - 0.07)), Y(yy), 6, 10, 0, 0, 7); x.fill(); }
+      // wet shine
+      x.fillStyle = 'rgba(255,255,255,.18)'; x.beginPath(); x.ellipse(X(-0.3), Y(PH * 0.62), 40, 160, 0.15, 0, 7); x.fill();
+    });
+  }
+  function leaf(L, wd, tint) {
+    const g = new THREE.PlaneGeometry(wd, L, 2, 10); const p = g.attributes.position, col = [];
+    for (let i = 0; i < p.count; i++) {
+      const t = (p.getY(i) + L / 2) / L; let xx = p.getX(i);
+      xx *= Math.max(0.06, Math.pow(1 - t, 0.85)) * Math.min(1, 0.55 + t * 4);
+      p.setXYZ(i, xx, t * L, Math.abs(xx) * 0.5 - t * t * L * 0.32);
+      const c = C(0xa9c47a).lerp(C(tint), Math.min(1, t * 1.4)); col.push(c.r, c.g, c.b);
     }
-    const fan = guy(0x5cd65c, { eyes: 'big', mouth: 'open', hat: 'leaf', shape: 'squish' }, { arms: [[-0.4, 3.1, 0.6], [0.6, 1.5, 0.4]], head: [-0.2, 0.3, 0] });
-    at(fan, -8.2, 0, 3.0, 1.4); fan.rotation.y = 0.6; scene.add(fan);
-    const q = question(0xffffff, 0.8); at(q, -7.4, 6.6, 3.0); q.rotation.z = 0.15; scene.add(q);
-    confetti(scene, [0xffb627, 0xff5d8f, 0x5cd65c, 0xffffff], 30, [[-12, 12], [7, 12], [-8, 0]]);
-    return finish(scene, camera([0, 5.2, 21], [-0.6, 4.4, 0], 36));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    const nm = g.attributes.normal; for (let i = 0; i < nm.count; i++) { const x = nm.getX(i), y = nm.getY(i), z = nm.getZ(i); if (!(Math.hypot(x, y, z) > 0.5)) nm.setXYZ(i, 0, 0.3, 0.95); }
+    const m = new THREE.Mesh(g, std({ vertexColors: true, roughness: 0.5, metalness: 0, side: THREE.DoubleSide, emissive: 0x1f4a22, emissiveIntensity: 0.9 }));
+    m.userData.noShadow = true; return m;
+  }
+  function pineHalf(seed = 1) {
+    const g = new THREE.Group();
+    const pts = []; for (let i = 0; i <= 48; i++) { const y = i / 48 * PH; pts.push(new THREE.Vector2(Math.max(0.001, pr(y)), y)); }
+    const skinMap = skinTex(false), bumpMap = skinTex(true);
+    const skin = new THREE.Mesh(new THREE.LatheGeometry(pts, 48, Math.PI / 2, Math.PI), std({ map: skinMap, bumpMap, bumpScale: 3.5, roughness: 0.62 }));
+    g.add(skin);
+    const sh = new THREE.Shape();
+    pts.forEach((v, i) => i ? sh.lineTo(v.x, v.y) : sh.moveTo(v.x, v.y));
+    for (let i = pts.length - 1; i >= 0; i--) sh.lineTo(-pts[i].x, pts[i].y);
+    const fg = new THREE.ShapeGeometry(sh, 24), uv = fg.attributes.uv, fp = fg.attributes.position;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, fp.getX(i) / PR * 0.5 + 0.5, fp.getY(i) / PH);
+    g.add(new THREE.Mesh(fg, std({ map: fleshTex(), roughness: 0.22, metalness: 0 })));
+    // the crown, its back half (the knife went through the middle of it)
+    let sd = seed * 977; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const crown = new THREE.Group(); crown.position.y = PH - 0.06; g.add(crown);
+    for (let k = 0; k < 60; k++) {
+      const layer = k / 60, az = k * 2.39996, s = Math.sin(az);
+      if (Math.cos(az) > 0.15) continue; // keep the back half
+      const L = 1.45 - layer * 0.8 + r() * 0.25, lf = leaf(L, 0.3, r() < 0.5 ? 0x24703c : 0x3a8a3e);
+      lf.rotation.order = 'YXZ'; lf.rotation.y = az + Math.PI; lf.rotation.x = -(0.08 + layer * 1.1 + r() * 0.12);
+      lf.position.set(Math.sin(az) * 0.12 * layer, 0, Math.cos(az) * 0.12 * layer);
+      crown.add(lf);
+    }
+    g.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = !m.userData.noShadow; } });
+    return g;
+  }
+  // A brass balance scale on a walnut base; tilt > 0 lowers the left pan
+  function balance(tilt = 0) {
+    const g = new THREE.Group();
+    const brass = std({ color: 0xd9a845, metalness: 1, roughness: 0.26 }), dark = std({ color: 0x8a6420, metalness: 1, roughness: 0.4 });
+    const walnut = std({ map: woodTex('#5a3418'), roughness: 0.38 });
+    const base = new THREE.Mesh(roundBox(3.6, 0.55, 1.7, 0.12), walnut); base.position.y = 0.275; g.add(base);
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.35, 48), brass); plinth.position.y = 0.72; g.add(plinth);
+    const CH = 2.35, col = new THREE.Mesh(new THREE.LatheGeometry([[0.0, 0], [0.2, 0], [0.16, 0.15], [0.13, 0.4], [0.13, CH - 0.3], [0.2, CH - 0.2], [0.2, CH - 0.1], [0.12, CH], [0.0, CH]].map(p => new THREE.Vector2(...p)), 40), brass);
+    col.position.y = 0.88; g.add(col);
+    for (const y of [1.5, 2.3]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.04, 12, 40), dark); ring.rotation.x = Math.PI / 2; ring.position.y = y; g.add(ring); }
+    const PIV = 0.88 + CH + 0.15;
+    const beam = new THREE.Group(); beam.position.y = PIV; beam.rotation.z = tilt; g.add(beam);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.12, 3.2, 24), brass); bar.rotation.z = Math.PI / 2;
+    beam.add(at(bar.clone(), -1.6, 0, 0)); const br = bar.clone(); br.rotation.z = -Math.PI / 2; beam.add(at(br, 1.6, 0, 0));
+    beam.add(new THREE.Mesh(new THREE.SphereGeometry(0.27, 32, 16), brass));
+    const needle = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.9, 16), dark); needle.position.y = -0.75; needle.rotation.z = Math.PI; beam.add(needle);
+    // a little dial behind the needle
+    const pans = [];
+    for (const sd of [-1, 1]) {
+      const ex = Math.cos(tilt) * sd * 3.2, ey = PIV + Math.sin(tilt) * sd * 3.2;
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.15, 20, 10), brass); g.add(at(knob, ex, ey, 0));
+      const stem = new THREE.Mesh(new THREE.LatheGeometry([[0.0, 0], [0.09, 0], [0.07, 0.3], [0.07, 0.55], [0.3, 0.65], [0.0, 0.66]].map(p => new THREE.Vector2(...p)), 32), brass);
+      stem.position.set(ex, ey + 0.08, 0); g.add(stem);
+      const panY = ey + 0.72;
+      const pan = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [1.0, 0.02], [1.3, 0.16], [1.38, 0.26], [1.33, 0.27]].map(p => new THREE.Vector2(...p)), 64), std({ color: 0xd9a845, metalness: 1, roughness: 0.2, side: THREE.DoubleSide }));
+      pan.position.set(ex, panY, 0); g.add(pan);
+      pans.push(new THREE.Vector3(ex, panY + 0.03, 0));
+    }
+    g.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    g.userData.pans = pans;
+    return g;
+  }
+  // A proper chef's knife: polished steel with a bright edge bevel, a black handle with brass rivets
+  function chefKnife() {
+    const k = new THREE.Group();
+    const bl = new THREE.Shape(); bl.moveTo(0, 0); bl.lineTo(2.5, 0.0); bl.bezierCurveTo(2.9, 0.02, 3.25, 0.25, 3.4, 0.62); bl.lineTo(0, 0.68); bl.lineTo(0, 0);
+    const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(bl, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.03, bevelSegments: 2 }), std({ color: 0xe8edf2, metalness: 1, roughness: 0.16 }));
+    k.add(blade);
+    const handle = new THREE.Mesh(roundBox(1.35, 0.4, 0.26, 0.1), std({ color: 0x1b1b20, roughness: 0.35 })); handle.position.set(-0.68, 0.36, 0.01); k.add(handle);
+    const bolster = new THREE.Mesh(roundBox(0.14, 0.5, 0.2, 0.04), std({ color: 0xc8ced6, metalness: 1, roughness: 0.25 })); bolster.position.set(-0.02, 0.38, 0.01); k.add(bolster);
+    for (const x of [-0.25, -0.7, -1.15]) { const rv = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.3, 16), std({ color: 0xd9a845, metalness: 1, roughness: 0.3 })); rv.rotation.x = Math.PI / 2; rv.position.set(x, 0.36, 0.01); k.add(rv); }
+    k.traverse(m => { if (m.isMesh) { m.castShadow = true; } });
+    return k;
+  }
+
+  // ---------- Fair Split: a pineapple cut down the middle, one half in each pan of a brass scale. Is it fair? ----------
+  SCENES.slice = () => {
+    const pal = { a: 0xffb627, b: 0xff8a5c, bg: 0x24160c, floor: 0x4a2f18, glow: 0xffb627 };
+    const scene = setStage(pal, { focus: [0.5, 0.36] });
+    studio(scene);
+    const sc = balance(0.04); at(sc, -0.2, 0, -0.6, 1.08); scene.add(sc);
+    // the two halves stand in the pans, cut faces to the front; the left one's a touch bigger
+    sc.userData.pans.forEach((p, i) => {
+      const h = pineHalf(i + 3); h.position.copy(p); h.position.y += 0.02; h.scale.setScalar(i ? 0.97 : 1.03); h.rotation.y = i ? -0.8 : 0.8;
+      sc.add(h);
+    });
+    // a juice drip and a couple of chunks on the base
+    const chunk = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.3), std({ color: 0xf6cf55, roughness: 0.25 })); m.castShadow = true; return m; };
+    const c1 = chunk(); at(c1, 1.0, 0.68, 0.45); c1.rotation.y = 0.5; sc.add(c1);
+    const c2 = chunk(); at(c2, 1.25, 0.68, 0.25, 0.8); c2.rotation.y = -0.3; sc.add(c2);
+    // the chef, knife up, very pleased with that cut
+    const chef = guy(0xff5a5f, { eyes: 'happy', mouth: 'smirk', hat: 'chef', face: 'mustache', shape: 'round' }, { arms: [[-0.65, 2.3, 0.6], [0.6, 3.55, 0.7]], head: [0.05, -0.35, 0] });
+    at(chef, 5.6, 0, 3.2, 1.45); chef.rotation.y = -0.6; scene.add(chef);
+    const knife = chefKnife(); knife.scale.setScalar(0.62); knife.rotation.set(0, Math.PI, 1.0); hold(chef, 1, knife, [0.1, 0.05, 0.2]);
+    // a judge squinting at the needle
+    const fan = guy(0x5cd65c, { eyes: 'sleepy', mouth: 'flat', hat: 'none', face: 'monocle', shape: 'squish' }, { arms: [[-0.45, 2.9, 0.7], [0.5, 1.6, 0.4]], head: [-0.15, 0.35, 0.1] });
+    at(fan, -6.2, 0, 3.6, 1.4); fan.rotation.y = 0.6; scene.add(fan);
+    for (const [x, y, z, sz] of [[-1.4, 7.4, 0.4, 0.28], [1.6, 7.9, 0.2, 0.22], [0.2, 8.6, -1, 0.16]]) sparkle(scene, x, y, z, sz, 0xfff0c0);
+    return finish(scene, camera([0, 5.2, 17.5], [-0.2, 3.7, 0], 38));
   };
 
   // ---------- Face Mash: the Mash-o-matic, steaming; the crowd can't quite place the face ----------
