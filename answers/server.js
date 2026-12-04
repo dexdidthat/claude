@@ -1909,6 +1909,7 @@ function gavNext(room, round) {
 // answers from each card's facts, or your own questions that pop up for the others to answer. First to
 // guess right scores most. In a daily, it's just you: fewer questions, more points.
 let WHO = []; try { WHO = require('./who-data').CATEGORIES; } catch { WHO = []; }
+const GENIE = require('./genie-data');
 const WHOC = { time: 180, soloTime: 180, leadIn: 1500, show: 9, askGap: 1800, lock: 5000, askOpen: 12000,
   places: [1000, 750, 550, 400, 300, 220, 160, 120, 90, 60, 40, 20], solo: { max: 1000, free: 5, perQ: 50, wrong: 100, floor: 150 } };
 MODES.who = {
@@ -2035,6 +2036,84 @@ MODES.who = {
     }
   },
 };
+// ---- The Genie (daily only): think of someone; the genie asks yes/no questions and guesses ----
+// Stump it for the most points; otherwise the longer it took, the more you score.
+const GEN = { secs: 600, leadIn: 1200, stump: 1000, perQ: 35, perWrong: 120, cap: 850, floor: 100 };
+MODES.genie = {
+  name: 'The Genie',
+  ownEnd: true,
+  howTo: 'Think of anyone: a character from a game, cartoon or film, or a famous real person. Answer the genie\'s questions honestly. Stump it to win big.',
+  seconds: GEN.secs,
+  setup(room, round) {
+    round.g = { answers: [], rejected: [], stage: 'ask', named: null, known: null, history: [] };
+    genieNext(round);
+  },
+  begin(room, round, ctx) {
+    round.ctx = ctx;
+    round.startAt = Date.now() + GEN.leadIn;
+    round.deadline = round.startAt + GEN.secs * 1000;
+    ctx.setTimer(room, GEN.leadIn + GEN.secs * 1000, () => genieEnd(room, round));
+    ctx.broadcast(room);
+  },
+  publicData(round) {
+    const g = round.g;
+    return { solo: true, stage: g.stage, startAt: round.startAt || 0, q: g.q ? g.q.text : null, n: g.answers.length,
+      guess: g.guess || null, conf: Math.round((g.conf || 0) * 100), wrong: g.rejected.length, rejected: g.rejected,
+      history: g.history.slice(-40), named: g.named, known: g.known };
+  },
+  act(round, player, body, room) {
+    const g = round.g;
+    if (Date.now() < (round.startAt || 0)) return { error: 'Not yet.' };
+    if (body.type === 'answer' && g.stage === 'ask') {
+      const a = GENIE.ANSWERS.includes(body.value) ? body.value : null;
+      if (!a || !g.q) return { error: 'Pick an answer.' };
+      g.answers.push([g.q.key, a]); g.history.push({ q: g.q.text, a });
+      genieNext(round);
+      return { ok: true };
+    }
+    if (body.type === 'back' && g.stage === 'ask' && g.answers.length) {
+      g.answers.pop(); g.history.pop();
+      genieNext(round);
+      return { ok: true };
+    }
+    if (body.type === 'verdict' && g.stage === 'guess') {
+      if (body.right) { g.stage = 'won'; round.ctx.setTimer(room, 3200, () => genieEnd(room, round)); }
+      else { g.rejected.push(g.guess); g.history.push({ guess: g.guess, a: 'no' }); genieNext(round); }
+      return { ok: true };
+    }
+    if (body.type === 'name' && g.stage === 'stumped') {
+      const text = String(body.name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      if (!text) return { error: 'Type who it was.' };
+      const c = GENIE.findCharacter(text);
+      g.named = c ? c.name : text; g.known = !!c; g.stage = 'named';
+      console.log('[genie] stumped by', JSON.stringify(text), c ? '(known)' : '(new)', JSON.stringify(g.answers));
+      round.ctx.setTimer(room, 4200, () => genieEnd(room, round));
+      return { ok: true };
+    }
+    return { error: 'Not now.' };
+  },
+  skip(room, round) { genieEnd(room, round); },
+  score(round) {
+    const g = round.g, id = round.players[0];
+    let pts = 0;
+    if (g.stage === 'won') pts = Math.max(GEN.floor, Math.min(GEN.cap, GEN.perQ * g.answers.length + GEN.perWrong * g.rejected.length));
+    else if (g.stage === 'named' || g.stage === 'stumped') pts = GEN.stump;
+    round.points.set(id, pts);
+  },
+};
+function genieNext(round) {
+  const g = round.g, t = GENIE.think(g.answers, g.rejected);
+  g.conf = t.confidence; g.q = null; g.guess = null;
+  if (t.stumped) g.stage = 'stumped';
+  else if (t.guess) { g.stage = 'guess'; g.guess = t.guess; }
+  else { g.stage = 'ask'; g.q = t.ask; }
+}
+function genieEnd(room, round) {
+  if (room.round !== round || round.ended) return;
+  round.ended = true;
+  round.ctx.reveal(room);
+}
+
 function whoMatch(round, text) {
   const n = normalize(text);
   if (!n) return null;
@@ -2669,7 +2748,7 @@ function votePublic(room) {
 }
 
 // Games you can play alone as a daily (the others need people to play against)
-const SOLO_GAMES = ['drawline', 'oddone', 'niche', 'ballpark', 'clout', 'typerace', 'spell', 'pitch', 'slice', 'faces', 'tune', 'clock', 'gavel', 'who'];
+const SOLO_GAMES = ['drawline', 'oddone', 'niche', 'ballpark', 'clout', 'typerace', 'spell', 'pitch', 'slice', 'faces', 'tune', 'clock', 'gavel', 'who', 'genie'];
 
 // The show always runs in this order.
 const LINEUP = process.env.ANSWERS_LINEUP

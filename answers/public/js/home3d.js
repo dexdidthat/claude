@@ -276,7 +276,10 @@ function startBoot(host) {
 }
 function stepBoot(dt) {
   if (S.bootT == null) return;
-  S.bootT += dt;
+  // wall-clock time, so it ends on time even when frames are slow
+  const now = performance.now();
+  if (S.bootWall == null) S.bootWall = now - S.bootT * 1000;
+  S.bootT = Math.max(S.bootT, (now - S.bootWall) / 1000);
   const T = S.bootT, h = S.host.classList;
   const at = (time, cls) => { if (T >= time && h.contains(cls)) { h.remove(cls); return true; } };
   at(0.15, 'boot-sign');

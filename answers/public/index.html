@@ -463,6 +463,31 @@
           <div id="gvResults" class="results" hidden></div>
         </div>
 
+        <!-- The Genie (daily): think of someone, he asks and guesses -->
+        <div id="mode-genie" class="mode" hidden>
+          <div id="gnStage" class="gn-stage">
+            <div id="gnScene" class="gn-scene"><div class="gn-flat">🧞</div></div>
+            <div class="gn-panel">
+              <div class="gn-top"><span id="gnCount" class="gn-count"></span><span class="gn-hunch">Genie's hunch <i><b id="gnConf"></b></i></span></div>
+              <div id="gnBubble" class="gn-bubble"></div>
+              <div id="gnAnswers" class="gn-answers">
+                <button type="button" data-a="yes" class="gn-a yes"><kbd>1</kbd>Yes</button>
+                <button type="button" data-a="prob" class="gn-a prob"><kbd>2</kbd>Probably</button>
+                <button type="button" data-a="idk" class="gn-a idk"><kbd>3</kbd>Don't know</button>
+                <button type="button" data-a="probnot" class="gn-a probnot"><kbd>4</kbd>Probably not</button>
+                <button type="button" data-a="no" class="gn-a no"><kbd>5</kbd>No</button>
+              </div>
+              <div id="gnVerdict" class="gn-verdict" hidden>
+                <button type="button" data-v="1" class="gn-a yes big">Yes! How did you know?</button>
+                <button type="button" data-v="0" class="gn-a no big">Nope</button>
+              </div>
+              <form id="gnNameForm" class="gn-name" hidden autocomplete="off"><input id="gnNameInput" maxlength="60" placeholder="Who were you thinking of?"><button class="btn primary" type="submit">Tell him</button></form>
+              <div class="gn-foot"><button type="button" id="gnBack" class="gn-back">↶ Undo last answer</button></div>
+              <ol id="gnHistory" class="gn-history"></ol>
+            </div>
+          </div>
+          <div id="gnResults" class="results" hidden></div>
+        </div>
         <div id="mode-who" class="mode" hidden>
           <div id="whoStage" class="who-stage">
             <div class="who-play">
@@ -801,6 +826,7 @@
   <script src="/js/clock.js"></script>
   <script src="/js/gavel.js"></script>
   <script src="/js/who.js"></script>
+  <script src="/js/genie.js"></script>
   <script src="/js/ballpark.js"></script>
   <script src="/js/clout.js"></script>
   <script src="/js/vote.js"></script>
@@ -813,6 +839,7 @@
   <script type="module" src="/js/ballpark3d.js"></script>
   <script type="module" src="/js/poker3d.js"></script>
   <script type="module" src="/js/who3d.js"></script>
+  <script type="module" src="/js/genie3d.js"></script>
   <script type="module" src="/js/home3d.js"></script>
 </body>
 </html>

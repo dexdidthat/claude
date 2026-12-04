@@ -20,7 +20,7 @@ const PORT = 3000 + Math.floor(Math.random() * 900) + 400;
     page.on('pageerror', e => console.log('page error:', e.message));
     const open = async () => {
       await page.goto(`http://localhost:${PORT}/`, { waitUntil: 'networkidle' });
-      await page.waitForFunction(() => window.A && A.stage3d && A.stage3d.props, null, { timeout: 30000 });
+      await page.waitForFunction(() => window.A && A.stage3d && A.stage3d.props && A.genie3d, null, { timeout: 30000 });
       await page.addScriptTag({ content: src });
     };
     await open();

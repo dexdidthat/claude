@@ -51,7 +51,7 @@ const PUB = path.join(ROOT, 'public');
   // Server modules, wrapped for the in-page loader. itunes and wiki are swapped for stand-ins.
   const mods = {};
   const wrap = src => `function (module, exports, require, process, setInterval) {\nconst __dirname = '.';\n${src}\n}`;
-  for (const name of ['server', 'datasets', 'niche-prompts', 'niche-check', 'passages', 'people', 'songs', 'spelling-words', 'ballpark-questions', 'clout-data', 'cars', 'everyday-cars', 'who-data']) {
+  for (const name of ['server', 'datasets', 'niche-prompts', 'niche-check', 'passages', 'people', 'songs', 'spelling-words', 'ballpark-questions', 'clout-data', 'cars', 'everyday-cars', 'who-data', 'genie-data']) {
     if (fs.existsSync(path.join(ROOT, name + '.js'))) mods[name] = fs.readFileSync(path.join(ROOT, name + '.js'), 'utf8'); // (optional lists may not be built yet)
   }
   mods['public/js/shared/objects'] = fs.readFileSync(path.join(PUB, 'js/shared/objects.js'), 'utf8');

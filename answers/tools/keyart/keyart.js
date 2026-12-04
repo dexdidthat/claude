@@ -785,6 +785,30 @@
     return finish(scene, camera([0, 5.2, 17.5], [-0.2, 3.7, 0], 38));
   };
 
+  // ---------- The Genie: he floats out of his lamp, fingers to his temples, reading a very nervous mind ----------
+  SCENES.genie = () => {
+    if (!A.genie3d) return null;
+    const pal = { a: 0x8a3ffc, b: 0xff7ac6, bg: 0x1a0f3a, floor: 0x2e1a5e, glow: 0xb06bff };
+    const scene = setStage(pal, { stars: true, focus: [0.5, 0.36] });
+    const gn = A.genie3d.build();
+    gn.setMood('guess');
+    for (let i = 0; i < 40; i++) gn.animate(3 + i * 0.05, 0.05);
+    at(gn.group, -0.2, 0, -0.6, 1.25); scene.add(shadows(gn.group));
+    // the player, thinking very hard about someone, a thought bubble with a big "?"
+    const thinker = guy(0xffb627, { eyes: 'big', mouth: 'flat', hat: 'cap', shape: 'round' }, { arms: [[-0.6, 1.5, 0.4], [0.3, 3.0, 0.9]], head: [-0.2, -0.3, 0.1] });
+    at(thinker, 6.4, 0, 3.0, 1.45); thinker.rotation.y = -0.55; scene.add(thinker);
+    for (const [x, y, r] of [[5.6, 6.4, 0.2], [5.0, 7.1, 0.32]]) { const b = outlined(SPH, 0xffffff, 0.08); at(b, x, y, 3.0, r); scene.add(b); }
+    const cloud = new THREE.Group();
+    for (const [x, y, r] of [[0, 0, 1.0], [0.9, 0.2, 0.8], [-0.9, 0.15, 0.8], [0.4, 0.75, 0.75], [-0.45, 0.7, 0.7]]) { const b = outlined(SPH, 0xffffff, 0.04); at(b, x, y, 0, r); cloud.add(b); }
+    at(cloud, 4.2, 8.6, 2.4, 0.95); scene.add(cloud);
+    const q = question(0x8a3ffc, 0.75); at(q, 4.2, 8.75, 3.4); scene.add(q);
+    // a friend, amazed
+    const fan = guy(0x2ec4b6, { eyes: 'stars', mouth: 'open', hat: 'party', shape: 'squish' }, { arms: [[-0.5, 3.6, 0.8], [0.5, 3.6, 0.8]], head: [-0.2, 0.3, 0] });
+    at(fan, -6.8, 0, 3.0, 1.4); fan.rotation.y = 0.6; scene.add(fan);
+    for (const [x, y, z, s2, c2] of [[-3.4, 9.8, 0, 0.4, 0xffe27a], [3.0, 10.6, -1, 0.3, 0xff7ac6], [-1.0, 11.4, -1, 0.25, 0x7dffe6], [-8.6, 8.4, -2, 0.35, 0xffe27a]]) sparkle(scene, x, y, z, s2, c2);
+    return finish(scene, camera([0, 5.6, 21], [0, 5.2, 0], 36));
+  };
+
   // ---------- Face Mash: the Mash-o-matic, steaming; the crowd can't quite place the face ----------
   SCENES.faces = () => {
     const pal = { a: 0xff7ac6, b: 0x2ec4b6, bg: 0x2a1030, floor: 0x46204e, glow: 0xff7ac6 };
