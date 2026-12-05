@@ -2706,3 +2706,10 @@ body[data-screen="game"][data-mode="who"] #hudTimer { display: none; }
 .lobby-bar .lb-bots { white-space: nowrap; }
 .lobby-bar .lb-bots.on { border-color: #8a3ffc; color: #d9c2ff; }
 .rcard .rpts .rspeed { display: block; font-size: .5em; font-weight: 700; color: #ffd23f; letter-spacing: .02em; margin-top: 2px; }
+/* Spelling Bee: the right spelling after a miss */
+.bee-answer { margin: 10px auto 0; text-align: center; }
+.bee-answer small { display: block; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #9fe6a0; font-weight: 800; margin-bottom: 6px; }
+.bee-answer div { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.bee-answer span { display: grid; place-items: center; min-width: 34px; height: 40px; padding: 0 4px; border-radius: 8px; background: #1f5f35; border: 2px solid #4cd07a; color: #fff; font: 800 22px/1 var(--display, system-ui); box-shadow: 0 3px 0 #123b21; animation: beeRight .35s calc(var(--k) * 60ms + .5s) both cubic-bezier(.3,1.6,.5,1); }
+@keyframes beeRight { from { transform: translateY(14px) scale(.6); opacity: 0; } }
+@media (max-width: 600px) { .bee-answer span { min-width: 24px; height: 30px; font-size: 16px; } }

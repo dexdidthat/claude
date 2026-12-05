@@ -160,6 +160,10 @@
       }
       $('beeTiles').innerHTML = tiles;
       b.tilesKey = tilesKey; b.tilesText = text;
+      // A miss: the right spelling underneath, letter by letter, so everyone learns it
+      const showRight = result && !t.ok && t.word;
+      $('beeAnswer').hidden = !showRight;
+      $('beeAnswer').innerHTML = showRight ? `<small>Correct spelling</small><div>${[...t.word].map((c, k) => `<span style="--k:${k}">${A.escape(c.toUpperCase())}</span>`).join('')}</div>` : '';
     }
 
     // Clock

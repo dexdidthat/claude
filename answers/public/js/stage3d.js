@@ -2253,7 +2253,7 @@ function placeBee(state) {
     if (!alive.has(p.id) && p.id !== justOut) { x = slotX < 0 ? -11 : 11; z = -0.6; gone = true; }
     if (a.beeGone && gone) { a.placed = false; return; } // already off stage
     a.x = x; a.z = z; a.y = 0;
-    a.scale = p.id === speller ? 0.95 : 0.6;
+    a.scale = p.id === speller ? 0.72 : 0.46; // smaller, so the whole stage fits above the word panel
     a.beeGone = false; a.walkOff = gone;
     a.labelText = `<b>${A.escape(p.name)}</b>${p.id === speller ? '<span>🎤 spelling</span>' : ''}`;
     a.placed = true;
@@ -2357,7 +2357,7 @@ function sync(state, prev) {
     youRing.visible = false;
     placeBee(state);
     // High and looking down a little, so the stage sits in the top half above the word panel
-    setCamera(0, 4.1, 15.5, 0, -0.55, 0, changed);
+    setCamera(0, 5.4, 21.5, 0, -0.9, -0.4, changed); // further back: the whole line-up and the mic in view
   } else if (mode === 'intro') {
     Object.entries(props).forEach(([k, p]) => { p.visible = false; }); // (the intro shows the game's cover picture now)
     setCamera(0, 1.4, 12.5, 0, 0.75, 0, changed);
