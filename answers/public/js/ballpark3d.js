@@ -203,14 +203,18 @@ function play(host, q) {
   // Outfield wall with a yellow top line, and stands rising behind it
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(R1 + 6, R1 + 6, 4, 96, 1, true, -SPAN / 2 - 0.02, SPAN + 0.04), new THREE.MeshStandardMaterial({ color: 0x163d2a, side: THREE.DoubleSide, roughness: 0.8 }));
   wall.rotation.y = Math.PI; wall.position.y = 2; scene.add(wall);
+  for (const sd of [-1, 1]) {
+    const side = new THREE.Mesh(new THREE.CylinderGeometry(R1 + 6, R1 + 6, 4, 48, 1, true, sd < 0 ? -SPAN / 2 - 1.5 : SPAN / 2, 1.5), wall.material);
+    side.rotation.y = Math.PI; side.position.y = 2; scene.add(side);
+  }
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(R1 + 6.05, R1 + 6.05, 0.3, 96, 1, true, -SPAN / 2 - 0.02, SPAN + 0.04), new THREE.MeshBasicMaterial({ color: 0xf2c14e, side: THREE.DoubleSide }));
   cap.rotation.y = Math.PI; cap.position.y = 4.1; scene.add(cap);
-  const stands = new THREE.Mesh(new THREE.CylinderGeometry(R1 + 40, R1 + 8, 26, 96, 1, true, -SPAN / 2 - 0.4, SPAN + 0.8), new THREE.MeshStandardMaterial({ color: 0x1d2236, side: THREE.DoubleSide, roughness: 0.9 }));
+  const stands = new THREE.Mesh(new THREE.CylinderGeometry(R1 + 40, R1 + 8, 26, 160, 1, true, -SPAN / 2 - 1.5, SPAN + 3.0), new THREE.MeshStandardMaterial({ color: 0x1d2236, side: THREE.DoubleSide, roughness: 0.9 }));
   stands.rotation.y = Math.PI; stands.position.y = 15; scene.add(stands);
   // The crowd: thousands of little dots on the stands, some flashing cameras
-  const CN = 3500, cPos = new Float32Array(CN * 3), cCol = new Float32Array(CN * 3), cr = rng(9);
+  const CN = 6500, cPos = new Float32Array(CN * 3), cCol = new Float32Array(CN * 3), cr = rng(9);
   for (let i = 0; i < CN; i++) {
-    const a = (cr() - 0.5) * (SPAN + 0.7), k = cr(), r = R1 + 9 + k * 30, y = 3 + k * 25;
+    const a = (cr() - 0.5) * (SPAN + 2.9), k = cr(), r = R1 + 9 + k * 30, y = 3 + k * 25;
     const p = at(r, a); cPos.set([p.x, y, p.z], i * 3);
     const c = new THREE.Color().setHSL(cr(), 0.5, 0.45 + cr() * 0.3); cCol.set([c.r, c.g, c.b], i * 3);
   }

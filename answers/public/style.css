@@ -135,7 +135,7 @@ main { max-width: 1320px; margin: 0 auto; }
 .card { background: var(--card); border: var(--border); border-radius: 22px; padding: 22px; box-shadow: var(--shadow); }
 .narrow { max-width: 560px; margin: 20px auto; }
 .narrow > .card + .card { margin-top: 20px; }
-.screen { animation: pop .35s cubic-bezier(.2, 1.4, .4, 1) both; }
+.screen { animation: pop .35s cubic-bezier(.2, 1.4, .4, 1) backwards; } /* backwards: no transform left behind, so full-screen layers inside can be position:fixed */
 @keyframes pop { from { transform: scale(.96) translateY(10px); opacity: 0; } }
 @keyframes popIn { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes fadeUp { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -2713,3 +2713,27 @@ body[data-screen="game"][data-mode="who"] #hudTimer { display: none; }
 .bee-answer span { display: grid; place-items: center; min-width: 34px; height: 40px; padding: 0 4px; border-radius: 8px; background: #1f5f35; border: 2px solid #4cd07a; color: #fff; font: 800 22px/1 var(--display, system-ui); box-shadow: 0 3px 0 #123b21; animation: beeRight .35s calc(var(--k) * 60ms + .5s) both cubic-bezier(.3,1.6,.5,1); }
 @keyframes beeRight { from { transform: translateY(14px) scale(.6); opacity: 0; } }
 @media (max-width: 600px) { .bee-answer span { min-width: 24px; height: 30px; font-size: 16px; } }
+
+/* Ballpark: the stadium fills the whole screen (no boxed panel); the HUD and question float on top */
+body[data-screen="game"][data-mode="ballpark"] .bp-one #bpShow { position: fixed; inset: 0; z-index: 0; display: block; }
+body[data-screen="game"][data-mode="ballpark"] .bp-one #bpShow > .b3 { position: absolute; inset: 0; height: auto; min-height: 0; border-radius: 0; }
+body[data-screen="game"][data-mode="ballpark"] .hud,
+body[data-screen="game"][data-mode="ballpark"] #bpSteps,
+body[data-screen="game"][data-mode="ballpark"] .bp-one #bpAsk { position: relative; z-index: 3; }
+body[data-screen="game"][data-mode="ballpark"] .bp-one #bpAsk { position: absolute; }
+body[data-screen="game"][data-mode="ballpark"] .b3-q { top: 128px; left: 50%; transform: translateX(-50%); max-width: min(760px, 90vw); text-align: center; background: rgba(8,12,22,.55); backdrop-filter: blur(8px); }
+body[data-screen="game"][data-mode="ballpark"] #bpSteps { flex-wrap: wrap; justify-content: center; max-width: 100%; }
+body[data-screen="game"][data-mode="ballpark"] .b3-q { top: 186px; }
+body[data-screen="game"][data-mode="ballpark"] .bp-one #bpAsk { position: fixed; top: 186px; }
+@media (max-height: 520px) {
+  body[data-screen="game"][data-mode="ballpark"] #bpSteps { display: none; }
+  body[data-screen="game"][data-mode="ballpark"] .b3-q { top: 64px; font-size: 1rem; max-width: 60vw; }
+  body[data-screen="game"][data-mode="ballpark"] .bp-one #bpAsk { top: 60px; width: min(560px, 70vw); padding: 10px 14px; }
+  body[data-screen="game"][data-mode="ballpark"] .bp-one #bpPrompt { font-size: 1.05rem; }
+  body[data-screen="game"][data-mode="ballpark"] .bp-one #bpAsk .bp-field input { font-size: 1rem; }
+}
+@media (max-height: 520px) {
+  body[data-screen="game"][data-mode="ballpark"] .b3-q { left: auto; right: 14px; transform: none; top: 14px; max-width: 52vw; text-align: right; }
+  body[data-screen="game"][data-mode="ballpark"] .bp-one #bpAsk { left: auto; right: 14px; transform: none; width: min(520px, 62vw); }
+  body[data-screen="game"][data-mode="ballpark"] .bp-one #bpAsk.gone { transform: translateY(-40px); }
+}
