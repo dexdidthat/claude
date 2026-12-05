@@ -62,6 +62,7 @@
     catch { A.toast(link); }
   };
   const hostAction = action => () => A.api(action).catch(err => A.toast(err.message));
+  $('botsBtn').onclick = async () => { try { await A.api('bots', { on: !A.state.botsOn }); if (A.sfx) A.sfx.play('pop'); } catch (err) { A.toast(err.message); } };
   $('startBtn').onclick = () => (A.openSetup ? A.openSetup() : hostAction('start')());
   $('hostNext').onclick = hostAction('next');
   $('againBtn').onclick = hostAction('start');

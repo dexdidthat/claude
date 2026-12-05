@@ -2700,3 +2700,9 @@ body:not([data-screen="lobby"]):not([data-screen="standings"]):not([data-screen=
 /* The Genie takes his time: no countdown, no player strip */
 body[data-screen="game"][data-mode="genie"] #playerTray, body[data-screen="game"][data-mode="genie"] #hudTimer { display: none; }
 body[data-screen="game"][data-mode="genie"] .gn-stage { padding-bottom: 28px; }
+
+/* Who Am I? has no clock: play until everyone has guessed */
+body[data-screen="game"][data-mode="who"] #hudTimer { display: none; }
+.lobby-bar .lb-bots { white-space: nowrap; }
+.lobby-bar .lb-bots.on { border-color: #8a3ffc; color: #d9c2ff; }
+.rcard .rpts .rspeed { display: block; font-size: .5em; font-weight: 700; color: #ffd23f; letter-spacing: .02em; margin-top: 2px; }

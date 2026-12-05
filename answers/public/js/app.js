@@ -47,12 +47,13 @@ window.A = (() => {
       : `<span class="av av-dot ${cls}" style="background:${p.color}"></span>`;
   };
   // Results as a row of player cards: avatar, name, a few result chips, points.
+  const speedOf = p => { const r = A.state && A.state.round, sp = r && r.speed; return sp && sp[p.id] ? Math.round(sp[p.id] * (r.multiplier || 1)) : 0; };
   A.resultCards = (players, points, cells) => `<div class="result-cards">${players.map((p, i) => `
     <div class="rcard ${i === 0 && points[p.id] > 0 ? 'first' : ''}" style="--i:${i}">
       ${A.avatar(p)}
       <div class="rname">${A.escape(p.name)}${p.id === A.myId() ? ' <em>(you)</em>' : ''}</div>
       <div class="rcells">${cells(p).join('')}</div>
-      <div class="rpts">+${points[p.id] || 0}</div>
+      <div class="rpts">+${points[p.id] || 0}${speedOf(p) ? `<small class="rspeed" title="Speed bonus: quick right answers">⚡ +${speedOf(p)} speed</small>` : ''}</div>
     </div>`).join('')}</div>`;
   // Name tags over 3D characters: place each one (anchored at its bottom centre, x/y in pixels) and nudge
   // any that would overlap upward, so two people standing close together never hide each other's names.
@@ -250,6 +251,11 @@ window.A = (() => {
     $('playerCount').textContent = `${present.length} ${present.length === 1 ? 'player' : 'players'}`;
     $('lobbyPlayers').innerHTML = present.map(chip).join('');
     $('startBtn').hidden = !A.isHost();
+    // Computer players: off unless the host asks for them (they only fill seats up to four)
+    const humans = present.filter(p => !p.bot).length;
+    $('botsBtn').hidden = !A.isHost() || (!s.botsOn && humans >= 4);
+    $('botsBtn').textContent = s.botsOn ? '🤖 Remove bots' : '🤖 Add bots';
+    $('botsBtn').classList.toggle('on', !!s.botsOn);
     $('waitHost').hidden = A.isHost();
   }
 

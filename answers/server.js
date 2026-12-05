@@ -184,7 +184,7 @@ if (process.env.NICHE_SHOW) NICHE.show = Number(process.env.NICHE_SHOW); // long
 
 MODES.niche = {
   name: 'Niche',
-  howTo: 'Name something nobody else will. Rarer goes deeper.',
+  howTo: 'Name something nobody else will. Rarer goes deeper. Answer well and fast for a ⚡ speed bonus.',
   seconds: 60,
   max: [330, 330, 340],
   setup(room, round) {
@@ -1527,7 +1527,7 @@ const PITCH = { count: 3, shh: 1600, tone: 5000, answer: 16000, show: 6500, lo: 
 
 MODES.pitch = {
   name: 'Pitch Finder',
-  howTo: 'Listen, then match the note.',
+  howTo: 'Listen, then match the note. Answer well and fast for a ⚡ speed bonus.',
   seconds: 30,
   setup(room, round) {
     // Somewhere between about D3 and G5, never two too close together
@@ -1626,7 +1626,7 @@ if (process.env.BALL_SHOW) BALL.show = Number(process.env.BALL_SHOW); // longer 
 
 MODES.ballpark = {
   name: 'Ballpark',
-  howTo: 'Guess the number. The closer you are, the more points.',
+  howTo: 'Guess the number. The closer you are, the more points. Answer well and fast for a ⚡ speed bonus.',
   seconds: 60,
   setup(room, round) {
     room.usedBallpark = room.usedBallpark || new Set();
@@ -1827,18 +1827,28 @@ function dotNext(room, round) {
 // ---- Going Once: guess what a real car sold for at auction ----
 // Five lots. Each is a real sale (photo, year, model, auction house); everyone bids what they think it
 // went for. Closeness is a ratio, like Ballpark; within 2% is "on the money".
+const RECENT_CARS = []; // car ids shown lately, across every room
 const GAV = { rounds: 5, leadIn: 900, answer: 25, show: 9, max: 240, closest: 40, money: 80, lo: 10000, hi: 200000000, everyday: 3 };
 MODES.gavel = {
   name: 'Going Once',
-  howTo: 'Guess what each car costs: brand new, or what a legend sold for at auction. Closer scores more.',
+  howTo: 'Guess what each car costs: brand new, or what a legend sold for at auction. Closer scores more. Answer well and fast for a ⚡ speed bonus.',
   seconds: 60,
   setup(room, round) {
     room.usedCars = room.usedCars || new Set();
     // Mostly everyday cars (what a new one costs), plus a couple of record-breaking auction legends
-    const pick = (list, n) => { let c = list.filter(x => !room.usedCars.has(x.id)); if (c.length < n) { list.forEach(x => room.usedCars.delete(x.id)); c = list; } return shuffle(c.slice()).slice(0, n); };
+    // Skip cars this room has had, and cars any room on this server showed lately (a new room after a
+    // show used to start fresh, so the same car could come up two games running)
+    const pick = (list, n) => {
+      const recent = new Set(RECENT_CARS.slice(-Math.floor(list.length * 0.6)));
+      let c = list.filter(x => !room.usedCars.has(x.id) && !recent.has(x.id));
+      if (c.length < n) c = list.filter(x => !room.usedCars.has(x.id));
+      if (c.length < n) { list.forEach(x => room.usedCars.delete(x.id)); c = list; }
+      return shuffle(c.slice()).slice(0, n);
+    };
     const everyday = pick(NEW_CARS, Math.min(NEW_CARS.length, CARS.length ? GAV.everyday : GAV.rounds));
     round.lots = shuffle(everyday.concat(pick(CARS, GAV.rounds - everyday.length)));
-    round.lots.forEach(c => room.usedCars.add(c.id));
+    round.lots.forEach(c => { room.usedCars.add(c.id); RECENT_CARS.push(c.id); });
+    if (RECENT_CARS.length > 400) RECENT_CARS.splice(0, RECENT_CARS.length - 400);
     round.bids = new Map(); // playerId → [dollars or null] per lot
     round.shown = [];
     round.q = -1;
@@ -1944,9 +1954,10 @@ MODES.who = {
     round.solo = !!room.solo;
     round.stage = 'play';
     round.startAt = Date.now() + WHOC.leadIn;
-    const secs = round.solo ? WHOC.soloTime : WHOC.time;
-    round.deadline = round.startAt + secs * 1000;
-    ctx.setTimer(room, WHOC.leadIn + secs * 1000, () => whoEnd(room, round));
+    // No clock: play until everyone has guessed (the host can still move on). A quiet half-hour backstop
+    // only so a forgotten room doesn't sit open forever.
+    round.deadline = 0;
+    ctx.setTimer(room, WHOC.leadIn + 30 * 60 * 1000, () => whoEnd(room, round));
     ctx.broadcast(room);
   },
   publicData(round) {
@@ -2216,14 +2227,14 @@ try { CLOUT = require('./clout-data'); } catch { CLOUT = null; }
 
 MODES.clout = {
   name: 'Clout',
-  howTo: "Does the new one get higher or lower monthly searches than the last? Miss and you're out.",
+  howTo: "Does the new one get higher or lower monthly searches than the last? Miss and you're out. Answer well and fast for a ⚡ speed bonus.",
   seconds: CL.pick,
   setup(room, round) {
     const topics = (CLOUT && CLOUT.topics) || [];
     round.pool = shuffle(topics.slice());
     round.alive = new Set(round.players);
     round.out = new Map();       // id → round they went out on
-    round.lifeline = new Set(round.players); // still has their lifeline
+    round.lifeline = new Set(); // one life: a miss and you're out (no lifelines)
     round.history = [];          // { champ, challenger, answer, picks: {id: pick}, outs: [], saved: [] }
     round.n = -1;
     if (round.pool.length < 10) round.error = 'Clout needs its topic numbers. Run tools/fetch-clout.js first.';
@@ -2813,12 +2824,12 @@ function publicState(room) {
     phase: room.phase,
     solo: room.solo || null,
     vote: votePublic(room),
-    hostId: room.hostId,
+    hostId: room.hostId, botsOn: !!room.botsOn,
     serverNow: Date.now(),
     lineup: [...room.lineup, ...LINEUP.filter(id => !room.lineup.includes(id))].map(id => ({ id, name: id === 'poker' && !room.solo ? 'Finale: Final Hand or Bonus Stars (you vote)' : MODES[id].name, on: room.lineup.includes(id), multiplier: room.lineup.includes(id) ? multiplierFor(room.lineup, room.lineup.indexOf(id) + 1) : 1 })),
     players: [...room.players.values()].map(p => ({
       id: p.id, name: p.name, color: p.color, look: p.look, total: p.total, prevTotal: p.prevTotal,
-      emote: p.emote || null,
+      emote: p.emote || null, bot: !!p.bot,
       connected: p.connections > 0,
       playing: r ? r.players.includes(p.id) : false,
       done: r ? r.done.has(p.id) : false,
@@ -2833,6 +2844,7 @@ function publicState(room) {
       seconds: mode.seconds,
       multiplier: r.multiplier,
       points: revealed ? Object.fromEntries(r.points) : null,
+      speed: revealed && r.speedBonus ? Object.fromEntries(r.speedBonus) : null, // ⚡ extra points for quick right answers
       data: room.phase === 'intro' ? null : mode.publicData(r, revealed),
     } : null,
   };
@@ -2896,6 +2908,45 @@ function beginPlay(room) {
   broadcast(room);
 }
 
+// ---- Speed bonus ----
+// In the question-at-a-time games, a right (scoring) answer earns up to SPEED.max extra points, more the
+// sooner it's locked in. Only the first answer to each question counts for timing.
+const SPEED = { max: 40, clout: 12 }; // Clout has many quick picks, so each is worth less
+const SPEED_GAMES = {
+  niche: r => r.stage === 'answer' && r.q >= 0 && [r.q, r.qStart, NICHE.answer * 1000],
+  ballpark: r => r.stage === 'answer' && r.q >= 0 && [r.q, r.qStart, BALL.answer * 1000],
+  gavel: r => r.stage === 'bid' && r.q >= 0 && [r.q, r.qStart, GAV.answer * 1000],
+  pitch: r => r.stage === 'answer' && r.q >= 0 && [r.q, r.answerUntil - PITCH.answer, PITCH.answer],
+  clout: r => r.stage === 'pick' && r.n >= 0 && [r.n, r.pickStart, CL.pick * 1000],
+};
+// Did this player's answer to question k score anything?
+const SPEED_SCORED = {
+  niche: (r, k, id) => { const res = r.shown && r.shown[k]; return !!(res && res.groups && res.groups.some(g => g.points > 0 && g.players.includes(id))); },
+  ballpark: (r, k, id) => { const g = r.shown[k] && r.shown[k].guesses[id]; return !!(g && g.points > 0); },
+  gavel: (r, k, id) => { const b = r.shown[k] && r.shown[k].bids[id]; return !!(b && b.points > 0); },
+  pitch: (r, k, id) => { const g = r.shown[k] && r.shown[k].guesses[id]; return !!(g && g.points > 0); },
+  clout: (r, k, id) => { const h = r.history[k]; return !!(h && h.picks && h.picks[id] === h.answer); },
+};
+function noteSpeed(r, id) {
+  const f = SPEED_GAMES[r.mode], at = f && f(r);
+  if (!at) return;
+  const [k, start, win] = at;
+  r.speed = r.speed || new Map();
+  const m = r.speed.get(k) || new Map();
+  if (m.has(id)) return;
+  m.set(id, Math.max(0, Math.min(1, 1 - (Date.now() - start) / win)));
+  r.speed.set(k, m);
+}
+function speedBonus(r) {
+  const out = new Map();
+  if (!r.speed || !SPEED_SCORED[r.mode]) return out;
+  for (const [k, m] of r.speed) for (const [id, frac] of m) {
+    let ok = false; try { ok = SPEED_SCORED[r.mode](r, k, id); } catch {}
+    if (ok && r.points.has(id)) out.set(id, (out.get(id) || 0) + Math.round((SPEED[r.mode] || SPEED.max) * frac));
+  }
+  return out;
+}
+
 // Comeback rounds: the last game is worth TRIPLE and the one before it 1.5×,
 // so players who are behind can still catch up at the end.
 // Final Hand (poker) is always last and isn't multiplied: you wager your own points there.
@@ -2912,6 +2963,8 @@ function reveal(room) {
   clearTimeout(room.timer);
   const r = room.round;
   MODES[r.mode].score(r);
+  r.speedBonus = speedBonus(r);
+  for (const [id, b] of r.speedBonus) r.points.set(id, r.points.get(id) + b);
   r.base = new Map(r.points);
   for (const [id, pts] of r.points) r.points.set(id, Math.round(pts * r.multiplier));
   // Remember how everyone did, for the Bonus Stars finale
@@ -3034,7 +3087,7 @@ const actions = {
     const { room, error } = hostOnly(body);
     if (error) return { error };
     if (room.phase !== 'lobby' && room.phase !== 'final') return { error: 'The game already started.' };
-    Bots.fill(room, MIN_SEATS); // fewer than four people? computer players take the empty seats
+    if (room.botsOn) Bots.fill(room, MIN_SEATS); // bots on and fewer than four people? computer players take the empty seats
     for (const p of room.players.values()) { p.total = 0; p.prevTotal = 0; }
     room.history = [];
     startRound(room, 1);
@@ -3048,8 +3101,10 @@ const actions = {
     const r = room.round;
     if (room.phase !== 'playing') return { error: 'Time is up.' };
     if (!r.players.includes(player.id)) return { error: 'You join in from the next game.' };
+    const was = { k: SPEED_GAMES[r.mode] && SPEED_GAMES[r.mode](r) };
     let result = MODES[r.mode].act(r, player, body, room);
-    if (result && typeof result.then === 'function') { result = await result; enterRoom(room); } // a Niche answer being checked
+    if (was.k && result && !result.error && typeof result.then !== 'function') noteSpeed(r, player.id);
+    if (result && typeof result.then === 'function') { result = await result; enterRoom(room); if (was.k && result && !result.error) noteSpeed(r, player.id); } // a Niche answer being checked
     if (room.round !== r || room.phase !== 'playing') return result.error ? result : { error: 'Time is up.' };
     if (!result.error && !result.quiet) {
       broadcast(room);
@@ -3074,6 +3129,18 @@ const actions = {
     if (room.phase === 'standings') { startRound(room, r.number + 1); return { ok: true }; }
     if (room.phase === 'vote') { if (room.vote.stage === 'voting') endVote(room); else startRound(room, room.vote.number, room.vote.result); return { ok: true }; }
     return { error: 'Nothing to move on to.' };
+  },
+
+  // The host turns computer players on or off in the lobby. On: they fill the room up to four seats right away.
+  bots(body) {
+    const { room, error } = hostOnly(body);
+    if (error) return { error };
+    if (room.solo) return { error: 'Daily games are just you.' };
+    if (room.phase !== 'lobby' && room.phase !== 'final') return { error: 'Change that between shows.' };
+    room.botsOn = !!body.on;
+    Bots.fill(room, room.botsOn ? MIN_SEATS : 0);
+    broadcast(room);
+    return { ok: true, on: room.botsOn };
   },
 
   // Vote for the finale
