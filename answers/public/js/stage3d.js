@@ -855,9 +855,24 @@ function hose(points, r, color) {
 
 
 
+// Body types: multipliers on the build (torso radius and length, leg length, limb thickness, head size),
+// plus extras like a belly or big shoulders.
+const BODY = {
+  normal: {},
+  chubby: { r: 1.6, len: 0.8, leg: 0.85, limb: 1.3, belly: 1.15 },
+  buff: { r: 1.25, len: 1.0, leg: 1.0, limb: 1.9, chest: true, head: 0.92 },
+  twig: { r: 0.6, len: 1.2, leg: 1.12, limb: 0.6, head: 1.05 },
+  chonk: { r: 2.0, len: 0.55, leg: 0.6, limb: 1.5, belly: 1.25, head: 0.95 },
+  stubby: { r: 1.1, len: 0.75, leg: 0.42, limb: 1.15, head: 1.22 },
+  lanky: { r: 0.75, len: 1.55, leg: 1.65, limb: 0.75, head: 0.88 },
+  pear: { r: 1.0, len: 0.9, leg: 0.85, limb: 1.1, hips: 1.55 },
+};
+
 function makeNoodle(color, lookIn) {
   const look = typeof lookIn === 'object' && lookIn ? Looks.clean(lookIn, 'x') : Looks.random(String(lookIn));
-  const B = NOODLE_BUILD[look.shape] || NOODLE_BUILD.round;
+  const B0 = NOODLE_BUILD[look.shape] || NOODLE_BUILD.round, BD = BODY[look.build] || BODY.normal;
+  const B = { ...B0, r: B0.r * (BD.r || 1), len: B0.len * (BD.len || 1), leg: B0.leg * (BD.leg || 1), head: B0.head.map(v => v * (BD.head || 1)) };
+  const limbR = BD.limb || 1, out = Math.max(0, B.r - 0.36) * 1.1; // thicker limbs; arms sit further out on a wide body
   const col = new THREE.Color(color).getHex();
   const limb = new THREE.Color(color).multiplyScalar(0.88).getHex();
 
@@ -872,7 +887,7 @@ function makeNoodle(color, lookIn) {
   // legPose() so the character can stand, walk heel-to-toe, or sit with knees bent.
   const hipY = B.leg + 0.14, legLen = hipY + 0.1 - 0.2;
   const legs = [-1, 1].map(s => {
-    const hose_ = hose([[s * 0.19, hipY + 0.1, 0], [s * 0.23, hipY * 0.55, 0.04], [s * 0.22, 0.2, 0.06]], 0.075, limb);
+    const hose_ = hose([[s * 0.19, hipY + 0.1, 0], [s * 0.23, hipY * 0.55, 0.04], [s * 0.22, 0.2, 0.06]], 0.075 * Math.min(1.5, limbR), limb);
     const foot = noodleFoot(look.shoes, color);
     body.add(hose_, foot);
     return { s, hose: hose_, foot };
@@ -902,6 +917,19 @@ function makeNoodle(color, lookIn) {
   torso.rotation.z = B.lean || 0;
   body.add(at(torso, 0, torsoY, 0));
   { const st = gloss(torso, -0.55, 0.15, 0.82, B.r * 0.35, B.len * 0.8 + B.r, B.r); }
+  // Body extras: a round belly, a pear's hips, a strongman's chest and shoulders
+  if (BD.belly) { const bel = outlined(SPHERE, col, 0.04); bel.scale.set(B.r * 0.95, B.r * 0.85, B.r * 0.75 * BD.belly); body.add(at(bel, 0, hipY + B.r * 0.55, B.r * 0.42)); gloss(bel, -0.4, 0.4, 0.8, 0.3, 0.2); }
+  if (BD.hips) { const hp = outlined(SPHERE, col, 0.04); hp.scale.set(B.r * BD.hips, B.r * 0.85, B.r * 1.15); body.add(at(hp, 0, hipY + B.r * 0.2, 0)); }
+  if (BD.chest) {
+    const ch = outlined(SPHERE, col, 0.04); ch.scale.set(B.r * 1.5, B.r * 0.75, B.r * 0.95); body.add(at(ch, 0, top - B.r * 0.95, 0.04));
+    for (const s2 of [-1, 1]) {
+      const pec = new THREE.Mesh(SMALL_SPHERE, toon(new THREE.Color(color).multiplyScalar(0.8).getHex())); pec.scale.set(B.r * 0.55, B.r * 0.3, 0.06);
+      body.add(at(pec, s2 * B.r * 0.42, top - B.r * 0.95, B.r * 0.92 + 0.02));
+      const del = outlined(SPHERE, col, 0.05); del.scale.setScalar(B.r * 0.5); body.add(at(del, s2 * B.r * 1.25, top - B.r * 0.55, 0));
+    }
+    // a little six-pack
+    for (let k = 0; k < 6; k++) { const ab = new THREE.Mesh(SMALL_SPHERE, toon(new THREE.Color(color).multiplyScalar(0.82).getHex())); ab.scale.set(0.07, 0.055, 0.03); body.add(at(ab, (k % 2 ? 1 : -1) * 0.075, top - B.r * 1.7 - Math.floor(k / 2) * 0.14, B.r * 0.97)); }
+  }
 
   // Neck and head; the face and hat live on the head, in the same units as before
   body.add(at(outlined(new THREE.CylinderGeometry(0.085, 0.1, 0.26, 12), limb, 0.12), 0, top + 0.05, 0));
@@ -931,17 +959,17 @@ function makeNoodle(color, lookIn) {
   if (look.hat === 'headphones') head.add(makeHeadphones());
 
   // Noodle arms with white gloves
-  const sh = [B.r * 0.85, top - B.r * 0.9];
-  const arms = [-1, 1].map(s => hose([[s * sh[0], sh[1], 0], [s * 0.7, sh[1] - 0.4, 0.1], [s * 0.75, sh[1] - 0.85, 0.15]], 0.068, col));
+  const sh = [B.r * (BD.chest ? 1.25 : 0.85), top - B.r * 0.9];
+  const arms = [-1, 1].map(s => hose([[s * sh[0], sh[1], 0], [s * (0.7 + out), sh[1] - 0.4, 0.1], [s * (0.75 + out), sh[1] - 0.85, 0.15]], 0.068 * limbR, col));
   arms.forEach(a => body.add(a));
-  const hands = [-1, 1].map(s => { const h = glove(); h.scale.set(0.17 * s, 0.17, 0.17); body.add(h); return h; });
+  const hands = [-1, 1].map(s => { const h = glove(); const gs = 0.17 * Math.min(1.45, Math.max(0.85, limbR)); h.scale.set(gs * s, gs, gs); body.add(h); return h; });
 
   // Arm pose: up = 0 hanging, 1 overhead. Waves now and then; both arms up while jumping.
   // armSwing: -1..1 while walking (each arm swings opposite its leg). sit: hands rest on the knees.
   const pose = (t, phase, cheer, armSwing = 0, sit = false, isWalking = false) => {
     [-1, 1].forEach((s, i) => {
       if (sit === true && !cheer) {
-        const ex = s * 0.42, ey = hipY + 0.05, ez = legLen * 0.5;
+        const ex = s * (0.42 + out * 0.5), ey = hipY + 0.05, ez = legLen * 0.5;
         arms[i].userData.set([[s * sh[0], sh[1], 0], [s * 0.62, sh[1] - 0.45, 0.2], [ex, ey, ez]]);
         hands[i].position.set(ex, ey + 0.02, ez + 0.04); hands[i].rotation.z = s * 0.3;
         return;
@@ -952,8 +980,8 @@ function makeNoodle(color, lookIn) {
       let up = cheer ? 1 : slump ? -0.12 : waving ? 0.85 : 0.08 + 0.06 * Math.sin(t * 1.8 + phase + i);
       const wig = waving && !cheer ? Math.sin(t * 9) * 0.18 : 0;
       const fwd = walking && !cheer ? armSwing * (i ? 1 : -1) * 0.55 : 0; // hand forward (+) or back (-)
-      const ex = s * (0.68 + up * 0.12 + wig - Math.abs(fwd) * 0.12), ey = sh[1] - 0.85 + up * 1.75 + Math.abs(fwd) * 0.12, ez = 0.15 + up * 0.08 + fwd;
-      const mx = s * (0.72 + up * 0.25), my = sh[1] - 0.35 + up * 0.6 + Math.sin(t * 3.5 + i + phase) * 0.05;
+      const ex = s * (0.68 + out + up * 0.12 + wig - Math.abs(fwd) * 0.12), ey = sh[1] - 0.85 + up * 1.75 + Math.abs(fwd) * 0.12, ez = 0.15 + up * 0.08 + fwd;
+      const mx = s * (0.72 + out + up * 0.25), my = sh[1] - 0.35 + up * 0.6 + Math.sin(t * 3.5 + i + phase) * 0.05;
       arms[i].userData.set([[s * sh[0], sh[1], 0], [mx, my, 0.12 + fwd * 0.5], [ex, ey, ez]]);
       hands[i].position.set(ex, ey + 0.02, ez + 0.02);
       hands[i].rotation.z = s * (up > 0.5 ? 0 : 0.3);
@@ -963,7 +991,7 @@ function makeNoodle(color, lookIn) {
 
   const shadow = new THREE.Mesh(SHADOW_GEO, shadowMat);
   shadow.rotation.x = -Math.PI / 2;
-  shadow.scale.set(0.55, 0.42, 1);
+  shadow.scale.set(0.55 + out * 0.8, 0.42 + out * 0.6, 1);
   shadow.position.y = 0.01;
   root.add(shadow);
 

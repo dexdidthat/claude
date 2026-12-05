@@ -16,6 +16,7 @@
     hat: [['none', 'None'], ['party', 'Party hat'], ['cap', 'Cap'], ['crown', 'Crown'], ['tophat', 'Top hat'], ['beanie', 'Beanie'], ['cowboy', 'Cowboy'], ['chef', 'Chef'], ['viking', 'Viking'], ['propeller', 'Propeller'], ['headphones', 'Headphones'], ['halo', 'Halo'], ['flower', 'Flower'], ['antenna', 'Antenna'], ['bow', 'Bow'], ['horns', 'Horns'], ['leaf', 'Leaf']],
     face: [['none', 'None'], ['specs', 'Specs'], ['shades', 'Shades'], ['starglasses', 'Star glasses'], ['monocle', 'Monocle'], ['eyepatch', 'Eyepatch'], ['mustache', 'Mustache'], ['blush', 'Big blush']],
     shoes: [['bare', 'Bare feet'], ['sneakers', 'Sneakers'], ['boots', 'Boots']],
+    build: [['normal', 'Normal'], ['chubby', 'Chubby'], ['buff', 'Buff'], ['twig', 'Twiggy'], ['chonk', 'Big chonk'], ['stubby', 'Stubby'], ['lanky', 'Lanky'], ['pear', 'Pear']],
   };
   const KEYS = Object.keys(OPTIONS);
 
@@ -38,6 +39,7 @@
       hat: pick(OPTIONS.hat, 0.2),
       face: pick(OPTIONS.face, 0.6),
       shoes: pick(OPTIONS.shoes, 0.4),
+      build: pick(OPTIONS.build, 0.45), // (last, so older looks keep the rest of their random picks)
     };
   }
 

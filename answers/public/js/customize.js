@@ -4,7 +4,7 @@
   const { $ } = A;
   const L = window.Looks;
   const TABS = [
-    ['color', '🎨', 'Color'], ['shape', '🫧', 'Shape'], ['eyes', '👀', 'Eyes'], ['mouth', '👄', 'Mouth'],
+    ['color', '🎨', 'Color'], ['build', '💪', 'Body'], ['shape', '🫧', 'Shape'], ['eyes', '👀', 'Eyes'], ['mouth', '👄', 'Mouth'],
     ['teeth', '🦷', 'Teeth'], ['hat', '🎩', 'Hat'], ['face', '🕶️', 'Face'], ['shoes', '👟', 'Shoes'],
   ];
   const CLOSE_UP = new Set(['eyes', 'mouth', 'teeth', 'face']);
