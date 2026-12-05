@@ -123,7 +123,7 @@ def main():
         cid = hashlib.sha1(('new:' + page).encode()).hexdigest()[:10]
         dest = os.path.join(OUT, cid + '.jpg')
         if not os.path.exists(dest):
-            url = re.sub(r'^https://thumb\.wikimedia\.org/', 'https://upload.wikimedia.org/', (ii.get('thumburl') or ii['url']).split('?')[0])
+            url = (ii.get('thumburl') or ii['url']).split('?')[0]  # thumbnails come from thumb.wikimedia.org now
             try:
                 time.sleep(6)  # Wikimedia refuses quick runs of image downloads
                 img = Image.open(io.BytesIO(get(url).content)).convert('RGB')
