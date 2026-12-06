@@ -1967,6 +1967,13 @@ MODES.who = {
     round.solo = !!room.solo;
     round.stage = 'play';
     round.startAt = Date.now() + WHOC.leadIn;
+    // With friends it's played out loud, one turn at a time: on your turn you ask the table a yes/no
+    // question (by voice), then either guess (that ends your turn, right or wrong) or press End turn.
+    if (!round.solo) {
+      round.turnOrder = shuffle(round.players.slice());
+      round.turnIdx = 0; round.turnNo = 1; round.turnAt = round.startAt;
+      round.turns = new Map(); // playerId → turns taken
+    }
     // No clock: play until everyone has guessed (the host can still move on). A quiet half-hour backstop
     // only so a forgotten room doesn't sit open forever.
     round.deadline = 0;
@@ -1984,6 +1991,9 @@ MODES.who = {
       asked: Object.fromEntries(round.asked),
       locked: Object.fromEntries([...round.lockUntil].filter(([, t]) => t > Date.now())),
       cards: shown ? Object.fromEntries(round.cards) : null,
+      turn: round.turnOrder && round.stage === 'play' ? round.turnOrder[round.turnIdx] : null,
+      turnNo: round.turnNo || 0, turnAt: round.turnAt || 0, turnOrder: round.turnOrder || null,
+      turns: round.turns ? Object.fromEntries(round.turns) : {},
     };
   },
   act(round, player, body, room) {
@@ -2004,6 +2014,15 @@ MODES.who = {
       return { ok: true };
     }
     if (round.stage !== 'play' || now < round.startAt) return { error: 'Not yet.' };
+    // End the turn: the player whose turn it is, or the host (someone went quiet or left)
+    if (body.type === 'endTurn') {
+      if (!round.turnOrder) return { error: 'No turns in this game.' };
+      const cur = round.turnOrder[round.turnIdx];
+      if (id !== cur && id !== room.hostId) return { error: "It's not your turn." };
+      if (body.turnNo != null && Number(body.turnNo) !== round.turnNo) return { ok: true, quiet: true }; // (a double tap)
+      whoNextTurn(room, round);
+      return { ok: true };
+    }
     if (round.done.has(id)) return { error: 'You already got it!' };
     if (body.type === 'ask') {
       if (now - (round.lastAsk.get(id) || 0) < WHOC.askGap) return { error: 'One question at a time.' };
@@ -2031,19 +2050,24 @@ MODES.who = {
       return { ok: true, ask: a.id };
     }
     if (body.type === 'guess') {
-      if ((round.lockUntil.get(id) || 0) > now) return { error: 'Wait a moment before guessing again.' };
+      const turns = !!round.turnOrder;
+      if (turns && round.turnOrder[round.turnIdx] !== id) return { error: "Wait for your turn to guess." };
+      if (turns && round.turnBusy) return { ok: true, quiet: true };
+      if (!turns && (round.lockUntil.get(id) || 0) > now) return { error: 'Wait a moment before guessing again.' };
       const name = whoMatch(round, body.name);
       if (!name) return { error: `That's not one of our ${round.cat.name.toLowerCase()}. Check the spelling, or try another.` };
       const right = name === round.cards.get(id);
       round.feed.push({ at: now, who: id, guess: name, right, kind: 'guess' });
       if (!right) {
         round.wrong.set(id, (round.wrong.get(id) || 0) + 1);
+        if (turns) { round.turnBusy = true; round.ctx.setTimer(room, 1800, () => { if (round.turnOrder[round.turnIdx] === id) whoNextTurn(room, round); }); return { ok: true, right: false }; } // (a moment to see the ❌, then the next turn)
         round.lockUntil.set(id, now + WHOC.lock);
         return { ok: true, right: false };
       }
-      round.done.set(id, { place: round.done.size + 1, at: now, questions: round.asked.get(id) || 0, wrong: round.wrong.get(id) || 0 });
+      round.done.set(id, { place: round.done.size + 1, at: now, questions: turns ? (round.turns.get(id) || 0) + 1 : round.asked.get(id) || 0, wrong: round.wrong.get(id) || 0 });
       const left = round.players.filter(p => !round.done.has(p) && (room.players.get(p) || {}).connections > 0);
       if (!left.length) round.ctx.setTimer(room, round.solo ? 2800 : 1800, () => whoEnd(room, round)); // (time to see the card come down)
+      else if (turns) round.turnBusy = true, round.ctx.setTimer(room, 2200, () => { if (round.turnOrder[round.turnIdx] === id) whoNextTurn(room, round); });
       return { ok: true, right: true, place: round.done.size };
     }
     return { error: 'Unknown move.' };
@@ -2160,6 +2184,25 @@ function whoCloseAsk(room, round, a) {
   round.feed.push({ at: Date.now(), who: a.from, q: a.text, a: answer, tally, kind: 'own' });
   round.ctx.broadcast(room);
 }
+// Pass the turn to the next player who's still guessing (and still here)
+function whoNextTurn(room, round) {
+  if (room.round !== round || round.stage !== 'play' || !round.turnOrder) return;
+  const cur = round.turnOrder[round.turnIdx];
+  round.turns.set(cur, (round.turns.get(cur) || 0) + 1);
+  const n = round.turnOrder.length;
+  for (let k = 1; k <= n; k++) {
+    const i = (round.turnIdx + k) % n, id = round.turnOrder[i];
+    if (!round.done.has(id) && (room.players.get(id) || {}).connections > 0) {
+      round.turnIdx = i; round.turnNo++; round.turnAt = Date.now(); round.turnBusy = false;
+      // The backstop timer is the room's one timer; turns never time out on their own
+      round.ctx.setTimer(room, 30 * 60 * 1000, () => whoEnd(room, round));
+      round.ctx.broadcast(room);
+      return;
+    }
+  }
+  whoEnd(room, round);
+}
+
 function whoEnd(room, round) {
   if (room.round !== round || round.stage !== 'play') return;
   for (const a of round.asks.values()) if (!a.closed) whoCloseAsk(room, round, a);

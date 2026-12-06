@@ -32,11 +32,13 @@
   }
   async function guess(name) {
     if (!canAsk() || !name.trim()) return;
+    const d = data();
+    if (d.turnOrder && d.turn !== me()) return setNote('Wait for your turn to guess.', 'bad');
     try {
       const r = await A.api('act', { type: 'guess', name });
       $('whoGuessInput').value = '';
       if (r.right) { if (A.sfx) A.sfx.play('great'); view(); }
-      else { if (A.sfx) A.sfx.play('bad'); setNote(`Nope, you're not ${name.trim()}. Wait a moment before guessing again.`, 'bad'); }
+      else { if (A.sfx) A.sfx.play('bad'); setNote(data().turnOrder ? `Nope, you're not ${name.trim()}. That was your turn.` : `Nope, you're not ${name.trim()}. Wait a moment before guessing again.`, 'bad'); }
     } catch (err) { setNote(err.message, 'bad'); }
   }
   async function answer(ask, value) {
@@ -52,13 +54,18 @@
   $('whoQs').addEventListener('click', e => { const b = e.target.closest('[data-key]'); if (b && !b.disabled) askQuick(b.dataset.key); });
   $('whoOwn').addEventListener('submit', e => { e.preventDefault(); askOwn($('whoOwnInput').value); });
   $('whoGuessForm').addEventListener('submit', e => { e.preventDefault(); guess($('whoGuessInput').value); });
+  async function endTurn() {
+    const d = data();
+    try { await A.api('act', { type: 'endTurn', turnNo: d.turnNo }); if (A.sfx) A.sfx.play('slide'); } catch (err) { A.toast(err.message); }
+  }
+  $('whoEndTurn').addEventListener('click', endTurn);
   $('whoAsk').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) answer(Number(b.dataset.ask), b.dataset.v); });
 
   // What each player at the table is doing right now: a speech bubble for a fresh question or guess,
   // cheering once they've got it, a slump just after a wrong guess
   function statusFor(d) {
     const now = A.serverNow(), out = {}, done = d.done || {};
-    for (const p of A.state.players) out[p.id] = { got: !!done[p.id], place: done[p.id] ? ordinal(done[p.id].place) : '', asked: (d.asked || {})[p.id] || 0, tag: done[p.id] ? `✓ got it ${ordinal(done[p.id].place)}` : `${(d.asked || {})[p.id] || 0} asked` };
+    for (const p of A.state.players) out[p.id] = { got: !!done[p.id], place: done[p.id] ? ordinal(done[p.id].place) : '', asked: (d.asked || {})[p.id] || 0, tag: done[p.id] ? `✓ got it ${ordinal(done[p.id].place)}` : d.turnOrder ? `${(d.turns || {})[p.id] || 0} turns` : `${(d.asked || {})[p.id] || 0} asked` };
     const feed = d.feed || [];
     for (const f of feed) {
       const st = out[f.who]; if (!st) continue;
@@ -76,6 +83,13 @@
         st.bubble = `${A.escape(f.kind === 'quick' ? firstPerson(f.q) : f.q)} ${ans}${f.tally ? ` <small>${f.tally.yes}✓ ${f.tally.no}✗</small>` : ''}`;
         st.bubbleKind = 'q';
       }
+    }
+    // Taking turns out loud: whoever's up gets a mic bubble (unless they've just guessed)
+    if (d.turnOrder && d.turn && out[d.turn]) {
+      const st = out[d.turn];
+      st.speaking = true; st.turn = true;
+      if (!st.bubble && d.turn !== me()) { st.bubble = `🎤 <b>${A.escape(nameOf(d.turn))}</b>'s turn`; st.bubbleKind = 'turn'; st.hop = 'turn' + d.turnNo; }
+      st.tag = '🎤 their turn';
     }
     // Open questions players asked each other: the asker's bubble waits, and whoever's answered raises a hand
     for (const a of d.asks || []) {
@@ -108,7 +122,9 @@
     const status = statusFor(d);
     const has3d = !!(A.who3d && A.stage3d);
     $('whoHeads').hidden = has3d;
-    if (has3d) A.who3d.update($('whoTable'), { players: ps, me: me(), cards, category: d.category, status, over: showing, startAt: d.startAt, deadline: round().deadline || 0 });
+    const turns = !!d.turnOrder;
+    $('whoStage').classList.toggle('turns', turns);
+    if (has3d) A.who3d.update($('whoTable'), { players: ps, me: me(), cards, category: d.category, status, over: showing, startAt: d.startAt, deadline: round().deadline || 0, wide: turns, turn: d.turn });
     else put('whoHeads', ps.map(p => {
       const mine = p.id === me(), dn = done[p.id], card = cards[p.id], st = status[p.id] || {};
       const note = mine && !dn && !showing ? '???' : card ? A.escape(card) : '…';
@@ -126,7 +142,20 @@
     put('whoQs', d.category.questions.filter(q => !asked.has(q.key)).map(q => `<button type="button" class="who-q" data-key="${q.key}" ${canAsk() ? '' : 'disabled'}>${A.escape(firstPerson(q.text))}</button>`).join(''));
     $('whoOwn').hidden = d.solo;
     $('whoOwnInput').disabled = !canAsk();
-    $('whoGuessForm').hidden = !!mineDone || showing;
+    // Turns: a big banner for whoever's up, End turn for them (or the host), and guessing only on your turn
+    const started = A.serverNow() >= d.startAt, myTurn = turns && d.turn === me();
+    $('whoTurn').hidden = !turns || showing || !started || !d.turn;
+    $('whoTurnBar').hidden = $('whoTurn').hidden || !(myTurn || A.isHost());
+    if (turns && d.turn) {
+      const tp = player(d.turn) || {};
+      put('whoTurnName', myTurn ? '🎤 YOUR TURN' : `🎤 ${A.escape(tp.name || '?')}'s turn`);
+      $('whoTurn').style.setProperty('--c', tp.color || '#ff9f43');
+      $('whoTurnHint').textContent = myTurn ? 'Ask one yes/no question out loud. Then guess (uses your turn) or press End turn.' : `They ask out loud, everyone answers. Turn ${d.turnNo}`;
+      $('whoEndTurn').textContent = myTurn ? 'End turn ⏭' : `End ${tp.name || 'their'} turn ⏭`;
+      $('whoTurnBar').classList.toggle('mine', myTurn);
+    }
+    $('whoGuessForm').hidden = !!mineDone || showing || (turns && !myTurn);
+    if (turns) $('whoGuessForm').querySelector('span').textContent = 'Uses your turn: I\'m…';
     $('whoGuessInput').disabled = !canAsk() || ((d.locked || {})[me()] || 0) > A.serverNow();
     $('whoAsked').textContent = d.solo ? `${(d.asked || {})[me()] || 0} asked · 5 free, then −50 each` : `${(d.asked || {})[me()] || 0} asked`;
 
@@ -144,7 +173,7 @@
     if (myOpen.length) $('whoWaiting').textContent = `Waiting for the table to answer “${myOpen[0].text}” (${myOpen[0].answered.length} in)…`;
 
     // Someone else's question for me to answer: I can see their card
-    const ask = (d.asks || []).find(a => a.from !== me() && !a.answered.includes(me()) && !local.answered.has(a.id));
+    const ask = turns ? null : (d.asks || []).find(a => a.from !== me() && !a.answered.includes(me()) && !local.answered.has(a.id));
     $('whoAsk').hidden = !ask;
     if (ask && local.popup !== ask.id) {
       local.popup = ask.id;
@@ -161,7 +190,7 @@
     else if (showing) { msg = mineDone ? `You were ${cards[me()]}! Got it ${ordinal(mineDone.place)}.` : `Time's up! You were ${cards[me()] || '…'}.`; kind = mineDone ? 'good' : 'bad'; }
     else if (mineDone) { msg = d.solo ? `🎉 You got it: ${cards[me()]}!` : `🎉 You got it: ${cards[me()]}! Answer the others' questions while they work it out.`; kind = 'good'; }
     else if (local.note && local.note.until > Date.now()) { msg = local.note.text; kind = local.note.kind; }
-    else msg = d.solo ? 'Who\'s on your head? Ask questions, then type your guess.' : 'Everyone can see your card but you. Ask the table, then guess!';
+    else msg = d.solo ? 'Who\'s on your head? Ask questions, then type your guess.' : turns ? 'Everyone can see your card but you. Take turns asking out loud.' : 'Everyone can see your card but you. Ask the table, then guess!';
     $('whoMsg').textContent = msg;
     $('whoMsg').className = 'who-msg ' + kind;
   }
@@ -172,13 +201,13 @@
     put('whoResults', A.resultCards(players, pts, p => {
       const dn = done[p.id];
       return [`<span>Was <b>${A.escape(cards[p.id] || '?')}</b></span>`,
-        dn ? `<span class="best">Got it ${ordinal(dn.place)} · ${dn.questions} question${dn.questions === 1 ? '' : 's'}${dn.wrong ? ` · ${dn.wrong} wrong` : ''}</span>` : '<span class="miss">Never got it</span>'];
+        dn ? `<span class="best">Got it ${ordinal(dn.place)} · ${dn.questions} ${d.turnOrder ? 'turn' : 'question'}${dn.questions === 1 ? '' : 's'}${dn.wrong ? ` · ${dn.wrong} wrong` : ''}</span>` : '<span class="miss">Never got it</span>'];
     }));
   }
 
   A.modes.who = {
     render,
-    sideStatus: p => { const dn = (data().done || {})[p.id]; return dn ? `✓ ${ordinal(dn.place)}` : `${(data().asked || {})[p.id] || 0} asked`; },
+    sideStatus: p => { const d = data(), dn = (d.done || {})[p.id]; return dn ? `✓ ${ordinal(dn.place)}` : d.turnOrder ? (d.turn === p.id ? '🎤 up now' : `${(d.turns || {})[p.id] || 0} turns`) : `${(d.asked || {})[p.id] || 0} asked`; },
   };
   // Bubbles fade and lockouts end with time, so refresh now and then
   setInterval(() => { if (active() && local.key) render(); }, 700);

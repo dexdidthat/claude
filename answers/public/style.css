@@ -2754,3 +2754,39 @@ body[data-screen="game"][data-mode="ballpark"] .bp-one #bpAsk { position: fixed;
 .kr-boosts small { display: block; margin-top: 4px; font-size: .7rem; opacity: .7; }
 .kr-boosts.used { animation: krBoostUsed .45s ease-out; }
 @keyframes krBoostUsed { 0% { transform: scale(1.18); border-color: #ffd23f; } 100% { transform: none; } }
+
+/* Who Am I? with friends: taken in turns out loud, the table fills the whole screen */
+.who-stage.turns .who-play { grid-template-columns: 1fr; }
+.who-stage.turns .who-side { display: none; }
+body[data-screen="game"][data-mode="who"] .who-stage.turns .who-table { position: fixed; inset: 0; z-index: 0; border-radius: 0; }
+body[data-screen="game"][data-mode="who"] .hud { position: relative; z-index: 3; }
+.who-stage.turns .who-over { top: 92px; justify-content: center; }
+.who-turn { position: absolute; z-index: 3; left: 50%; bottom: 150px; transform: translateX(-50%); text-align: center; pointer-events: none; padding: 8px 26px 10px; border-radius: 18px;
+  background: rgba(10,6,18,.72); backdrop-filter: blur(6px); border: 3px solid var(--c, #ff9f43); box-shadow: 0 0 28px color-mix(in srgb, var(--c, #ff9f43) 55%, transparent); animation: whoTurnIn .4s cubic-bezier(.2,1.6,.4,1) both; }
+.who-turn-name { font: 900 clamp(1.4rem, 3.4vw, 2.4rem) var(--display); color: var(--c, #ff9f43); text-shadow: 0 2px 0 rgba(0,0,0,.5); white-space: nowrap; }
+.who-turn small { display: block; color: #fff; opacity: .85; font-size: .88rem; max-width: 60vw; }
+.who-turnbar { position: absolute; z-index: 3; right: 18px; bottom: 76px; }
+.who-end { font: 800 1.1rem var(--display); padding: 12px 22px; background: #2a1f3d; color: #fff; border: 2px solid #ff9f43; }
+.who-turnbar.mine .who-end { background: #ff9f43; color: #241200; animation: whoPulse 1.6s ease-in-out infinite; }
+@keyframes whoPulse { 50% { transform: scale(1.06); box-shadow: 0 0 22px rgba(255,159,67,.7); } }
+.who-stage.turns .who-guess { bottom: 76px; }
+.w3-bubble.turn { background: #ff9f43; color: #241200; font-weight: 800; }
+@media (max-height: 520px) {
+  .who-stage.turns .who-over { top: 54px; }
+  .who-turn { bottom: 118px; padding: 4px 16px 6px; }
+  .who-turn small { display: none; }
+  .who-turnbar, .who-stage.turns .who-guess { bottom: 60px; }
+}
+@keyframes whoTurnIn { from { opacity: 0; transform: translate(-50%, -16px) scale(.9); } }
+@media (max-width: 640px) {
+  .who-stage.turns .who-over { top: 128px; left: 10px; right: 10px; flex-direction: column; gap: 6px; }
+  .who-stage.turns .who-guess span { display: none; }
+  .who-stage.turns .who-guess .btn { padding: 8px 14px; white-space: nowrap; }
+  .who-stage.turns .who-msg { font-size: .8rem; text-align: center; }
+  .who-turn { bottom: 190px; width: calc(100vw - 30px); padding: 6px 12px 8px; }
+  .who-turn-name { white-space: normal; }
+  .who-turn small { max-width: none; font-size: .78rem; }
+  .who-stage.turns .who-guess { bottom: 126px; left: 10px; right: 10px; transform: none; }
+  .who-turnbar { left: 10px; right: 10px; bottom: 66px; }
+  .who-turnbar .who-end { width: 100%; padding: 10px; }
+}

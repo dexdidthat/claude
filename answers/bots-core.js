@@ -273,8 +273,13 @@ function tickRoom(room, bots) {
           }
           if (r.done.has(bot.id)) break;
           // Ask the question that splits what's left best (weaker bots pick worse ones), then guess
+          // Taking turns (with friends): only on our turn; ask one question, then guess or pass
+          const turns = !!r.turnOrder;
+          if (turns && r.turnOrder[r.turnIdx] !== bot.id) break;
           const n = r.asked.get(bot.id) || 0, wrong = r.wrong.get(bot.id) || 0;
-          plan(bot, k + 'q' + n + ':' + wrong, rand(2600, 6500) / (0.6 + s), () => {
+          plan(bot, turns ? k + 'turn' + r.turnNo : k + 'q' + n + ':' + wrong, turns ? rand(2500, 4500) : rand(2600, 6500) / (0.6 + s), () => {
+            if (turns && (room.round !== r || r.turnOrder[r.turnIdx] !== bot.id)) return;
+            const turnNo = r.turnNo, pass = () => setTimeout(() => { if (room.round === r && r.turnNo === turnNo) act(bot, { type: 'endTurn', turnNo }); }, rand(2500, 4500));
             if (room.round !== r || r.stage !== 'play' || r.done.has(bot.id)) return;
             const mine = r.feed.filter(f => f.who === bot.id);
             const answers = Object.fromEntries(mine.filter(f => f.kind === 'quick').map(f => [f.key, f.a]));
@@ -284,11 +289,13 @@ function tickRoom(room, bots) {
               act(bot, { type: 'guess', name: left[Math.floor(Math.random() * left.length)] || cat.cards[0].name });
               return;
             }
+            if (turns && !cat.questions.some(q => !(q.key in answers))) return pass();
             const open = cat.questions.filter(q => !(q.key in answers));
             const split = q => Math.abs(left.filter(nm => facts[nm].includes(q.key)).length - left.length / 2);
             const ranked = open.slice().sort((a, b) => split(a) - split(b));
             const q = ranked[Math.random() < s ? 0 : Math.floor(Math.random() * Math.min(ranked.length, 4))];
             if (q) act(bot, { type: 'ask', key: q.key });
+            if (turns) pass();
           });
           break;
         }

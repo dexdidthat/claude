@@ -619,14 +619,24 @@ function frame() {
   if (!solo) {
     // First person from your seat: lean toward whoever's talking, breathe a little
     // a closer look with few players, a wider one with a full table
-    const others = n - 1, fov = others <= 1 ? 36 : others === 2 ? 44 : others <= 4 ? 50 : 56;
+    // (full screen with friends: wide enough that the whole table fits, even on a tall phone)
+    const others = n - 1, aspect = S.camera.aspect || 1.6;
+    let fov = others <= 1 ? 36 : others === 2 ? 44 : others <= 4 ? 50 : 56;
+    // (full screen with friends: wide enough that the whole table fits; past a comfortable lens, step back instead)
+    let back = 0;
+    if (v.wide) {
+      const hf = (others <= 2 ? 72 : others <= 4 ? 90 : 106) * Math.PI / 180;
+      fov = 2 * Math.atan(Math.tan(hf / 2) / aspect) * 180 / Math.PI;
+      if (fov > 64) { back = Math.min(5.5, (fov - 64) * 0.16); fov = Math.min(84, 64 + Math.max(0, fov - 64 - back / 0.16) * 0.5); }
+    }
     if (Math.abs(S.camera.fov - fov) > 0.01) { S.camera.fov = fov; S.camera.updateProjectionMatrix(); }
-    const eye = new THREE.Vector3(0, 3.55 + Math.max(0, others - 4) * 0.12, R_SEAT + 1.5 + Math.max(0, others - 4) * 0.35);
+    const eye = new THREE.Vector3(0, 3.55 + Math.max(0, others - 4) * 0.12 + back * 0.55, R_SEAT + 1.5 + Math.max(0, others - 4) * 0.35 + back);
     let wantYaw = 0;
-    if (S.speaker) wantYaw = Math.max(-0.35, Math.min(0.35, Math.atan2(S.speaker.x, -(S.speaker.z - eye.z)) * 0.55));
+    if (S.speaker && !v.wide) wantYaw = Math.max(-0.35, Math.min(0.35, Math.atan2(S.speaker.x, -(S.speaker.z - eye.z)) * 0.55));
     S.yaw = lerp(S.yaw, wantYaw, 0.03);
     S.camera.position.set(eye.x + Math.sin(t * 0.5) * 0.04, eye.y + Math.sin(t * 0.8) * 0.03, eye.z);
-    v4.set(Math.sin(S.yaw) * 8, 2.0, eye.z - Math.cos(S.yaw) * 8);
+    if (v.wide) v4.set(0, 2.2 - back * 0.12, -0.6); // (the middle of the table, everyone around it)
+    else v4.set(Math.sin(S.yaw) * 8, 2.0, eye.z - Math.cos(S.yaw) * 8);
     S.camera.lookAt(v4);
     // your hands on the table
     if (me && S.handsKey !== me.color) { S.handsKey = me.color; while (S.hands.children.length) S.hands.remove(S.hands.children[0]); S.hands.add(makeHands(new THREE.Color(me.color).getHex())); }
