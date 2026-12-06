@@ -215,9 +215,21 @@
     const answered = d.stage === 'answer';
     $('tuneVinyl').className = 'vinyl' + (answered ? ' out' : ' spin');
     $('tuneArtWrap').classList.toggle('show', answered);
-    if (answered && s.artwork && $('tuneArt').dataset.src !== s.artwork) {
-      $('tuneArt').dataset.src = s.artwork;
-      $('tuneArt').src = s.artwork;
+    // The cover, or (no cover, e.g. a WWE compilation) a drawn card with the answer. Keyed by song, so a
+    // new song never shows the last one's picture while it loads.
+    const artKey = i + '|' + (s.artwork || '');
+    if (answered && $('tuneArtWrap').dataset.key !== artKey) {
+      $('tuneArtWrap').dataset.key = artKey;
+      const card = $('tuneArtWrap').querySelector('.art-card');
+      if (s.artwork) {
+        $('tuneArt').hidden = false; if (card) card.remove();
+        $('tuneArt').removeAttribute('src'); $('tuneArt').src = s.artwork;
+      } else {
+        $('tuneArt').hidden = true; $('tuneArt').removeAttribute('src');
+        const c = card || document.createElement('div'); c.className = 'art-card cat-' + s.category;
+        c.innerHTML = `<span>${{ wwe: '🤼', tv: '📺', movie: '🎬', pop: '🎤' }[s.category] || '🎵'}</span><b>${A.escape(s.answer)}</b><small>${A.escape(s.track || '')}</small>`;
+        if (!card) $('tuneArtWrap').appendChild(c);
+      }
     }
     $('tuneAnswer').hidden = !answered;
     if (answered) {
@@ -258,7 +270,7 @@
         const first = s.solved.find(x => x.first);
         const p = first && playerById(first.id);
         return `<div class="album" style="--i:${i}; --cat:${(CAT[s.category] || CAT.pop).color}">
-          <img src="${A.escape(s.artwork || '')}" alt="">
+          ${s.artwork ? `<img src="${A.escape(s.artwork)}" alt="">` : `<div class="album-card">${{ wwe: '🤼', tv: '📺', movie: '🎬', pop: '🎤' }[s.category] || '🎵'}</div>`}
           <b>${A.escape(s.answer || '')}</b>
           <span>${A.escape(s.track || '')}</span>
           <em>${p ? `⚡ ${A.escape(p.name)} ${first.time.toFixed(1)}s` : 'nobody got it'}</em>

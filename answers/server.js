@@ -917,7 +917,7 @@ MODES.tune = {
         return {
           prompt: s.prompt,
           category: s.category,
-          ...(known ? { answer: s.answer, track: s.info.track, artist: s.info.artist, artwork: s.info.artwork } : {}),
+          ...(known ? { answer: s.answer, track: s.info.track, artist: s.info.artist, artwork: tuneArtwork(s) } : {}),
           solved: [...(round.solves[i] || [])].map(([id, v]) => ({ id, ...v })),
           ...(process.env.ANSWERS_DEBUG ? { debugAnswer: s.answer } : {}), // automated tests only
         };
@@ -977,6 +977,15 @@ function endSong(room, round, i) {
     if (i + 1 < round.songs.length) startSong(room, round, i + 1);
     else round.ctx.reveal(room);
   });
+}
+
+// A song's cover, unless it's a compilation: WWE soundtrack albums (RAW, WrestleMania, "The Music") put the
+// same stars on every cover, so the answer card would show John Cena for half the wrestlers. Those get a
+// drawn entrance card instead (the client shows one when there's no artwork).
+function tuneArtwork(s) {
+  const album = (s.info.album || '') + ' ' + (s.info.artwork || '');
+  if (s.category === 'wwe' && /the music|raw|wrestlemania|anthology|volume|vol\.|greatest|wreckless intent|WM\d+/i.test(album)) return null;
+  return s.info.artwork || null;
 }
 
 function tuneMatch(song, guess) {
