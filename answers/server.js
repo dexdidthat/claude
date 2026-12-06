@@ -1325,14 +1325,14 @@ function airCpu(round, m) {
 const KR = {
   w: 1200, h: 760, goal: [100, 1100], r: 21, // 120 yards long and a wide field, so there's room to juke
   retSpeed: 255, defSpeed: 220, cpuSpeed: 195, accel: 2000,
-  spinMs: 520, spinEvery: 2000, burstMs: 650, burstEvery: 3200, burstMul: 1.4,
+  spinMs: 520, spinEvery: 2000, burstMs: 800, burstEvery: 900, burstMul: 1.5, // bursts are counted: see krBoosts
   diveMs: 380, diveMul: 1.9, stunMs: 900, broken: 750,
   ready: 2800, flight: 2600, runMax: 16000, down: 2800, tackle: 38, minDefenders: 3,
 };
 
 MODES.kickoff = {
   name: 'TO DA HOUSE!',
-  howTo: 'WASD to run · Space to spin · Shift to burst. Everyone else tackles.',
+  howTo: 'WASD to run · Space to spin · Shift to boost (more tacklers, more boosts). Everyone else tackles.',
   seconds: 60,
   setup(room, round) {
     round.order = shuffle(round.players);
@@ -1355,7 +1355,7 @@ MODES.kickoff = {
   publicData(round) {
     return {
       order: round.order, turn: round.turn, stage: round.stage, stageUntil: round.stageUntil || 0,
-      returner: round.returner || null, defenders: round.defenders || [], kick: round.kick || null,
+      returner: round.returner || null, defenders: round.defenders || [], kick: round.kick || null, boosts: round.boosts ?? 0, boostsMax: round.defenders ? krBoosts(round.defenders.length) : 0,
       results: round.results, field: { w: KR.w, h: KR.h, goal: KR.goal, r: KR.r },
       snap: round.ents ? krSnapshot(round, Date.now()) : null,
     };
@@ -1392,6 +1392,9 @@ MODES.kickoff = {
 
 const krYard = x => Math.max(0, Math.min(100, Math.round((x - KR.goal[0]) / 10)));
 
+// The returner's boosts for the play: one for every two tacklers (3 tacklers → 2, 6 → 3, 9 → 5)
+const krBoosts = n => Math.max(2, Math.ceil(n / 2));
+
 function krStartTurn(room, round, i) {
   round.turn = i;
   const ret = round.order[i];
@@ -1400,6 +1403,7 @@ function krStartTurn(room, round, i) {
   const cpus = [];
   for (let k = humans.length; k < KR.minDefenders; k++) cpus.push('cpu-' + (k + 1));
   round.defenders = humans.concat(cpus);
+  round.boosts = krBoosts(round.defenders.length);
   round.ents = new Map();
   const H = KR.h;
   round.ents.set(ret, { id: ret, role: 'ret', x: 60, y: H / 2, vx: 0, vy: 0, fx: 1, fy: 0, in: { x: 0, y: 0 }, spinAt: -1e9, burstAt: -1e9, stunUntil: 0 });
@@ -1464,7 +1468,7 @@ function krStep(room, round, dt, now) {
       if (e.role === 'ret' && now - e.spinAt > KR.spinEvery) e.spinAt = now;
       if (e.role === 'def' && now - e.burstAt > 1500) { e.burstAt = now; e.vx = e.fx * KR.defSpeed * KR.diveMul; e.vy = e.fy * KR.defSpeed * KR.diveMul; }
     }
-    if (e.wantBurst && e.role === 'ret' && now - e.burstAt > KR.burstEvery) e.burstAt = now;
+    if (e.wantBurst && e.role === 'ret' && round.caught && round.boosts > 0 && now - e.burstAt > KR.burstEvery) { e.burstAt = now; round.boosts--; round.ctx.broadcast(room); }
     e.wantSpin = e.wantBurst = false;
     const diving = e.role === 'def' && now - e.burstAt < KR.diveMs;
     if (diving) {

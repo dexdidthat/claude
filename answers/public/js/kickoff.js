@@ -236,6 +236,12 @@
         : `<b>${r.why === 'Tackled' ? 'TACKLED' : r.why.toUpperCase()}</b><span>${r.tackler ? 'by ' + (r.tackler === A.myId() ? 'you' : A.escape(nameOf(r.tackler))) + ' · ' : ''}${r.yard} yards</span>`;
     }
     if (o.dataset.html !== html) { o.innerHTML = html; o.dataset.html = html; o.hidden = !html; }
+    // The returner's boosts: one pip each, used ones go dark (everyone sees how many are left)
+    const bx = $('krBoosts'), max = d.boostsMax || 0, left = d.boosts ?? 0;
+    const showB = max && d.stage !== 'down' && d.stage !== 'done';
+    const bh = showB ? `<span>${amReturner() ? 'YOUR BOOSTS' : A.escape(nameOf(d.returner)).toUpperCase() + "'S BOOSTS"}</span><div>${Array.from({ length: max }, (_, k) => `<i class="${k < left ? 'on' : ''}">⚡</i>`).join('')}</div>${amReturner() ? '<small>Shift / BOOST</small>' : ''}` : '';
+    if (bx.dataset.html !== bh) { if (bx.dataset.html && bh && (bx.dataset.left || 0) > left) { bx.classList.remove('used'); void bx.offsetWidth; bx.classList.add('used'); } bx.innerHTML = bh; bx.dataset.html = bh; bx.dataset.left = left; bx.hidden = !bh; }
+    if ($('khBurst')) $('khBurst').textContent = left ? `BOOST ×${left}` : 'NO BOOSTS';
   }
 
   // ---------- controls ----------
@@ -310,7 +316,7 @@
     if (!d.order) return;
     const me = amReturner();
     $('krKeys').innerHTML = !inPlay() ? 'WATCHING' : me
-      ? 'YOU HAVE THE BALL<br><em>SPACE</em> SPIN &middot; <em>SHIFT</em> BURST'
+      ? 'YOU HAVE THE BALL<br><em>SPACE</em> SPIN &middot; <em>SHIFT</em> BOOST'
       : 'STOP THEM!<br><em>SPACE</em> DIVE';
     $('krTurn').textContent = d.turn >= 0 ? `PLAYER ${d.turn + 1} OF ${d.order.length}` : '';
     renderBoard();

@@ -2745,3 +2745,12 @@ body[data-screen="game"][data-mode="ballpark"] .bp-one #bpAsk { position: fixed;
 .art-wrap .art-card b { font-family: var(--display); font-size: clamp(1.6rem, 3.2vw, 2.6rem); line-height: 1.05; text-transform: uppercase; letter-spacing: .02em; text-shadow: 0 3px 0 #000, 0 0 18px rgba(242,193,78,.6); }
 .art-wrap .art-card small { font-size: .95rem; opacity: .8; }
 .album .album-card { width: 100%; aspect-ratio: 1; border-radius: 10px; display: grid; place-items: center; font-size: 3rem; background: repeating-linear-gradient(135deg, #2a0d12 0 12px, #331018 12px 24px); border: 3px solid #f2c14e; }
+/* TO DA HOUSE!: the returner's boost meter */
+.kr-boosts { position: absolute; top: 12px; right: 14px; z-index: 3; padding: 8px 12px 9px; border-radius: 12px; background: rgba(8,10,24,.78); border: 2px solid #4d8bff; color: #fff; text-align: center; font-family: var(--display); pointer-events: none; }
+.kr-boosts span { display: block; font-size: .72rem; letter-spacing: .12em; color: #9fc0ff; margin-bottom: 4px; }
+.kr-boosts div { display: flex; gap: 4px; justify-content: center; }
+.kr-boosts i { font-style: normal; font-size: 1.5rem; line-height: 1; filter: grayscale(1) brightness(.45); transition: filter .2s, transform .2s; }
+.kr-boosts i.on { filter: drop-shadow(0 0 6px #ffd23f); }
+.kr-boosts small { display: block; margin-top: 4px; font-size: .7rem; opacity: .7; }
+.kr-boosts.used { animation: krBoostUsed .45s ease-out; }
+@keyframes krBoostUsed { 0% { transform: scale(1.18); border-color: #ffd23f; } 100% { transform: none; } }
