@@ -11,7 +11,7 @@ import requests
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'public', 'cars')
+OUT = os.environ.get('LOTS_OUT') or os.path.join(ROOT, 'public', 'cars')
 UA = {'User-Agent': 'AnswersPartyGame/1.0 (https://github.com/dexdidthat/claude)'}  # the same as wiki.js
 API = 'https://en.wikipedia.org/w/api.php'
 
@@ -67,7 +67,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     lots, have = [], {}
     try:
-        src = open(os.path.join(ROOT, 'lots.js')).read(); have = {l['id']: l for l in json.loads(src[src.index('['):src.rindex(']') + 1])}
+        src = open(os.environ.get('LOTS_JS') or os.path.join(ROOT, 'lots.js')).read(); have = {l['id']: l for l in json.loads(src[src.index('['):src.rindex(']') + 1])}
     except Exception: pass
     for page, name, kind, made, sold, house, price, check in LOTS:
         if not price: continue
@@ -99,11 +99,16 @@ def main():
         lots.append({'id': lid, 'kind': 'item', 'type': kind, 'name': name, 'year': made, 'sold': sold, 'auction': house, 'price': price,
                      'credit': f"{artist}, {lic} · Wikimedia Commons" if artist else f"{lic} · Wikimedia Commons"})
         print('  ok', name, price, flush=True)
-    with open(os.path.join(ROOT, 'lots.js'), 'w') as fh:
+        save(lots)
+    save(lots)
+    print(len(lots), 'lots written')
+
+
+def save(lots):
+    with open(os.environ.get('LOTS_JS') or os.path.join(ROOT, 'lots.js'), 'w') as fh:
         fh.write("// Going Once's other lots: famous things sold at auction (price checked against each item's Wikipedia\n")
         fh.write("// article, US dollars incl. buyer's premium), with a freely licensed photo. Built by tools/fetch-lots.py.\n")
         fh.write('module.exports = ' + json.dumps(lots, indent=1, ensure_ascii=False) + ';\n')
-    print(len(lots), 'lots written')
 
 
 if __name__ == '__main__':
