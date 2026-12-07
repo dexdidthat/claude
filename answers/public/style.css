@@ -2364,7 +2364,10 @@ body[data-screen="game"][data-mode="gavel"] { background: radial-gradient(1100px
   background: linear-gradient(90deg, #e0b04a var(--p, 50%), rgba(255,255,255,.1) var(--p, 50%)); }
 .gv-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff3cf, #e0b04a 60%, #a37a22); border: 3px solid #0b100d; box-shadow: 0 0 0 2px #e0b04a, 0 6px 14px rgba(0,0,0,.5); cursor: grab; }
 .gv-slider::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: #e0b04a; border: 3px solid #0b100d; cursor: grab; }
-.gv-scale { display: flex; justify-content: space-between; font-size: .72rem; color: rgba(255,255,255,.4); font-family: ui-monospace, Menlo, monospace; }
+.gv-scale { position: relative; height: 1.1em; font-size: .72rem; color: rgba(255,255,255,.4); font-family: ui-monospace, Menlo, monospace; }
+.gv-scale span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.gv-scale span:first-child { transform: none; }
+.gv-scale span:last-child { transform: translateX(-100%); }
 .gv-nudge { display: flex; gap: 8px; margin: 12px 0; }
 .gv-nudge button { flex: 1; padding: 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); color: #fff; font-weight: 700; cursor: pointer; }
 .gv-nudge button:hover { background: rgba(255,255,255,.1); }
