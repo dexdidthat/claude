@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0d0c">
-<meta name="description" content="Ride the elevator down to Sublevel B7, where every project has a desk and a worker who never stops typing.">
+<meta name="description" content="Sublevel B7. Authorized staff only.">
 <title>Sublevel B7</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%230b0d0c'/><path d='M20 16h14a12 12 0 0 1 0 24H28v8h-8z M28 24v8h6a4 4 0 0 0 0-8z' fill='%23e9e4d6'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800&family=Archivo+Narrow:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,500;0,700;0,800;1,400&family=Archivo+Narrow:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">
 { "imports": {
@@ -19,111 +19,37 @@
 </script>
 </head>
 <body>
-<canvas id="view" aria-label="The office floor. Use the Directory button for a list of every project."></canvas>
+<canvas id="view" aria-label="Sublevel B7, seen in first person. Walk with W A S D, look with the mouse, press E to use what is in front of you."></canvas>
 
+<div id="reticle" aria-hidden="true"></div>
+<div id="prompt" aria-live="polite"><b id="promptTitle"></b><span id="promptAct"></span></div>
+<p id="toast" aria-live="polite"></p>
+<div id="stick" hidden aria-hidden="true"><i></i></div>
 
-<section id="door" aria-labelledby="doorTitle">
-  <div class="door-wall" aria-hidden="true"></div>
-  <div class="door-frame" aria-hidden="true"><i></i><i></i></div>
-  <div class="door-main">
-    <div class="sign">
-      <p class="sign-org">Dex Industries</p>
-      <h1 id="doorTitle">Sublevel B7</h1>
-      <p class="sign-sub">Authorized staff only · Clock in to enter</p>
-    </div>
-    <div class="reader" id="reader">
-      <div class="reader-head">
-        <span class="led" id="led" aria-hidden="true"></span>
-        <span class="reader-brand">DEX · TIMEKEEPER</span>
-      </div>
-      <div class="lcd" id="lcd" aria-live="polite"><b id="lcd1">PRESENT BADGE</b><span id="lcd2">&nbsp;</span></div>
-      <button class="pad" id="pad" type="button" aria-label="Scan badge">
-        <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 15a13 13 0 0 1 0 18M23 10a20 20 0 0 1 0 28M29 5a27 27 0 0 1 0 38" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="11" cy="24" r="3.5" fill="currentColor"/></svg>
-        <i class="sweep" aria-hidden="true"></i>
-      </button>
-      <form id="codeForm" class="code-form" hidden autocomplete="on">
-        <label for="code">Clock-in code</label>
-        <input id="code" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required>
-        <label class="keep"><input id="keep" type="checkbox"> Keep me clocked in on this device</label>
-        <button id="clockIn" type="submit">Clock in</button>
-      </form>
-    </div>
-  </div>
-  <div class="lanyard" aria-hidden="true"></div>
-  <div class="badge" id="badge" role="button" tabindex="0" aria-label="Your badge. Drag it to the reader, or press Enter to scan.">
-    <div class="badge-clip" aria-hidden="true"></div>
-    <div class="badge-top"><span>DEX INDUSTRIES</span><span class="chip" aria-hidden="true"></span></div>
-    <div class="badge-photo" aria-hidden="true">
-      <svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#cfd6cf"/><path d="M18 100c2-22 14-32 32-32s30 10 32 32z" fill="#f4f2ec"/><path d="M46 68h8l2 22h-12z" fill="#3cf08f"/><circle cx="50" cy="44" r="20" fill="#e0ac85"/><path d="M30 42a20 20 0 0 1 40 0c-6-6-14-9-20-9s-14 3-20 9z" fill="#3b2618"/><circle cx="43" cy="46" r="2.2" fill="#1d1f1f"/><circle cx="57" cy="46" r="2.2" fill="#1d1f1f"/><path d="M45 55q5 3 10 0" stroke="#8a4a3a" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
-    </div>
-    <p class="badge-name" id="badgeName">Dex</p>
-    <p class="badge-role" id="badgeRole">Ongoing Projects</p>
-    <div class="badge-foot"><span id="badgeNo">B7-0001</span><span class="barcode" aria-hidden="true"></span></div>
-  </div>
-  <p class="door-hint" id="doorHint">Drag your badge up to the reader</p>
+<!-- what you type at the reader goes here; the reader's own screen shows it -->
+<form id="codeForm" autocomplete="on">
+  <input type="text" name="username" autocomplete="username" value="B7-0001" tabindex="-1" aria-hidden="true">
+  <label for="code">Clock-in code</label>
+  <input id="code" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go">
+  <button type="submit" tabindex="-1">Clock in</button>
+</form>
+
+<section id="veil" aria-labelledby="veilTitle">
+  <p class="v-org">Dex Industries</p>
+  <h1 id="veilTitle">Sublevel B7</h1>
+  <p class="v-go" id="veilGo">Click to begin</p>
+  <p class="v-keys"><span>WASD walk</span><span>Mouse look</span><span>Shift hurry</span><span>E use</span><span>Esc pause</span></p>
+  <noscript><p class="v-keys">This floor needs JavaScript.</p></noscript>
 </section>
 
-<section id="gate" aria-labelledby="gateTitle" hidden>
-  <div class="gate-card">
-    <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="none" stroke="currentColor" stroke-width="2"/><path d="M22 18h12a14 14 0 0 1 0 28H30v0h-8zM30 26v12h4a6 6 0 0 0 0-12z" fill="currentColor"/></svg>
-    <p class="org">Dex Industries</p>
-    <h1 id="gateTitle">Sublevel B7</h1>
-    <p class="dept">Department of Ongoing Projects</p>
-    <button id="enter" class="btn-primary" disabled>Loading the floor…</button>
-    <p class="fine" id="clockedIn"></p>
-    <p class="fine">Sound on. The elevator takes about fifteen seconds.</p>
-    <button id="skip" class="btn-link" disabled>Skip the elevator</button>
-    <noscript><p class="fine">This floor needs JavaScript.</p></noscript>
-  </div>
+<section id="turn" aria-live="polite">
+  <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="22" y="8" width="20" height="36" rx="4" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M14 50a22 22 0 0 0 32 4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M44 48l3 6-6 1" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <p class="t-big">Turn your phone sideways</p>
+  <p class="t-small">B7 is built for a computer. Sideways works on a phone.</p>
 </section>
 
-<div id="caption" aria-live="polite"></div>
+<div id="fade"></div>
 
-<header id="hud" hidden>
-  <div class="badge">
-    <strong>Dex Industries</strong>
-    <span>B7 · Ongoing Projects · <time id="clock"></time></span>
-  </div>
-  <div class="hud-btns">
-    <button id="dirBtn" aria-expanded="false" aria-controls="dir">Directory</button>
-    <button id="soundBtn" aria-pressed="true">Sound on</button>
-    <button id="outBtn">Clock out</button>
-  </div>
-</header>
-
-<p id="hint" hidden>Drag to look around · Click the floor or use WASD to walk · Click a desk to read its file</p>
-
-<div id="tip" role="tooltip" hidden></div>
-
-<nav id="dir" hidden aria-label="Project directory">
-  <div class="dir-head">
-    <h2>Floor directory</h2>
-    <button class="x" data-close="dir" aria-label="Close directory">×</button>
-  </div>
-  <ul id="dirList"></ul>
-  <p class="fine">Add a desk by adding a project to <code>office/projects.js</code>.</p>
-</nav>
-
-<aside id="file" hidden aria-labelledby="fileName">
-  <button class="x" data-close="file" aria-label="Close file">×</button>
-  <div class="file-top">
-    <span id="fileCode" class="code"></span>
-    <span id="fileStatus" class="status"></span>
-  </div>
-  <h2 id="fileName"></h2>
-  <p id="fileTag" class="tag"></p>
-  <div id="fileShots" class="shots" hidden></div>
-  <p id="fileDesc"></p>
-  <ul id="fileList"></ul>
-  <div id="fileStack" class="chips"></div>
-  <div id="fileLinks" class="links"></div>
-  <p id="fileDraft" class="draft" hidden>This description is a placeholder. Write the real one in <code>office/projects.js</code>.</p>
-  <div class="file-nav">
-    <button id="prevDesk">← Previous desk</button>
-    <button id="nextDesk">Next desk →</button>
-  </div>
-</aside>
-
-<script type="module" src="door.js"></script>
+<script type="module" src="main.js"></script>
 </body>
 </html>

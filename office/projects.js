@@ -144,10 +144,11 @@ export const PROJECTS = [
     color: '#5aa9e6',
     screen: 'code',
     description:
-      'The site you are standing in. You ride the elevator down, the doors open, and every project has a desk and a worker who never stops typing. Add a project to office/projects.js and a new worker sits down.',
+      'The site you are standing in. Clock in with your badge at the reader, ride the elevator down, and walk the floor in first person. Every project has a desk and a worker who never stops typing; sit down and they roll aside so you can read their screen.',
     highlights: [
-      'Elevator ride with sound, made in the browser',
-      'Walk the floor: drag to look, WASD or tap the floor',
+      'Badge and clock-in code at a reader on the wall; the projects are encrypted until then',
+      'First person: WASD to walk, the mouse to look, E to use',
+      'Elevator ride with sound, all made in the browser',
       'Monitors flip through real screenshots of each project',
     ],
     stack: ['Three.js', 'Web Audio', 'No build step'],

@@ -6,13 +6,13 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-// the projects arrive decrypted from the door (door.js); none are in the page itself
-const PROJECTS = (window.__B7 && window.__B7.projects) || [];
+import * as V from './vault.js';
 import { makeSurfaces, keyboardTexture, ventTexture } from './textures.js';
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const narrow = innerWidth < 700;
+const touch = matchMedia('(pointer: coarse)').matches;
+const narrow = touch || Math.min(innerWidth, innerHeight) < 500;
 
 /* ------------------------------------------------------------------ renderer */
 
@@ -34,7 +34,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x050505);
-const camera = new THREE.PerspectiveCamera(narrow ? 74 : 62, innerWidth / innerHeight, 0.05, 90);
+const camera = new THREE.PerspectiveCamera(touch ? 70 : 62, innerWidth / innerHeight, 0.05, 90);
 camera.rotation.order = 'YXZ';
 
 /* ------------------------------------------------------------------ post-processing */
@@ -280,7 +280,7 @@ wallWithHole(car, M.steel, -1.04, 1.04, CAR_H, -0.01, 0.06, 0, DOOR_W, DOOR_H);
 // doors
 const doorL = box(0.57, DOOR_H, 0.03, M.steel, 0, DOOR_H / 2, 0.045, car);
 const doorR = box(0.57, DOOR_H, 0.03, M.steel, 0, DOOR_H / 2, 0.045, car);
-let doorOpen = 1, doorTarget = 1;
+let doorOpen = 0, doorTarget = 0;
 function placeDoors() {
   const k = ease(doorOpen);
   doorL.position.x = lerp(-0.28, -0.84, k);
@@ -400,8 +400,223 @@ scene.add(lobby);
   const warm2 = new THREE.PointLight(0xffb070, 6, 0, 2);
   warm2.position.set(0, 2.6, -8);
   lobby.add(warm2);
-  lobby.add(new THREE.AmbientLight(0x6b5040, 0.5));
+  lobby.add(new THREE.AmbientLight(0x6b5040, 0.9));
 }
+
+/* ------------------------------------------------------------------ badge readers on the wall */
+
+// a timekeeper: a dark box with a green LCD, a red/amber/green light and a pad for the badge
+const LCD_W = 512, LCD_H = 192;
+const LED = { idle: 0xff2a1a, busy: 0xffa31a, wait: 0xffa31a, deny: 0xff1a1a, ok: 0x2bff7a, off: 0x1a0604 };
+const nowText = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toUpperCase();
+const shellMat = std(0x26292b, 0.42, 0.65, { envMap: envTex, envMapIntensity: 0.7 });
+const brassMat = std(0xb08a4a, 0.3, 1, { envMap: envTex });
+
+class Reader {
+  constructor(parent, x, y, z, title) {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.rotation.y = Math.PI;
+    parent.add(g);
+    this.g = g;
+    this.title = title;
+    rbox(0.2, 0.3, 0.03, 0.012, shellMat, 0, 0, 0.015, g);
+    rbox(0.176, 0.084, 0.006, 0.004, M.dark, 0, 0.083, 0.031, g);
+    this.tex = canvasTex(LCD_W, LCD_H, () => {});
+    this.lcd = plane(0.16, 0.06, new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false }), 0, 0.083, 0.0345, 0, g);
+    this.ledMat = new THREE.MeshBasicMaterial({ color: LED.idle, toneMapped: false });
+    ball(0.0055, this.ledMat, 0.079, 0.136, 0.031, g);
+    const pad = canvasTex(256, 200, (c, w, h) => {
+      c.fillStyle = '#121517'; c.fillRect(0, 0, w, h);
+      c.strokeStyle = '#2c3236'; c.lineWidth = 4; c.strokeRect(10, 10, w - 20, h - 20);
+      c.strokeStyle = '#8b949a'; c.lineWidth = 7; c.lineCap = 'round';
+      for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(104, 92, 22 + i * 20, -0.75, 0.75); c.stroke(); }
+      c.fillStyle = '#8b949a'; c.beginPath(); c.arc(98, 92, 7, 0, Math.PI * 2); c.fill();
+      c.font = '700 20px "Archivo Narrow", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#6c757b';
+      c.fillText('PRESENT BADGE', w / 2, 172);
+    });
+    this.padMat = new THREE.MeshBasicMaterial({ map: pad, color: 0x8a8a8a });
+    plane(0.15, 0.117, this.padMat, 0, -0.05, 0.0315, 0, g);
+    // a brass plate above the reader
+    const sign = canvasTex(512, 150, (c, w, h) => {
+      const gr = c.createLinearGradient(0, 0, w, h);
+      gr.addColorStop(0, '#9c7a40'); gr.addColorStop(0.5, '#d8b56e'); gr.addColorStop(1, '#8f6f38');
+      c.fillStyle = gr; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#2a1d0a'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = '800 46px Archivo, sans-serif'; c.fillText(title.includes('B7') ? 'CLOCK OUT' : 'CLOCK IN', w / 2, 56);
+      c.font = '700 24px "Archivo Narrow", sans-serif'; c.fillText('AUTHORIZED STAFF ONLY', w / 2, 108);
+    });
+    plane(0.26, 0.076, std(0xffffff, 0.35, 0.6, { map: sign, envMap: envTex, envMapIntensity: 0.4 }), 0, 0.26, 0.003, 0, g);
+    const hit = box(0.34, 0.5, 0.3, M.hit, 0, 0.02, 0.12, g);
+    hit.castShadow = hit.receiveShadow = false;
+    hit.layers.set(1);
+    hit.userData.reader = this;
+    this.hit = hit;
+    castAll(g);
+    hit.castShadow = false;
+    this.l1 = ''; this.l2 = ''; this.btns = null; this.entry = false; this.hover = -1;
+    this.state = 'idle'; this.reading = 0; this.dirty = true; this.blink = 0; this.minute = '';
+    this.show('PRESENT BADGE', '');
+  }
+  show(l1, l2 = '', opts = {}) {
+    this.l1 = l1; this.l2 = l2;
+    this.btns = opts.btns || null;
+    this.entry = !!opts.entry;
+    this.hover = -1;
+    this.dirty = true;
+  }
+  led(s) { this.state = s; }
+  setHover(i) { if (i !== this.hover) { this.hover = i; this.dirty = true; } }
+  btnAt(uv) {
+    if (!this.btns) return -1;
+    const y = (1 - uv.y) * LCD_H;
+    if (y < 104) return -1;
+    return uv.x < 0.5 ? 0 : 1;
+  }
+  // where you stand to use it, and the spot the badge goes
+  front(d = 0.44, dy = 0.02) { return this.g.localToWorld(new THREE.Vector3(0, dy, d)); }
+  center() { return this.g.localToWorld(new THREE.Vector3(0, 0.02, 0)); }
+  draw(t, typed) {
+    let on = true;
+    if (this.state === 'busy') on = Math.floor(t * 8) % 2 === 0;
+    if (this.state === 'deny') on = Math.floor(t * 6) % 2 === 0;
+    this.ledMat.color.setHex(on ? LED[this.state] : LED.off);
+    const r = this.reading;
+    this.padMat.color.setRGB(0.54 + r * (0.2 + Math.sin(t * 18) * 0.15), 0.54 + r * (0.6 + Math.sin(t * 18) * 0.3), 0.54 + r * 0.25);
+    const blink = Math.floor(t * 2.5) % 2;
+    const minute = nowText();
+    if (minute !== this.minute) { this.minute = minute; this.dirty = true; }
+    if (!this.dirty && !(this.entry && blink !== this.blink)) return;
+    this.blink = blink;
+    this.dirty = false;
+    const g = this.tex.userData.g;
+    g.fillStyle = '#03130b'; g.fillRect(0, 0, LCD_W, LCD_H);
+    g.fillStyle = 'rgba(120,255,180,0.035)';
+    for (let x = 0; x < LCD_W; x += 4) g.fillRect(x, 0, 1, LCD_H);
+    for (let y = 0; y < LCD_H; y += 4) g.fillRect(0, y, LCD_W, 1);
+    g.textBaseline = 'middle';
+    g.font = '700 22px ui-monospace, Menlo, Consolas, monospace';
+    g.fillStyle = '#3c8a62';
+    g.textAlign = 'left'; g.fillText(this.title, 22, 26);
+    g.textAlign = 'right'; g.fillText(minute, LCD_W - 22, 26);
+    g.textAlign = 'left';
+    g.shadowColor = '#5dffa8'; g.shadowBlur = 12;
+    g.fillStyle = '#c4ffdd';
+    let size = 44;
+    do { g.font = `700 ${size}px ui-monospace, Menlo, Consolas, monospace`; size -= 2; } while (g.measureText(this.l1).width > LCD_W - 44 && size > 20);
+    g.fillText(this.l1, 22, 84);
+    if (this.entry) {
+      const n = typed.length;
+      if (n) {
+        g.font = '700 40px ui-monospace, Menlo, Consolas, monospace';
+        const s = '•'.repeat(Math.min(n, 17));
+        g.fillText(s + (blink ? '_' : ' '), 22, 146);
+      } else {
+        g.font = '600 24px ui-monospace, Menlo, Consolas, monospace';
+        g.fillStyle = '#7fe0aa';
+        g.fillText((blink ? '_ ' : '  ') + 'TYPE CODE · ENTER', 22, 146);
+      }
+    } else if (this.btns) {
+      this.btns.forEach((label, i) => {
+        const x = 22 + i * 246, w = 222, y = 118, h = 54;
+        const hot = this.hover === i;
+        g.shadowBlur = hot ? 16 : 6;
+        g.lineWidth = 3; g.strokeStyle = '#9dffc8';
+        g.beginPath(); g.rect(x, y, w, h);
+        if (hot) { g.fillStyle = '#c4ffdd'; g.fill(); }
+        g.stroke();
+        g.fillStyle = hot ? '#03130b' : '#c4ffdd';
+        g.font = '700 28px ui-monospace, Menlo, Consolas, monospace';
+        g.textAlign = 'center';
+        g.fillText(`${label}  (${label[0]})`, x + w / 2, y + h / 2 + 1);
+        g.textAlign = 'left';
+      });
+    } else if (this.l2) {
+      g.fillStyle = '#86e8b2';
+      size = 30;
+      do { g.font = `600 ${size}px ui-monospace, Menlo, Consolas, monospace`; size -= 2; } while (g.measureText(this.l2).width > LCD_W - 44 && size > 16);
+      g.fillText(this.l2, 22, 146);
+    }
+    g.shadowBlur = 0;
+    g.fillStyle = 'rgba(0,0,0,0.18)';
+    for (let y = 0; y < LCD_H; y += 3) g.fillRect(0, y, LCD_W, 1);
+    this.tex.needsUpdate = true;
+  }
+}
+
+// the lobby's reader sits right of the elevator; a call button and a floor indicator frame the door
+const readerL = new Reader(lobby, 1.0, 1.3, -0.112, 'DEX · TIMEKEEPER');
+const callMat = new THREE.MeshBasicMaterial({ color: 0x2c2620, toneMapped: false });
+rbox(0.085, 0.16, 0.014, 0.006, brassMat, -0.92, 1.15, -0.118, lobby);
+const callBtn = cyl(0.019, 0.019, 0.012, callMat, -0.92, 1.15, -0.128, lobby, 24);
+callBtn.rotation.x = Math.PI / 2;
+{
+  const tri = canvasTex(64, 64, (c) => {
+    c.fillStyle = '#000'; c.fillRect(0, 0, 64, 64);
+    c.fillStyle = '#fff'; c.beginPath(); c.moveTo(18, 22); c.lineTo(46, 22); c.lineTo(32, 44); c.closePath(); c.fill();
+  });
+  plane(0.022, 0.022, new THREE.MeshBasicMaterial({ map: tri, transparent: true, blending: THREE.AdditiveBlending, color: 0x5a4a30 }), -0.92, 1.214, -0.126, Math.PI, lobby);
+}
+plane(0.36, 0.113, new THREE.MeshBasicMaterial({ map: indTex, toneMapped: false }), 0, 2.42, -0.112, Math.PI, lobby);
+{
+  // a pool of light on the elevator wall, and a small lamp over the reader
+  const wash = new THREE.SpotLight(0xffe2b8, 8, 9, 0.75, 0.6, 1.6);
+  wash.position.set(0, 3.4, -2.6);
+  wash.target.position.set(0.8, 1.2, -0.1);
+  lobby.add(wash, wash.target);
+  const over = new THREE.PointLight(0xfff0d8, 1.6, 2.2, 2);
+  over.position.set(1.0, 1.95, -0.45);
+  lobby.add(over);
+  box(0.24, 0.025, 0.07, brassMat, 1.0, 1.98, -0.145, lobby);
+}
+
+// the badge in your hand: a card on a lanyard, held low and to the right
+scene.add(camera);
+const held = new THREE.Group();
+camera.add(held);
+const cardTex = canvasTex(320, 512, () => {});
+function drawCard(info) {
+  const g = cardTex.userData.g, w = 320, h = 512;
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = '#f3efe4';
+  g.beginPath(); g.roundRect ? g.roundRect(0, 0, w, h, 22) : g.rect(0, 0, w, h); g.fill();
+  g.fillStyle = '#9aa0a6'; g.beginPath(); g.roundRect ? g.roundRect(118, 14, 84, 12, 6) : g.rect(118, 14, 84, 12); g.fill();
+  g.fillStyle = '#1f3a2c'; g.fillRect(20, 44, w - 40, 52);
+  g.fillStyle = '#e9e4d6'; g.font = '700 26px "Archivo Narrow", sans-serif'; g.textBaseline = 'middle';
+  g.fillText('DEX INDUSTRIES', 34, 71);
+  const cg = g.createLinearGradient(250, 58, 286, 84); cg.addColorStop(0, '#e6c46a'); cg.addColorStop(1, '#b38b2e');
+  g.fillStyle = cg; g.fillRect(250, 58, 36, 26);
+  // photo
+  g.fillStyle = '#cfd6cf'; g.fillRect(85, 118, 150, 150);
+  g.fillStyle = '#f4f2ec'; g.beginPath(); g.ellipse(160, 268, 62, 46, 0, Math.PI, 0); g.fill();
+  g.fillStyle = '#3cf08f'; g.fillRect(153, 226, 14, 42);
+  g.fillStyle = '#e0ac85'; g.beginPath(); g.arc(160, 182, 32, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#3b2618'; g.beginPath(); g.arc(160, 176, 33, Math.PI, 0); g.fill();
+  g.fillStyle = '#1d1f1f'; g.beginPath(); g.arc(149, 186, 3.5, 0, 7); g.arc(171, 186, 3.5, 0, 7); g.fill();
+  g.fillStyle = '#121513'; g.textAlign = 'center';
+  g.font = '800 40px Archivo, sans-serif'; g.fillText(info.name || 'Staff', w / 2, 316);
+  g.fillStyle = '#4a4d48'; g.font = '500 22px Archivo, sans-serif'; g.fillText(info.role || '', w / 2, 354);
+  g.textAlign = 'left'; g.fillStyle = '#8a8d86'; g.font = '700 24px ui-monospace, Menlo, monospace';
+  g.fillText(info.number || '', 26, 462);
+  g.fillStyle = '#121513';
+  for (let x = 180, i = 0; x < 294; i++) { const bw = 2 + ((i * 7) % 5); g.fillRect(x, 438, bw, 48); x += bw + 2 + ((i * 3) % 3); }
+  cardTex.needsUpdate = true;
+}
+drawCard({ name: '', role: '', number: '' });
+const cardMat = new THREE.MeshStandardMaterial({ map: cardTex, transparent: true, alphaTest: 0.5, roughness: 0.5, emissive: 0xffffff, emissiveMap: cardTex, emissiveIntensity: 0.07 });
+plane(0.054, 0.0864, cardMat, 0, 0, 0, 0, held);
+plane(0.054, 0.0864, std(0xf0ece2, 0.6), 0, 0, -0.0006, Math.PI, held);
+box(0.016, 0.007, 0.004, M.steelDark, 0, 0.044, 0.0005, held);
+held.scale.setScalar(0.88);
+held.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+const POSE = {
+  hand: { p: new THREE.Vector3(0.15, -0.118, -0.36), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.14, -0.36, 0.09)) },
+  low: { p: new THREE.Vector3(0.15, -0.34, -0.3), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, -0.36, 0.09)) },
+};
+held.position.copy(POSE.low.p);
+held.quaternion.copy(POSE.low.q);
+let badgePose = 'hand';
+let padReader = null;
 
 /* ------------------------------------------------------------------ office floor */
 
@@ -409,165 +624,13 @@ const office = new THREE.Group();
 office.visible = false;
 scene.add(office);
 
-const nDesks = Math.max(4, Math.ceil((PROJECTS.length + 1) / 4) * 4);
-const nPods = nDesks / 4;
-const cols = nPods <= 3 ? nPods : nPods === 4 ? 2 : 3;
-const rows = Math.ceil(nPods / cols);
-const SP = 7.5;
-const W = Math.max(20, cols * SP + 8);
-const D = Math.max(18, 7.5 + (rows - 1) * SP + 9);
+// the floor is built once the vault opens: until then there are no projects in the page
+let PROJECTS = [];
+let W = 20, D = 18;
 const H = 3.0;
-const podCenters = [];
-for (let i = 0; i < nPods; i++) {
-  const r = Math.floor(i / cols), c = i % cols;
-  const inRow = Math.min(cols, nPods - r * cols);
-  podCenters.push(new THREE.Vector2((c - (inRow - 1) / 2) * SP, -7.5 - r * SP));
-}
-
-{
-  // carpet
-  const carpet = canvasTex(256, 256, (g) => {
-    g.fillStyle = '#4b6649'; g.fillRect(0, 0, 256, 256);
-    const img = g.getImageData(0, 0, 256, 256);
-    for (let i = 0; i < img.data.length; i += 4) {
-      const n = (Math.random() - 0.5) * 26;
-      img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n;
-    }
-    g.putImageData(img, 0, 0);
-    g.fillStyle = 'rgba(0,0,0,0.10)';
-    g.fillRect(0, 0, 256, 2); g.fillRect(0, 0, 2, 256);
-  });
-  carpet.wrapS = carpet.wrapT = THREE.RepeatWrapping;
-  carpet.repeat.set(W / 1.2, D / 1.2);
-  void carpet;
-  const floor = box(W, 0.04, D, M.carpet, 0, -0.02, -D / 2, office);
-  floor.name = 'floor';
-
-  box(W, 0.05, D, M.ceiling, 0, H + 0.025, -D / 2, office);
-  box(0.1, H, D, M.wall, -W / 2 - 0.05, H / 2, -D / 2, office);
-  box(0.1, H, D, M.wall, W / 2 + 0.05, H / 2, -D / 2, office);
-  wallWithHole(office, M.wall, -W / 2, W / 2, H, -0.07, 0.06, 0, DOOR_W, DOOR_H);
-  const hallX = W / 2 - 3.2;
-  wallWithHole(office, M.wall, -W / 2, W / 2, H, -D - 0.05, 0.1, hallX, 1.6, 2.4);
-  // baseboards
-  box(W, 0.1, 0.02, M.base, 0, 0.05, -D + 0.01, office);
-  box(0.02, 0.1, D, M.base, -W / 2 + 0.01, 0.05, -D / 2, office);
-  box(0.02, 0.1, D, M.base, W / 2 - 0.01, 0.05, -D / 2, office);
-  // steel frame around the elevator on this side
-  box(0.09, DOOR_H + 0.09, 0.05, M.steel, -DOOR_W / 2 - 0.045, DOOR_H / 2, -0.12, office);
-  box(0.09, DOOR_H + 0.09, 0.05, M.steel, DOOR_W / 2 + 0.045, DOOR_H / 2, -0.12, office);
-  box(DOOR_W + 0.18, 0.09, 0.05, M.steel, 0, DOOR_H + 0.045, -0.12, office);
-  const b7 = canvasTex(128, 64, (g) => {
-    g.fillStyle = '#0b0b0a'; g.fillRect(0, 0, 128, 64);
-    g.fillStyle = '#ffb347'; g.font = 'bold 40px "Archivo Narrow", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('B7', 64, 34);
-  });
-  plane(0.24, 0.12, new THREE.MeshBasicMaterial({ map: b7 }), 0, DOOR_H + 0.25, -0.105, Math.PI, office);
-
-  // ceiling light panels
-  const geo = new THREE.BoxGeometry(1.2, 0.02, 0.6);
-  for (let x = -W / 2 + 2; x <= W / 2 - 1.5; x += 2.5) {
-    for (let z = -2; z >= -D + 1; z -= 2.5) {
-      const p = new THREE.Mesh(geo, M.panel);
-      p.position.set(x, H - 0.005, z);
-      office.add(p);
-    }
-  }
-
-  // hallway beyond the far wall
-  const hz = -D - 0.1, hl = 18;
-  box(1.6, 0.04, hl, std(0xd9d8d2, 0.9), hallX, -0.02, hz - hl / 2, office);
-  box(1.7, 0.04, hl, M.ceiling, hallX, 2.42, hz - hl / 2, office);
-  box(0.06, 2.4, hl, M.wall, hallX - 0.83, 1.2, hz - hl / 2, office);
-  box(0.06, 2.4, hl, M.wall, hallX + 0.83, 1.2, hz - hl / 2, office);
-  box(1.6, 2.4, 0.06, M.wall, hallX, 1.2, hz - hl, office);
-  box(0.9, 2.05, 0.04, std(0x3e5a49, 0.6), hallX, 1.03, hz - hl + 0.05, office);
-  for (let z = hz - 1.5; z > hz - hl; z -= 2.2) box(0.9, 0.015, 0.5, M.panel, hallX, 2.4, z, office);
-
-  // lighting
-  office.add(new THREE.HemisphereLight(0xffffff, 0x7d8b78, 1.35));
-  office.add(new THREE.AmbientLight(0xffffff, 0.35));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.7);
-  sun.position.set(3, 14, -D / 2 + 4);
-  sun.target.position.set(0, 0, -D / 2);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  const sc = sun.shadow.camera;
-  sc.left = -W / 2 - 1; sc.right = W / 2 + 1; sc.top = D / 2 + 1; sc.bottom = -D / 2 - 1; sc.near = 1; sc.far = 30;
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.02;
-  sun.shadow.radius = 4;
-  office.add(sun, sun.target);
-  const entry = new THREE.PointLight(0xffffff, 6, 0, 2);
-  entry.position.set(0, 2.7, -1.5);
-  office.add(entry);
-
-  // far wall sign
-  const sign = canvasTex(1024, 256, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = '#2f4a3a'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = '800 82px Archivo, sans-serif';
-    g.fillText('ONGOING PROJECTS', w / 2, h / 2 - 22);
-    g.font = '500 34px Archivo, sans-serif'; g.fillStyle = '#5b6e62';
-    g.fillText('Department B7  ·  Every project matters equally', w / 2, h / 2 + 52);
-  });
-  plane(5, 1.25, new THREE.MeshBasicMaterial({ map: sign, transparent: true, color: 0xdedede }), -1.5, 2.05, -D + 0.01, 0, office);
-
-  // posters
-  const posters = [
-    ['Keep typing.', '#e8553d'],
-    ['Ship it.\nThen ship it again.', '#3fbf7f'],
-    ['Your project\nmisses you.', '#5aa9e6'],
-    ['Every keystroke\ncounts.', '#f2c14e'],
-  ];
-  posters.forEach(([text, col], i) => {
-    const t = canvasTex(300, 400, (g, w, h) => {
-      g.fillStyle = '#f7f4ea'; g.fillRect(0, 0, w, h);
-      g.fillStyle = col; g.beginPath(); g.arc(w / 2, 150, 90, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#f7f4ea'; g.beginPath(); g.arc(w / 2 + 30, 130, 50, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#1c211e'; g.font = '800 30px Archivo, sans-serif'; g.textAlign = 'center';
-      text.split('\n').forEach((ln, j) => g.fillText(ln, w / 2, 300 + j * 36));
-      g.font = '500 14px Archivo, sans-serif'; g.fillStyle = '#7a7a70'; g.fillText('DEX INDUSTRIES', w / 2, 380);
-    });
-    const left = i % 2 === 0;
-    const x = left ? -W / 2 + 0.02 : W / 2 - 0.02;
-    const z = -4 - Math.floor(i / 2) * 6;
-    const frame = box(0.04, 1.02, 0.78, M.dark, x, 1.65, z, office);
-    void frame;
-    plane(0.7, 0.93, new THREE.MeshBasicMaterial({ map: t, color: 0xe8e8e8 }), x + (left ? 0.025 : -0.025), 1.65, z, left ? Math.PI / 2 : -Math.PI / 2, office);
-  });
-
-  // decor
-  const decor = new THREE.Group();
-  office.add(decor);
-  // water cooler
-  const wx = -W / 2 + 0.5, wz = -1.6;
-  box(0.34, 0.95, 0.34, M.cabinet, wx, 0.475, wz, decor);
-  const jug = cyl(0.15, 0.15, 0.42, new THREE.MeshPhysicalMaterial({ color: 0x9fd3f2, roughness: 0.05, transmission: 0.6, thickness: 0.2, transparent: true, opacity: 0.75 }), wx, 1.16, wz, decor);
-  void jug;
-  // filing cabinets
-  for (let i = 0; i < 4; i++) {
-    const z = -3 - i * 0.62;
-    box(0.55, 1.3, 0.6, M.cabinet, W / 2 - 0.3, 0.65, z, decor);
-    for (let j = 0; j < 4; j++) box(0.01, 0.02, 0.2, M.dark, W / 2 - 0.58, 0.25 + j * 0.3, z, decor);
-  }
-  // plants in the corners
-  const plant = (x, z, s = 1) => {
-    cyl(0.22 * s, 0.17 * s, 0.42 * s, M.pot, x, 0.21 * s, z, decor);
-    for (let i = 0; i < 9; i++) {
-      const lf = new THREE.Mesh(new THREE.SphereGeometry(0.16 * s, 8, 6), M.leaf);
-      lf.scale.set(0.5, 1.8, 0.5);
-      lf.position.set(x + Math.sin(i * 2.4) * 0.14 * s, (0.6 + (i % 3) * 0.2) * s, z + Math.cos(i * 2.4) * 0.14 * s);
-      lf.rotation.set(Math.cos(i * 2.4) * 0.5, 0, -Math.sin(i * 2.4) * 0.5);
-      decor.add(lf);
-    }
-  };
-  plant(-W / 2 + 0.6, -D + 0.6, 1.2);
-  plant(W / 2 - 0.6, -D + 0.6, 1.2);
-  plant(-1.2, -0.5);
-  plant(1.2, -0.5);
-  castAll(decor);
-}
+let podCenters = [], projectDesks = [], vacantDesks = [];
+const desks = [], hitboxes = [];
+let ROOM = [-9.5, 9.5, -17.5, -0.42];
 
 // wall clock with the real time
 const clockTex = canvasTex(256, 256, () => {});
@@ -589,7 +652,6 @@ function drawClock() {
   clockTex.needsUpdate = true;
 }
 drawClock();
-plane(0.5, 0.5, new THREE.MeshBasicMaterial({ map: clockTex, transparent: true }), -3.5, 2.35, -0.105, Math.PI, office);
 
 /* ------------------------------------------------------------------ monitor screens */
 
@@ -924,11 +986,7 @@ function makeWorker(tie) {
 
 /* ------------------------------------------------------------------ desks */
 
-const desks = [];
-const hitboxes = [];
 const SLOTS = [[-0.76, 0.43, 0], [0.76, 0.43, 0], [-0.76, -0.43, Math.PI], [0.76, -0.43, Math.PI]];
-const slotProjects = Array.from({ length: nDesks }, () => null);
-PROJECTS.forEach((p, i) => { slotProjects[(i % nPods) * 4 + Math.floor(i / nPods)] = p; });
 
 function makePlaque(p) {
   const t = canvasTex(320, 110, (g, w, h) => {
@@ -945,96 +1003,595 @@ function makePlaque(p) {
   return new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.145, 0.02), mats);
 }
 
-podCenters.forEach((c, podIndex) => {
-  const pod = new THREE.Group();
-  pod.position.set(c.x, 0, c.y);
-  office.add(pod);
-  // partitions
-  box(3.1, 1.15, 0.05, M.fabric, 0, 0.575, 0, pod);
-  box(0.05, 1.15, 1.7, M.fabric, 0, 0.575, 0, pod);
-  box(3.12, 0.03, 0.07, M.trim, 0, 1.165, 0, pod);
-  box(0.07, 0.03, 1.72, M.trim, 0, 1.165, 0, pod);
-  for (const x of [-1.55, 1.55]) box(0.07, 1.18, 0.07, M.trim, x, 0.59, 0, pod);
+function buildOffice(projects) {
+  PROJECTS = projects;
+  const nDesks = Math.max(4, Math.ceil((PROJECTS.length + 1) / 4) * 4);
+  const nPods = nDesks / 4;
+  const cols = nPods <= 3 ? nPods : nPods === 4 ? 2 : 3;
+  const rows = Math.ceil(nPods / cols);
+  const SP = 7.5;
+  W = Math.max(20, cols * SP + 8);
+  D = Math.max(18, 7.5 + (rows - 1) * SP + 9);
+  podCenters = [];
+  for (let i = 0; i < nPods; i++) {
+    const r = Math.floor(i / cols), c = i % cols;
+    const inRow = Math.min(cols, nPods - r * cols);
+    podCenters.push(new THREE.Vector2((c - (inRow - 1) / 2) * SP, -7.5 - r * SP));
+  }
 
-  SLOTS.forEach(([x, z, ry], si) => {
-    const p = slotProjects[podIndex * 4 + si];
-    const d = new THREE.Group();
-    d.position.set(x, 0, z);
-    d.rotation.y = ry;
-    pod.add(d);
-    box(1.4, 0.035, 0.75, M.deskTop, 0, 0.7225, 0, d);
-    box(1.402, 0.012, 0.752, M.edge, 0, 0.699, 0, d);
-    for (const s of [-1, 1]) box(0.03, 0.7, 0.68, M.deskLeg, s * 0.67, 0.35, 0, d);
-    box(1.3, 0.3, 0.02, M.deskLeg, 0, 0.5, -0.33, d);
-    // monitor
-    box(0.2, 0.03, 0.18, M.beige, 0, 0.755, -0.17, d);
-    cyl(0.03, 0.04, 0.06, M.beige, 0, 0.79, -0.17, d);
-    rbox(0.46, 0.37, 0.36, 0.035, M.beige, 0, 0.99, -0.16, d);
-    rbox(0.32, 0.27, 0.12, 0.03, M.beige, 0, 0.99, -0.36, d);
-    plane(0.28, 0.24, M.vents, 0, 0.99, -0.4205, Math.PI, d);
-    // dark recess around the tube
-    box(0.395, 0.3, 0.01, M.dark, 0, 0.995, 0.017, d);
-    const screen = new Screen(p);
-    const scrMat = new THREE.MeshBasicMaterial({ map: screen.tex, color: p ? new THREE.Color(1.45, 1.45, 1.45) : 0xffffff });
-    plane(0.37, 0.278, scrMat, 0, 0.995, 0.023, 0, d);
-    plane(0.37, 0.278, M.glass, 0, 0.995, 0.026, 0, d);
-    // keyboard, mouse, things
-    const kb = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.025, 0.15), [M.keys, M.keys, M.keyTop, M.keys, M.keys, M.keys]);
-    kb.position.set(0, 0.752, 0.2);
-    kb.rotation.x = -0.05;
-    d.add(kb);
-    box(0.06, 0.025, 0.1, M.keys, 0.33, 0.752, 0.2, d);
-    if (rnd() < 0.7) {
-      cyl(0.04, 0.035, 0.1, std(pick(['#f4f2ec', '#2e4a3c', '#b84a35', '#3a5a8c']), 0.5), -0.5, 0.79, 0.05, d);
+  {
+    // carpet
+    const carpet = canvasTex(256, 256, (g) => {
+      g.fillStyle = '#4b6649'; g.fillRect(0, 0, 256, 256);
+      const img = g.getImageData(0, 0, 256, 256);
+      for (let i = 0; i < img.data.length; i += 4) {
+        const n = (Math.random() - 0.5) * 26;
+        img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n;
+      }
+      g.putImageData(img, 0, 0);
+      g.fillStyle = 'rgba(0,0,0,0.10)';
+      g.fillRect(0, 0, 256, 2); g.fillRect(0, 0, 2, 256);
+    });
+    carpet.wrapS = carpet.wrapT = THREE.RepeatWrapping;
+    carpet.repeat.set(W / 1.2, D / 1.2);
+    void carpet;
+    const floor = box(W, 0.04, D, M.carpet, 0, -0.02, -D / 2, office);
+    floor.name = 'floor';
+
+    box(W, 0.05, D, M.ceiling, 0, H + 0.025, -D / 2, office);
+    box(0.1, H, D, M.wall, -W / 2 - 0.05, H / 2, -D / 2, office);
+    box(0.1, H, D, M.wall, W / 2 + 0.05, H / 2, -D / 2, office);
+    wallWithHole(office, M.wall, -W / 2, W / 2, H, -0.07, 0.06, 0, DOOR_W, DOOR_H);
+    const hallX = W / 2 - 3.2;
+    wallWithHole(office, M.wall, -W / 2, W / 2, H, -D - 0.05, 0.1, hallX, 1.6, 2.4);
+    // baseboards
+    box(W, 0.1, 0.02, M.base, 0, 0.05, -D + 0.01, office);
+    box(0.02, 0.1, D, M.base, -W / 2 + 0.01, 0.05, -D / 2, office);
+    box(0.02, 0.1, D, M.base, W / 2 - 0.01, 0.05, -D / 2, office);
+    // steel frame around the elevator on this side
+    box(0.09, DOOR_H + 0.09, 0.05, M.steel, -DOOR_W / 2 - 0.045, DOOR_H / 2, -0.12, office);
+    box(0.09, DOOR_H + 0.09, 0.05, M.steel, DOOR_W / 2 + 0.045, DOOR_H / 2, -0.12, office);
+    box(DOOR_W + 0.18, 0.09, 0.05, M.steel, 0, DOOR_H + 0.045, -0.12, office);
+    const b7 = canvasTex(128, 64, (g) => {
+      g.fillStyle = '#0b0b0a'; g.fillRect(0, 0, 128, 64);
+      g.fillStyle = '#ffb347'; g.font = 'bold 40px "Archivo Narrow", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('B7', 64, 34);
+    });
+    plane(0.24, 0.12, new THREE.MeshBasicMaterial({ map: b7 }), 0, DOOR_H + 0.25, -0.105, Math.PI, office);
+
+    // ceiling light panels
+    const geo = new THREE.BoxGeometry(1.2, 0.02, 0.6);
+    for (let x = -W / 2 + 2; x <= W / 2 - 1.5; x += 2.5) {
+      for (let z = -2; z >= -D + 1; z -= 2.5) {
+        const p = new THREE.Mesh(geo, M.panel);
+        p.position.set(x, H - 0.005, z);
+        office.add(p);
+      }
     }
-    box(0.23, 0.02 + rnd() * 0.04, 0.3, M.paper, 0.46, 0.76, -0.12, d);
-    const plaque = makePlaque(p);
-    plaque.position.set(-0.48, 1.255, -0.41);
-    d.add(plaque);
 
-    const rec = { p, d, screen, pod, podIndex, slot: si, worker: null, ring: null };
-    // hover ring
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 0.97, 64), new THREE.MeshBasicMaterial({ color: p ? p.color : 0xbcbfb6, transparent: true, opacity: 0, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(0, 0.012, 0.45);
-    d.add(ring);
-    rec.ring = ring;
-    rec.glow = 0;
+    // hallway beyond the far wall
+    const hz = -D - 0.1, hl = 18;
+    box(1.6, 0.04, hl, std(0xd9d8d2, 0.9), hallX, -0.02, hz - hl / 2, office);
+    box(1.7, 0.04, hl, M.ceiling, hallX, 2.42, hz - hl / 2, office);
+    box(0.06, 2.4, hl, M.wall, hallX - 0.83, 1.2, hz - hl / 2, office);
+    box(0.06, 2.4, hl, M.wall, hallX + 0.83, 1.2, hz - hl / 2, office);
+    box(1.6, 2.4, 0.06, M.wall, hallX, 1.2, hz - hl, office);
+    box(0.9, 2.05, 0.04, std(0x3e5a49, 0.6), hallX, 1.03, hz - hl + 0.05, office);
+    for (let z = hz - 1.5; z > hz - hl; z -= 2.2) box(0.9, 0.015, 0.5, M.panel, hallX, 2.4, z, office);
 
-    if (p) {
-      const w = makeWorker(p.color);
-      d.add(w.g);
-      rec.worker = w;
-      rec.next = rnd() * 0.5;
-      rec.burst = 10 + Math.floor(rnd() * 20);
-      rec.press = [0, 0];
-      rec.speed = 0.85 + rnd() * 0.5;
-      rec.phase = rnd() * 10;
-      rec.thinking = 0;
-    } else {
-      // an empty chair, pushed out
-      const chair = new THREE.Group();
-      chair.position.set(0.15, 0, 0.95);
-      chair.rotation.y = 0.5;
-      d.add(chair);
-      box(0.46, 0.07, 0.44, M.chair, 0, 0.45, 0, chair);
-      box(0.44, 0.52, 0.06, M.chair, 0, 0.8, 0.25, chair);
-      cyl(0.025, 0.025, 0.32, M.steelDark, 0, 0.26, 0, chair);
-      cyl(0.26, 0.26, 0.03, M.dark, 0, 0.05, 0, chair);
+    // lighting
+    office.add(new THREE.HemisphereLight(0xffffff, 0x7d8b78, 1.35));
+    office.add(new THREE.AmbientLight(0xffffff, 0.35));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.7);
+    sun.position.set(3, 14, -D / 2 + 4);
+    sun.target.position.set(0, 0, -D / 2);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    const sc = sun.shadow.camera;
+    sc.left = -W / 2 - 1; sc.right = W / 2 + 1; sc.top = D / 2 + 1; sc.bottom = -D / 2 - 1; sc.near = 1; sc.far = 30;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.02;
+    sun.shadow.radius = 4;
+    office.add(sun, sun.target);
+    const entry = new THREE.PointLight(0xffffff, 6, 0, 2);
+    entry.position.set(0, 2.7, -1.5);
+    office.add(entry);
+
+    // far wall sign
+    const sign = canvasTex(1024, 256, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      g.fillStyle = '#2f4a3a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '800 82px Archivo, sans-serif';
+      g.fillText('ONGOING PROJECTS', w / 2, h / 2 - 22);
+      g.font = '500 34px Archivo, sans-serif'; g.fillStyle = '#5b6e62';
+      g.fillText('Department B7  ·  Every project matters equally', w / 2, h / 2 + 52);
+    });
+    plane(5, 1.25, new THREE.MeshBasicMaterial({ map: sign, transparent: true, color: 0xdedede }), -1.5, 2.05, -D + 0.01, 0, office);
+
+    // posters
+    const posters = [
+      ['Keep typing.', '#e8553d'],
+      ['Ship it.\nThen ship it again.', '#3fbf7f'],
+      ['Your project\nmisses you.', '#5aa9e6'],
+      ['Every keystroke\ncounts.', '#f2c14e'],
+    ];
+    posters.forEach(([text, col], i) => {
+      const t = canvasTex(300, 400, (g, w, h) => {
+        g.fillStyle = '#f7f4ea'; g.fillRect(0, 0, w, h);
+        g.fillStyle = col; g.beginPath(); g.arc(w / 2, 150, 90, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#f7f4ea'; g.beginPath(); g.arc(w / 2 + 30, 130, 50, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#1c211e'; g.font = '800 30px Archivo, sans-serif'; g.textAlign = 'center';
+        text.split('\n').forEach((ln, j) => g.fillText(ln, w / 2, 300 + j * 36));
+        g.font = '500 14px Archivo, sans-serif'; g.fillStyle = '#7a7a70'; g.fillText('DEX INDUSTRIES', w / 2, 380);
+      });
+      const left = i % 2 === 0;
+      const x = left ? -W / 2 + 0.02 : W / 2 - 0.02;
+      const z = -4 - Math.floor(i / 2) * 6;
+      const frame = box(0.04, 1.02, 0.78, M.dark, x, 1.65, z, office);
+      void frame;
+      plane(0.7, 0.93, new THREE.MeshBasicMaterial({ map: t, color: 0xe8e8e8 }), x + (left ? 0.025 : -0.025), 1.65, z, left ? Math.PI / 2 : -Math.PI / 2, office);
+    });
+
+    // decor
+    const decor = new THREE.Group();
+    office.add(decor);
+    // water cooler
+    const wx = -W / 2 + 0.5, wz = -1.6;
+    box(0.34, 0.95, 0.34, M.cabinet, wx, 0.475, wz, decor);
+    const jug = cyl(0.15, 0.15, 0.42, new THREE.MeshPhysicalMaterial({ color: 0x9fd3f2, roughness: 0.05, transmission: 0.6, thickness: 0.2, transparent: true, opacity: 0.75 }), wx, 1.16, wz, decor);
+    void jug;
+    // filing cabinets
+    for (let i = 0; i < 4; i++) {
+      const z = -3 - i * 0.62;
+      box(0.55, 1.3, 0.6, M.cabinet, W / 2 - 0.3, 0.65, z, decor);
+      for (let j = 0; j < 4; j++) box(0.01, 0.02, 0.2, M.dark, W / 2 - 0.58, 0.25 + j * 0.3, z, decor);
     }
-    castAll(d);
-    ring.castShadow = false;
-    const hit = box(1.5, 1.6, 1.8, M.hit, 0, 0.8, 0.4, d);
-    hit.castShadow = hit.receiveShadow = false;
-    hit.userData.rec = rec;
-    hit.layers.set(1);
-    hitboxes.push(hit);
-    desks.push(rec);
+    // plants in the corners
+    const plant = (x, z, s = 1) => {
+      cyl(0.22 * s, 0.17 * s, 0.42 * s, M.pot, x, 0.21 * s, z, decor);
+      for (let i = 0; i < 9; i++) {
+        const lf = new THREE.Mesh(new THREE.SphereGeometry(0.16 * s, 8, 6), M.leaf);
+        lf.scale.set(0.5, 1.8, 0.5);
+        lf.position.set(x + Math.sin(i * 2.4) * 0.14 * s, (0.6 + (i % 3) * 0.2) * s, z + Math.cos(i * 2.4) * 0.14 * s);
+        lf.rotation.set(Math.cos(i * 2.4) * 0.5, 0, -Math.sin(i * 2.4) * 0.5);
+        decor.add(lf);
+      }
+    };
+    plant(-W / 2 + 0.6, -D + 0.6, 1.2);
+    plant(W / 2 - 0.6, -D + 0.6, 1.2);
+    plant(-1.3, -0.5);
+    plant(2.1, -0.5);
+    castAll(decor);
+  }
+  plane(0.5, 0.5, new THREE.MeshBasicMaterial({ map: clockTex, transparent: true }), -4.3, 2.35, -0.105, Math.PI, office);
+  const slotProjects = Array.from({ length: nDesks }, () => null);
+  PROJECTS.forEach((p, i) => { slotProjects[(i % nPods) * 4 + Math.floor(i / nPods)] = p; });
+
+  podCenters.forEach((c, podIndex) => {
+    const pod = new THREE.Group();
+    pod.position.set(c.x, 0, c.y);
+    office.add(pod);
+    // partitions
+    box(3.1, 1.15, 0.05, M.fabric, 0, 0.575, 0, pod);
+    box(0.05, 1.15, 1.7, M.fabric, 0, 0.575, 0, pod);
+    box(3.12, 0.03, 0.07, M.trim, 0, 1.165, 0, pod);
+    box(0.07, 0.03, 1.72, M.trim, 0, 1.165, 0, pod);
+    for (const x of [-1.55, 1.55]) box(0.07, 1.18, 0.07, M.trim, x, 0.59, 0, pod);
+
+    SLOTS.forEach(([x, z, ry], si) => {
+      const p = slotProjects[podIndex * 4 + si];
+      const d = new THREE.Group();
+      d.position.set(x, 0, z);
+      d.rotation.y = ry;
+      pod.add(d);
+      box(1.4, 0.035, 0.75, M.deskTop, 0, 0.7225, 0, d);
+      box(1.402, 0.012, 0.752, M.edge, 0, 0.699, 0, d);
+      for (const s of [-1, 1]) box(0.03, 0.7, 0.68, M.deskLeg, s * 0.67, 0.35, 0, d);
+      box(1.3, 0.3, 0.02, M.deskLeg, 0, 0.5, -0.33, d);
+      // monitor
+      box(0.2, 0.03, 0.18, M.beige, 0, 0.755, -0.17, d);
+      cyl(0.03, 0.04, 0.06, M.beige, 0, 0.79, -0.17, d);
+      rbox(0.46, 0.37, 0.36, 0.035, M.beige, 0, 0.99, -0.16, d);
+      rbox(0.32, 0.27, 0.12, 0.03, M.beige, 0, 0.99, -0.36, d);
+      plane(0.28, 0.24, M.vents, 0, 0.99, -0.4205, Math.PI, d);
+      // dark recess around the tube
+      box(0.395, 0.3, 0.01, M.dark, 0, 0.995, 0.017, d);
+      const screen = new Screen(p);
+      const scrMat = new THREE.MeshBasicMaterial({ map: screen.tex, color: p ? new THREE.Color(1.45, 1.45, 1.45) : 0xffffff });
+      const scrMesh = plane(0.37, 0.278, scrMat, 0, 0.995, 0.023, 0, d);
+      const glassMesh = plane(0.37, 0.278, M.glass, 0, 0.995, 0.026, 0, d);
+      // keyboard, mouse, things
+      const kb = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.025, 0.15), [M.keys, M.keys, M.keyTop, M.keys, M.keys, M.keys]);
+      kb.position.set(0, 0.752, 0.2);
+      kb.rotation.x = -0.05;
+      d.add(kb);
+      box(0.06, 0.025, 0.1, M.keys, 0.33, 0.752, 0.2, d);
+      if (rnd() < 0.7) {
+        cyl(0.04, 0.035, 0.1, std(pick(['#f4f2ec', '#2e4a3c', '#b84a35', '#3a5a8c']), 0.5), -0.5, 0.79, 0.05, d);
+      }
+      box(0.23, 0.02 + rnd() * 0.04, 0.3, M.paper, 0.46, 0.76, -0.12, d);
+      const plaque = makePlaque(p);
+      plaque.position.set(-0.48, 1.255, -0.41);
+      d.add(plaque);
+
+      const rec = { p, d, screen, scrMat, scrMesh, glassMesh, file: null, aside: 0, asideT: 0, pod, podIndex, slot: si, worker: null, ring: null };
+      // hover ring
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 0.97, 64), new THREE.MeshBasicMaterial({ color: p ? p.color : 0xbcbfb6, transparent: true, opacity: 0, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(0, 0.012, 0.45);
+      d.add(ring);
+      rec.ring = ring;
+      rec.glow = 0;
+
+      if (p) {
+        const w = makeWorker(p.color);
+        d.add(w.g);
+        rec.worker = w;
+        rec.next = rnd() * 0.5;
+        rec.burst = 10 + Math.floor(rnd() * 20);
+        rec.press = [0, 0];
+        rec.speed = 0.85 + rnd() * 0.5;
+        rec.phase = rnd() * 10;
+        rec.thinking = 0;
+      } else {
+        // an empty chair, pushed out
+        const chair = new THREE.Group();
+        chair.position.set(0.15, 0, 0.95);
+        chair.rotation.y = 0.5;
+        d.add(chair);
+        box(0.46, 0.07, 0.44, M.chair, 0, 0.45, 0, chair);
+        box(0.44, 0.52, 0.06, M.chair, 0, 0.8, 0.25, chair);
+        cyl(0.025, 0.025, 0.32, M.steelDark, 0, 0.26, 0, chair);
+        cyl(0.26, 0.26, 0.03, M.dark, 0, 0.05, 0, chair);
+      }
+      castAll(d);
+      ring.castShadow = false;
+      const hit = box(1.5, 1.6, 1.8, M.hit, 0, 0.8, 0.4, d);
+      hit.castShadow = hit.receiveShadow = false;
+      hit.userData.rec = rec;
+      hit.layers.set(1);
+      hitboxes.push(hit);
+      desks.push(rec);
+    });
   });
-});
-// order desks so the directory and Next follow the project list
-const projectDesks = PROJECTS.map((p) => desks.find((r) => r.p === p));
-const vacantDesks = desks.filter((r) => !r.p);
+  // order desks so the directory and Next follow the project list
+  projectDesks = PROJECTS.map((p) => desks.find((r) => r.p === p));
+  vacantDesks = desks.filter((r) => !r.p);
+  ROOM = [-W / 2 + 0.45, W / 2 - 0.45, -D + 0.45, -0.42];
+  buildLanding();
+}
+
+
+/* ------------------------------------------------------------------ the B7 landing: clock-out reader and directory */
+
+let readerB = null;
+let boardTex = null;
+function buildLanding() {
+  readerB = new Reader(office, 0.95, 1.3, -0.102, 'DEX · TIMEKEEPER B7');
+  readerB.show('CLOCKED IN', 'PRESENT BADGE TO LEAVE');
+  readerB.led('ok');
+  // the floor directory, left of the elevator
+  box(1.58, 1.12, 0.03, M.dark, -2.45, 1.5, -0.115, office);
+  boardTex = canvasTex(1024, 720, () => {});
+  drawBoard();
+  plane(1.5, 1.055, new THREE.MeshBasicMaterial({ map: boardTex, color: 0xe2e2e2 }), -2.45, 1.5, -0.132, Math.PI, office);
+}
+
+function drawBoard() {
+  const g = boardTex.userData.g, w = 1024, h = 720;
+  g.fillStyle = '#f1ede2'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#1f3a2c'; g.fillRect(0, 0, w, 92);
+  g.fillStyle = '#e9e4d6'; g.textBaseline = 'middle';
+  g.font = '800 40px Archivo, sans-serif'; g.fillText('FLOOR DIRECTORY', 36, 48);
+  g.textAlign = 'right'; g.font = '700 22px "Archivo Narrow", sans-serif'; g.fillStyle = '#b9c9bd';
+  g.fillText('SUBLEVEL B7 · ONGOING PROJECTS', w - 36, 50);
+  g.textAlign = 'left';
+  // the list: press the number to go straight to that desk
+  let y = 136;
+  projectDesks.forEach((rec, i) => {
+    const p = rec.p;
+    if (i < 9) {
+      g.strokeStyle = '#1c211e'; g.lineWidth = 2.5; g.strokeRect(36, y - 19, 38, 38);
+      g.fillStyle = '#1c211e'; g.font = '800 22px "Archivo Narrow", sans-serif'; g.textAlign = 'center';
+      g.fillText(String(i + 1), 55, y + 1); g.textAlign = 'left';
+    }
+    g.fillStyle = p.color; g.beginPath(); g.arc(102, y, 9, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#6a6c62'; g.font = '700 20px "Archivo Narrow", sans-serif'; g.fillText(p.code, 124, y + 1);
+    g.fillStyle = '#121513';
+    let size = 28;
+    do { g.font = `800 ${size}px Archivo, sans-serif`; size -= 1; } while (g.measureText(p.name).width > 300 && size > 18);
+    g.fillText(p.name, 196, y + 1);
+    g.fillStyle = '#6a6c62'; g.font = '500 19px Archivo, sans-serif';
+    g.fillText(`${p.status} · pod ${rec.podIndex + 1}`, 196, y + 27);
+    y += 66;
+  });
+  if (vacantDesks.length) {
+    g.fillStyle = '#8a8c82'; g.font = '500 19px Archivo, sans-serif';
+    g.fillText(`${vacantDesks.length} open seat${vacantDesks.length > 1 ? 's' : ''} for the next project`, 36, y);
+  }
+  // the map
+  const mx = 560, my = 120, mw = 428, mh = 440;
+  g.strokeStyle = '#c8c3b4'; g.lineWidth = 2; g.strokeRect(mx, my, mw, mh);
+  // fit the map to the pods and the elevator
+  let x0 = -2, x1 = 2, z0 = 0;
+  podCenters.forEach((c) => { x0 = Math.min(x0, c.x - 2.2); x1 = Math.max(x1, c.x + 2.2); z0 = Math.min(z0, c.y - 2.2); });
+  const s = Math.min((mw - 40) / (x1 - x0), (mh - 70) / -z0);
+  const ox = mx + mw / 2 - ((x0 + x1) / 2) * s, oz = my + 50;
+  const toMap = (x, z) => [ox + x * s, oz - z * s];
+  podCenters.forEach((c) => {
+    const [px, pz] = toMap(c.x, c.y);
+    g.fillStyle = '#d7d2c3'; g.fillRect(px - 1.6 * s, pz - 0.03 * s, 3.2 * s, 0.06 * s + 2); g.fillRect(px - 1, pz - 0.85 * s, 2, 1.7 * s);
+  });
+  desks.forEach((rec) => {
+    rec.d.updateWorldMatrix(true, false);
+    const v = rec.d.localToWorld(new THREE.Vector3(0, 0, 0));
+    const [px, pz] = toMap(v.x, v.z);
+    g.fillStyle = rec.p ? rec.p.color : '#d7d2c3';
+    g.fillRect(px - 0.7 * s, pz - 0.37 * s, 1.4 * s, 0.75 * s);
+    const n = projectDesks.indexOf(rec);
+    if (n >= 0 && n < 9) {
+      g.fillStyle = '#0b0d0c'; g.font = `800 ${Math.round(0.5 * s)}px "Archivo Narrow", sans-serif`; g.textAlign = 'center';
+      g.fillText(String(n + 1), px, pz + 1); g.textAlign = 'left';
+    }
+  });
+  const [ex, ez] = toMap(0, 0);
+  g.fillStyle = '#e8553d'; g.beginPath(); g.arc(ex, ez - 8, 9, 0, Math.PI * 2); g.fill();
+  g.font = '800 17px "Archivo Narrow", sans-serif'; g.textAlign = 'center'; g.fillStyle = '#e8553d';
+  g.fillText('YOU ARE HERE', ex, ez - 30); g.textAlign = 'left';
+  // how to get around
+  g.fillStyle = '#1c211e'; g.fillRect(0, h - 120, w, 120);
+  g.fillStyle = '#e9e4d6'; g.font = '700 22px "Archivo Narrow", sans-serif';
+  const tips = [
+    ['WASD', 'walk'], ['SHIFT', 'hurry'], ['MOUSE', 'look'], ['E / CLICK', 'sit at a desk'],
+    ['1–9', 'go straight to a desk'], ['M', 'sound'], ['ESC', 'pause'],
+  ];
+  let tx = 36, ty = h - 82;
+  for (const [k, v] of tips) {
+    g.font = '800 20px "Archivo Narrow", sans-serif';
+    const kw = g.measureText(k).width + 18;
+    g.font = '500 20px Archivo, sans-serif';
+    const vw = g.measureText(v).width;
+    if (tx + kw + vw + 12 > w - 30) { tx = 36; ty += 44; }
+    g.strokeStyle = '#e9e4d6'; g.lineWidth = 2; g.strokeRect(tx, ty - 16, kw, 32);
+    g.fillStyle = '#e9e4d6'; g.font = '800 20px "Archivo Narrow", sans-serif'; g.fillText(k, tx + 9, ty + 1);
+    g.font = '500 20px Archivo, sans-serif'; g.fillStyle = '#b9b4a5'; g.fillText(v, tx + kw + 10, ty + 1);
+    tx += kw + vw + 40;
+  }
+  boardTex.needsUpdate = true;
+}
+
+/* ------------------------------------------------------------------ the message strip in the car */
+
+const msgTex = canvasTex(512, 56, () => {});
+let msgText = '';
+function setMsg(text) {
+  msgText = text;
+  const g = msgTex.userData.g;
+  g.fillStyle = '#0b0b0a'; g.fillRect(0, 0, 512, 56);
+  g.fillStyle = '#ffb347'; g.shadowColor = '#ff8a1f'; g.shadowBlur = 10;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  let size = 28;
+  do { g.font = `700 ${size}px "Archivo Narrow", sans-serif`; size -= 1; } while (g.measureText(text).width > 490 && size > 12);
+  g.fillText(text, 256, 30);
+  g.shadowBlur = 0;
+  g.fillStyle = 'rgba(0,0,0,0.35)';
+  for (let x = 0; x < 512; x += 3) g.fillRect(x, 0, 1, 56);
+  msgTex.needsUpdate = true;
+}
+setMsg('DEX INDUSTRIES');
+plane(0.5, 0.055, new THREE.MeshBasicMaterial({ map: msgTex, toneMapped: false }), 0, 2.255, 0.024, 0, car);
+
+
+/* ------------------------------------------------------------------ the project file, on the monitor */
+
+// when you sit at a desk the worker rolls aside and the monitor shows that project's file
+const VACANT = {
+  code: 'OPEN', name: 'Open seat', status: 'Vacant', color: '#bcbfb6',
+  tagline: 'The next project sits here.',
+  description: 'Add it to projects.js and seal the vault again. A new worker sits down at this desk, and a fresh empty desk appears whenever the last one fills.',
+  highlights: [], stack: [], links: [],
+};
+function wrapText(g, text, maxW) {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = '';
+  for (const w of words) {
+    const test = line ? line + ' ' + w : w;
+    if (line && g.measureText(test).width > maxW) { lines.push(line); line = w; } else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+function rrect(g, x, y, w, h, r) {
+  g.beginPath();
+  if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h);
+}
+
+class FileView {
+  constructor(rec) {
+    this.rec = rec;
+    this.p = rec.p || VACANT;
+    this.tex = canvasTex(1024, 768, () => {});
+    this.tex.anisotropy = 8;
+    this.g = this.tex.userData.g;
+    this.imgs = rec.screen.imgs;
+    this.shot = 0; this.shotT = 0; this.switchT = 0; this.boot = 0;
+    this.scroll = 0; this.maxScroll = 0;
+    this.hover = null; this.btns = [];
+    this.dirty = true; this.last = -1;
+  }
+  open(t) { this.boot = t; this.switchT = t; this.shotT = 0; this.dirty = true; }
+  shotBy(d, t) {
+    const n = this.imgs.length;
+    if (n < 2) return;
+    this.shot = (this.shot + d + n) % n;
+    this.switchT = t; this.shotT = 0; this.dirty = true;
+  }
+  scrollBy(dy) {
+    const s = clamp(this.scroll + dy, 0, this.maxScroll);
+    if (s !== this.scroll) { this.scroll = s; this.dirty = true; }
+  }
+  setHover(id) { if (id !== this.hover) { this.hover = id; this.dirty = true; } }
+  btnAt(uv) {
+    const x = uv.x * 1024, y = (1 - uv.y) * 768;
+    const b = this.btns.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+    return b ? b.id : null;
+  }
+  label(id) {
+    const b = this.btns.find((b) => b.id === id);
+    return b ? b.title : '';
+  }
+  button(id, text, x, y, w, h, primary, title) {
+    const g = this.g, hot = this.hover === id, acc = this.p.color;
+    rrect(g, x, y, w, h, 8);
+    if (hot) { g.fillStyle = '#eef4ea'; g.fill(); } else if (primary) { g.fillStyle = acc; g.fill(); } else { g.strokeStyle = '#3f6f58'; g.lineWidth = 2; g.stroke(); }
+    g.fillStyle = hot || primary ? '#0b0d0c' : '#cfe9da';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, x + w / 2, y + h / 2 + 1);
+    g.textAlign = 'left';
+    this.btns.push({ id, x, y, w, h, title: title || text });
+  }
+  draw(t, dt) {
+    if (this.imgs.length > 1) {
+      this.shotT += dt;
+      if (this.shotT > 7) this.shotBy(1, t);
+    }
+    const im = this.imgs[this.shot];
+    const ok = im && im.complete && im.naturalWidth;
+    const tall = ok && im.naturalHeight > im.naturalWidth;
+    const age = t - this.switchT;
+    if (tall || age < 0.5 || t - this.boot < 0.7 || (im && !ok)) this.dirty = true;
+    if (!this.dirty || t - this.last < 1 / 30) return;
+    this.last = t;
+    this.dirty = false;
+    const g = this.g, p = this.p, acc = p.color;
+    this.btns = [];
+    g.fillStyle = '#07100c'; g.fillRect(0, 0, 1024, 768);
+    // header
+    g.fillStyle = acc; g.fillRect(0, 0, 1024, 70);
+    g.fillStyle = '#0b0d0c'; g.textBaseline = 'middle'; g.textAlign = 'left';
+    g.font = '700 26px "Archivo Narrow", sans-serif';
+    g.fillText(p.code, 28, 37);
+    const cw = g.measureText(p.code).width;
+    g.textAlign = 'right'; g.font = '700 22px "Archivo Narrow", sans-serif';
+    const st = `● ${String(p.status).toUpperCase()}`;
+    g.fillText(st, 996, 37);
+    const sw = g.measureText(st).width;
+    g.textAlign = 'left';
+    let size = 34;
+    const nameW = 1024 - 28 - cw - 22 - sw - 50;
+    do { g.font = `800 ${size}px Archivo, sans-serif`; size -= 1; } while (g.measureText(p.name.toUpperCase()).width > nameW && size > 18);
+    g.fillText(p.name.toUpperCase(), 28 + cw + 22, 38);
+
+    const top = 94, bottom = 664;
+    let x0 = 32;
+    if (this.imgs.length) {
+      const px = 28, py = top, pw = 440, ph = bottom - top - 48;
+      rrect(g, px, py, pw, ph, 10); g.fillStyle = '#020504'; g.fill();
+      g.save(); rrect(g, px, py, pw, ph, 10); g.clip();
+      if (ok) {
+        const k = tall ? pw / im.naturalWidth : Math.min(pw / im.naturalWidth, ph / im.naturalHeight);
+        const w = im.naturalWidth * k, h = im.naturalHeight * k;
+        let y = py + (ph - h) / 2;
+        if (tall) y = py - Math.max(0, h - ph) * ease(clamp((age - 1.2) / 5, 0, 1));
+        g.globalAlpha = clamp(age / 0.35, 0, 1);
+        g.drawImage(im, px + (pw - w) / 2, y, w, h);
+        g.globalAlpha = 1;
+      } else {
+        g.fillStyle = '#3f6f58'; g.font = '600 20px ui-monospace, Menlo, monospace'; g.textAlign = 'center';
+        g.fillText('LOADING…', px + pw / 2, py + ph / 2); g.textAlign = 'left';
+      }
+      g.restore();
+      const n = this.imgs.length, cy = bottom - 38;
+      if (n > 1) {
+        g.font = '800 30px Archivo, sans-serif';
+        this.button('prevShot', '‹', px, cy, 52, 38, false, 'Previous screenshot');
+        this.button('nextShot', '›', px + pw - 52, cy, 52, 38, false, 'Next screenshot');
+        for (let i = 0; i < n; i++) {
+          g.fillStyle = i === this.shot ? acc : '#2c4a3b';
+          g.beginPath(); g.arc(px + pw / 2 + (i - (n - 1) / 2) * 20, cy + 19, 5.5, 0, Math.PI * 2); g.fill();
+        }
+      }
+      x0 = 500;
+    }
+    // the words, scrollable with the wheel
+    const tw = 1024 - x0 - 44;
+    g.save(); g.beginPath(); g.rect(x0 - 4, top, 1024 - x0 - 16, bottom - top); g.clip();
+    let y = top + 4 - this.scroll;
+    g.textBaseline = 'top';
+    g.fillStyle = '#eef7f1'; g.font = '700 30px Archivo, sans-serif';
+    for (const ln of wrapText(g, p.tagline, tw)) { g.fillText(ln, x0, y); y += 38; }
+    y += 14;
+    g.fillStyle = '#a8c8b6'; g.font = '400 21px Archivo, sans-serif';
+    for (const ln of wrapText(g, p.description, tw)) { g.fillText(ln, x0, y); y += 31; }
+    y += 18;
+    g.font = '400 20px Archivo, sans-serif';
+    for (const hl of p.highlights || []) {
+      g.fillStyle = acc; g.fillRect(x0, y + 12, 12, 3);
+      g.fillStyle = '#dcefe4';
+      for (const ln of wrapText(g, hl, tw - 28)) { g.fillText(ln, x0 + 28, y); y += 29; }
+      y += 5;
+    }
+    y += 14;
+    g.font = '700 17px "Archivo Narrow", sans-serif';
+    let cx = x0;
+    for (const s of p.stack || []) {
+      const label = String(s).toUpperCase();
+      const w = g.measureText(label).width + 24;
+      if (cx + w > x0 + tw) { cx = x0; y += 38; }
+      rrect(g, cx, y, w, 30, 15); g.strokeStyle = '#3f6f58'; g.lineWidth = 1.5; g.stroke();
+      g.fillStyle = '#9fd0b6'; g.fillText(label, cx + 12, y + 7);
+      cx += w + 8;
+    }
+    if ((p.stack || []).length) y += 46;
+    if (p.draft) {
+      g.fillStyle = '#7d9186'; g.font = 'italic 400 18px Archivo, sans-serif';
+      for (const ln of wrapText(g, 'Placeholder text. Write the real description in projects.js, then seal the vault again.', tw)) { g.fillText(ln, x0, y); y += 25; }
+    }
+    g.restore();
+    this.maxScroll = Math.max(0, y + this.scroll - top - (bottom - top) + 10);
+    if (this.maxScroll > 0) {
+      const trackH = bottom - top, barH = Math.max(40, trackH * trackH / (trackH + this.maxScroll));
+      g.fillStyle = '#16271f'; g.fillRect(1006, top, 6, trackH);
+      g.fillStyle = '#3f6f58'; g.fillRect(1006, top + (trackH - barH) * (this.scroll / this.maxScroll), 6, barH);
+    }
+    // footer: open the project, other desks, stand up
+    g.fillStyle = '#0c1813'; g.fillRect(0, 684, 1024, 84);
+    let bx = 28;
+    g.font = '700 20px Archivo, sans-serif';
+    (p.links || []).filter((l) => /^https?:\/\//.test(l.url)).slice(0, 2).forEach((l, i) => {
+      let text = l.label + '  ↗';
+      while (g.measureText(text).width > 300 && text.length > 6) text = text.slice(0, -4) + '…↗';
+      const w = Math.min(340, g.measureText(text).width + 40);
+      this.button('link:' + i, text, bx, 702, w, 50, i === 0, l.label);
+      bx += w + 12;
+    });
+    g.font = '700 18px "Archivo Narrow", sans-serif';
+    const right = [['stand', 'STAND UP  (E)', 'Stand up'], ['nextDesk', 'NEXT DESK  ›', 'Next desk'], ['prevDesk', '‹  PREV', 'Previous desk']];
+    let rx = 996;
+    for (const [id, text, title] of right) {
+      const w = g.measureText(text).width + 34;
+      rx -= w;
+      if (rx < bx + 10) break;
+      this.button(id, text, rx, 702, w, 50, false, title);
+      rx -= 10;
+    }
+    // the tube: power-on flash, scanlines, curved edges
+    const boot = clamp((t - this.boot) / 0.55, 0, 1);
+    if (boot < 1) {
+      g.fillStyle = `rgba(0,0,0,${1 - boot})`; g.fillRect(0, 0, 1024, 768);
+      g.fillStyle = `rgba(210,255,230,${(1 - boot) * 0.6})`; g.fillRect(0, 384 - 3 - (1 - boot) * 0, 1024, 6 * boot + 2);
+    }
+    g.fillStyle = 'rgba(0,0,0,0.07)';
+    for (let yy = 0; yy < 768; yy += 3) g.fillRect(0, yy, 1024, 1);
+    const vg = g.createRadialGradient(512, 384, 300, 512, 384, 680);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.38)');
+    g.fillStyle = vg; g.fillRect(0, 0, 1024, 768);
+    this.tex.needsUpdate = true;
+  }
+}
+
+/* ------------------------------------------------------------------ audio, all made in the browser */
 
 /* ------------------------------------------------------------------ audio, all made in the browser */
 
@@ -1119,6 +1676,10 @@ function tone(freq, dur, vol, type = 'sine', when = 0) {
 const sfx = {
   ding() { tone(1318.5, 2.2, 0.16); tone(2637, 1.2, 0.03); tone(1046.5, 2.6, 0.14, 'sine', 0.38); tone(2093, 1.4, 0.025, 'sine', 0.38); },
   beep() { tone(1760, 0.12, 0.06, 'square'); },
+  chirp() { tone(1568, 0.08, 0.05, 'square'); tone(2093, 0.12, 0.05, 'square', 0.1); },
+  grant() { tone(880, 0.25, 0.07); tone(1318.5, 0.5, 0.07, 'sine', 0.16); },
+  deny() { tone(196, 0.16, 0.08, 'square'); tone(196, 0.22, 0.08, 'square', 0.22); },
+  tick() { tone(2600, 0.025, 0.012, 'square'); },
   thunk() {
     if (!A.ctx) return;
     tone(70, 0.5, 0.35, 'sine');
@@ -1169,21 +1730,28 @@ function keyClick(vol, pan) {
   const og = ctx.createGain(); og.gain.setValueAtTime(vol * 0.5, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
   o.connect(og).connect(A.office); o.start(t); o.stop(t + 0.04);
 }
-function setSound(on) {
-  A.on = on;
-  $('soundBtn').textContent = on ? 'Sound on' : 'Sound off';
-  $('soundBtn').setAttribute('aria-pressed', String(on));
-  if (A.ctx) ramp(A.master.gain, on ? 0.9 : 0, 0.3);
-}
 
 /* ------------------------------------------------------------------ the player */
 
-const player = { pos: new THREE.Vector3(0, 1.6, 1.55), yaw: 0, pitch: -0.03 };
-let mode = 'gate'; // gate, intro, free, tween, desk
+const BASE_FOV = touch ? 70 : 62;
+const player = { pos: new THREE.Vector3(-0.35, 1.6, -3.7), yaw: Math.PI, pitch: -0.04 };
+{
+  const a = lookAngles(player.pos, new THREE.Vector3(0.35, 1.45, 0));
+  player.yaw = a.yaw; player.pitch = a.pitch;
+}
+let mode = 'start'; // start, free, scan, code, verifying, granted, remember, ride, tween, seated, confirmOut, out
 let tween = null;
-let walkPhase = 0;
-let shake = 0;
+let focusBase = null; // the view you are locked to at a reader or a monitor, with a little room to look around
+const lookOff = { y: 0, p: 0 };
+let fovTarget = BASE_FOV;
+let walkPhase = 0, stepCount = 0;
+let shake = 0, jolt = 0;
+let unlocked = false;
+let current = null;
+let activeReader = null;
+const vel = new THREE.Vector2();
 const keys = new Set();
+const stick = { x: 0, y: 0 };
 
 function lookAngles(from, to) {
   const d = to.clone().sub(from);
@@ -1191,167 +1759,335 @@ function lookAngles(from, to) {
 }
 function flyTo(pos, look, dur, done) {
   const a = lookAngles(pos, look);
-  tween = { t: 0, dur: reduced ? Math.min(dur, 0.4) : dur, from: player.pos.clone(), to: pos.clone(), y0: player.yaw, dy: wrapAngle(a.yaw - player.yaw), p0: player.pitch, p1: a.pitch, done };
+  tween = { t: 0, dur: reduced ? Math.min(dur, 0.35) : dur, from: player.pos.clone(), to: pos.clone(), y0: player.yaw, dy: wrapAngle(a.yaw - player.yaw), p0: player.pitch, p1: a.pitch, done };
 }
-const ROOM = { x0: -W / 2 + 0.45, x1: W / 2 - 0.45, z0: -D + 0.45, z1: -0.5 };
-function collide(v) {
-  v.x = clamp(v.x, ROOM.x0, ROOM.x1);
-  v.z = clamp(v.z, ROOM.z0, ROOM.z1);
-  for (const c of podCenters) {
-    const dx = v.x - c.x, dz = v.z - c.y;
-    const hx = 1.9, hz = 1.75;
-    if (Math.abs(dx) < hx && Math.abs(dz) < hz) {
-      const px = hx - Math.abs(dx), pz = hz - Math.abs(dz);
-      if (px < pz) v.x = c.x + Math.sign(dx || 1) * hx; else v.z = c.y + Math.sign(dz || 1) * hz;
-    }
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = (ok) => new Promise((r) => { const f = () => (ok() ? r() : setTimeout(f, 50)); f(); });
+
+// where you can stand: the lobby (around the reception desk and plants), the doorway when the
+// doors are open, the car, and the office floor (around the pods)
+const R = { lobby: [-4.1, 4.1, -8.6, -0.42], door: [-0.36, 0.36, -0.7, 0.5], car: [-0.72, 0.72, 0.25, 1.92] };
+const inR = (r, x, z) => x > r[0] && x < r[1] && z > r[2] && z < r[3];
+function walkable(x, z) {
+  if (inR(R.car, x, z)) return true;
+  if (inR(R.door, x, z)) return doorOpen > 0.75;
+  if (!office.visible) {
+    if (!inR(R.lobby, x, z)) return false;
+    if (Math.abs(x) < 1.62 && Math.abs(z + 5.6) < 0.67) return false;
+    for (const px of [-3.6, 3.6]) if (Math.hypot(x - px, z + 2.4) < 0.62) return false;
+    return true;
   }
-  return v;
+  if (!inR(ROOM, x, z)) return false;
+  for (const c of podCenters) if (Math.abs(x - c.x) < 1.9 && Math.abs(z - c.y) < 1.75) return false;
+  return true;
 }
-function deskView(rec) {
-  rec.d.updateWorldMatrix(true, false);
-  // keep the monitor clear of the file: left of it on wide screens, above it on phones
-  const wide = innerWidth > 600;
-  const pos = rec.d.localToWorld(wide ? new THREE.Vector3(0.62, 1.48, 1.5) : new THREE.Vector3(0.75, 1.75, 1.45));
-  const look = rec.d.localToWorld(wide ? new THREE.Vector3(0.38, 0.98, -0.1) : new THREE.Vector3(0, 0.45, -0.15));
-  return { pos, look };
+function move(dx, dz) {
+  const p = player.pos;
+  if (walkable(p.x + dx, p.z + dz)) { p.x += dx; p.z += dz; return; }
+  if (walkable(p.x + dx, p.z)) { p.x += dx; vel.y *= 0.5; return; }
+  if (walkable(p.x, p.z + dz)) { p.z += dz; vel.x *= 0.5; return; }
+  vel.set(0, 0);
 }
-function standView(rec) {
-  rec.d.updateWorldMatrix(true, false);
-  const pos = collide(rec.d.localToWorld(new THREE.Vector3(0, 1.6, 2.4)));
-  pos.y = 1.6;
-  const look = rec.d.localToWorld(new THREE.Vector3(0, 0.9, 0));
-  return { pos, look };
-}
-
-/* ------------------------------------------------------------------ interface */
-
-let current = null;
-function fillFile(rec) {
-  const p = rec.p || {
-    code: 'OPEN', name: 'Open seat', status: 'Vacant', color: '#bcbfb6',
-    tagline: 'The next project sits here.',
-    description: 'Add an entry to office/projects.js and a new worker takes this desk. A fresh empty desk appears whenever the last one fills up.',
-    highlights: [], stack: [], links: [],
-  };
-  const f = $('file');
-  f.style.setProperty('--acc', p.color);
-  $('fileCode').textContent = p.code;
-  $('fileStatus').textContent = p.status;
-  $('fileName').textContent = p.name;
-  $('fileTag').textContent = p.tagline;
-  $('fileDesc').textContent = p.description;
-  const ul = $('fileList');
-  ul.replaceChildren(...(p.highlights || []).map((h) => Object.assign(document.createElement('li'), { textContent: h })));
-  ul.hidden = !ul.children.length;
-  $('fileStack').replaceChildren(...(p.stack || []).map((s) => Object.assign(document.createElement('span'), { textContent: s })));
-  $('fileLinks').replaceChildren(...(p.links || []).filter((l) => /^https?:\/\//.test(l.url)).map((l) => {
-    const a = document.createElement('a');
-    a.href = l.url; a.textContent = l.label; a.target = '_blank'; a.rel = 'noopener';
-    return a;
-  }));
-  $('fileDraft').hidden = !p.draft;
-  const shots = $('fileShots');
-  shots.replaceChildren(...(p.shots || []).map((src) => {
-    const im = document.createElement('img');
-    im.src = src; im.alt = `${p.name} screenshot`; im.loading = 'lazy';
-    return im;
-  }));
-  shots.hidden = !shots.children.length;
-  shots.scrollLeft = 0;
-}
-function openFile(rec) {
-  current = rec;
-  fillFile(rec);
-  const f = $('file');
-  f.hidden = false;
-  requestAnimationFrame(() => f.classList.add('open'));
-  if (rec.p) history.replaceState(null, '', '#' + rec.p.id);
-}
-function closeFile(stepBack = true) {
-  const f = $('file');
-  f.classList.remove('open');
-  setTimeout(() => { if (!f.classList.contains('open')) f.hidden = true; }, 600);
-  history.replaceState(null, '', location.pathname + location.search);
-  if (stepBack && current && mode === 'desk') {
-    const v = standView(current);
-    mode = 'tween';
-    flyTo(v.pos, v.look, 1.1, () => { mode = 'free'; });
-  }
-  current = null;
-}
-function goToDesk(rec) {
-  closeDir();
-  if (current && current !== rec) closeFile(false);
-  const v = deskView(rec);
-  mode = 'tween';
-  const dist = player.pos.distanceTo(v.pos);
-  flyTo(v.pos, v.look, clamp(dist / 3.2, 1.1, 3.2), () => { mode = 'desk'; openFile(rec); });
-}
-function step(dir) {
-  const list = projectDesks.concat(vacantDesks.slice(0, 1));
-  const i = list.indexOf(current);
-  goToDesk(list[(i + dir + list.length) % list.length]);
+function footstep() {
+  if (!A.ctx || !A.on) return;
+  const hard = !office.visible && player.pos.z < -0.42;
+  if (hard) { noiseHit(0.05, 3200, 0.035); tone(160 + Math.random() * 30, 0.05, 0.03); } else noiseHit(0.09, 380 + Math.random() * 120, 0.08);
 }
 
-function buildDirectory() {
-  const items = projectDesks.map((rec) => {
-    const li = document.createElement('li');
-    const b = document.createElement('button');
-    const dot = document.createElement('i');
-    dot.style.background = rec.p.color;
-    const mid = document.createElement('span');
-    const name = document.createElement('b'); name.textContent = rec.p.name;
-    const tag = document.createElement('small'); tag.textContent = rec.p.tagline;
-    mid.append(name, tag);
-    const st = document.createElement('em'); st.textContent = rec.p.status;
-    b.append(dot, mid, st);
-    b.addEventListener('click', () => goToDesk(rec));
-    li.append(b);
-    return li;
+/* ------------------------------------------------------------------ what you are looking at */
+
+const ray = new THREE.Raycaster();
+ray.layers.enable(1);
+const ndc = new THREE.Vector2();
+function castFrom(nx, ny, objs, far) {
+  ndc.set(nx, ny);
+  ray.setFromCamera(ndc, camera);
+  ray.far = far;
+  return ray.intersectObjects(objs, false)[0] || null;
+}
+function findTarget(nx, ny) {
+  if (mode !== 'free') return null;
+  const objs = office.visible ? (readerB ? [readerB.hit, ...hitboxes] : hitboxes) : [readerL.hit];
+  const h = castFrom(nx, ny, objs, 3.6);
+  if (!h) return null;
+  const rd = h.object.userData.reader;
+  if (rd) return h.distance < 2.4 ? { reader: rd } : null;
+  return { rec: h.object.userData.rec };
+}
+function screenBtn(nx, ny) {
+  if (!current || !current.file) return null;
+  const h = castFrom(nx, ny, [current.scrMesh], 3);
+  return h ? current.file.btnAt(h.uv) : null;
+}
+function readerBtn(rd, nx, ny) {
+  const h = castFrom(nx, ny, [rd.lcd], 3);
+  return h ? rd.btnAt(h.uv) : -1;
+}
+
+/* ------------------------------------------------------------------ on-screen words, kept to a minimum */
+
+const reticle = $('reticle'), promptEl = $('prompt');
+let promptKey = '';
+const KEYCAP = (k) => (touch || !k ? '' : `<kbd>${k}</kbd>`);
+function setPrompt(title, action, key = 'E') {
+  const k = title + '|' + action;
+  if (k === promptKey) return;
+  promptKey = k;
+  reticle.classList.toggle('hot', !!(title || action));
+  promptEl.classList.toggle('on', !!(title || action));
+  if (!title && !action) return;
+  $('promptTitle').textContent = title;
+  $('promptAct').innerHTML = action ? `${KEYCAP(key)}${action.replace(/[<>&]/g, '')}` : '';
+}
+let toastTimer = 0;
+function toast(text, ms = 2200) {
+  const el = $('toast');
+  clearTimeout(toastTimer);
+  el.textContent = text;
+  el.classList.add('on');
+  toastTimer = setTimeout(() => el.classList.remove('on'), ms);
+}
+function setSound(on) {
+  A.on = on;
+  if (A.ctx) ramp(A.master.gain, on ? 0.9 : 0, 0.3);
+}
+
+/* ------------------------------------------------------------------ the reader: badge, code, door */
+
+const codeForm = $('codeForm'), codeInput = $('code');
+let vaultOk = false;
+V.ready.then(() => {
+  vaultOk = true;
+  drawCard(V.badge());
+}).catch(() => {
+  readerL.show('READER OFFLINE', 'VAULT NOT FOUND');
+  readerL.led('deny');
+});
+if (!V.cryptoOk()) { readerL.show('READER ERROR', 'OPEN OVER HTTPS'); readerL.led('deny'); }
+
+function focusOn(rd, then) {
+  focusBase = null;
+  activeReader = rd;
+  const pos = rd.front(touch ? 0.62 : 0.56, touch ? 0.08 : 0.05);
+  const look = rd.center();
+  if (touch) look.y += 0.04;
+  fovTarget = 46;
+  flyTo(pos, look, 0.75, () => {
+    focusBase = { yaw: player.yaw, pitch: player.pitch, ry: 0.22, rp: 0.16 };
+    lookOff.y = lookOff.p = 0;
+    then && then();
   });
-  if (vacantDesks.length) {
-    const li = document.createElement('li');
-    const b = document.createElement('button');
-    const dot = document.createElement('i'); dot.style.background = '#55594f';
-    const mid = document.createElement('span');
-    const name = document.createElement('b'); name.textContent = 'Open seats';
-    const tag = document.createElement('small'); tag.textContent = `${vacantDesks.length} empty desk${vacantDesks.length > 1 ? 's' : ''} for the next project`;
-    mid.append(name, tag);
-    b.append(dot, mid, document.createElement('em'));
-    b.addEventListener('click', () => goToDesk(vacantDesks[0]));
-    li.append(b);
-    items.push(li);
+}
+function leaveFocus(after) {
+  const rd = activeReader;
+  focusBase = null;
+  fovTarget = BASE_FOV;
+  mode = 'tween';
+  const pos = rd.front(1.15, 0.3);
+  pos.y = 1.6;
+  const look = office.visible ? new THREE.Vector3(pos.x - 1.2, 1.4, pos.z - 4) : new THREE.Vector3(0, 1.3, 0.6);
+  flyTo(pos, look, 0.9, () => { mode = 'free'; after && after(); });
+  activeReader = null;
+}
+function who() {
+  const b = V.badge();
+  return `${String(b.name || 'STAFF').toUpperCase()}${b.number ? ' · ' + b.number : ''}`;
+}
+
+async function scan(rd) {
+  mode = 'scan';
+  badgePose = 'pad';
+  padReader = rd;
+  if (touch && rd === readerL && !V.hasSaved()) { codeInput.value = ''; codeInput.focus({ preventScroll: true }); }
+  focusOn(rd);
+  await wait(reduced ? 150 : 520);
+  sfx.beep();
+  rd.led('busy');
+  rd.reading = 1;
+  rd.show('READING BADGE', '· · ·');
+  await wait(reduced ? 250 : 1050);
+  rd.reading = 0;
+  if (rd === readerB) return confirmOut();
+  if (!vaultOk || !V.cryptoOk()) {
+    sfx.deny(); rd.led('deny');
+    rd.show(vaultOk ? 'READER ERROR' : 'READER OFFLINE', vaultOk ? 'OPEN OVER HTTPS' : 'VAULT NOT FOUND');
+    badgePose = 'hand';
+    await wait(1800);
+    return leaveFocus();
   }
-  $('dirList').replaceChildren(...items);
+  sfx.chirp();
+  if (V.hasSaved()) {
+    rd.show(who(), 'VERIFYING…');
+    try {
+      const data = await V.unlockSaved();
+      await wait(500);
+      return grant(data, false);
+    } catch (e) { /* the saved key no longer fits: ask for the code */ }
+  }
+  badgePose = 'low';
+  mode = 'code';
+  rd.led('wait');
+  if (Date.now() < V.attempts.lockedUntil) showLock();
+  else rd.show(who(), '', { entry: true });
+  codeInput.value = '';
+  codeInput.focus({ preventScroll: true });
 }
-function openDir() { $('dir').hidden = false; $('dirBtn').setAttribute('aria-expanded', 'true'); }
-function closeDir() { $('dir').hidden = true; $('dirBtn').setAttribute('aria-expanded', 'false'); }
 
-let capTimer = 0;
-function caption(text, ms = 3200) {
-  const c = $('caption');
-  clearTimeout(capTimer);
-  if (!text) { c.classList.remove('on'); return; }
-  c.textContent = text;
-  c.classList.add('on');
-  capTimer = setTimeout(() => c.classList.remove('on'), ms);
+function cancelCode() {
+  if (mode !== 'code') return;
+  codeInput.value = '';
+  codeInput.blur();
+  clearInterval(lockTimer);
+  readerL.led('idle');
+  readerL.show('PRESENT BADGE', '');
+  badgePose = 'hand';
+  leaveFocus();
 }
 
-function tickClock() {
-  const now = new Date();
-  $('clock').textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+let lockTimer = 0;
+function showLock() {
+  clearInterval(lockTimer);
+  const tick = () => {
+    const s = Math.ceil((V.attempts.lockedUntil - Date.now()) / 1000);
+    if (mode !== 'code') { clearInterval(lockTimer); return; }
+    if (s <= 0) {
+      clearInterval(lockTimer);
+      readerL.led('wait');
+      readerL.show(who(), '', { entry: true });
+      return;
+    }
+    readerL.led('deny');
+    readerL.show('READER LOCKED', `TRY AGAIN IN ${s}S`);
+  };
+  tick();
+  lockTimer = setInterval(tick, 500);
+}
+
+codeInput.addEventListener('input', () => {
+  if (mode !== 'code') return;
+  if (Date.now() < V.attempts.lockedUntil) { codeInput.value = ''; return; }
+  if (!readerL.entry) { readerL.led('wait'); readerL.show(who(), '', { entry: true }); }
+  readerL.dirty = true;
+  sfx.tick();
+});
+codeInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { e.preventDefault(); cancelCode(); }
+});
+codeInput.addEventListener('blur', () => {
+  // keep typing going to the reader while it is waiting for the code
+  if (mode === 'code' && !touch) setTimeout(() => { if (mode === 'code') codeInput.focus({ preventScroll: true }); }, 0);
+});
+codeForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  submitCode();
+});
+
+async function submitCode() {
+  if (mode !== 'code') return;
+  const code = codeInput.value;
+  if (!code.trim()) return;
+  if (Date.now() < V.attempts.lockedUntil) { showLock(); return; }
+  mode = 'verifying';
+  sfx.beep();
+  readerL.led('busy');
+  let n = 0;
+  const dots = setInterval(() => readerL.show('VERIFYING', '· '.repeat((n++ % 4) + 1).trim()), 160);
+  try {
+    const data = await V.unlock(code);
+    clearInterval(dots);
+    codeInput.value = '';
+    codeInput.blur();
+    V.attempts.clear();
+    grant(data, true);
+  } catch (err) {
+    clearInterval(dots);
+    codeInput.value = '';
+    mode = 'code';
+    const r = V.attempts.fail();
+    sfx.deny();
+    jolt = 1;
+    if (r.until) { showLock(); return; }
+    readerL.led('deny');
+    readerL.show('ACCESS DENIED', `${r.left} TR${r.left === 1 ? 'Y' : 'IES'} LEFT`);
+    setTimeout(() => {
+      if (mode === 'code' && !codeInput.value && readerL.l1 === 'ACCESS DENIED') { readerL.led('wait'); readerL.show(who(), '', { entry: true }); }
+    }, 1700);
+  }
+}
+
+async function grant(data, ask) {
+  mode = 'granted';
+  unlocked = true;
+  const b = V.badge();
+  readerL.led('ok');
+  sfx.grant();
+  readerL.show(`WELCOME BACK, ${String(b.name || 'STAFF').toUpperCase()}`, `CLOCKED IN ${nowText()}`);
+  badgePose = 'low';
+  await wait(80);
+  buildOffice(data.projects || []);
+  await wait(reduced ? 400 : 1500);
+  if (ask) {
+    mode = 'remember';
+    readerL.show('STAY CLOCKED IN HERE?', '', { btns: ['YES', 'NO'] });
+    return;
+  }
+  openElevator();
+}
+function chooseRemember(yes) {
+  if (mode !== 'remember') return;
+  if (yes) V.remember();
+  sfx.beep();
+  readerL.show(yes ? 'THIS TERMINAL' : 'CODE NEEDED', yes ? 'WILL REMEMBER YOU' : 'ON EVERY VISIT');
+  openElevator();
+}
+async function openElevator() {
+  mode = 'tween';
+  badgePose = 'low';
+  leaveFocus();
+  await wait(700);
+  callMat.color.setRGB(1.6, 1.15, 0.5);
+  sfx.ding();
+  await wait(900);
+  doorTarget = 1;
+  sfx.doors(2.2);
+  setTimeout(() => { readerL.show(`CLOCKED IN ${nowText()}`, 'ELEVATOR IS WAITING'); }, 2500);
+}
+
+/* ------------------------------------------------------------------ clocking out on B7 */
+
+function confirmOut() {
+  sfx.chirp();
+  mode = 'confirmOut';
+  badgePose = 'low';
+  readerB.led('wait');
+  readerB.show('CLOCK OUT NOW?', '', { btns: ['YES', 'NO'] });
+}
+function chooseOut(yes) {
+  if (mode !== 'confirmOut') return;
+  if (!yes) {
+    sfx.beep();
+    readerB.led('ok');
+    readerB.show('HAVE A GOOD SHIFT', '');
+    setTimeout(() => readerB.show('CLOCKED IN', 'PRESENT BADGE TO LEAVE'), 2600);
+    leaveFocus();
+    return;
+  }
+  mode = 'out';
+  V.forget();
+  sfx.grant();
+  readerB.led('ok');
+  readerB.show(`CLOCKED OUT ${nowText()}`, 'SEE YOU TOMORROW');
+  if (A.ctx) ramp(A.master.gain, 0, 2.2);
+  setTimeout(() => $('fade').classList.add('on'), 1500);
+  setTimeout(() => {
+    history.replaceState(null, '', location.pathname + location.search);
+    location.reload();
+  }, 2900);
 }
 
 /* ------------------------------------------------------------------ the ride down */
 
-let introToken = 0;
-// where you stand after stepping out: phones in portrait aim at the first pod so a desk is in view
-const startSpot = innerWidth < innerHeight
-  ? { pos: new THREE.Vector3(-0.6, 1.6, -3.0), look: new THREE.Vector3(podCenters[0].x, 0.9, podCenters[0].y + 1.2) }
-  : { pos: new THREE.Vector3(0, 1.6, -3.4), look: new THREE.Vector3(0, 1.0, podCenters[0].y) };
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const until = (ok) => new Promise((r) => { const f = () => (ok() ? r() : setTimeout(f, 50)); f(); });
-
+let rideToken = 0;
 function arriveOffice() {
   scene.fog = new THREE.Fog(0xdfe3dc, 16, 46);
   lobby.visible = false;
@@ -1360,27 +2096,18 @@ function arriveOffice() {
   drawIndicator();
   lit = 7; drawButtons();
 }
-function enterFree() {
-  mode = 'free';
-  caption('');
-  $('hud').hidden = false;
-  const hint = $('hint');
-  if (matchMedia('(pointer: coarse)').matches) hint.textContent = 'Drag to look around · Tap the floor to walk · Tap a desk to read its file';
-  hint.hidden = false;
-  hint.classList.remove('fade');
-  setTimeout(() => hint.classList.add('fade'), 9000);
-  canvas.focus({ preventScroll: true });
-}
-
 async function ride() {
-  const my = ++introToken;
-  const alive = () => my === introToken;
-  mode = 'intro';
-  caption('Main lobby', 2200);
-  await wait(1700); if (!alive()) return;
+  const my = ++rideToken;
+  const alive = () => my === rideToken;
+  mode = 'ride';
+  badgePose = 'low';
+  vel.set(0, 0);
+  flyTo(new THREE.Vector3(0, 1.6, 1.45), new THREE.Vector3(0, 1.55, -3), 1.4);
+  await wait(1000); if (!alive()) return;
   lit = 7; drawButtons(); sfx.beep();
-  caption('Going down to B7', 2600);
-  await wait(800); if (!alive()) return;
+  setMsg('GOING DOWN · SUBLEVEL B7');
+  toast(touch ? 'Tap twice to skip the ride' : 'Space skips the ride', 3000);
+  await wait(700); if (!alive()) return;
   doorTarget = 0; sfx.doors(2.2);
   await until(() => doorOpen <= 0); if (!alive()) return;
   await wait(150); if (!alive()) return;
@@ -1394,8 +2121,9 @@ async function ride() {
     await wait(i === 1 ? 900 : 780); if (!alive()) return;
     floorShown = FLOORS[i]; drawIndicator();
     tone(880, 0.05, 0.015);
-    if (i === 3) caption('Your work is important. It is never finished.', 3600);
-    if (i === 4) flicker = 0.6;
+    if (i === 2) setMsg('YOUR WORK IS IMPORTANT');
+    if (i === 4) { setMsg('IT IS NEVER FINISHED'); flicker = 0.6; }
+    if (i === 6) setMsg('NOW ARRIVING · SUBLEVEL B7');
   }
   if (A.ctx) { ramp(A.lift.gain, 0, 1.2); A.liftSaw.frequency.linearRampToValueAtTime(30, A.ctx.currentTime + 1.2); }
   shake = 0.35;
@@ -1403,168 +2131,344 @@ async function ride() {
   shake = 0;
   floorArrow = ''; drawIndicator();
   sfx.ding();
-  await wait(1000); if (!alive()) return;
+  setMsg('B7 · DEPARTMENT OF ONGOING PROJECTS');
+  await wait(900); if (!alive()) return;
   doorTarget = 1; sfx.doors(2.4);
   if (A.ctx) { ramp(A.office.gain, 1, 2.4); A.muffle.frequency.setTargetAtTime(16000, A.ctx.currentTime + 0.3, 0.8); }
-  caption('Sublevel B7 · Department of Ongoing Projects', 3400);
-  await until(() => doorOpen >= 0.85); if (!alive()) return;
-  mode = 'tween';
-  flyTo(startSpot.pos, startSpot.look, 3.4, () => enterFree());
+  await until(() => doorOpen >= 0.6); if (!alive()) return;
+  arrived();
 }
-
-function skipRide(target) {
-  introToken++;
+function skipRide() {
+  if (mode !== 'ride') return;
+  rideToken++;
+  tween = null;
   arriveOffice();
   doorOpen = doorTarget = 1;
   placeDoors();
   shake = 0;
+  setMsg('B7 · DEPARTMENT OF ONGOING PROJECTS');
+  player.pos.set(0, 1.6, 1.0);
+  const a = lookAngles(player.pos, new THREE.Vector3(0, 1.4, -5));
+  player.yaw = a.yaw; player.pitch = a.pitch;
   if (A.ctx) {
     ramp(A.lobby.gain, 0, 0.3); ramp(A.lift.gain, 0, 0.3); ramp(A.office.gain, 1, 1);
     A.muffle.frequency.setTargetAtTime(16000, A.ctx.currentTime, 0.2);
   }
-  player.pos.copy(startSpot.pos);
-  const a = lookAngles(player.pos, startSpot.look);
-  player.yaw = a.yaw; player.pitch = a.pitch;
-  enterFree();
-  if (target) goToDesk(target);
+  arrived();
+}
+function arrived() {
+  mode = 'free';
+  const rec = deskFromHash();
+  if (rec) sitAt(rec);
 }
 
-/* ------------------------------------------------------------------ input */
+/* ------------------------------------------------------------------ desks */
 
-const ray = new THREE.Raycaster();
-const ndc = new THREE.Vector2();
-let hovered = null, pointer = null, hoverDirty = false, lastPointer = { x: 0, y: 0 };
-const floorMesh = office.getObjectByName('floor');
-
-function castAt(x, y) {
-  ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
-  ray.setFromCamera(ndc, camera);
-  ray.layers.enable(1);
-  const hit = ray.intersectObjects(hitboxes, false)[0];
-  if (hit) return { rec: hit.object.userData.rec };
-  const f = ray.intersectObject(floorMesh, false)[0];
-  if (f) return { floor: f.point };
-  return null;
+function seatView(rec) {
+  rec.d.updateWorldMatrix(true, false);
+  return { pos: rec.d.localToWorld(new THREE.Vector3(0, 1.13, 0.5)), look: rec.d.localToWorld(new THREE.Vector3(0, 0.985, 0.02)) };
 }
-
-canvas.addEventListener('pointerdown', (e) => {
-  if (mode === 'gate' || mode === 'intro') return;
-  canvas.setPointerCapture(e.pointerId);
-  pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: player.yaw, pitch: player.pitch, drag: false };
-});
-canvas.addEventListener('pointermove', (e) => {
-  lastPointer = { x: e.clientX, y: e.clientY };
-  hoverDirty = e.pointerType === 'mouse';
-  if (!pointer || pointer.id !== e.pointerId) return;
-  const dx = e.clientX - pointer.x, dy = e.clientY - pointer.y;
-  if (!pointer.drag && Math.hypot(dx, dy) > 6) pointer.drag = true;
-  if (pointer.drag && (mode === 'free' || mode === 'desk')) {
-    const k = (camera.fov / 62) * 0.0042;
-    player.yaw = pointer.yaw + dx * k;
-    player.pitch = clamp(pointer.pitch + dy * k, -1.2, 1.2);
+function standView(rec) {
+  rec.d.updateWorldMatrix(true, false);
+  for (const d of [2.2, 2.6, 1.9, 3.0]) {
+    const pos = rec.d.localToWorld(new THREE.Vector3(0, 0, d));
+    if (walkable(pos.x, pos.z)) {
+      pos.y = 1.6;
+      return { pos, look: rec.d.localToWorld(new THREE.Vector3(0, 0.95, 0)) };
+    }
   }
-});
-canvas.addEventListener('pointerup', (e) => {
-  if (!pointer || pointer.id !== e.pointerId) return;
-  const wasDrag = pointer.drag;
-  pointer = null;
-  if (wasDrag || (mode !== 'free' && mode !== 'desk')) return;
-  const hit = castAt(e.clientX, e.clientY);
-  if (!hit) return;
-  if (hit.rec) {
-    if (hit.rec === current && mode === 'desk') return;
-    goToDesk(hit.rec);
-  } else if (hit.floor) {
-    if (current) closeFile(false);
-    const to = collide(new THREE.Vector3(hit.floor.x, 1.6, hit.floor.z));
-    to.y = 1.6;
-    const dir = to.clone().sub(player.pos).setY(0);
-    const dist = dir.length();
-    if (dist < 0.2) return;
-    dir.normalize();
-    const look = to.clone().addScaledVector(dir, 6);
-    look.y = 1.6 + Math.tan(player.pitch) * 6;
-    mode = 'tween';
-    flyTo(to, look, clamp(dist / 2.6, 0.5, 4), () => { mode = 'free'; });
-    tween.walk = true;
-  }
-});
-canvas.addEventListener('pointercancel', () => { pointer = null; });
-canvas.addEventListener('pointerleave', () => { hoverDirty = false; setHover(null); });
-
-addEventListener('keydown', (e) => {
-  if (e.target.closest && e.target.closest('input,textarea')) return;
-  const k = e.key.toLowerCase();
-  if (k === 'escape') {
-    if (!$('dir').hidden) closeDir();
-    else if (current) closeFile();
-    return;
-  }
-  if (mode === 'desk' && (k === 'arrowright' || k === 'arrowleft')) { step(k === 'arrowright' ? 1 : -1); return; }
-  if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
-    if (mode === 'gate' || mode === 'intro') return;
-    if (e.target.tagName === 'BUTTON' && k.startsWith('arrow')) return;
-    keys.add(k);
-    if (mode === 'desk') { closeFile(false); mode = 'free'; }
-    if (mode === 'tween' && tween && tween.walk) { tween = null; mode = 'free'; }
-    e.preventDefault();
-  }
-});
-addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
-addEventListener('blur', () => keys.clear());
-
-function setHover(rec) {
-  if (hovered === rec) return;
-  hovered = rec;
-  canvas.classList.toggle('hot', !!rec);
-  const tip = $('tip');
-  if (!rec) { tip.hidden = true; return; }
-  const b = document.createElement('b');
-  b.textContent = rec.p ? rec.p.name : 'Open seat';
-  const s = document.createElement('span');
-  s.textContent = rec.p ? `${rec.p.code} · ${rec.p.status}` : 'Waiting for the next project';
-  tip.replaceChildren(b, s);
-  tip.hidden = false;
+  const pos = rec.d.localToWorld(new THREE.Vector3(0, 0, 2.2));
+  pos.x = clamp(pos.x, ROOM[0], ROOM[1]); pos.z = clamp(pos.z, ROOM[2], ROOM[3]); pos.y = 1.6;
+  return { pos, look: rec.d.localToWorld(new THREE.Vector3(0, 0.95, 0)) };
 }
-
-$('dirBtn').addEventListener('click', () => ($('dir').hidden ? openDir() : closeDir()));
-$('soundBtn').addEventListener('click', () => setSound(!A.on));
-$('outBtn').addEventListener('click', () => {
-  // forget this device and lock the floor again
-  try { localStorage.removeItem('b7.key'); } catch (e) { /* ignore */ }
-  location.hash = '';
-  location.reload();
-});
-document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => {
-  if (b.dataset.close === 'dir') closeDir(); else closeFile();
-}));
-$('prevDesk').addEventListener('click', () => step(-1));
-$('nextDesk').addEventListener('click', () => step(1));
-
+function showFile(rec) {
+  rec.file = rec.file || new FileView(rec);
+  rec.file.open(clock.elapsedTime);
+  rec.file.scroll = 0;
+  rec.scrMat.map = rec.file.tex;
+  rec.scrMat.color.setScalar(1.0);
+  rec.glassMesh.visible = false;
+}
+function releaseDesk(rec) {
+  rec.asideT = 0;
+  rec.scrMat.map = rec.screen.tex;
+  rec.scrMat.color.setScalar(rec.p ? 1.45 : 1);
+  rec.glassMesh.visible = true;
+  if (rec.file) rec.file.setHover(null);
+}
+function sitAt(rec) {
+  if (!rec) return;
+  if (current && current !== rec) releaseDesk(current);
+  current = rec;
+  rec.asideT = 1;
+  mode = 'tween';
+  focusBase = null;
+  fovTarget = 44;
+  const v = seatView(rec);
+  const done = () => {
+    mode = 'seated';
+    focusBase = { yaw: player.yaw, pitch: player.pitch, ry: 0.42, rp: 0.3 };
+    lookOff.y = lookOff.p = 0;
+    showFile(rec);
+  };
+  const dist = player.pos.distanceTo(v.pos);
+  if (dist > 2.4) {
+    // walk over at head height, then sit
+    const s = standView(rec);
+    flyTo(s.pos, v.look, clamp(player.pos.distanceTo(s.pos) / 3.4, 0.7, 3.2), () => flyTo(v.pos, v.look, 0.9, done));
+  } else flyTo(v.pos, v.look, 0.95, done);
+  if (rec.p) history.replaceState(null, '', '#' + rec.p.id);
+}
+function standUp() {
+  if (!current) return;
+  const rec = current;
+  releaseDesk(rec);
+  current = null;
+  history.replaceState(null, '', location.pathname + location.search);
+  focusBase = null;
+  fovTarget = BASE_FOV;
+  const s = standView(rec);
+  mode = 'tween';
+  flyTo(s.pos, s.look.clone().setY(1.2), 0.85, () => { mode = 'free'; });
+}
+function deskList() { return projectDesks.concat(vacantDesks.slice(0, 1)); }
+function stepDesk(dir) {
+  const list = deskList();
+  const i = list.indexOf(current);
+  sitAt(list[(i + dir + list.length) % list.length]);
+}
+let linkAt = 0;
+function act(id) {
+  if (!current || !current.file) return;
+  const f = current.file, t = clock.elapsedTime;
+  sfx.tick();
+  if (id === 'prevShot') f.shotBy(-1, t);
+  else if (id === 'nextShot') f.shotBy(1, t);
+  else if (id === 'prevDesk') stepDesk(-1);
+  else if (id === 'nextDesk') stepDesk(1);
+  else if (id === 'stand') standUp();
+  else if (id.startsWith('link:')) {
+    const l = (f.p.links || []).filter((x) => /^https?:\/\//.test(x.url))[Number(id.slice(5))];
+    if (l) { linkAt = performance.now(); window.open(l.url, '_blank', 'noopener'); }
+  }
+}
 function deskFromHash() {
   const id = decodeURIComponent(location.hash.slice(1));
   return id ? projectDesks.find((r) => r.p.id === id) : null;
 }
-addEventListener('hashchange', () => {
-  const rec = deskFromHash();
-  if (rec && rec !== current && (mode === 'free' || mode === 'desk')) goToDesk(rec);
-});
 
-function begin(skip) {
+/* ------------------------------------------------------------------ using things */
+
+function use(nx = 0, ny = 0) {
+  if (mode === 'free') {
+    const t = findTarget(nx, ny);
+    if (!t) return;
+    if (t.reader === readerL) {
+      if (!unlocked) scan(readerL);
+      else { sfx.beep(); readerL.show(`CLOCKED IN ${nowText()}`, 'ELEVATOR IS WAITING'); }
+    } else if (t.reader && t.reader === readerB) scan(readerB);
+    else if (t.rec) sitAt(t.rec);
+  } else if (mode === 'code') {
+    codeInput.focus({ preventScroll: true });
+  } else if (mode === 'remember' || mode === 'confirmOut') {
+    const i = readerBtn(activeReader, nx, ny);
+    if (i < 0) return;
+    if (mode === 'remember') chooseRemember(i === 0); else chooseOut(i === 0);
+  } else if (mode === 'seated') {
+    const id = screenBtn(nx, ny);
+    if (id) act(id);
+  }
+}
+// the Escape key, or losing the mouse: step back out of whatever you are doing
+function backOut() {
+  if (mode === 'seated') standUp();
+  else if (mode === 'code') cancelCode();
+  else if (mode === 'remember') chooseRemember(false);
+  else if (mode === 'confirmOut') chooseOut(false);
+}
+
+/* ------------------------------------------------------------------ input: mouse, keys and touch */
+
+const canLock = !touch && 'requestPointerLock' in canvas;
+let locked = false;
+function lock() {
+  if (!canLock) return;
+  try {
+    const p = canvas.requestPointerLock({ unadjustedMovement: true });
+    if (p && p.catch) p.catch(() => { try { canvas.requestPointerLock(); } catch (e) { /* ignore */ } });
+  } catch (e) { /* ignore */ }
+}
+function veil(kind) {
+  const v = $('veil');
+  if (!kind) { v.classList.add('gone'); document.body.classList.add('live'); return; }
+  v.classList.remove('gone');
+  v.classList.toggle('paused', kind === 'pause');
+  document.body.classList.toggle('live', false);
+  $('veilGo').textContent = kind === 'pause' ? (touch ? 'Tap to keep working' : 'Click to keep working') : (touch ? 'Tap to begin' : 'Click to begin');
+}
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === canvas;
+  if (locked) { dragLook = false; document.body.classList.remove('drag'); veil(null); return; }
+  keys.clear();
+  if (mode === 'out' || mode === 'start' || dragLook) return;
+  // a link just opened in a new tab: stay seated
+  if (performance.now() - linkAt > 1500) backOut();
+  veil('pause');
+});
+function begin() {
   audioInit();
   if (A.ctx && A.ctx.state === 'suspended') A.ctx.resume();
-  $('gate').classList.add('gone');
-  setTimeout(() => ($('gate').hidden = true), 1300);
-  const target = deskFromHash();
-  if (skip || target) skipRide(target);
-  else ride();
+  setSound(A.on);
+  if (mode === 'start') { mode = 'free'; setTimeout(() => { if (!unlocked) toast('Clock in at the reader beside the elevator', 4200); }, 900); }
+  if (!canLock || dragLook) { if (!touch && !canLock) noLock(); veil(null); return; }
+  lock();
+  // no answer from the browser: fall back to dragging
+  setTimeout(() => { if (!locked && mode !== 'out' && !$('veil').classList.contains('gone')) noLock(); }, 700);
 }
-$('enter').addEventListener('click', () => begin(false));
-$('skip').addEventListener('click', () => begin(true));
+$('veil').addEventListener('click', begin);
 
+// pointer lock can be refused (some embedded frames): then hold the button and drag to look
+let dragLook = false, drag = null;
+const mouse = { x: innerWidth / 2, y: innerHeight / 2 };
+function noLock() {
+  if (dragLook) return;
+  dragLook = true;
+  document.body.classList.add('drag');
+  veil(null);
+}
+document.addEventListener('pointerlockerror', noLock);
+addEventListener('mousemove', (e) => {
+  mouse.x = e.clientX; mouse.y = e.clientY;
+  const k = 0.0022 * (camera.fov / BASE_FOV);
+  if (locked) turn(e.movementX * k, e.movementY * k);
+  else if (drag) {
+    drag.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
+    if (drag.moved > 4) turn(e.movementX * k * 1.3, e.movementY * k * 1.3);
+  }
+});
+addEventListener('mouseup', (e) => {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  canvas.classList.remove('grabbing');
+  if (d.moved <= 4) use((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+});
+function turn(dx, dy) {
+  if (tween) return;
+  if (focusBase) {
+    lookOff.y = clamp(lookOff.y - dx, -focusBase.ry, focusBase.ry);
+    lookOff.p = clamp(lookOff.p - dy, -focusBase.rp, focusBase.rp);
+  } else if (mode === 'free' || mode === 'ride' || mode === 'start') {
+    player.yaw -= dx;
+    player.pitch = clamp(player.pitch - dy, -1.35, 1.35);
+  }
+}
+canvas.addEventListener('mousedown', (e) => {
+  if (touch || e.button !== 0) return;
+  if (locked) { use(0, 0); return; }
+  if (dragLook) { drag = { moved: 0 }; canvas.classList.add('grabbing'); return; }
+  if (mode !== 'out' && mode !== 'start') lock();
+});
+addEventListener('wheel', (e) => {
+  if (mode === 'seated' && current && current.file) current.file.scrollBy(e.deltaY * 0.6);
+}, { passive: true });
+
+const MOVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
+addEventListener('keydown', (e) => {
+  if (e.target === codeInput) return;
+  if (mode === 'start' || mode === 'out') return;
+  const c = e.code;
+  if (MOVE.has(c)) {
+    e.preventDefault();
+    if (mode === 'seated') {
+      if (e.repeat) return;
+      const t = clock.elapsedTime, f = current && current.file;
+      if (c === 'ArrowLeft' && f) { f.shotBy(-1, t); return; }
+      if (c === 'ArrowRight' && f) { f.shotBy(1, t); return; }
+      if (c === 'ArrowUp' && f) { f.scrollBy(-90); return; }
+      if (c === 'ArrowDown' && f) { f.scrollBy(90); return; }
+      if (c.startsWith('Key')) { standUp(); keys.add(c); }
+      return;
+    }
+    keys.add(c);
+    return;
+  }
+  if (e.repeat) return;
+  if (c === 'Escape') { backOut(); return; }
+  if (c === 'KeyM') { setSound(!A.on); toast(A.on ? 'Sound on' : 'Sound off'); return; }
+  if (c === 'Space') { e.preventDefault(); if (mode === 'ride') skipRide(); else if (mode === 'free') use(); return; }
+  if (c === 'KeyE' || c === 'Enter') {
+    e.preventDefault();
+    if (mode === 'seated') standUp(); else use();
+    return;
+  }
+  if (c === 'KeyY' || c === 'KeyN') {
+    if (mode === 'remember') chooseRemember(c === 'KeyY');
+    else if (mode === 'confirmOut') chooseOut(c === 'KeyY');
+    return;
+  }
+  const m = /^Digit([1-9])$/.exec(c);
+  if (m && office.visible && (mode === 'free' || mode === 'seated')) {
+    const rec = projectDesks[Number(m[1]) - 1];
+    if (rec && rec !== current) sitAt(rec);
+  }
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+
+// touch: drag the left part of the screen to walk, drag the right part to look, tap to use
+const touches = new Map();
+let lastTap = 0;
+if (touch) {
+  const stickEl = $('stick');
+  canvas.addEventListener('pointerdown', (e) => {
+    if (mode === 'start') return;
+    canvas.setPointerCapture(e.pointerId);
+    const walk = e.clientX < innerWidth * 0.42 && mode === 'free' && ![...touches.values()].some((t) => t.walk);
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), moved: 0, walk });
+    if (walk) {
+      stickEl.style.left = e.clientX + 'px'; stickEl.style.top = e.clientY + 'px';
+      stickEl.hidden = false;
+    }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const t = touches.get(e.pointerId);
+    if (!t) return;
+    const dx = e.clientX - t.lx, dy = e.clientY - t.ly;
+    t.lx = e.clientX; t.ly = e.clientY;
+    t.moved = Math.max(t.moved, Math.hypot(e.clientX - t.x, e.clientY - t.y));
+    if (t.walk) {
+      const ox = e.clientX - t.x, oy = e.clientY - t.y, r = 55;
+      const len = Math.min(1, Math.hypot(ox, oy) / r), a = Math.atan2(oy, ox);
+      stick.x = Math.cos(a) * len; stick.y = Math.sin(a) * len;
+      stickEl.firstElementChild.style.transform = `translate(${stick.x * 30}px, ${stick.y * 30}px)`;
+    } else {
+      const k = 0.0048 * (camera.fov / BASE_FOV);
+      turn(dx * k, dy * k);
+    }
+  });
+  const end = (e) => {
+    const t = touches.get(e.pointerId);
+    if (!t) return;
+    touches.delete(e.pointerId);
+    if (t.walk) { stick.x = stick.y = 0; stickEl.hidden = true; }
+    if (t.moved < 10 && performance.now() - t.t < 400) {
+      const now = performance.now();
+      if (mode === 'ride' && now - lastTap < 350) skipRide();
+      lastTap = now;
+      use((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+    }
+  };
+  canvas.addEventListener('pointerup', end);
+  canvas.addEventListener('pointercancel', (e) => { touches.delete(e.pointerId); stick.x = stick.y = 0; stickEl.hidden = true; });
+}
+
+addEventListener('hashchange', () => {
+  const rec = deskFromHash();
+  if (rec && rec !== current && (mode === 'free' || mode === 'seated')) sitAt(rec);
+});
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
-  camera.fov = innerWidth < 700 ? 74 : 62;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight, false);
   composer.setSize(innerWidth, innerHeight);
@@ -1575,13 +2479,20 @@ addEventListener('resize', () => {
 let flicker = 0;
 const clock = new THREE.Clock();
 const tmp = new THREE.Vector3();
+const tmpQ = new THREE.Quaternion();
 const camInv = new THREE.Quaternion();
 let clockAcc = 0;
 
 function animateWorker(rec, t, dt) {
   const w = rec.worker;
+  // roll aside while you read their screen
+  rec.aside = lerp(rec.aside || 0, rec.asideT || 0, 1 - Math.exp(-dt * 3.2));
+  const a = ease(clamp(rec.aside, 0, 1));
+  w.g.position.set(0.62 * a, 0, 0.74 + 0.24 * a);
+  w.g.rotation.y = 0.85 * a;
+  const away = rec.asideT > 0;
   rec.next -= dt;
-  if (rec.next <= 0) {
+  if (rec.next <= 0 && !away) {
     if (rec.burst <= 0) {
       rec.burst = 12 + Math.floor(rnd() * 40);
       rec.next = 0.25 + rnd() * 0.8;
@@ -1605,26 +2516,51 @@ function animateWorker(rec, t, dt) {
       }
     }
   }
+  if (away) rec.thinking = 1;
   const ph = rec.phase;
-  w.arms.forEach((a, i) => {
+  w.arms.forEach((arm, i) => {
     rec.press[i] = Math.max(0, rec.press[i] - dt * 14);
     const hover = Math.sin(t * 9 * rec.speed + ph + i * 1.7) * 0.025 * (1 - rec.thinking);
-    a.el.rotation.x = 0.88 - rec.press[i] * 0.13 + hover;
-    a.sh.rotation.x = 0.6 + rec.press[i] * 0.03;
-    a.sh.rotation.y = Math.sin(t * 2.3 * rec.speed + ph + i) * 0.06 * (1 - rec.thinking);
+    arm.el.rotation.x = lerp(0.88 - rec.press[i] * 0.13 + hover, 1.5, a);
+    arm.sh.rotation.x = lerp(0.6 + rec.press[i] * 0.03, 0.15, a);
+    arm.sh.rotation.y = Math.sin(t * 2.3 * rec.speed + ph + i) * 0.06 * (1 - rec.thinking);
   });
   const think = rec.thinking;
-  w.head.rotation.x = lerp(w.head.rotation.x, -0.08 + Math.sin(t * 1.7 + ph) * 0.03 - think * 0.06, dt * 4);
-  w.head.rotation.y = lerp(w.head.rotation.y, think * Math.sin(ph * 3) * 0.35 + Math.sin(t * 0.6 + ph) * 0.04, dt * 3);
+  w.head.rotation.x = lerp(w.head.rotation.x, -0.08 + Math.sin(t * 1.7 + ph) * 0.03 - think * 0.06 * (1 - a) + a * 0.05, dt * 4);
+  w.head.rotation.y = lerp(w.head.rotation.y, think * Math.sin(ph * 3) * 0.35 * (1 - a) + Math.sin(t * 0.6 + ph) * 0.04 - a * 0.25, dt * 3);
   w.body.rotation.y = Math.sin(t * 0.4 + ph) * 0.03;
   w.body.position.y = Math.sin(t * 2 + ph) * 0.003;
+}
+
+const padPos = new THREE.Vector3(), padQ = new THREE.Quaternion();
+function placeBadge(dt) {
+  let p, q;
+  if (badgePose === 'pad' && padReader) {
+    padReader.g.updateWorldMatrix(true, false);
+    padPos.copy(padReader.g.localToWorld(tmp.set(0, -0.05, 0.05)));
+    camera.worldToLocal(padPos);
+    padReader.g.getWorldQuaternion(padQ);
+    padQ.premultiply(camInv);
+    p = padPos; q = padQ;
+  } else {
+    const pose = POSE[badgePose] || POSE.low;
+    p = pose.p; q = pose.q;
+  }
+  const k = 1 - Math.exp(-dt * (badgePose === 'pad' ? 7 : 9));
+  held.position.lerp(p, k);
+  held.quaternion.slerp(q, k);
+  if (badgePose !== 'pad') {
+    const sp = Math.min(1, Math.hypot(vel.x, vel.y) / 2.7);
+    held.position.y += Math.sin(walkPhase * 2) * 0.004 * sp;
+    held.position.x += Math.cos(walkPhase) * 0.003 * sp;
+  }
+  held.visible = held.position.y > -0.3;
 }
 
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
 
-  // doors
   if (doorOpen !== doorTarget) {
     const sp = dt / (doorTarget ? 2.2 : 2.0);
     doorOpen = doorTarget > doorOpen ? Math.min(doorTarget, doorOpen + sp) : Math.max(doorTarget, doorOpen - sp);
@@ -1638,37 +2574,56 @@ function frame() {
     player.pos.lerpVectors(tween.from, tween.to, k);
     player.yaw = tween.y0 + tween.dy * k;
     player.pitch = lerp(tween.p0, tween.p1, k);
-    walkPhase += dt * 7 * (1 - Math.abs(2 * k - 1));
+    walkPhase += dt * 6 * (1 - Math.abs(2 * k - 1));
     if (tween.t >= tween.dur) {
       const done = tween.done;
       tween = null;
       done && done();
     }
-  } else if (mode === 'free' && keys.size) {
-    const f = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
-    const r = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0);
-    const turn = (keys.has('arrowleft') ? 1 : 0) - (keys.has('arrowright') ? 1 : 0);
-    player.yaw += turn * dt * 1.8;
-    if (f || r) {
-      const sp = 2.6 * dt;
-      const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
-      player.pos.x += (-sy * f + cy * r) * sp;
-      player.pos.z += (-cy * f - sy * r) * sp;
-      collide(player.pos);
-      walkPhase += dt * 9;
-    }
-  }
+  } else if (focusBase) {
+    player.yaw = focusBase.yaw + lookOff.y;
+    player.pitch = focusBase.pitch + lookOff.p;
+  } else if (mode === 'free') {
+    let f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - stick.y;
+    let r = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + stick.x;
+    const len = Math.hypot(f, r);
+    if (len > 1) { f /= len; r /= len; }
+    const speed = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 4.4 : 2.6;
+    const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
+    const tx = (-sy * f + cy * r) * speed, tz = (-cy * f - sy * r) * speed;
+    const k = 1 - Math.exp(-dt * 9);
+    vel.x += (tx - vel.x) * k;
+    vel.y += (tz - vel.y) * k;
+    if (Math.abs(vel.x) + Math.abs(vel.y) > 0.01) move(vel.x * dt, vel.y * dt);
+    const sp = Math.hypot(vel.x, vel.y);
+    walkPhase += dt * sp * 3.1;
+    const steps = Math.floor(walkPhase / Math.PI);
+    if (steps !== stepCount) { stepCount = steps; if (sp > 0.6) footstep(); }
+    // step into the open elevator and it takes you down
+    if (unlocked && !office.visible && player.pos.z > 0.5) ride();
+  } else vel.set(0, 0);
 
   camera.position.copy(player.pos);
-  camera.position.y += Math.sin(walkPhase) * 0.022;
-  camera.rotation.set(player.pitch, player.yaw, 0);
+  const bob = Math.min(1, Math.hypot(vel.x, vel.y) / 2.6);
+  camera.position.y += Math.sin(walkPhase * 2) * 0.028 * bob;
+  camera.rotation.set(player.pitch, player.yaw, Math.sin(walkPhase) * 0.004 * bob);
   if (shake && !reduced) {
     camera.position.x += Math.sin(t * 31) * 0.0025 * shake + Math.sin(t * 13.7) * 0.002 * shake;
     camera.position.y += Math.sin(t * 27.3) * 0.003 * shake;
-    camera.rotation.z = Math.sin(t * 9.1) * 0.0018 * shake;
+    camera.rotation.z += Math.sin(t * 9.1) * 0.0018 * shake;
+  }
+  if (jolt > 0) {
+    jolt = Math.max(0, jolt - dt * 3);
+    if (!reduced) camera.rotation.y += Math.sin(t * 60) * 0.006 * jolt;
+  }
+  if (mode === 'start' && !reduced) camera.rotation.y += Math.sin(t * 0.25) * 0.03;
+  if (Math.abs(camera.fov - fovTarget) > 0.05) {
+    camera.fov = lerp(camera.fov, fovTarget, 1 - Math.exp(-dt * 5));
+    camera.updateProjectionMatrix();
   }
   camera.updateMatrixWorld();
   camInv.copy(camera.quaternion).invert();
+  placeBadge(dt);
 
   // elevator light
   if (flicker > 0) {
@@ -1680,16 +2635,17 @@ function frame() {
     carLight.intensity = 5.5; carLamp.color.setRGB(1.3, 1.22, 1.08);
   }
 
+  // readers
+  if (lobby.visible) readerL.draw(t, codeInput.value);
+  if (office.visible && readerB) readerB.draw(t, '');
+
   // the floor
   if (office.visible) {
     for (const rec of desks) {
       if (rec.worker) animateWorker(rec, t, dt);
-      if (rec.screen.focus !== (rec === current)) {
-        rec.screen.focus = rec === current;
-        if (rec.screen.focus) rec.screen.timer = 0.6;
-      }
-      rec.screen.draw(t);
-      const want = rec === hovered || rec === current ? 0.85 : 0;
+      if (rec === current && rec.file && mode === 'seated') rec.file.draw(t, dt);
+      else rec.screen.draw(t);
+      const want = rec === hoverRec ? 0.85 : 0;
       rec.glow = lerp(rec.glow, want, dt * 8);
       rec.ring.material.opacity = rec.glow * (0.75 + Math.sin(t * 4) * 0.25);
       rec.ring.visible = rec.glow > 0.01;
@@ -1698,49 +2654,85 @@ function frame() {
     if (clockAcc > 1) { clockAcc = 0; drawClock(); }
   }
 
-  if (hoverDirty && !pointer && (mode === 'free' || mode === 'desk')) {
-    hoverDirty = false;
-    const h = castAt(lastPointer.x, lastPointer.y);
-    setHover(h && h.rec ? h.rec : null);
-    const tip = $('tip');
-    tip.style.left = lastPointer.x + 'px';
-    tip.style.top = lastPointer.y + 'px';
-  } else if (mode === 'intro' || mode === 'tween') setHover(null);
+  updateAim();
 
   grade.uniforms.time.value = t;
   grade.uniforms.res.value.set(innerWidth, innerHeight);
-  if (mode !== 'gate') adaptQuality(dt);
+  if (mode !== 'start') adaptQuality(dt);
   composer.render(dt);
   requestAnimationFrame(frame);
+}
+
+// what the dot in the middle of the screen is on, and the few words under it
+let hoverRec = null;
+const aim = { x: 0, y: 0 };
+function updateAim() {
+  hoverRec = null;
+  // the dot in the middle, or the mouse pointer when the page may not capture the mouse
+  if (dragLook) {
+    aim.x = (mouse.x / innerWidth) * 2 - 1; aim.y = -(mouse.y / innerHeight) * 2 + 1;
+    promptEl.style.left = mouse.x + 'px'; promptEl.style.top = mouse.y + 22 + 'px';
+  } else if (aim.x || aim.y || promptEl.style.left) {
+    aim.x = 0; aim.y = 0;
+    promptEl.style.left = promptEl.style.top = '';
+  }
+  if (tween || mode === 'start' || mode === 'out') { setPrompt('', ''); return; }
+  if (mode === 'free') {
+    const tg = findTarget(aim.x, aim.y);
+    // the badge comes up when you face a reader, and stays up until you have clocked in
+    badgePose = !unlocked || (tg && tg.reader) ? 'hand' : 'low';
+    if (!tg) { setPrompt('', ''); return; }
+    if (tg.reader === readerL) {
+      if (unlocked) setPrompt('Timekeeper', '');
+      else setPrompt('Timekeeper', touch ? 'Tap to scan your badge' : 'Scan your badge');
+    } else if (tg.reader) setPrompt('Timekeeper', touch ? 'Tap to clock out' : 'Clock out');
+    else {
+      hoverRec = tg.rec;
+      const p = tg.rec.p;
+      setPrompt(p ? `${p.code} · ${p.name}` : 'Open seat', touch ? 'Tap to sit down' : 'Sit down');
+    }
+    return;
+  }
+  if (mode === 'remember' || mode === 'confirmOut') {
+    const i = touch ? -1 : readerBtn(activeReader, aim.x, aim.y);
+    activeReader.setHover(i);
+    setPrompt('', touch ? 'Tap YES or NO' : 'Click YES or NO, or press Y or N', '');
+    return;
+  }
+  if (mode === 'code') { setPrompt('', touch ? 'Type your code' : 'Type your clock-in code, then Enter', ''); return; }
+  if (mode === 'seated' && current && current.file) {
+    const id = touch ? null : screenBtn(aim.x, aim.y);
+    current.file.setHover(id);
+    if (id) setPrompt('', current.file.label(id), 'Click');
+    else setPrompt('', '');
+    hoverRec = null;
+    return;
+  }
+  setPrompt('', '');
 }
 
 /* ------------------------------------------------------------------ start */
 
 function fallback() {
-  const card = document.querySelector('.gate-card');
-  const ul = document.createElement('ul');
-  ul.className = 'flat';
-  for (const p of PROJECTS) {
-    const li = document.createElement('li');
-    const b = document.createElement('b'); b.textContent = `${p.code} · ${p.name}`;
-    const s = document.createElement('span'); s.textContent = p.tagline;
-    li.append(b, s);
-    ul.append(li);
-  }
-  $('enter').textContent = 'This browser cannot show the 3D floor';
-  card.append(ul);
+  $('veilGo').textContent = 'This browser cannot show the 3D floor.';
+  $('veil').style.cursor = 'default';
 }
 
-buildDirectory();
-tickClock();
-setInterval(tickClock, 15000);
 setSound(true);
-if (deskFromHash()) $('enter').textContent = `Go to ${deskFromHash().p.name}`;
-else $('enter').textContent = 'Begin shift';
-$('enter').disabled = false;
-$('skip').disabled = false;
-player.yaw = 0;
 renderer.compile(scene, camera);
 requestAnimationFrame(frame);
 // redraw canvas text once the web fonts arrive
-document.fonts && document.fonts.ready.then(() => { drawIndicator(); drawButtons(); });
+document.fonts && document.fonts.ready.then(() => {
+  drawIndicator(); drawButtons(); setMsg(msgText);
+  readerL.dirty = true;
+  if (vaultOk) drawCard(V.badge());
+  if (boardTex) drawBoard();
+});
+// for automated checks only: office/?debug exposes where you are standing
+if (/[?&]debug\b/.test(location.search)) {
+  window.B7 = {
+    state: () => ({ mode, unlocked, locked, dragLook, office: office.visible, door: +doorOpen.toFixed(2), pos: player.pos.toArray().map((v) => +v.toFixed(2)), yaw: +player.yaw.toFixed(2), prompt: promptEl.textContent }),
+    go(x, z) { player.pos.x = x; player.pos.z = z; },
+    face(x, y, z) { const a = lookAngles(player.pos, new THREE.Vector3(x, y, z)); player.yaw = a.yaw; player.pitch = a.pitch; },
+  };
+}
