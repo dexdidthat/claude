@@ -1534,6 +1534,15 @@ function buildOffice(projects) {
       hit.userData.rec = rec;
       hit.layers.set(1);
       hitboxes.push(hit);
+      if (p) {
+        // the person: look at them and E talks to them
+        const who = box(0.66, 1.45, 0.6, M.hit, 0, 0.72, 0.78, d);
+        who.castShadow = who.receiveShadow = false;
+        who.userData.rec = rec;
+        who.userData.talk = true;
+        who.layers.set(1);
+        hitboxes.push(who);
+      }
       desks.push(rec);
     });
   });
@@ -2309,11 +2318,18 @@ function castFrom(nx, ny, objs, far) {
 function findTarget(nx, ny) {
   if (mode !== 'free') return null;
   const objs = office.visible ? (readerB ? [readerB.hit, ...hitboxes] : hitboxes) : [readerL.hit];
-  const h = castFrom(nx, ny, objs, 3.6);
+  ndc.set(nx, ny);
+  ray.setFromCamera(ndc, camera);
+  ray.far = 3.6;
+  const hits = ray.intersectObjects(objs, false);
+  const h = hits[0];
   if (!h) return null;
   const rd = h.object.userData.reader;
   if (rd) return h.distance < 2.4 ? { reader: rd } : null;
-  return { rec: h.object.userData.rec };
+  // the worker sits inside the desk's box: looking at them means talking to them
+  const w = hits.find((x) => x.object.userData.talk);
+  if (w && w.distance < h.distance + 1.3) return { rec: w.object.userData.rec, talk: true };
+  return { rec: h.object.userData.rec, talk: false };
 }
 function screenBtn(nx, ny) {
   if (!current || !current.file) return null;
@@ -2720,7 +2736,7 @@ function releaseDesk(rec) {
   rec.glassMesh.visible = true;
   if (rec.file) rec.file.setHover(null);
 }
-function sitAt(rec) {
+function sitAt(rec, tab = 'file') {
   if (!rec) return;
   if (current && current !== rec) releaseDesk(current);
   current = rec;
@@ -2734,6 +2750,7 @@ function sitAt(rec) {
     focusBase = { yaw: player.yaw, pitch: player.pitch, ry: 0.42, rp: 0.3 };
     lookOff.y = lookOff.p = 0;
     showFile(rec);
+    if (tab === 'talk' && rec.p) setTab('talk');
   };
   const dist = player.pos.distanceTo(v.pos);
   if (dist > 2.4) {
@@ -2943,7 +2960,7 @@ function use(nx = 0, ny = 0) {
       if (!unlocked) scan(readerL);
       else { sfx.beep(); readerL.show(`CLOCKED IN ${nowText()}`, 'ELEVATOR IS WAITING'); }
     } else if (t.reader && t.reader === readerB) scan(readerB);
-    else if (t.rec) sitAt(t.rec);
+    else if (t.rec) sitAt(t.rec, t.talk ? 'talk' : 'file');
   } else if (mode === 'code') {
     codeInput.focus({ preventScroll: true });
   } else if (mode === 'remember' || mode === 'confirmOut') {
@@ -3498,7 +3515,8 @@ function updateAim() {
     else {
       hoverRec = tg.rec;
       const p = tg.rec.p;
-      setPrompt(p ? `${p.code} · ${p.name}` : 'Open seat', touch ? 'Tap to sit down' : 'Sit down');
+      if (tg.talk) setPrompt(`${p.worker} · ${p.name}`, touch ? `Tap to talk to ${p.worker}` : `Talk to ${p.worker}`);
+      else setPrompt(p ? `${p.code} · ${p.name}` : 'Open seat', touch ? 'Tap to read the file' : 'Sit down and read the file');
     }
     return;
   }
