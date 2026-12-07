@@ -334,7 +334,6 @@ module.exports = {
     ["unusual","not common; strange","It was an ___ color for a car."],
     ["vegetable","a plant you eat, like a carrot","Broccoli is my least favorite ___."],
     ["weather","what it is like outside: rain, sun, snow","The ___ is perfect for a picnic."],
-    ["whether","if","I don't know ___ to laugh or cry."],
     ["wonderful","very good","We had a ___ time."],
     ["yesterday","the day before today","I lost my keys ___."],
     ["accident","something bad that happens by mistake","Spilling the milk was an ___."],
