@@ -53,7 +53,7 @@ LOTS = [
 
 
 def get(url, **params):
-    for wait in (1, 10, 40, 90):
+    for wait in (4, 30, 90, 240, 480):
         time.sleep(wait)
         r = requests.get(url, params=params, headers=UA, timeout=40)
         if r.status_code != 429: r.raise_for_status(); return r
@@ -65,23 +65,28 @@ def strip(h): return re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', '', html.unescape(h 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    lots = []
+    lots, have = [], {}
+    try:
+        src = open(os.path.join(ROOT, 'lots.js')).read(); have = {l['id']: l for l in json.loads(src[src.index('['):src.rindex(']') + 1])}
+    except Exception: pass
     for page, name, kind, made, sold, house, price, check in LOTS:
         if not price: continue
+        lid = hashlib.sha1(('lot:' + page).encode()).hexdigest()[:10]
+        if lid in have and os.path.exists(os.path.join(OUT, lid + '.jpg')): lots.append(have[lid]); continue  # done on an earlier run
         try:
-            p = get(API, action='parse', page=page, prop='wikitext', redirects=1, format='json', formatversion=2).json()
-            text = p['parse']['wikitext']
+            # the article's text (to confirm the price) and its lead image, in one call
+            pg = get(API, action='query', prop='revisions|pageimages', rvprop='content', rvslots='main', piprop='name', titles=page, redirects=1, format='json', formatversion=2).json()['query']['pages'][0]
+            text = pg['revisions'][0]['slots']['main']['content']
         except Exception as e:
             print('  no article:', page, str(e)[:60]); continue
         if not re.search(check, text): print('  price not confirmed:', page); continue
-        q = get(API, action='query', prop='pageimages', piprop='name', titles=page, redirects=1, format='json', formatversion=2).json()['query']
-        f = next((pg.get('pageimage') for pg in q['pages'] if pg.get('pageimage')), None)
+        f = pg.get('pageimage')
         if not f: print('  no photo:', page); continue
-        ii = get('https://commons.wikimedia.org/w/api.php', action='query', prop='imageinfo', iiprop='extmetadata|url', iiurlwidth=640, titles='File:' + f, format='json', formatversion=2).json()['query']['pages'][0].get('imageinfo')
+        try: ii = get('https://commons.wikimedia.org/w/api.php', action='query', prop='imageinfo', iiprop='extmetadata|url', iiurlwidth=640, titles='File:' + f, format='json', formatversion=2).json()['query']['pages'][0].get('imageinfo')
+        except Exception as e: print('  commons failed:', page, str(e)[:60]); continue
         if not ii: print('  photo not on Commons (not free):', page); continue
         ii = ii[0]; em = ii['extmetadata']; lic = strip(em.get('LicenseShortName', {}).get('value'))
         if not re.search(r'CC|Public domain|PD', lic, re.I): print('  license?', page, lic); continue
-        lid = hashlib.sha1(('lot:' + page).encode()).hexdigest()[:10]
         dest = os.path.join(OUT, lid + '.jpg')
         if not os.path.exists(dest):
             try:
