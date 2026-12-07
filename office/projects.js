@@ -8,11 +8,13 @@
 //   tagline     one line under the name
 //   status      Active, Building, Shipped, Paused or Idea
 //   color       the worker's tie, the desk glow and the screen accent
-//   screen      what the monitor shows: code, ticker, grid or video
+//   screen      what the monitor shows between screenshots: code, ticker, grid or video
+//   shots       real screenshots of the project (files in office/shots/). The worker's monitor
+//               flips through them, and they show at the top of the project's file.
 //   description a few sentences
 //   highlights  bullet points
 //   stack       tools and languages
-//   links       [{ label, url }]
+//   links       [{ label, url }]; the first one is also the "Open" button on the monitor
 //   draft       true while the text is a placeholder you still need to write
 //   lines       what the worker types on screen
 
@@ -23,8 +25,9 @@ export const PROJECTS = [
     name: 'Muscle Man',
     tagline: 'Workout tracker with a 3D body scan and a coach.',
     status: 'Active',
-    color: '#e8553d',
+    color: '#3cf08f',
     screen: 'grid',
+    shots: ['shots/muscle-home.jpg', 'shots/muscle-workouts.jpg', 'shots/muscle-workout.jpg'],
     description:
       'A phone-first workout tracker. A 3D body lights up the muscles you train today, a coach rotates your accessory lifts every two weeks, and the progression rules tell you when to go for a new max and when to back off.',
     highlights: [
@@ -34,7 +37,10 @@ export const PROJECTS = [
       'Profile with ranks, streaks, PR trophy case and body-weight trend',
     ],
     stack: ['JavaScript', 'Three.js', 'Claude API', 'No build step'],
-    links: [{ label: 'Code on GitHub', url: 'https://github.com/dexdidthat/claude' }],
+    links: [
+      { label: 'Open Muscle Man', url: 'https://claude.ai/artifact/Tu7hj5vjN7w6sJXtRHoemP' },
+      { label: 'Code on GitHub', url: 'https://github.com/dexdidthat/claude' },
+    ],
     lines: [
       'bench.next = round(e1rm * 0.82, 2.5)',
       'if (reps >= top) weight += step',
@@ -45,47 +51,60 @@ export const PROJECTS = [
     ],
   },
   {
-    id: 'daily-game',
-    code: 'DG-02',
-    name: 'The Daily Game',
-    tagline: 'One new puzzle every day.',
+    id: 'party-night',
+    code: 'PN-02',
+    name: 'Party Night',
+    tagline: 'Party games with friends, plus new daily games every day.',
     status: 'Building',
-    color: '#f2c14e',
+    color: '#ff4fa3',
     screen: 'grid',
+    shots: [
+      'shots/party-poker.jpg', 'shots/party-hockey.jpg', 'shots/party-typerace.jpg',
+      'shots/party-gavel.jpg', 'shots/party-ballpark.jpg', 'shots/party-who.jpg',
+    ],
     description:
-      'A daily puzzle that everyone plays on the same day, with a streak and a result you can share.',
-    highlights: ['New puzzle every day', 'Streaks and shareable results'],
-    stack: ['JavaScript'],
-    links: [],
-    draft: true,
+      'A party game that runs in the browser. Host a party or join with a code and play minigames together as little 3D characters, or play the Daily Games on your own: new puzzles every day, with a day streak and your best scores.',
+    highlights: [
+      'Multiplayer: host a party or join with a code',
+      'Daily Games: new puzzles every day, with streaks',
+      'Minigames like poker, air hockey, a type race, an auction and a guess-how-many jar',
+      'A practice version with bots, so you can play alone',
+    ],
+    stack: ['JavaScript', 'Three.js', 'Web Audio'],
+    links: [{ label: 'Play the practice version', url: 'https://claude.ai/artifact/LHFoMRSF51tZUeDtM9C46p' }],
     lines: [
-      'seed = hash(today)',
-      'puzzle = generate(seed)',
-      'share = grid.map(toEmoji)',
-      'streak = played.yesterday ? +1 : 1',
-      'check(guess, answer)',
+      'room = host()  // share the code',
+      'daily = gamesFor(today)',
+      'streak = playedYesterday ? +1 : 1',
+      'gavel.bid(player, 12)',
+      'jar.guess(1000)',
+      'typerace.finish(wpm)',
     ],
   },
   {
-    id: 'trading-bots',
-    code: 'TB-03',
-    name: 'Trading Bots',
-    tagline: 'Automated strategies, backtested before they trade.',
-    status: 'Active',
-    color: '#3fbf7f',
+    id: 'betting-bot',
+    code: 'BB-03',
+    name: 'Basketball Betting Bot',
+    tagline: 'An automated basketball betting system for Kalshi.',
+    status: 'Paused',
+    color: '#ff8a2a',
     screen: 'ticker',
     description:
-      'A set of trading bots: each strategy is backtested on history, then watched on live data with position limits.',
-    highlights: ['Backtesting on historical data', 'Position and loss limits', 'Live signal log'],
-    stack: ['Python'],
+      'An automated basketball betting system. It reads the crowd consensus, builds parlays and runs bets in paper mode automatically; real-money bets are placed by hand in the Kalshi app.',
+    highlights: [
+      'Crowd consensus and parlay logic',
+      'Paper mode runs on its own',
+      'Real money placed manually in the Kalshi app',
+      'Automatic placement waits on network access to Kalshi',
+    ],
+    stack: ['Kalshi'],
     links: [],
-    draft: true,
     lines: [
-      'signal = ema(9) > ema(21)',
-      'risk = equity * 0.01',
-      'backtest(strategy, "2y")',
-      'if drawdown > max_dd: halt()',
-      'order.limit(px, qty)',
+      'edge = consensus - market_price',
+      'parlay = pick_legs(games, n=3)',
+      'mode = "paper"',
+      'log(bet, odds, stake)',
+      'if edge > min_edge: queue(bet)',
     ],
   },
   {
@@ -123,7 +142,7 @@ export const PROJECTS = [
     highlights: [
       'Elevator ride with sound, made in the browser',
       'Walk the floor: drag to look, WASD or tap the floor',
-      'Click a desk to read its file; link straight to one with #project-id',
+      'Monitors flip through real screenshots of each project',
     ],
     stack: ['Three.js', 'Web Audio', 'No build step'],
     links: [{ label: 'Code on GitHub', url: 'https://github.com/dexdidthat/claude' }],
