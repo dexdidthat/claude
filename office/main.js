@@ -7,6 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as V from './vault.js';
+import * as Staff from './staff.js';
 import { makeSurfaces, keyboardTexture, ventTexture } from './textures.js';
 
 const $ = (id) => document.getElementById(id);
@@ -34,7 +35,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x050505);
-const camera = new THREE.PerspectiveCamera(touch ? 70 : 62, innerWidth / innerHeight, 0.05, 90);
+const camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.02, 90);
 camera.rotation.order = 'YXZ';
 
 /* ------------------------------------------------------------------ post-processing */
@@ -604,7 +605,7 @@ function drawCard(info) {
 }
 drawCard({ name: '', role: '', number: '' });
 const cardMat = new THREE.MeshStandardMaterial({ map: cardTex, transparent: true, alphaTest: 0.5, roughness: 0.5, emissive: 0xffffff, emissiveMap: cardTex, emissiveIntensity: 0.07 });
-plane(0.054, 0.0864, cardMat, 0, 0, 0, 0, held);
+const cardFace = plane(0.054, 0.0864, cardMat, 0, 0, 0, 0, held);
 plane(0.054, 0.0864, std(0xf0ece2, 0.6), 0, 0, -0.0006, Math.PI, held);
 box(0.016, 0.007, 0.004, M.steelDark, 0, 0.044, 0.0005, held);
 held.scale.setScalar(0.88);
@@ -612,10 +613,13 @@ held.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = f
 const POSE = {
   hand: { p: new THREE.Vector3(0.15, -0.118, -0.36), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.14, -0.36, 0.09)) },
   low: { p: new THREE.Vector3(0.15, -0.34, -0.3), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, -0.36, 0.09)) },
+  // the opening: the badge big in front of you, waiting to be dragged to the reader
+  door: { p: new THREE.Vector3(0.052, -0.06, -0.24), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.08, -0.2, 0.09)) },
+  drag: { p: new THREE.Vector3(0, -0.06, -0.24), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.02, -0.05, 0.02)) },
 };
 held.position.copy(POSE.low.p);
 held.quaternion.copy(POSE.low.q);
-let badgePose = 'hand';
+let badgePose = 'door';
 let padReader = null;
 
 /* ------------------------------------------------------------------ office floor */
@@ -770,12 +774,29 @@ class Screen {
     g.fillText(`${p.code}  ${p.name.toUpperCase()}`, 10, 14);
     g.textAlign = 'right'; g.fillText(`LIVE ${this.slide + 1}/${this.imgs.length}`, 310, 14);
     g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    this.drawBanner(g, t);
     g.fillStyle = 'rgba(0,0,0,0.14)';
     for (let yy = 0; yy < 240; yy += 3) g.fillRect(0, yy, 320, 1);
     const vg = g.createRadialGradient(160, 120, 80, 160, 120, 210);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.45)');
     g.fillStyle = vg; g.fillRect(0, 0, 320, 240);
     this.tex.needsUpdate = true;
+  }
+  // a strip across the bottom while the worker is on a real shift
+  drawBanner(g, t) {
+    if (!this.banner) return;
+    const on = Math.floor(t * 1.5) % 2 === 0;
+    g.fillStyle = 'rgba(4,8,6,0.88)'; g.fillRect(0, 206, 320, 34);
+    g.fillStyle = this.p.color; g.fillRect(0, 206, 320, 2);
+    g.textBaseline = 'middle'; g.textAlign = 'left';
+    g.fillStyle = on ? this.p.color : '#3a5a4a'; g.beginPath(); g.arc(12, 223, 4.5, 0, 7); g.fill();
+    g.fillStyle = '#e6f5ec'; g.font = 'bold 12px "Archivo Narrow", sans-serif';
+    let text = this.banner;
+    while (g.measureText(text).width > 290 && text.length > 4) text = text.slice(0, -2);
+    if (text !== this.banner) text += '…';
+    g.fillText(text, 24, 224);
+    g.textBaseline = 'alphabetic';
+    this.dirty = true;
   }
   draw(t) {
     if (!this.p) return;
@@ -872,6 +893,7 @@ class Screen {
       g.fillText(`take ${(this.li % 9) + 1} / captions on`, 124, 176);
       typed();
     }
+    this.drawBanner(g, t);
     // scanlines and the curve of the tube
     g.fillStyle = 'rgba(0,0,0,0.16)';
     for (let y = 0; y < 240; y += 3) g.fillRect(0, y, 320, 1);
@@ -888,46 +910,94 @@ const SKIN = ['#f1c7a5', '#e0ac85', '#c68a62', '#9a6544', '#6f4a33', '#f5d4bb'];
 const HAIR = ['#1b1512', '#3b2618', '#6b4428', '#a8743f', '#c9b08a', '#2a2a2e', '#8c8c8c'];
 const SHIRT = ['#f4f2ec', '#dde6ee', '#ebe3d2', '#d9dfe3', '#f0ece6'];
 
-function makeWorker(tie) {
+function makeWorker(p) {
+  const tie = p.color;
   const g = new THREE.Group();
   g.position.set(0, 0, 0.74);
-  const skin = std(pick(SKIN), 0.7);
-  const hair = std(pick(HAIR), 0.8);
-  const shirt = cloth(pick(SHIRT));
-  const tieM = std(tie, 0.6);
-  const style = Math.floor(rnd() * 5);
-  const glasses = rnd() < 0.35;
+  const look = { skin: pick(SKIN), hair: pick(HAIR), shirt: pick(SHIRT) };
+  if (p.look === 'visor') look.hair = '#8c8c8c';
+  const skin = std(look.skin, 0.62);
+  const hair = std(look.hair, 0.85);
+  const shirt = cloth(look.shirt);
+  const shirtDark = cloth(new THREE.Color(look.shirt).multiplyScalar(0.86));
+  const tieM = std(tie, 0.55);
+  const dark = M.dark;
+  const style = p.look || ['mustache', 'headphones', 'visor', 'beanie', 'bun', 'curls'][Math.floor(rnd() * 6)];
+  const glasses = rnd() < 0.4 || style === 'visor';
+  const rolled = rnd() < 0.5;
 
-  // chair
+  // chair, with armrests and a gas lift
   const chair = new THREE.Group();
   g.add(chair);
   rbox(0.46, 0.08, 0.44, 0.035, M.chair, 0, 0.45, 0.02, chair);
   const back = rbox(0.44, 0.52, 0.07, 0.035, M.chair, 0, 0.8, 0.27, chair);
   back.rotation.x = 0.12;
+  box(0.06, 0.32, 0.03, M.steelDark, 0, 0.55, 0.25, chair).rotation.x = 0.12;
   cyl(0.025, 0.025, 0.32, M.steelDark, 0, 0.26, 0.02, chair);
+  cyl(0.04, 0.04, 0.08, dark, 0, 0.13, 0.02, chair);
+  for (const s of [-1, 1]) {
+    box(0.025, 0.18, 0.025, M.steelDark, s * 0.25, 0.56, 0.06, chair);
+    rbox(0.055, 0.03, 0.24, 0.012, dark, s * 0.25, 0.66, 0.02, chair);
+  }
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
-    const leg = box(0.28, 0.025, 0.04, M.dark, Math.cos(a) * 0.13, 0.06, 0.02 + Math.sin(a) * 0.13, chair);
+    const leg = box(0.28, 0.025, 0.04, dark, Math.cos(a) * 0.13, 0.06, 0.02 + Math.sin(a) * 0.13, chair);
     leg.rotation.y = -a;
-    ball(0.025, M.dark, Math.cos(a) * 0.26, 0.025, 0.02 + Math.sin(a) * 0.26, chair);
+    const wheel = cyl(0.025, 0.025, 0.022, dark, Math.cos(a) * 0.26, 0.025, 0.02 + Math.sin(a) * 0.26, chair, 12);
+    wheel.rotation.z = Math.PI / 2;
   }
 
   const body = new THREE.Group();
   g.add(body);
-  // legs
+  // legs, with socks and laced shoes
   for (const s of [-1, 1]) {
     const th = capsule(0.062, 0.3, M.pants, s * 0.09, 0.53, -0.16, body);
     th.rotation.x = Math.PI / 2;
     capsule(0.055, 0.3, M.pants, s * 0.09, 0.3, -0.33, body);
-    box(0.09, 0.07, 0.2, M.shoe, s * 0.09, 0.035, -0.38, body);
+    cyl(0.05, 0.05, 0.05, dark, s * 0.09, 0.1, -0.34, body, 12);
+    rbox(0.095, 0.07, 0.21, 0.025, M.shoe, s * 0.09, 0.035, -0.39, body);
+    box(0.05, 0.004, 0.06, std(0x2a2b30, 0.6), s * 0.09, 0.071, -0.43, body);
   }
-  // torso
+  // torso: shirt, collar, pocket with pens, badge, belt and tie
   const torso = capsule(0.16, 0.3, shirt, 0, 0.86, 0, body);
   torso.scale.set(1, 1, 0.72);
   torso.rotation.x = -0.12;
-  const tieMesh = box(0.045, 0.26, 0.012, tieM, 0, 0.91, -0.125, body);
-  tieMesh.rotation.x = -0.12;
-  box(0.06, 0.04, 0.014, tieM, 0, 1.05, -0.112, body);
+  const front = new THREE.Group();
+  front.rotation.x = -0.12;
+  front.position.set(0, 0.86, 0);
+  body.add(front);
+  // (front's children sit in the torso's tilted frame, 0 = the middle of the chest)
+  for (const s of [-1, 1]) {
+    const c = box(0.075, 0.045, 0.012, shirt, s * 0.035, 0.235, -0.096, front);
+    c.rotation.set(-0.35, 0, s * 0.55);
+  }
+  box(0.012, 0.2, 0.006, shirtDark, 0.0, 0.02, -0.117, front);
+  for (let i = 0; i < 3; i++) ball(0.0055, std(0xe8e4da, 0.4), 0.018, -0.06 + i * 0.07, -0.119, front);
+  const tieMesh = box(0.045, 0.26, 0.01, tieM, 0, 0.05, -0.121, front);
+  void tieMesh;
+  const tip = box(0.032, 0.032, 0.01, tieM, 0, -0.08, -0.121, front);
+  tip.rotation.z = Math.PI / 4;
+  box(0.06, 0.04, 0.014, tieM, 0, 0.19, -0.112, front);
+  box(0.016, 0.006, 0.014, M.steel, 0, 0.09, -0.133, front);
+  // pocket and pens
+  box(0.06, 0.07, 0.006, shirtDark, 0.08, 0.07, -0.101, front).rotation.y = -0.5;
+  cyl(0.006, 0.006, 0.07, std(0x1f4fa8, 0.4), 0.07, 0.11, -0.106, front, 8);
+  cyl(0.006, 0.006, 0.06, std(0xb8322a, 0.4), 0.088, 0.105, -0.099, front, 8);
+  // clip-on ID badge in the project's colour
+  const idTex = canvasTex(64, 96, (c, w, h) => {
+    c.fillStyle = '#f3efe4'; c.fillRect(0, 0, w, h);
+    c.fillStyle = tie; c.fillRect(0, 0, w, 24);
+    c.fillStyle = '#cfd6cf'; c.fillRect(18, 32, 28, 30);
+    c.fillStyle = look.skin; c.beginPath(); c.arc(32, 44, 8, 0, 7); c.fill();
+    c.fillStyle = '#121513'; c.font = 'bold 13px "Archivo Narrow", sans-serif'; c.textAlign = 'center';
+    c.fillText(String(p.worker || '').toUpperCase(), 32, 80);
+  });
+  plane(0.034, 0.05, new THREE.MeshStandardMaterial({ map: idTex, roughness: 0.5 }), -0.08, 0.07, -0.104, Math.PI - 0.5, front);
+  box(0.01, 0.012, 0.004, M.steel, -0.08, 0.1, -0.104, front).rotation.y = 0.5;
+  // belt and buckle
+  const belt = cyl(0.164, 0.162, 0.042, std(0x2a1c14, 0.5), 0, -0.15, 0, front, 28);
+  belt.scale.z = 0.74;
+  box(0.04, 0.03, 0.008, std(0xc9b27a, 0.3, 0.9, { envMap: envTex }), 0, -0.15, -0.122, front);
   cyl(0.045, 0.05, 0.1, skin, 0, 1.15, -0.02, body);
 
   // head
@@ -936,52 +1006,267 @@ function makeWorker(tie) {
   body.add(head);
   const skull = ball(0.115, skin, 0, 0, 0, head);
   skull.scale.set(1, 1.08, 1);
-  ball(0.022, skin, -0.115, -0.01, 0.01, head);
-  ball(0.022, skin, 0.115, -0.01, 0.01, head);
-  for (const s of [-1, 1]) ball(0.014, M.dark, s * 0.042, 0.01, -0.106, head);
-  box(0.05, 0.008, 0.01, std(0x8a4a3a, 0.8), 0, -0.05, -0.108, head);
-  const nose = ball(0.022, skin, 0, -0.012, -0.118, head);
+  for (const s of [-1, 1]) {
+    const ear = ball(0.024, skin, s * 0.115, -0.01, 0.01, head);
+    ear.scale.set(0.5, 1, 0.8);
+  }
+  // eyes that blink
+  const eyes = [];
+  const white = std(0xf6f4ee, 0.3);
+  const iris = std(pick([0x3b2a1e, 0x2e4a6a, 0x3c5a3a, 0x1c1a18]), 0.3);
+  for (const s of [-1, 1]) {
+    const e = new THREE.Group();
+    e.position.set(s * 0.042, 0.012, -0.099);
+    head.add(e);
+    const w = ball(0.017, white, 0, 0, 0, e);
+    w.scale.set(1, 0.8, 0.55);
+    ball(0.0085, iris, 0, 0, -0.009, e);
+    ball(0.0045, dark, 0, 0, -0.0125, e);
+    const lid = ball(0.0185, skin, 0, 0.004, 0.002, e);
+    lid.scale.set(1.05, 0.5, 0.6);
+    eyes.push(e);
+  }
+  const mouth = box(0.045, 0.008, 0.01, std(0x8a4a3a, 0.8), 0, -0.052, -0.108, head);
+  void mouth;
+  const nose = ball(0.022, skin, 0, -0.014, -0.118, head);
   nose.scale.set(0.8, 1.1, 0.9);
   for (const sx of [-1, 1]) {
-    const brow = box(0.038, 0.009, 0.01, hair, sx * 0.043, 0.042, -0.106, head);
+    const brow = box(0.038, 0.009, 0.01, hair, sx * 0.043, 0.042, -0.108, head);
     brow.rotation.z = sx * -0.12;
   }
-  if (style !== 2) {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.122, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), hair);
-    cap.position.set(0, 0.015, 0.012);
-    cap.scale.set(1, style === 4 ? 1.4 : 1.05, 1.02);
-    head.add(cap);
-    if (style === 1) { const b = box(0.23, 0.16, 0.06, hair, 0, -0.04, 0.085, head); b.scale.z = 1; }
-    if (style === 3) ball(0.055, hair, 0, 0.1, 0.1, head);
+  const cap = (sy = 1.05) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.122, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), hair);
+    m.position.set(0, 0.015, 0.012);
+    m.scale.set(1, sy, 1.02);
+    head.add(m);
+    // sideburns and the back of the head
+    for (const s of [-1, 1]) box(0.012, 0.05, 0.035, hair, s * 0.112, 0.0, 0.0, head);
+    const backHair = ball(0.112, hair, 0, -0.01, 0.025, head);
+    backHair.scale.set(1, 0.85, 0.9);
+    return m;
+  };
+  if (style === 'mustache') {
+    cap();
+    const m = box(0.065, 0.016, 0.014, hair, 0, -0.036, -0.116, head);
+    m.rotation.x = 0.2;
+  } else if (style === 'headphones') {
+    cap(0.98);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.011, 8, 28, Math.PI), dark);
+    band.position.set(0, 0.0, 0.01);
+    head.add(band);
+    for (const s of [-1, 1]) {
+      const cup = cyl(0.042, 0.042, 0.032, dark, s * 0.128, -0.005, 0.01, head, 20);
+      cup.rotation.z = Math.PI / 2;
+      const pad = cyl(0.036, 0.036, 0.012, std(tie, 0.6), s * 0.148, -0.005, 0.01, head, 20);
+      pad.rotation.z = Math.PI / 2;
+    }
+  } else if (style === 'visor') {
+    cap(0.9);
+    const green = new THREE.MeshStandardMaterial({ color: 0x2f9a5a, transparent: true, opacity: 0.72, roughness: 0.3, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.124, 0.126, 0.028, 28, 1, true), green);
+    ring.position.set(0, 0.05, 0.005);
+    head.add(ring);
+    const brim = new THREE.Mesh(new THREE.CircleGeometry(0.11, 24, Math.PI, Math.PI), green);
+    brim.rotation.x = -Math.PI / 2 + 0.35;
+    brim.position.set(0, 0.04, -0.09);
+    brim.scale.set(1, 0.85, 1);
+    head.add(brim);
+  } else if (style === 'beanie') {
+    const knit = cloth(new THREE.Color(tie).multiplyScalar(0.75), 1);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.128, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), knit);
+    b.position.set(0, 0.02, 0.01);
+    b.scale.set(1, 1.15, 1.03);
+    head.add(b);
+    cyl(0.13, 0.13, 0.04, knit, 0, 0.03, 0.01, head, 28);
+    ball(0.03, knit, 0, 0.16, 0.01, head);
+    for (const s of [-1, 1]) box(0.012, 0.045, 0.035, hair, s * 0.112, -0.005, 0.0, head);
+  } else if (style === 'bun') {
+    cap(1.0);
+    ball(0.05, hair, 0, 0.1, 0.085, head);
+    cyl(0.03, 0.03, 0.015, std(tie, 0.5), 0, 0.075, 0.07, head, 16).rotation.x = 0.9;
+  } else {
+    cap(1.0);
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      ball(0.035, hair, Math.cos(a) * 0.105, 0.05 + Math.sin(i * 1.7) * 0.03, 0.02 + Math.sin(a) * 0.1, head);
+    }
+    ball(0.06, hair, 0, 0.11, 0.02, head);
   }
   if (glasses) {
     for (const s of [-1, 1]) {
-      const r = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.005, 6, 16), M.dark);
-      r.position.set(s * 0.042, 0.01, -0.112);
+      const r = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0045, 6, 18), dark);
+      r.position.set(s * 0.042, 0.012, -0.116);
       head.add(r);
+      const arm = box(0.004, 0.004, 0.1, dark, s * 0.07, 0.014, -0.065, head);
+      void arm;
     }
-    box(0.03, 0.006, 0.006, M.dark, 0, 0.012, -0.114, head);
+    box(0.026, 0.005, 0.005, dark, 0, 0.014, -0.118, head);
   }
 
-  // arms
+  // arms: sleeves (rolled up or buttoned), hands with a thumb, a watch on the left
   const arms = [];
   for (const s of [-1, 1]) {
     const sh = new THREE.Group();
     sh.position.set(s * 0.19, 1.06, -0.02);
     sh.rotation.set(0.6, 0, -s * 0.16);
     body.add(sh);
-    capsule(0.048, 0.19, shirt, 0, -0.13, 0, sh);
+    capsule(0.05, 0.19, shirt, 0, -0.13, 0, sh);
     const el = new THREE.Group();
     el.position.y = -0.28;
     el.rotation.x = 0.88;
     sh.add(el);
-    capsule(0.042, 0.2, shirt, 0, -0.14, 0, el);
-    const hand = ball(0.042, skin, 0, -0.3, 0, el);
-    hand.scale.set(1, 0.8, 1.2);
-    arms.push({ sh, el, s });
+    if (rolled) {
+      capsule(0.04, 0.2, skin, 0, -0.14, 0, el);
+      cyl(0.052, 0.05, 0.05, shirt, 0, -0.02, 0, el, 16);
+    } else {
+      capsule(0.044, 0.2, shirt, 0, -0.13, 0, el);
+      cyl(0.047, 0.047, 0.035, shirtDark, 0, -0.245, 0, el, 16);
+      ball(0.004, std(0xe8e4da, 0.4), 0, -0.245, -0.047, el);
+    }
+    if (s < 0) {
+      cyl(0.043, 0.043, 0.02, dark, 0, -0.262, 0, el, 18);
+      const face = cyl(0.016, 0.016, 0.008, std(0xd9d2b8, 0.3, 0.8, { envMap: envTex }), 0, -0.262, -0.04, el, 16);
+      face.rotation.x = Math.PI / 2;
+    }
+    const hand = new THREE.Group();
+    hand.position.y = -0.29;
+    el.add(hand);
+    rbox(0.07, 0.075, 0.03, 0.013, skin, 0, -0.02, 0, hand);
+    const fingers = rbox(0.066, 0.05, 0.024, 0.01, skin, 0, -0.07, 0.006, hand);
+    fingers.rotation.x = 0.35;
+    const thumb = capsule(0.011, 0.035, skin, -s * 0.038, -0.025, -0.01, hand);
+    thumb.rotation.z = -s * 0.6;
+    arms.push({ sh, el, s, hand, fingers });
   }
   castAll(g);
-  return { g, body, head, torso, arms };
+  return { g, body, head, torso, arms, eyes, look };
+}
+
+// the things on a desk: every desk is a little different, and it says whose it is
+const steamTex = canvasTex(64, 64, (g) => {
+  const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+  gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+});
+const STICKY = ['#f7e36b', '#ffb3c7', '#9fe0c0', '#ffd27a'];
+function deskProps(d, p, rec) {
+  const occupied = !!p;
+  // the monitor's power light and maker's mark
+  const led = new THREE.MeshBasicMaterial({ color: occupied ? 0x3cff7a : 0x2a3a2a, toneMapped: false });
+  ball(0.0055, led, 0.17, 0.83, 0.022, d);
+  const mark = canvasTex(128, 32, (g, w, h) => {
+    g.fillStyle = '#d8d0b8'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#6b6450'; g.font = '800 22px Archivo, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('DEX', w / 2, h / 2 + 1);
+  });
+  plane(0.05, 0.0125, new THREE.MeshStandardMaterial({ map: mark, roughness: 0.6 }), 0, 0.83, 0.0215, 0, d);
+  // a sticky note on the bezel
+  if (occupied) {
+    const note = canvasTex(64, 64, (g, w, h) => {
+      g.fillStyle = pick(STICKY); g.fillRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(30,30,60,0.75)'; g.lineWidth = 2.2; g.lineCap = 'round';
+      for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(8, 18 + i * 14); g.lineTo(18 + rnd() * 36, 18 + i * 14 + (rnd() - 0.5) * 3); g.stroke(); }
+    });
+    const n = plane(0.055, 0.055, new THREE.MeshStandardMaterial({ map: note, roughness: 0.9, side: THREE.DoubleSide }), 0.205, 1.125, 0.026, 0, d);
+    n.rotation.z = -0.18;
+  }
+  // PC tower under the desk
+  rbox(0.19, 0.42, 0.44, 0.01, M.beige, 0.48, 0.215, -0.08, d);
+  box(0.14, 0.03, 0.005, M.dark, 0.48, 0.36, 0.142, d);
+  ball(0.006, led, 0.53, 0.3, 0.142, d);
+  // paper stack
+  for (let i = 0, y = 0.742; i < 2 + Math.floor(rnd() * 3); i++) {
+    const sheet = box(0.22, 0.012, 0.29, M.paper, 0.52, y + 0.006, -0.06, d);
+    sheet.rotation.y = (rnd() - 0.5) * 0.18;
+    y += 0.012;
+  }
+  // pen cup
+  cyl(0.032, 0.028, 0.09, std(pick(['#2e3a3a', '#7a2e2a', '#d8d0b8']), 0.5), 0.36, 0.785, -0.29, d, 16);
+  for (let i = 0; i < 3; i++) {
+    const pen = cyl(0.005, 0.005, 0.13, std(pick(['#1f4fa8', '#b8322a', '#1c1c1c', '#e0b030']), 0.4), 0.36 + (i - 1) * 0.012, 0.83, -0.29 + (i % 2) * 0.01, d, 6);
+    pen.rotation.z = (i - 1) * 0.2;
+  }
+  if (!occupied) return;
+  // a framed photo
+  const photo = canvasTex(96, 72, (g, w, h) => {
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, pick(['#8fc3e8', '#f2b48a', '#a8d8b0'])); sky.addColorStop(1, '#f4efe0');
+    g.fillStyle = sky; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#5a7a4a'; g.beginPath(); g.moveTo(0, h); g.lineTo(30, 38); g.lineTo(60, 52); g.lineTo(96, 30); g.lineTo(96, h); g.fill();
+    g.fillStyle = '#3b2a20'; g.beginPath(); g.arc(46, 46, 7, 0, 7); g.fill(); g.fillRect(40, 52, 12, 16);
+  });
+  const frame = new THREE.Group();
+  frame.position.set(0.6, 0.742, -0.3);
+  frame.rotation.y = -0.45;
+  d.add(frame);
+  const fr = box(0.12, 0.095, 0.012, std(0x3a2a1c, 0.5), 0, 0.05, 0, frame);
+  fr.rotation.x = -0.18;
+  const pic = plane(0.1, 0.075, new THREE.MeshStandardMaterial({ map: photo, roughness: 0.4 }), 0, 0.05, 0.0072, 0, frame);
+  pic.rotation.x = -0.18;
+  pic.position.z += 0.001;
+  // desk phone
+  const phone = new THREE.Group();
+  phone.position.set(-0.47, 0.742, -0.1);
+  phone.rotation.y = 0.35;
+  d.add(phone);
+  const pb = rbox(0.18, 0.05, 0.2, 0.015, M.dark, 0, 0.025, 0, phone);
+  pb.rotation.x = 0.12;
+  const handset = capsule(0.022, 0.16, std(0x1a1c1e, 0.45), 0, 0.07, -0.02, phone);
+  handset.rotation.z = Math.PI / 2;
+  for (let i = 0; i < 9; i++) box(0.02, 0.006, 0.018, std(0xd8d4c8, 0.5), -0.035 + (i % 3) * 0.035, 0.056, 0.035 + Math.floor(i / 3) * 0.028, phone);
+  // a mug with a handle, steaming
+  const mugMat = std(pick(['#f4f2ec', '#2e4a3c', '#b84a35', '#3a5a8c', p.color]), 0.45);
+  const mug = new THREE.Group();
+  mug.position.set(-0.52, 0.742, 0.14);
+  d.add(mug);
+  cyl(0.036, 0.032, 0.095, mugMat, 0, 0.0475, 0, mug, 18);
+  cyl(0.031, 0.031, 0.002, std(0x2a1608, 0.2), 0, 0.085, 0, mug, 16);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.007, 8, 14, Math.PI), mugMat);
+  handle.position.set(0.036, 0.05, 0);
+  handle.rotation.z = -Math.PI / 2;
+  mug.add(handle);
+  rec.steam = [];
+  for (let i = 0; i < 3; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: steamTex, transparent: true, depthWrite: false, opacity: 0 }));
+    sp.scale.setScalar(0.05);
+    sp.position.set(0, 0.1, 0);
+    sp.userData.t = i / 3;
+    mug.add(sp);
+    rec.steam.push(sp);
+  }
+  // the worker's name plate, facing the chair
+  const nameTex = canvasTex(256, 64, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, h);
+    gr.addColorStop(0, '#9c7a40'); gr.addColorStop(0.5, '#e0c07a'); gr.addColorStop(1, '#8f6f38');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#2a1d0a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '800 28px Archivo, sans-serif';
+    g.fillText(`${String(p.worker || '').toUpperCase()}  ·  ${p.code}`, w / 2, h / 2 + 2);
+  });
+  const plate = new THREE.Group();
+  plate.position.set(0.5, 0.742, 0.3);
+  plate.rotation.y = -0.25;
+  d.add(plate);
+  box(0.2, 0.012, 0.045, M.dark, 0, 0.006, 0, plate);
+  const face = plane(0.19, 0.047, std(0xffffff, 0.3, 0.7, { map: nameTex, envMap: envTex, envMapIntensity: 0.5 }), 0, 0.035, 0.008, 0, plate);
+  face.rotation.x = -0.35;
+  const backPlate = box(0.19, 0.05, 0.006, M.dark, 0, 0.035, 0.004, plate);
+  backPlate.rotation.x = -0.35;
+  // a lamp at every other desk
+  if (rnd() < 0.5) {
+    const lamp = new THREE.Group();
+    lamp.position.set(-0.62, 0.742, -0.3);
+    d.add(lamp);
+    cyl(0.06, 0.07, 0.02, M.dark, 0, 0.01, 0, lamp, 20);
+    const arm1 = cyl(0.008, 0.008, 0.3, M.steelDark, 0, 0.15, 0.04, lamp, 8);
+    arm1.rotation.x = -0.3;
+    const arm2 = cyl(0.008, 0.008, 0.22, M.steelDark, 0, 0.3, 0.14, lamp, 8);
+    arm2.rotation.x = 0.9;
+    const shade = cyl(0.03, 0.07, 0.08, std(p.color, 0.5, 0.2, { emissive: 0xfff0c8, emissiveIntensity: 0.0 }), 0, 0.3, 0.24, lamp, 18);
+    shade.rotation.x = 0.6;
+    const bulb = ball(0.022, new THREE.MeshBasicMaterial({ color: 0xfff4d6, toneMapped: false }), 0, 0.27, 0.27, lamp);
+    void bulb;
+  }
 }
 
 /* ------------------------------------------------------------------ desks */
@@ -1206,15 +1491,12 @@ function buildOffice(projects) {
       kb.rotation.x = -0.05;
       d.add(kb);
       box(0.06, 0.025, 0.1, M.keys, 0.33, 0.752, 0.2, d);
-      if (rnd() < 0.7) {
-        cyl(0.04, 0.035, 0.1, std(pick(['#f4f2ec', '#2e4a3c', '#b84a35', '#3a5a8c']), 0.5), -0.5, 0.79, 0.05, d);
-      }
-      box(0.23, 0.02 + rnd() * 0.04, 0.3, M.paper, 0.46, 0.76, -0.12, d);
       const plaque = makePlaque(p);
       plaque.position.set(-0.48, 1.255, -0.41);
       d.add(plaque);
 
-      const rec = { p, d, screen, scrMat, scrMesh, glassMesh, file: null, aside: 0, asideT: 0, pod, podIndex, slot: si, worker: null, ring: null };
+      const rec = { p, d, screen, scrMat, scrMesh, glassMesh, file: null, aside: 0, asideT: 0, pod, podIndex, slot: si, worker: null, ring: null, steam: null };
+      deskProps(d, p, rec);
       // hover ring
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 0.97, 64), new THREE.MeshBasicMaterial({ color: p ? p.color : 0xbcbfb6, transparent: true, opacity: 0, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2;
@@ -1224,7 +1506,7 @@ function buildOffice(projects) {
       rec.glow = 0;
 
       if (p) {
-        const w = makeWorker(p.color);
+        const w = makeWorker(p);
         d.add(w.g);
         rec.worker = w;
         rec.next = rnd() * 0.5;
@@ -1233,6 +1515,7 @@ function buildOffice(projects) {
         rec.speed = 0.85 + rnd() * 0.5;
         rec.phase = rnd() * 10;
         rec.thinking = 0;
+        rec.blink = 1 + rnd() * 4;
       } else {
         // an empty chair, pushed out
         const chair = new THREE.Group();
@@ -1419,6 +1702,8 @@ class FileView {
     this.scroll = 0; this.maxScroll = 0;
     this.hover = null; this.btns = [];
     this.dirty = true; this.last = -1;
+    this.tab = 'file';
+    this.talk = rec.p ? loadTalk(rec.p) : null;
   }
   open(t) { this.boot = t; this.switchT = t; this.shotT = 0; this.dirty = true; }
   shotBy(d, t) {
@@ -1428,6 +1713,11 @@ class FileView {
     this.switchT = t; this.shotT = 0; this.dirty = true;
   }
   scrollBy(dy) {
+    if (this.tab === 'talk') {
+      const s = clamp(this.talk.scroll + dy, 0, this.talk.maxScroll || 0);
+      if (s !== this.talk.scroll) { this.talk.scroll = s; this.dirty = true; }
+      return;
+    }
     const s = clamp(this.scroll + dy, 0, this.maxScroll);
     if (s !== this.scroll) { this.scroll = s; this.dirty = true; }
   }
@@ -1452,7 +1742,7 @@ class FileView {
     this.btns.push({ id, x, y, w, h, title: title || text });
   }
   draw(t, dt) {
-    if (this.imgs.length > 1) {
+    if (this.tab === 'file' && this.imgs.length > 1) {
       this.shotT += dt;
       if (this.shotT > 7) this.shotBy(1, t);
     }
@@ -1460,7 +1750,13 @@ class FileView {
     const ok = im && im.complete && im.naturalWidth;
     const tall = ok && im.naturalHeight > im.naturalWidth;
     const age = t - this.switchT;
-    if (tall || age < 0.5 || t - this.boot < 0.7 || (im && !ok)) this.dirty = true;
+    if (this.tab === 'file' && (tall || age < 0.5 || (im && !ok))) this.dirty = true;
+    if (t - this.boot < 0.7) this.dirty = true;
+    if (this.tab === 'talk') {
+      const blink = Math.floor(t * 2.2) % 2;
+      if (blink !== this.blink || this.talk.busy) this.dirty = true;
+      this.blink = blink;
+    }
     if (!this.dirty || t - this.last < 1 / 30) return;
     this.last = t;
     this.dirty = false;
@@ -1482,8 +1778,72 @@ class FileView {
     const nameW = 1024 - 28 - cw - 22 - sw - 50;
     do { g.font = `800 ${size}px Archivo, sans-serif`; size -= 1; } while (g.measureText(p.name.toUpperCase()).width > nameW && size > 18);
     g.fillText(p.name.toUpperCase(), 28 + cw + 22, 38);
+    // the two tabs: the project's file, and the person who works on it
+    if (this.rec.p) {
+      g.font = '700 19px "Archivo Narrow", sans-serif';
+      const tabs = [['tab:file', 'THE FILE', 'Read the file'], ['tab:talk', `TALK TO ${p.worker.toUpperCase()}  (T)`, `Talk to ${p.worker}`]];
+      let tx = 28;
+      for (const [id, text, title] of tabs) {
+        const w = g.measureText(text).width + 40, on = this.tab === id.slice(4), hot = this.hover === id;
+        rrect(g, tx, 80, w, 40, 8);
+        g.fillStyle = on ? '#16271f' : hot ? '#10201a' : '#07100c'; g.fill();
+        g.strokeStyle = on ? acc : '#2c4a3b'; g.lineWidth = 2; g.stroke();
+        if (on) { g.fillStyle = acc; g.fillRect(tx + 12, 116, w - 24, 3); }
+        g.fillStyle = on ? '#eef7f1' : '#8fb7a2'; g.textAlign = 'center';
+        g.fillText(text, tx + w / 2, 101); g.textAlign = 'left';
+        this.btns.push({ id, x: tx, y: 80, w, h: 40, title });
+        tx += w + 10;
+      }
+      const s = Staff.shift(p);
+      if (s.working) {
+        g.fillStyle = Math.floor(t * 1.5) % 2 ? acc : '#3a5a4a';
+        g.beginPath(); g.arc(tx + 16, 100, 6, 0, 7); g.fill();
+        g.fillStyle = '#cfe9da'; g.font = '700 18px "Archivo Narrow", sans-serif';
+        g.fillText(`${p.worker.toUpperCase()} IS ON A SHIFT`, tx + 30, 101);
+        this.dirty = true;
+      }
+    }
 
-    const top = 94, bottom = 664;
+    if (this.tab === 'talk' && this.talk) this.drawTalk(t);
+    else this.drawFile(t, im, ok, tall, age);
+
+    // footer: open the project, other desks, stand up
+    g.fillStyle = '#0c1813'; g.fillRect(0, 684, 1024, 84);
+    let bx = 28;
+    g.font = '700 20px Archivo, sans-serif';
+    (p.links || []).filter((l) => /^https?:\/\//.test(l.url)).slice(0, 2).forEach((l, i) => {
+      let text = l.label + '  ↗';
+      while (g.measureText(text).width > 300 && text.length > 6) text = text.slice(0, -4) + '…↗';
+      const w = Math.min(340, g.measureText(text).width + 40);
+      this.button('link:' + i, text, bx, 702, w, 50, i === 0, l.label);
+      bx += w + 12;
+    });
+    g.font = '700 18px "Archivo Narrow", sans-serif';
+    const right = [['stand', 'STAND UP  (E)', 'Stand up'], ['nextDesk', 'NEXT DESK  ›', 'Next desk'], ['prevDesk', '‹  PREV', 'Previous desk']];
+    let rx = 996;
+    for (const [id, text, title] of right) {
+      const w = g.measureText(text).width + 34;
+      rx -= w;
+      if (rx < bx + 10) break;
+      this.button(id, text, rx, 702, w, 50, false, title);
+      rx -= 10;
+    }
+    // the tube: power-on flash, scanlines, curved edges
+    const boot = clamp((t - this.boot) / 0.55, 0, 1);
+    if (boot < 1) {
+      g.fillStyle = `rgba(0,0,0,${1 - boot})`; g.fillRect(0, 0, 1024, 768);
+      g.fillStyle = `rgba(210,255,230,${(1 - boot) * 0.6})`; g.fillRect(0, 384 - 3, 1024, 6 * boot + 2);
+    }
+    g.fillStyle = 'rgba(0,0,0,0.07)';
+    for (let yy = 0; yy < 768; yy += 3) g.fillRect(0, yy, 1024, 1);
+    const vg = g.createRadialGradient(512, 384, 300, 512, 384, 680);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.38)');
+    g.fillStyle = vg; g.fillRect(0, 0, 1024, 768);
+    this.tex.needsUpdate = true;
+  }
+  drawFile(t, im, ok, tall, age) {
+    const g = this.g, p = this.p, acc = p.color;
+    const top = this.rec.p ? 136 : 94, bottom = 664;
     let x0 = 32;
     if (this.imgs.length) {
       const px = 28, py = top, pw = 440, ph = bottom - top - 48;
@@ -1546,52 +1906,183 @@ class FileView {
     if ((p.stack || []).length) y += 46;
     if (p.draft) {
       g.fillStyle = '#7d9186'; g.font = 'italic 400 18px Archivo, sans-serif';
-      for (const ln of wrapText(g, 'Placeholder text. Write the real description in projects.js, then seal the vault again.', tw)) { g.fillText(ln, x0, y); y += 25; }
+      for (const ln of wrapText(g, `Placeholder text. Tell ${p.worker || 'the worker'} about it on the TALK tab, or write it in projects.js and seal the vault again.`, tw)) { g.fillText(ln, x0, y); y += 25; }
     }
     g.restore();
+    g.textBaseline = 'middle';
     this.maxScroll = Math.max(0, y + this.scroll - top - (bottom - top) + 10);
     if (this.maxScroll > 0) {
       const trackH = bottom - top, barH = Math.max(40, trackH * trackH / (trackH + this.maxScroll));
       g.fillStyle = '#16271f'; g.fillRect(1006, top, 6, trackH);
       g.fillStyle = '#3f6f58'; g.fillRect(1006, top + (trackH - barH) * (this.scroll / this.maxScroll), 6, barH);
     }
-    // footer: open the project, other desks, stand up
-    g.fillStyle = '#0c1813'; g.fillRect(0, 684, 1024, 84);
-    let bx = 28;
-    g.font = '700 20px Archivo, sans-serif';
-    (p.links || []).filter((l) => /^https?:\/\//.test(l.url)).slice(0, 2).forEach((l, i) => {
-      let text = l.label + '  ↗';
-      while (g.measureText(text).width > 300 && text.length > 6) text = text.slice(0, -4) + '…↗';
-      const w = Math.min(340, g.measureText(text).width + 40);
-      this.button('link:' + i, text, bx, 702, w, 50, i === 0, l.label);
-      bx += w + 12;
-    });
+  }
+  // the TALK tab: who works here, what they are doing, and a line to them
+  drawTalk(t) {
+    const g = this.g, p = this.p, acc = p.color, tk = this.talk;
+    const top = 136, bottom = 664;
+    const L = Staff.lines(), s = Staff.shift(p);
+    // left: the worker's card
+    const lx = 28, lw = 300;
+    rrect(g, lx, top, lw, bottom - top, 10); g.fillStyle = '#0b1712'; g.fill();
+    g.textBaseline = 'middle';
+    // a little portrait
+    g.save(); rrect(g, lx + 18, top + 18, 76, 76, 8); g.clip();
+    g.fillStyle = '#cfd6cf'; g.fillRect(lx + 18, top + 18, 76, 76);
+    const look = this.rec.worker && this.rec.worker.look;
+    g.fillStyle = look ? look.shirt : '#f4f2ec'; g.beginPath(); g.ellipse(lx + 56, top + 98, 34, 26, 0, Math.PI, 0); g.fill();
+    g.fillStyle = acc; g.fillRect(lx + 52, top + 74, 8, 22);
+    g.fillStyle = look ? look.skin : '#e0ac85'; g.beginPath(); g.arc(lx + 56, top + 52, 17, 0, 7); g.fill();
+    g.fillStyle = look ? look.hair : '#3b2618'; g.beginPath(); g.arc(lx + 56, top + 48, 18, Math.PI, 0); g.fill();
+    g.restore();
+    g.fillStyle = '#eef7f1'; g.font = '800 34px Archivo, sans-serif'; g.fillText(p.worker || 'Nobody', lx + 110, top + 44);
+    g.fillStyle = '#8fb7a2'; g.font = '700 18px "Archivo Narrow", sans-serif'; g.fillText(`DESK ${p.code}`, lx + 110, top + 76);
+    // shift status
+    let y = top + 128;
+    const dot = (c, label) => {
+      g.fillStyle = c; g.beginPath(); g.arc(lx + 26, y, 6, 0, 7); g.fill();
+      g.fillStyle = '#dcefe4'; g.font = '700 20px "Archivo Narrow", sans-serif'; g.fillText(label, lx + 42, y + 1);
+      y += 34;
+    };
+    if (!L.status && !L.orders) dot('#6b6b5e', 'PHONE LINES DOWN');
+    else if (!Staff.loadedYet()) dot('#c9a23a', 'CHECKING THE ROTA…');
+    else if (s.working) dot(Math.floor(t * 1.5) % 2 ? acc : '#3a5a4a', 'ON A SHIFT NOW');
+    else if (s.hired) dot('#3cf08f', 'AT THE DESK');
+    else dot('#c9a23a', 'NOT ON THE PAYROLL');
+    g.fillStyle = '#8fb7a2'; g.font = '400 17px Archivo, sans-serif';
+    const note = (text) => { for (const ln of wrapText(g, text, lw - 36).slice(0, 3)) { g.fillText(ln, lx + 18, y); y += 24; } y += 6; };
+    if (!L.status && !L.orders) note('Orders reach the floor only when this office is opened inside Claude, with the Claude Code Remote connector.');
+    else if (Staff.error()) note(Staff.error());
+    else if (s.last) note(`Last shift ${ago(s.last.fired_at)}${s.failed ? ', it did not finish' : s.working ? '' : ', done'}.`);
+    else if (s.hired) note('No shifts yet. Give an order and a cloud session starts on it.');
+    else note('The first order you give hires them: a scheduled task in Claude Code that works on this project.');
+    // buttons
     g.font = '700 18px "Archivo Narrow", sans-serif';
-    const right = [['stand', 'STAND UP  (E)', 'Stand up'], ['nextDesk', 'NEXT DESK  ›', 'Next desk'], ['prevDesk', '‹  PREV', 'Previous desk']];
-    let rx = 996;
-    for (const [id, text, title] of right) {
-      const w = g.measureText(text).width + 34;
-      rx -= w;
-      if (rx < bx + 10) break;
-      this.button(id, text, rx, 702, w, 50, false, title);
-      rx -= 10;
+    const bw = lw - 36;
+    if (s.session) { this.button('session', 'WATCH THE SHIFT  ↗', lx + 18, y, bw, 44, true, 'Open the session in Claude Code'); y += 54; }
+    if (L.night || L.hire) {
+      this.button('night', s.night ? 'NIGHT SHIFT: ON' : 'NIGHT SHIFT: OFF', lx + 18, y, bw, 44, false, s.night ? 'Stop the nightly shifts' : `Have ${p.worker} make one small improvement every night`);
+      y += 54;
     }
-    // the tube: power-on flash, scanlines, curved edges
-    const boot = clamp((t - this.boot) / 0.55, 0, 1);
-    if (boot < 1) {
-      g.fillStyle = `rgba(0,0,0,${1 - boot})`; g.fillRect(0, 0, 1024, 768);
-      g.fillStyle = `rgba(210,255,230,${(1 - boot) * 0.6})`; g.fillRect(0, 384 - 3 - (1 - boot) * 0, 1024, 6 * boot + 2);
+    if (L.status) { this.button('refresh', 'CHECK AGAIN', lx + 18, y, bw, 40, false, 'Ask for the latest status'); y += 50; }
+    // recent orders
+    const past = Staff.orders(p).slice(0, 3);
+    if (past.length && y < bottom - 70) {
+      y += 6;
+      g.fillStyle = '#5f8a74'; g.font = '700 15px "Archivo Narrow", sans-serif'; g.fillText('YOUR LAST ORDERS', lx + 18, y); y += 24;
+      g.font = '400 15px Archivo, sans-serif';
+      for (const o of past) {
+        if (y > bottom - 22) break;
+        let text = `${ago(o.at)} · ${o.text}`;
+        while (g.measureText(text).width > lw - 36 && text.length > 8) text = text.slice(0, -2);
+        g.fillStyle = '#a8c8b6'; g.fillText(text, lx + 18, y); y += 22;
+      }
     }
-    g.fillStyle = 'rgba(0,0,0,0.07)';
-    for (let yy = 0; yy < 768; yy += 3) g.fillRect(0, yy, 1024, 1);
-    const vg = g.createRadialGradient(512, 384, 300, 512, 384, 680);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.38)');
-    g.fillStyle = vg; g.fillRect(0, 0, 1024, 768);
-    this.tex.needsUpdate = true;
+
+    // right: the conversation
+    const rx = lx + lw + 24, rw = 1024 - rx - 28;
+    const inputH = 58, inputY = bottom - inputH;
+    const confirmH = tk.pending ? 150 : 0;
+    const logBottom = inputY - 12 - confirmH;
+    g.save(); g.beginPath(); g.rect(rx, top, rw, logBottom - top); g.clip();
+    // lay the bubbles out from the bottom up
+    const items = tk.log.slice(-30).map((m) => ({ ...m }));
+    if (tk.busy) items.push({ who: 'them', text: tk.stream || '…', live: true });
+    g.font = '400 20px Archivo, sans-serif';
+    let total = 0;
+    for (const m of items) {
+      const mine = m.who === 'me', sys = m.who === 'sys';
+      g.font = sys ? 'italic 400 17px Archivo, sans-serif' : '400 20px Archivo, sans-serif';
+      m.lines = wrapText(g, m.text, rw * (sys ? 0.92 : 0.74) - 32);
+      m.h = m.lines.length * (sys ? 24 : 28) + (sys ? 14 : 24) + (mine || sys ? 0 : 22);
+      m.mine = mine; m.sys = sys;
+      total += m.h + 12;
+    }
+    tk.maxScroll = Math.max(0, total - (logBottom - top));
+    tk.scroll = clamp(tk.scroll || 0, 0, tk.maxScroll);
+    let by = logBottom - total + tk.scroll + 12;
+    if (!items.length) {
+      g.fillStyle = '#5f8a74'; g.font = 'italic 400 19px Archivo, sans-serif'; g.textAlign = 'center';
+      const hint = L.talk ? `Say something to ${p.worker}. Ask about the project, or tell them what to change.`
+        : L.orders ? `Type an order for ${p.worker}. You will see it before it goes out.`
+          : 'Open this office inside Claude to talk to the floor.';
+      wrapText(g, hint, rw - 80).forEach((ln, i) => g.fillText(ln, rx + rw / 2, (top + logBottom) / 2 + i * 26));
+      g.textAlign = 'left';
+    }
+    for (const m of items) {
+      if (by + m.h > top - 40) {
+        const bwid = Math.min(rw * (m.sys ? 0.92 : 0.74), Math.max(...m.lines.map((ln) => { g.font = m.sys ? 'italic 400 17px Archivo, sans-serif' : '400 20px Archivo, sans-serif'; return g.measureText(ln).width; }), m.mine || m.sys ? 0 : 90) + 32);
+        const bx = m.mine ? rx + rw - bwid : m.sys ? rx + (rw - bwid) / 2 : rx;
+        rrect(g, bx, by, bwid, m.h, 12);
+        g.fillStyle = m.mine ? acc : m.sys ? '#0f1d17' : '#e9eee7'; g.fill();
+        if (m.sys) { g.strokeStyle = '#2c4a3b'; g.lineWidth = 1.5; g.stroke(); }
+        let ty = by + 12;
+        g.textBaseline = 'top';
+        if (!m.mine && !m.sys) {
+          g.fillStyle = '#5d6b62'; g.font = '700 15px "Archivo Narrow", sans-serif'; g.fillText(p.worker.toUpperCase(), bx + 16, ty); ty += 22;
+        }
+        g.fillStyle = m.mine ? '#0b0d0c' : m.sys ? '#9fc3b0' : '#1a1f1c';
+        g.font = m.sys ? 'italic 400 17px Archivo, sans-serif' : '400 20px Archivo, sans-serif';
+        if (m.sys) g.textAlign = 'center';
+        for (const ln of m.lines) { g.fillText(ln, m.sys ? bx + bwid / 2 : bx + 16, ty); ty += m.sys ? 24 : 28; }
+        g.textAlign = 'left'; g.textBaseline = 'middle';
+      }
+      by += m.h + 12;
+    }
+    g.restore();
+    // the order waiting for your OK
+    if (tk.pending) {
+      const cy = inputY - 12 - confirmH + 6, ch = confirmH - 12;
+      rrect(g, rx, cy, rw, ch, 12); g.fillStyle = '#14261d'; g.fill();
+      g.strokeStyle = acc; g.lineWidth = 3; g.stroke();
+      g.fillStyle = acc; g.font = '700 17px "Archivo Narrow", sans-serif'; g.fillText(`ORDER FOR ${p.worker.toUpperCase()}`, rx + 18, cy + 22);
+      g.fillStyle = '#eef7f1'; g.font = '400 18px Archivo, sans-serif'; g.textBaseline = 'top';
+      const ls = wrapText(g, tk.pending, rw - 36);
+      ls.slice(0, 2).forEach((ln, i) => g.fillText(i === 1 && ls.length > 2 ? ln.slice(0, -3) + '…' : ln, rx + 18, cy + 38 + i * 24));
+      g.textBaseline = 'middle';
+      g.font = '700 18px "Archivo Narrow", sans-serif';
+      this.button('yes', tk.sending ? 'SENDING…' : 'PUT TO WORK  (Y)', rx + 18, cy + ch - 50, 230, 40, true, `Send ${p.worker} to work on this`);
+      this.button('no', 'NOT YET  (N)', rx + 260, cy + ch - 50, 160, 40, false, 'Drop this order');
+    }
+    // the line you type on
+    rrect(g, rx, inputY, rw, inputH, 10);
+    g.fillStyle = '#0b1712'; g.fill();
+    g.strokeStyle = tk.focus ? acc : '#2c4a3b'; g.lineWidth = 2; g.stroke();
+    g.font = '400 21px Archivo, sans-serif';
+    const caret = tk.focus && this.blink ? '▏' : ' ';
+    if (tk.typing) {
+      let text = tk.typing;
+      while (g.measureText(text).width > rw - 160 && text.length > 1) text = text.slice(1);
+      g.fillStyle = '#eef7f1'; g.fillText((text !== tk.typing ? '…' : '') + text + caret, rx + 18, inputY + inputH / 2 + 1);
+    } else {
+      g.fillStyle = '#5f8a74';
+      g.fillText(tk.busy ? `${p.worker} is typing…` : (tk.focus ? caret : '') + (touch ? 'Tap here to type' : `Type to ${p.worker}…`), rx + 18, inputY + inputH / 2 + 1);
+    }
+    g.font = '700 17px "Archivo Narrow", sans-serif';
+    this.button('send', 'SEND ⏎', rx + rw - 110, inputY + 9, 96, inputH - 18, !!tk.typing, 'Send');
+    this.btns.push({ id: 'say', x: rx, y: inputY, w: rw - 120, h: inputH, title: 'Type here' });
   }
 }
 
-/* ------------------------------------------------------------------ audio, all made in the browser */
+// the conversation at each desk survives a reload
+function loadTalk(p) {
+  let log = [];
+  try { log = JSON.parse(localStorage.getItem('b7.talk.' + p.id) || '[]'); } catch (e) { /* ignore */ }
+  return { log: Array.isArray(log) ? log.slice(-40) : [], typing: '', busy: false, stream: '', pending: null, sending: false, scroll: 0, maxScroll: 0, focus: false };
+}
+function saveTalk(p, tk) {
+  try { localStorage.setItem('b7.talk.' + p.id, JSON.stringify(tk.log.slice(-40))); } catch (e) { /* full */ }
+}
+function ago(when) {
+  const ms = Date.now() - (typeof when === 'number' ? when : Date.parse(when || 0));
+  if (!isFinite(ms) || ms < 0) return 'just now';
+  const m = Math.round(ms / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  return `${Math.round(h / 24)} d ago`;
+}
 
 /* ------------------------------------------------------------------ audio, all made in the browser */
 
@@ -1734,16 +2225,26 @@ function keyClick(vol, pan) {
 /* ------------------------------------------------------------------ the player */
 
 const BASE_FOV = touch ? 70 : 62;
-const player = { pos: new THREE.Vector3(-0.35, 1.6, -3.7), yaw: Math.PI, pitch: -0.04 };
+const player = { pos: new THREE.Vector3(), yaw: Math.PI, pitch: 0 };
+const START_FOV = 46;
+function startView() {
+  lobby.updateMatrixWorld(true);
+  const pos = readerL.front(touch ? 1.0 : 0.9, -0.02);
+  const look = readerL.center();
+  look.x -= 0.06; look.y -= 0.035;
+  return { pos, look };
+}
 {
-  const a = lookAngles(player.pos, new THREE.Vector3(0.35, 1.45, 0));
+  const v = startView();
+  player.pos.copy(v.pos);
+  const a = lookAngles(v.pos, v.look);
   player.yaw = a.yaw; player.pitch = a.pitch;
 }
 let mode = 'start'; // start, free, scan, code, verifying, granted, remember, ride, tween, seated, confirmOut, out
 let tween = null;
 let focusBase = null; // the view you are locked to at a reader or a monitor, with a little room to look around
 const lookOff = { y: 0, p: 0 };
-let fovTarget = BASE_FOV;
+let fovTarget = START_FOV;
 let walkPhase = 0, stepCount = 0;
 let shake = 0, jolt = 0;
 let unlocked = false;
@@ -1878,7 +2379,17 @@ function focusOn(rd, then) {
     then && then();
   });
 }
+function toStart(after) {
+  focusBase = null;
+  activeReader = null;
+  fovTarget = START_FOV;
+  badgePose = 'door';
+  mode = 'tween';
+  const v = startView();
+  flyTo(v.pos, v.look, 0.8, () => { mode = 'start'; document.body.classList.remove('started'); after && after(); });
+}
 function leaveFocus(after) {
+  if (!office.visible) { toStart(after); return; }
   const rd = activeReader;
   focusBase = null;
   fovTarget = BASE_FOV;
@@ -1984,6 +2495,7 @@ codeForm.addEventListener('submit', (e) => {
 
 async function submitCode() {
   if (mode !== 'code') return;
+  lock();
   const code = codeInput.value;
   if (!code.trim()) return;
   if (Date.now() < V.attempts.lockedUntil) { showLock(); return; }
@@ -2025,6 +2537,7 @@ async function grant(data, ask) {
   badgePose = 'low';
   await wait(80);
   buildOffice(data.projects || []);
+  Staff.init();
   await wait(reduced ? 400 : 1500);
   if (ask) {
     mode = 'remember';
@@ -2035,22 +2548,30 @@ async function grant(data, ask) {
 }
 function chooseRemember(yes) {
   if (mode !== 'remember') return;
+  lock();
   if (yes) V.remember();
   sfx.beep();
   readerL.show(yes ? 'THIS TERMINAL' : 'CODE NEEDED', yes ? 'WILL REMEMBER YOU' : 'ON EVERY VISIT');
   openElevator();
 }
+// clocked in: turn to the doors, they open, and you glide into the car
 async function openElevator() {
   mode = 'tween';
   badgePose = 'low';
-  leaveFocus();
-  await wait(700);
+  focusBase = null;
+  activeReader = null;
+  fovTarget = BASE_FOV;
+  await wait(350);
   callMat.color.setRGB(1.6, 1.15, 0.5);
+  flyTo(new THREE.Vector3(0.42, 1.6, -1.15), new THREE.Vector3(0, 1.35, 0.6), reduced ? 0.4 : 1.3);
+  await wait(reduced ? 300 : 800);
   sfx.ding();
-  await wait(900);
+  await wait(500);
   doorTarget = 1;
   sfx.doors(2.2);
-  setTimeout(() => { readerL.show(`CLOCKED IN ${nowText()}`, 'ELEVATOR IS WAITING'); }, 2500);
+  setTimeout(() => readerL.show(`CLOCKED IN ${nowText()}`, 'GOING DOWN'), 600);
+  await until(() => doorOpen >= 0.85);
+  ride();
 }
 
 /* ------------------------------------------------------------------ clocking out on B7 */
@@ -2158,6 +2679,8 @@ function skipRide() {
 }
 function arrived() {
   mode = 'free';
+  if (canLock && !locked && !dragLook) veil('shift');
+  else toast(touch ? 'Left thumb walks, right thumb looks, tap to use' : 'WASD to walk · mouse to look · E to use', 4200);
   const rec = deskFromHash();
   if (rec) sitAt(rec);
 }
@@ -2191,6 +2714,7 @@ function showFile(rec) {
 }
 function releaseDesk(rec) {
   rec.asideT = 0;
+  if (rec.file && rec.file.tab === 'talk') { rec.file.tab = 'file'; rec.file.talk.focus = false; sayInput.blur(); }
   rec.scrMat.map = rec.screen.tex;
   rec.scrMat.color.setScalar(rec.p ? 1.45 : 1);
   rec.glassMesh.visible = true;
@@ -2247,7 +2771,17 @@ function act(id) {
   else if (id === 'prevDesk') stepDesk(-1);
   else if (id === 'nextDesk') stepDesk(1);
   else if (id === 'stand') standUp();
-  else if (id.startsWith('link:')) {
+  else if (id === 'tab:file' || id === 'tab:talk') setTab(id.slice(4));
+  else if (id === 'yes') putToWork();
+  else if (id === 'no') dropOrder();
+  else if (id === 'night') toggleNight();
+  else if (id === 'refresh') { Staff.refresh(); toast('Checking the rota…'); }
+  else if (id === 'send') sendSay();
+  else if (id === 'say') sayInput.focus({ preventScroll: true });
+  else if (id === 'session') {
+    const url = Staff.shift(f.p).session;
+    if (url) { linkAt = performance.now(); window.open(url, '_blank', 'noopener'); }
+  } else if (id.startsWith('link:')) {
     const l = (f.p.links || []).filter((x) => /^https?:\/\//.test(x.url))[Number(id.slice(5))];
     if (l) { linkAt = performance.now(); window.open(l.url, '_blank', 'noopener'); }
   }
@@ -2256,6 +2790,148 @@ function deskFromHash() {
   const id = decodeURIComponent(location.hash.slice(1));
   return id ? projectDesks.find((r) => r.p.id === id) : null;
 }
+
+/* ------------------------------------------------------------------ talking to the person at the desk */
+
+const sayInput = $('say');
+function talkOf() { return current && current.p && current.file && current.file.talk ? current.file : null; }
+function setTab(tab) {
+  const f = current && current.file;
+  if (!f || !current.p) return;
+  if (f.tab !== tab) sfx.tick();
+  f.tab = tab;
+  f.dirty = true;
+  if (tab === 'talk') {
+    Staff.refresh();
+    sayInput.value = f.talk.typing;
+    if (!touch) sayInput.focus({ preventScroll: true });
+  } else {
+    f.talk.focus = false;
+    sayInput.blur();
+  }
+}
+sayInput.addEventListener('focus', () => { const f = talkOf(); if (f) { f.talk.focus = true; f.dirty = true; } });
+sayInput.addEventListener('blur', () => {
+  const f = talkOf();
+  if (!f) return;
+  f.talk.focus = false; f.dirty = true;
+  // typing keeps going to the screen while you sit at the TALK tab
+  if (!touch) setTimeout(() => { const g = talkOf(); if (g && g.tab === 'talk' && mode === 'seated' && document.hasFocus()) sayInput.focus({ preventScroll: true }); }, 0);
+});
+sayInput.addEventListener('input', () => {
+  const f = talkOf();
+  if (!f || f.tab !== 'talk') { sayInput.value = ''; return; }
+  f.talk.typing = sayInput.value.slice(0, 600);
+  f.dirty = true;
+  if (A.ctx && A.on) keyClick(0.12, 0);
+});
+sayInput.addEventListener('keydown', (e) => {
+  const f = talkOf();
+  if (!f) return;
+  const tk = f.talk;
+  if (e.key === 'Enter') { e.preventDefault(); sendSay(); return; }
+  if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); setTab('file'); return; }
+  if (e.key === 'PageUp' || e.key === 'ArrowUp') { if (!sayInput.value) { e.preventDefault(); f.scrollBy(80); } return; }
+  if (e.key === 'PageDown' || e.key === 'ArrowDown') { if (!sayInput.value) { e.preventDefault(); f.scrollBy(-80); } return; }
+  if (tk.pending && !sayInput.value && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); putToWork(); return; }
+  if (tk.pending && !sayInput.value && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); dropOrder(); return; }
+});
+
+function sysLine(f, text) {
+  f.talk.log.push({ who: 'sys', text });
+  saveTalk(f.p, f.talk);
+  f.talk.scroll = 0;
+  f.dirty = true;
+}
+async function sendSay() {
+  const f = talkOf();
+  if (!f) return;
+  const tk = f.talk, p = f.p;
+  const text = sayInput.value.trim();
+  if (!text || tk.busy) return;
+  sayInput.value = ''; tk.typing = '';
+  tk.log.push({ who: 'me', text });
+  tk.scroll = 0;
+  saveTalk(p, tk);
+  sfx.beep();
+  f.dirty = true;
+  const L = Staff.lines();
+  if (!L.talk) {
+    if (L.orders) { tk.pending = text; sysLine(f, `${p.worker} cannot chat from here, but this can go out as an order.`); } else sysLine(f, 'The phone lines are down. Open this office inside Claude to talk to the floor.');
+    return;
+  }
+  tk.busy = true; tk.stream = '';
+  const rec = current;
+  rec.talking = 1;
+  let n = 0;
+  try {
+    const reply = await Staff.talk(p, tk.log,
+      (txt) => { tk.stream = txt; f.dirty = true; if (++n % 3 === 0 && A.ctx && A.on) keyClick(0.08, -0.2); },
+      (order) => { if (order) { tk.pending = order; sfx.chirp(); } f.dirty = true; });
+    const said = String(reply || tk.stream || '').trim();
+    if (said && said !== 'Thinking...') tk.log.push({ who: 'them', text: said });
+  } catch (e) {
+    const code = e && e.code;
+    if (code === 'rate_limited') sysLine(f, `${p.worker} needs a minute. Try again shortly.`);
+    else if (code === 'not_granted' || (e && e.message === 'nosample')) {
+      if (L.orders) { tk.pending = text; sysLine(f, `${p.worker} cannot chat from here, but this can go out as an order.`); } else sysLine(f, 'Talking needs your OK for Claude on this page.');
+    } else sysLine(f, 'The line crackled. Say that again?');
+  } finally {
+    tk.busy = false; tk.stream = '';
+    rec.talking = 0;
+    saveTalk(p, tk);
+    f.dirty = true;
+  }
+}
+async function putToWork() {
+  const f = talkOf();
+  if (!f || !f.talk.pending || f.talk.sending) return;
+  const tk = f.talk, p = f.p, order = tk.pending;
+  tk.sending = true; f.dirty = true;
+  try {
+    await Staff.give(p, order);
+    tk.pending = null;
+    sfx.grant();
+    sysLine(f, `Order sent ${nowText()}. ${p.worker} is starting a shift: a cloud session that works on it and pushes to the project's branch.`);
+    current.burstUntil = clock.elapsedTime + 8;
+  } catch (e) {
+    sfx.deny();
+    sysLine(f, `It did not go out: ${(e && e.message) || 'unknown trouble'}. The order is still here.`);
+  } finally {
+    tk.sending = false; f.dirty = true;
+  }
+}
+function dropOrder() {
+  const f = talkOf();
+  if (!f || !f.talk.pending) return;
+  f.talk.pending = null;
+  sysLine(f, 'Order dropped.');
+}
+async function toggleNight() {
+  const f = talkOf();
+  if (!f) return;
+  const p = f.p, on = !Staff.shift(p).night;
+  try {
+    await Staff.setNight(p, on, Math.max(0, PROJECTS.indexOf(p)));
+    sysLine(f, on ? `Night shift on. ${p.worker} will make one small improvement every night, around 2 to 7 am UTC.` : 'Night shift off.');
+  } catch (e) {
+    sysLine(f, `Could not change the night shift: ${(e && e.message) || 'unknown trouble'}.`);
+  }
+}
+
+// workers on a real shift type faster, and their monitor says what they are on
+function applyShifts() {
+  for (const rec of projectDesks) {
+    const s = Staff.shift(rec.p);
+    const last = Staff.orders(rec.p)[0];
+    rec.working = s.working;
+    rec.screen.banner = s.working ? `ON SHIFT · ${last && Date.now() - last.at < 4 * 3600e3 ? last.text : 'NIGHT SHIFT'}` : '';
+    rec.screen.dirty = true;
+    if (rec.file) rec.file.dirty = true;
+  }
+}
+Staff.onChange(applyShifts);
+setInterval(() => { if (unlocked && office.visible && !document.hidden) Staff.refresh(); }, 60000);
 
 /* ------------------------------------------------------------------ using things */
 
@@ -2281,7 +2957,8 @@ function use(nx = 0, ny = 0) {
 }
 // the Escape key, or losing the mouse: step back out of whatever you are doing
 function backOut() {
-  if (mode === 'seated') standUp();
+  if (mode === 'seated' && current && current.file && current.file.tab === 'talk') setTab('file');
+  else if (mode === 'seated') standUp();
   else if (mode === 'code') cancelCode();
   else if (mode === 'remember') chooseRemember(false);
   else if (mode === 'confirmOut') chooseOut(false);
@@ -2304,22 +2981,25 @@ function veil(kind) {
   v.classList.remove('gone');
   v.classList.toggle('paused', kind === 'pause');
   document.body.classList.toggle('live', false);
-  $('veilGo').textContent = kind === 'pause' ? (touch ? 'Tap to keep working' : 'Click to keep working') : (touch ? 'Tap to begin' : 'Click to begin');
+  $('veilGo').textContent = kind === 'pause' ? (touch ? 'Tap to keep working' : 'Click to keep working') : (touch ? 'Tap to start your shift' : 'Click to start your shift');
 }
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
   if (locked) { dragLook = false; document.body.classList.remove('drag'); veil(null); return; }
   keys.clear();
-  if (mode === 'out' || mode === 'start' || dragLook) return;
+  if (mode === 'out' || mode === 'start' || mode === 'code' || mode === 'scan' || mode === 'verifying' || dragLook) return;
+  if (!office.visible) return;
   // a link just opened in a new tab: stay seated
   if (performance.now() - linkAt > 1500) backOut();
   veil('pause');
 });
-function begin() {
+function wake() {
   audioInit();
   if (A.ctx && A.ctx.state === 'suspended') A.ctx.resume();
   setSound(A.on);
-  if (mode === 'start') { mode = 'free'; setTimeout(() => { if (!unlocked) toast('Clock in at the reader beside the elevator', 4200); }, 900); }
+}
+function begin() {
+  wake();
   if (!canLock || dragLook) { if (!touch && !canLock) noLock(); veil(null); return; }
   lock();
   // no answer from the browser: fall back to dragging
@@ -2358,7 +3038,7 @@ function turn(dx, dy) {
   if (focusBase) {
     lookOff.y = clamp(lookOff.y - dx, -focusBase.ry, focusBase.ry);
     lookOff.p = clamp(lookOff.p - dy, -focusBase.rp, focusBase.rp);
-  } else if (mode === 'free' || mode === 'ride' || mode === 'start') {
+  } else if (mode === 'free' || mode === 'ride') {
     player.yaw -= dx;
     player.pitch = clamp(player.pitch - dy, -1.35, 1.35);
   }
@@ -2375,8 +3055,12 @@ addEventListener('wheel', (e) => {
 
 const MOVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
 addEventListener('keydown', (e) => {
-  if (e.target === codeInput) return;
-  if (mode === 'start' || mode === 'out') return;
+  if (e.target === codeInput || e.target === sayInput) return;
+  if (mode === 'start') {
+    if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') && !e.repeat) { e.preventDefault(); startScan(); }
+    return;
+  }
+  if (mode === 'out') return;
   const c = e.code;
   if (MOVE.has(c)) {
     e.preventDefault();
@@ -2390,11 +3074,12 @@ addEventListener('keydown', (e) => {
       if (c.startsWith('Key')) { standUp(); keys.add(c); }
       return;
     }
-    keys.add(c);
+    if (mode === 'free') keys.add(c);
     return;
   }
   if (e.repeat) return;
   if (c === 'Escape') { backOut(); return; }
+  if (c === 'KeyT' && mode === 'seated' && current && current.p) { e.preventDefault(); setTab(current.file.tab === 'talk' ? 'file' : 'talk'); return; }
   if (c === 'KeyM') { setSound(!A.on); toast(A.on ? 'Sound on' : 'Sound off'); return; }
   if (c === 'Space') { e.preventDefault(); if (mode === 'ride') skipRide(); else if (mode === 'free') use(); return; }
   if (c === 'KeyE' || c === 'Enter') {
@@ -2413,8 +3098,6 @@ addEventListener('keydown', (e) => {
     if (rec && rec !== current) sitAt(rec);
   }
 });
-addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => keys.clear());
 
 // touch: drag the left part of the screen to walk, drag the right part to look, tap to use
 const touches = new Map();
@@ -2463,6 +3146,104 @@ if (touch) {
   canvas.addEventListener('pointercancel', (e) => { touches.delete(e.pointerId); stick.x = stick.y = 0; stickEl.hidden = true; });
 }
 
+/* ------------------------------------------------------------------ the opening: drag your badge to the reader */
+
+let bdrag = null;
+const padNdc = new THREE.Vector3();
+function evNdc(e) { return { x: (e.clientX / innerWidth) * 2 - 1, y: -(e.clientY / innerHeight) * 2 + 1 }; }
+// the point under the pointer, a little in front of your eyes
+function dragTo(n) {
+  const th = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const d = 0.24;
+  POSE.drag.p.set(n.x * th * camera.aspect * d, n.y * th * d - 0.012, -d);
+}
+function nearPad(n) {
+  readerL.g.updateWorldMatrix(true, false);
+  padNdc.copy(readerL.g.localToWorld(tmp.set(0, -0.05, 0.03))).project(camera);
+  return Math.hypot((n.x - padNdc.x) * camera.aspect, n.y - padNdc.y) < 0.32;
+}
+function introHint(text) { const el = $('introHint'); if (el.textContent !== text) el.textContent = text; }
+function startScan() {
+  if (mode !== 'start') return;
+  wake();
+  document.body.classList.add('started');
+  document.body.classList.remove('carding', 'cardhover');
+  readerL.reading = 0;
+  // the code is typed next; a saved key goes straight down, so take the mouse now
+  if (V.hasSaved()) lock();
+  scan(readerL);
+}
+canvas.addEventListener('pointerdown', (e) => {
+  if (mode !== 'start' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  wake();
+  const n = evNdc(e);
+  const onCard = castFrom(n.x, n.y, [cardFace], 2);
+  bdrag = { id: e.pointerId, x: e.clientX, y: e.clientY, card: !!onCard, near: false };
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  if (onCard) {
+    badgePose = 'drag';
+    dragTo(n);
+    document.body.classList.add('carding');
+    sfx.tick();
+  }
+});
+canvas.addEventListener('pointermove', (e) => {
+  mouse.x = e.clientX; mouse.y = e.clientY;
+  if (mode !== 'start') return;
+  const n = evNdc(e);
+  if (!bdrag) {
+    document.body.classList.toggle('cardhover', !touch && !!castFrom(n.x, n.y, [cardFace], 2));
+    return;
+  }
+  if (!bdrag.card || e.pointerId !== bdrag.id) return;
+  dragTo(n);
+  const near = nearPad(n);
+  if (near !== bdrag.near) { bdrag.near = near; if (near) sfx.tick(); introHint(near ? 'Let go to scan' : 'Drag your badge to the reader'); }
+  readerL.reading = near ? 0.45 : 0;
+});
+function endDrag(e, cancel) {
+  if (!bdrag || e.pointerId !== bdrag.id) return;
+  const b = bdrag;
+  bdrag = null;
+  document.body.classList.remove('carding');
+  readerL.reading = 0;
+  if (mode !== 'start') return;
+  const n = evNdc(e);
+  const moved = Math.hypot(e.clientX - b.x, e.clientY - b.y);
+  if (!cancel && (b.card ? b.near || nearPad(n) || moved < 6 : moved < 10 && castFrom(n.x, n.y, [readerL.hit], 4))) { startScan(); return; }
+  badgePose = 'door';
+  introHint('Drag your badge to the reader');
+}
+canvas.addEventListener('pointerup', (e) => endDrag(e, false));
+canvas.addEventListener('pointercancel', (e) => endDrag(e, true));
+
+/* ------------------------------------------------------------------ keys that never stick */
+
+// A key can be let go of while the page is not listening (another window, a shortcut, the
+// cursor being released), and then it would walk you in one direction forever. So forget held
+// keys whenever focus moves, and drop any key the keyboard has stopped repeating.
+let lastKeyAt = 0;
+let repeats = false;
+function dropKeys() { keys.clear(); }
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) { dropKeys(); return; }
+  if (MOVE.has(e.code) && !e.code.startsWith('Shift')) { lastKeyAt = performance.now(); if (e.repeat) repeats = true; }
+}, true);
+addEventListener('keyup', (e) => {
+  keys.delete(e.code);
+  if (e.key === 'Meta' || e.key === 'Control' || e.key === 'Alt') dropKeys();
+}, true);
+addEventListener('blur', dropKeys);
+document.addEventListener('visibilitychange', dropKeys);
+document.addEventListener('pointerlockchange', dropKeys);
+addEventListener('contextmenu', dropKeys);
+// while a key is really held the keyboard keeps repeating the last one pressed; when every
+// repeat has stopped for over a second, nothing is held, whatever the missed keyups say
+function keyWatchdog() {
+  if (!repeats || !keys.size || performance.now() - lastKeyAt < 1100) return;
+  for (const c of [...keys]) if (!c.startsWith('Shift')) keys.delete(c);
+}
+
 addEventListener('hashchange', () => {
   const rec = deskFromHash();
   if (rec && rec !== current && (mode === 'free' || mode === 'seated')) sitAt(rec);
@@ -2477,6 +3258,7 @@ addEventListener('resize', () => {
 /* ------------------------------------------------------------------ loop */
 
 let flicker = 0;
+const sway = { x: 0, y: 0 };
 const clock = new THREE.Clock();
 const tmp = new THREE.Vector3();
 const tmpQ = new THREE.Quaternion();
@@ -2500,7 +3282,7 @@ function animateWorker(rec, t, dt) {
     } else {
       rec.burst--;
       rec.thinking = 0;
-      rec.next = (0.055 + rnd() * 0.1) / rec.speed;
+      rec.next = (0.055 + rnd() * 0.1) / (rec.speed * (rec.working || rec.burstUntil > t ? 1.9 : 1));
       const hand = rnd() < 0.5 ? 0 : 1;
       rec.press[hand] = 1;
       rec.screen.key();
@@ -2529,6 +3311,15 @@ function animateWorker(rec, t, dt) {
   w.head.rotation.x = lerp(w.head.rotation.x, -0.08 + Math.sin(t * 1.7 + ph) * 0.03 - think * 0.06 * (1 - a) + a * 0.05, dt * 4);
   w.head.rotation.y = lerp(w.head.rotation.y, think * Math.sin(ph * 3) * 0.35 * (1 - a) + Math.sin(t * 0.6 + ph) * 0.04 - a * 0.25, dt * 3);
   w.body.rotation.y = Math.sin(t * 0.4 + ph) * 0.03;
+  rec.blink -= dt;
+  const shut = rec.blink < 0.12;
+  if (rec.blink <= 0) rec.blink = 2 + rnd() * 5;
+  for (const e of w.eyes) e.scale.y = shut ? 0.12 : 1;
+  // talking to you: turn toward the chair you are in, and nod along while answering
+  if (rec.talking) {
+    w.head.rotation.y = lerp(w.head.rotation.y, -0.75, dt * 4);
+    w.head.rotation.x = lerp(w.head.rotation.x, Math.sin(t * 7) * 0.05, dt * 6);
+  }
   w.body.position.y = Math.sin(t * 2 + ph) * 0.003;
 }
 
@@ -2546,15 +3337,19 @@ function placeBadge(dt) {
     const pose = POSE[badgePose] || POSE.low;
     p = pose.p; q = pose.q;
   }
-  const k = 1 - Math.exp(-dt * (badgePose === 'pad' ? 7 : 9));
+  const k = 1 - Math.exp(-dt * (badgePose === 'pad' ? 7 : badgePose === 'drag' ? 22 : 9));
   held.position.lerp(p, k);
   held.quaternion.slerp(q, k);
+  if (badgePose === 'door' && !reduced) {
+    held.position.y += Math.sin(clock.elapsedTime * 1.3) * 0.0012;
+    held.rotation.z += Math.sin(clock.elapsedTime * 0.9) * 0.0004;
+  }
   if (badgePose !== 'pad') {
     const sp = Math.min(1, Math.hypot(vel.x, vel.y) / 2.7);
     held.position.y += Math.sin(walkPhase * 2) * 0.004 * sp;
     held.position.x += Math.cos(walkPhase) * 0.003 * sp;
   }
-  held.visible = held.position.y > -0.3;
+  held.visible = held.position.y > -0.3 && mode !== 'seated';
 }
 
 function frame() {
@@ -2584,6 +3379,7 @@ function frame() {
     player.yaw = focusBase.yaw + lookOff.y;
     player.pitch = focusBase.pitch + lookOff.p;
   } else if (mode === 'free') {
+    keyWatchdog();
     let f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - stick.y;
     let r = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + stick.x;
     const len = Math.hypot(f, r);
@@ -2616,7 +3412,13 @@ function frame() {
     jolt = Math.max(0, jolt - dt * 3);
     if (!reduced) camera.rotation.y += Math.sin(t * 60) * 0.006 * jolt;
   }
-  if (mode === 'start' && !reduced) camera.rotation.y += Math.sin(t * 0.25) * 0.03;
+  if (mode === 'start' && !reduced) {
+    // the opening view leans a little toward the mouse
+    sway.x = lerp(sway.x, mouse.x / innerWidth - 0.5, 1 - Math.exp(-dt * 3));
+    sway.y = lerp(sway.y, mouse.y / innerHeight - 0.5, 1 - Math.exp(-dt * 3));
+    camera.rotation.y -= sway.x * 0.05;
+    camera.rotation.x -= sway.y * 0.03;
+  }
   if (Math.abs(camera.fov - fovTarget) > 0.05) {
     camera.fov = lerp(camera.fov, fovTarget, 1 - Math.exp(-dt * 5));
     camera.updateProjectionMatrix();
@@ -2643,6 +3445,12 @@ function frame() {
   if (office.visible) {
     for (const rec of desks) {
       if (rec.worker) animateWorker(rec, t, dt);
+      if (rec.steam) for (const sp of rec.steam) {
+        const k = (sp.userData.t + t * 0.22) % 1;
+        sp.position.set(Math.sin(k * 6 + sp.userData.t * 9) * 0.012, 0.1 + k * 0.16, 0);
+        sp.material.opacity = Math.sin(k * Math.PI) * 0.32;
+        sp.scale.setScalar(0.035 + k * 0.06);
+      }
       if (rec === current && rec.file && mode === 'seated') rec.file.draw(t, dt);
       else rec.screen.draw(t);
       const want = rec === hoverRec ? 0.85 : 0;
@@ -2668,6 +3476,7 @@ let hoverRec = null;
 const aim = { x: 0, y: 0 };
 function updateAim() {
   hoverRec = null;
+  document.body.classList.toggle('aiming', mode === 'free' || mode === 'seated');
   // the dot in the middle, or the mouse pointer when the page may not capture the mouse
   if (dragLook) {
     aim.x = (mouse.x / innerWidth) * 2 - 1; aim.y = -(mouse.y / innerHeight) * 2 + 1;
@@ -2731,8 +3540,25 @@ document.fonts && document.fonts.ready.then(() => {
 // for automated checks only: office/?debug exposes where you are standing
 if (/[?&]debug\b/.test(location.search)) {
   window.B7 = {
-    state: () => ({ mode, unlocked, locked, dragLook, office: office.visible, door: +doorOpen.toFixed(2), pos: player.pos.toArray().map((v) => +v.toFixed(2)), yaw: +player.yaw.toFixed(2), prompt: promptEl.textContent }),
+    state: () => ({ mode, badge: badgePose, unlocked, locked, dragLook, office: office.visible, door: +doorOpen.toFixed(2), pos: player.pos.toArray().map((v) => +v.toFixed(2)), yaw: +player.yaw.toFixed(2), prompt: promptEl.textContent }),
     go(x, z) { player.pos.x = x; player.pos.z = z; },
     face(x, y, z) { const a = lookAngles(player.pos, new THREE.Vector3(x, y, z)); player.yaw = a.yaw; player.pitch = a.pitch; },
+    // where the badge and the reader's pad are on the screen, in pixels
+    spots() {
+      const px = (v) => { v.project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; };
+      return { card: px(cardFace.getWorldPosition(new THREE.Vector3())), pad: px(readerL.g.localToWorld(new THREE.Vector3(0, -0.05, 0.03))) };
+    },
+    keys: () => [...keys],
+    talk: () => { const f = talkOf(); return f ? { pending: f.talk.pending, busy: f.talk.busy, sending: f.talk.sending, log: f.talk.log.map((m) => m.who + ': ' + m.text) } : null; },
+    // stand beside a desk and look at the worker (for screenshots)
+    peek(i, x = 0.85, y = 1.35, z = 0.45) {
+      const rec = projectDesks[i];
+      rec.d.updateWorldMatrix(true, true);
+      player.pos.copy(rec.d.localToWorld(new THREE.Vector3(x, y, z)));
+      const head = rec.worker.head.getWorldPosition(new THREE.Vector3());
+      head.y -= 0.12;
+      const a = lookAngles(player.pos, head); player.yaw = a.yaw; player.pitch = a.pitch;
+    },
+    tab: () => (current && current.file ? current.file.tab : null),
   };
 }

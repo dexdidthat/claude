@@ -34,10 +34,19 @@
   <button type="submit" tabindex="-1">Clock in</button>
 </form>
 
-<section id="veil" aria-labelledby="veilTitle">
+<!-- what you say to a worker goes here; their monitor shows it -->
+<div class="offscreen"><label for="say">Say to the worker</label><input id="say" type="text" autocomplete="off" autocapitalize="sentences" spellcheck="true" enterkeyhint="send" maxlength="600"></div>
+
+<!-- the first thing you see: the reader, your badge, and these few words -->
+<header id="intro">
+  <p class="i-org">Dex Industries · Sublevel B7</p>
+  <p class="i-hint" id="introHint">Drag your badge to the reader</p>
+</header>
+
+<section id="veil" class="gone" aria-labelledby="veilTitle">
   <p class="v-org">Dex Industries</p>
   <h1 id="veilTitle">Sublevel B7</h1>
-  <p class="v-go" id="veilGo">Click to begin</p>
+  <p class="v-go" id="veilGo">Click to start your shift</p>
   <p class="v-keys"><span>WASD walk</span><span>Mouse look</span><span>Shift hurry</span><span>E use</span><span>Esc pause</span></p>
   <noscript><p class="v-keys">This floor needs JavaScript.</p></noscript>
 </section>
