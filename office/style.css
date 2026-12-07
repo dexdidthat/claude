@@ -1,0 +1,105 @@
+/*
+VOICE: calm corporate memo from a company that is a little too calm.
+IDEA: an office building you ride into; every project is an employee at a desk.
+PICTURE: the full-screen 3D floor itself; the interface is a badge, a directory and a file folder.
+COLOUR and TYPE: paper #e9e4d6 on near-black #0b0d0c, one per-project accent; Archivo and Archivo Narrow.
+LAYOUT: scene fills the screen; small badge top left, buttons top right, file slides in from the right (bottom sheet on phones).
+*/
+:root{color-scheme:dark;--ink:#0b0d0c;--paper:#e9e4d6;--dim:#a9a596;--glass:rgba(12,15,14,.82);--line:rgba(233,228,214,.16);--acc:#5aa9e6}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--ink);color:var(--paper);overflow:hidden}
+body{font:16px/1.5 Archivo,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;color:var(--paper);overflow-wrap:anywhere}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#view.hot{cursor:pointer}
+#shade{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.55) 100%)}
+#grain{position:fixed;inset:-50%;pointer-events:none;opacity:.07;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1s steps(6) infinite}
+@keyframes grain{0%{transform:translate(0,0)}33%{transform:translate(-4%,3%)}66%{transform:translate(3%,-5%)}100%{transform:translate(0,0)}}
+
+/* gate */
+#gate{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 30%,#1b201d 0%,#0b0d0c 70%);z-index:20;transition:opacity 1.2s ease}
+#gate.gone{opacity:0;pointer-events:none}
+.gate-card{text-align:center;max-width:420px}
+.mark{width:64px;height:64px;color:var(--paper);opacity:.9}
+.org{margin:18px 0 0;font:700 15px/1.2 "Archivo Narrow",sans-serif;color:var(--dim);letter-spacing:.02em}
+h1{margin:6px 0 4px;font:800 clamp(40px,9vw,64px)/1.02 Archivo,sans-serif;text-wrap:balance}
+.dept{margin:0 0 32px;color:var(--dim)}
+.btn-primary{min-height:52px;padding:0 30px;border:0;border-radius:999px;background:var(--paper);color:var(--ink);font-weight:700;font-size:17px;transition:transform .15s,opacity .2s}
+.btn-primary:hover:not(:disabled){transform:translateY(-1px)}
+.btn-primary:disabled{opacity:.5;cursor:wait}
+.btn-link{margin-top:6px;min-height:44px;padding:0 12px;background:none;border:0;color:var(--dim);text-decoration:underline;text-underline-offset:3px}
+.btn-link:disabled{opacity:.4}
+.fine{font-size:13px;color:var(--dim);margin:14px 0 0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+
+/* elevator caption */
+#caption{position:fixed;left:50%;bottom:9vh;transform:translateX(-50%);z-index:5;font:500 15px/1.4 Archivo,sans-serif;color:var(--paper);text-align:center;padding:8px 16px;border-radius:8px;background:rgba(0,0,0,.45);opacity:0;transition:opacity .6s;pointer-events:none;max-width:90vw}
+#caption.on{opacity:1}
+
+/* hud */
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:14px max(16px,2vw);z-index:6;pointer-events:none}
+#hud>*{pointer-events:auto}
+.badge{display:grid;gap:1px;padding:9px 14px;border-radius:10px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(8px)}
+.badge strong{font:700 15px/1.2 "Archivo Narrow",sans-serif}
+.badge span{font-size:13px;color:var(--dim);white-space:nowrap}
+.hud-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.hud-btns button,.file-nav button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(8px);font-weight:500;font-size:15px}
+.hud-btns button:hover,.file-nav button:hover{border-color:rgba(233,228,214,.4)}
+#hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);margin:0;z-index:5;font-size:14px;color:var(--paper);background:var(--glass);border:1px solid var(--line);padding:8px 16px;border-radius:999px;transition:opacity 1s;text-align:center;width:max-content;max-width:calc(100vw - 32px)}
+#hint.fade{opacity:0}
+#tip{position:fixed;z-index:7;pointer-events:none;padding:8px 12px;border-radius:8px;background:var(--paper);color:var(--ink);font-size:14px;line-height:1.3;transform:translate(14px,14px);max-width:240px}
+#tip b{display:block;font-size:15px}
+
+/* directory */
+#dir{position:fixed;top:72px;right:max(16px,2vw);z-index:8;width:min(340px,calc(100vw - 32px));max-height:calc(100vh - 96px);overflow:auto;padding:16px;border-radius:14px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(12px)}
+.dir-head{display:flex;justify-content:space-between;align-items:center}
+#dir h2{margin:0;font:700 18px/1.2 Archivo,sans-serif}
+#dirList{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+#dirList button{width:100%;min-height:52px;display:grid;grid-template-columns:12px minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 10px;border-radius:10px;border:0;background:transparent;text-align:left}
+#dirList button:hover,#dirList button:focus-visible{background:rgba(233,228,214,.08)}
+#dirList i{width:12px;height:12px;border-radius:50%}
+#dirList b{display:block;font-weight:700;font-size:15px}
+#dirList small{display:block;color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dirList em{font-style:normal;font-size:13px;color:var(--dim)}
+.x{width:44px;height:44px;border:0;border-radius:10px;background:transparent;font-size:26px;line-height:1;color:var(--dim)}
+.x:hover{color:var(--paper);background:rgba(233,228,214,.08)}
+
+/* project file */
+#file{position:fixed;top:0;right:0;bottom:0;z-index:9;width:min(430px,100vw);overflow:auto;padding:28px 28px 24px;background:var(--paper);color:var(--ink);box-shadow:-30px 0 60px rgba(0,0,0,.35);transform:translateX(105%);transition:transform .55s cubic-bezier(.2,.8,.2,1)}
+#file.open{transform:none}
+#file .x{position:absolute;top:12px;right:12px;color:#5c5a52}
+#file .x:hover{background:rgba(0,0,0,.06);color:var(--ink)}
+.file-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-right:44px}
+.code{font:700 14px/1 "Archivo Narrow",sans-serif;padding:6px 9px;border-radius:6px;background:var(--acc);color:#0b0d0c}
+.status{font-size:14px;color:#5c5a52}
+.status::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-right:6px;vertical-align:1px}
+#file h2{margin:18px 0 4px;font:800 clamp(32px,6vw,44px)/1.05 Archivo,sans-serif;text-wrap:balance}
+.tag{margin:0 0 16px;font-size:17px;color:#3d3b35}
+#fileDesc{margin:0 0 14px}
+#fileList{margin:0 0 18px;padding-left:20px}
+#fileList li{margin:4px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
+.chips span{font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid rgba(11,13,12,.25)}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.links a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;background:var(--ink);color:var(--paper);text-decoration:none;font-weight:700}
+.links a:hover{background:#262a28}
+.draft{font-size:13px;color:#6b685e;border-left:3px solid var(--acc);padding-left:10px}
+.draft code{color:var(--ink)}
+.file-nav{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap}
+.file-nav button{flex:1;background:transparent;border-color:rgba(11,13,12,.2);color:var(--ink);backdrop-filter:none}
+.file-nav button:hover{border-color:var(--ink)}
+
+/* fallback list when 3D is unavailable */
+.flat{list-style:none;padding:0;margin:24px 0 0;text-align:left;display:grid;gap:10px}
+.flat li{padding:12px 14px;border-radius:10px;border:1px solid var(--line)}
+.flat b{display:block}
+
+@media (max-width:600px){
+  #file{top:auto;height:min(56vh,560px);width:100%;border-radius:18px 18px 0 0;transform:translateY(105%);padding:24px 20px 20px}
+  #hint{bottom:14px;font-size:13px}
+  .badge span{white-space:normal}
+  #dir{top:auto;bottom:12px;right:12px;left:12px;width:auto;max-height:70vh}
+}
+@media (prefers-reduced-motion:reduce){#grain{animation:none}#file{transition:none}}
