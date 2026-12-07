@@ -53,7 +53,7 @@ LOTS = [
 
 
 def get(url, **params):
-    for wait in (4, 30, 90, 240, 480):
+    for wait in (int(os.environ.get('LOTS_PAUSE', 4)), 60, 180, 420):
         time.sleep(wait)
         r = requests.get(url, params=params, headers=UA, timeout=40)
         if r.status_code != 429: r.raise_for_status(); return r
