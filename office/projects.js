@@ -17,6 +17,12 @@
 //   links       [{ label, url }]; the first one is also the "Open" button on the monitor
 //   draft       true while the text is a placeholder you still need to write
 //   lines       what the worker types on screen
+//
+// This file and shots/ are the private source. The site never loads them: after any change,
+// lock them into vault.json with  B7_CODE='your code' node office/tools/seal.mjs
+
+// printed on your badge at the door (visible before you clock in)
+export const BADGE = { name: 'Dex', number: 'B7-0001', role: 'Ongoing Projects' };
 
 export const PROJECTS = [
   {

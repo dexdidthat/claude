@@ -22,13 +22,55 @@
 <canvas id="view" aria-label="The office floor. Use the Directory button for a list of every project."></canvas>
 
 
-<section id="gate" aria-labelledby="gateTitle">
+<section id="door" aria-labelledby="doorTitle">
+  <div class="door-wall" aria-hidden="true"></div>
+  <div class="door-frame" aria-hidden="true"><i></i><i></i></div>
+  <div class="door-main">
+    <div class="sign">
+      <p class="sign-org">Dex Industries</p>
+      <h1 id="doorTitle">Sublevel B7</h1>
+      <p class="sign-sub">Authorized staff only · Clock in to enter</p>
+    </div>
+    <div class="reader" id="reader">
+      <div class="reader-head">
+        <span class="led" id="led" aria-hidden="true"></span>
+        <span class="reader-brand">DEX · TIMEKEEPER</span>
+      </div>
+      <div class="lcd" id="lcd" aria-live="polite"><b id="lcd1">PRESENT BADGE</b><span id="lcd2">&nbsp;</span></div>
+      <button class="pad" id="pad" type="button" aria-label="Scan badge">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 15a13 13 0 0 1 0 18M23 10a20 20 0 0 1 0 28M29 5a27 27 0 0 1 0 38" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="11" cy="24" r="3.5" fill="currentColor"/></svg>
+        <i class="sweep" aria-hidden="true"></i>
+      </button>
+      <form id="codeForm" class="code-form" hidden autocomplete="on">
+        <label for="code">Clock-in code</label>
+        <input id="code" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required>
+        <label class="keep"><input id="keep" type="checkbox"> Keep me clocked in on this device</label>
+        <button id="clockIn" type="submit">Clock in</button>
+      </form>
+    </div>
+  </div>
+  <div class="lanyard" aria-hidden="true"></div>
+  <div class="badge" id="badge" role="button" tabindex="0" aria-label="Your badge. Drag it to the reader, or press Enter to scan.">
+    <div class="badge-clip" aria-hidden="true"></div>
+    <div class="badge-top"><span>DEX INDUSTRIES</span><span class="chip" aria-hidden="true"></span></div>
+    <div class="badge-photo" aria-hidden="true">
+      <svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#cfd6cf"/><path d="M18 100c2-22 14-32 32-32s30 10 32 32z" fill="#f4f2ec"/><path d="M46 68h8l2 22h-12z" fill="#3cf08f"/><circle cx="50" cy="44" r="20" fill="#e0ac85"/><path d="M30 42a20 20 0 0 1 40 0c-6-6-14-9-20-9s-14 3-20 9z" fill="#3b2618"/><circle cx="43" cy="46" r="2.2" fill="#1d1f1f"/><circle cx="57" cy="46" r="2.2" fill="#1d1f1f"/><path d="M45 55q5 3 10 0" stroke="#8a4a3a" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+    </div>
+    <p class="badge-name" id="badgeName">Dex</p>
+    <p class="badge-role" id="badgeRole">Ongoing Projects</p>
+    <div class="badge-foot"><span id="badgeNo">B7-0001</span><span class="barcode" aria-hidden="true"></span></div>
+  </div>
+  <p class="door-hint" id="doorHint">Drag your badge up to the reader</p>
+</section>
+
+<section id="gate" aria-labelledby="gateTitle" hidden>
   <div class="gate-card">
     <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="none" stroke="currentColor" stroke-width="2"/><path d="M22 18h12a14 14 0 0 1 0 28H30v0h-8zM30 26v12h4a6 6 0 0 0 0-12z" fill="currentColor"/></svg>
     <p class="org">Dex Industries</p>
     <h1 id="gateTitle">Sublevel B7</h1>
     <p class="dept">Department of Ongoing Projects</p>
     <button id="enter" class="btn-primary" disabled>Loading the floor…</button>
+    <p class="fine" id="clockedIn"></p>
     <p class="fine">Sound on. The elevator takes about fifteen seconds.</p>
     <button id="skip" class="btn-link" disabled>Skip the elevator</button>
     <noscript><p class="fine">This floor needs JavaScript.</p></noscript>
@@ -45,6 +87,7 @@
   <div class="hud-btns">
     <button id="dirBtn" aria-expanded="false" aria-controls="dir">Directory</button>
     <button id="soundBtn" aria-pressed="true">Sound on</button>
+    <button id="outBtn">Clock out</button>
   </div>
 </header>
 
@@ -81,6 +124,6 @@
   </div>
 </aside>
 
-<script type="module" src="main.js"></script>
+<script type="module" src="door.js"></script>
 </body>
 </html>

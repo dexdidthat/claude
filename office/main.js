@@ -6,7 +6,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { PROJECTS } from './projects.js';
+// the projects arrive decrypted from the door (door.js); none are in the page itself
+const PROJECTS = (window.__B7 && window.__B7.projects) || [];
 import { makeSurfaces, keyboardTexture, ventTexture } from './textures.js';
 
 const $ = (id) => document.getElementById(id);
@@ -1528,6 +1529,12 @@ function setHover(rec) {
 
 $('dirBtn').addEventListener('click', () => ($('dir').hidden ? openDir() : closeDir()));
 $('soundBtn').addEventListener('click', () => setSound(!A.on));
+$('outBtn').addEventListener('click', () => {
+  // forget this device and lock the floor again
+  try { localStorage.removeItem('b7.key'); } catch (e) { /* ignore */ }
+  location.hash = '';
+  location.reload();
+});
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => {
   if (b.dataset.close === 'dir') closeDir(); else closeFile();
 }));
