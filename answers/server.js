@@ -18,6 +18,8 @@ let CARS = [];
 try { CARS = require('./cars').filter(c => c.price >= 1e6); } catch { CARS = []; } // Going Once's auction lots (tools/fetch-cars.py)
 let NEW_CARS = [];
 try { NEW_CARS = require('./everyday-cars'); } catch { NEW_CARS = []; } // and everyday cars at their new price (tools/fetch-everyday-cars.py)
+let LOTS = [];
+try { LOTS = require('./lots'); } catch { LOTS = []; } // and famous non-car things sold at auction: paintings, fossils, jewels... (tools/fetch-lots.py)
 const wiki = require('./wiki');
 const itunes = require('./itunes');
 
@@ -1536,7 +1538,16 @@ function krCpu(round, e, ret, now) {
 }
 
 // ---- Pitch Finder: hear a note, then find it on the meter ----
-const PITCH = { count: 3, shh: 1600, tone: 5000, answer: 16000, show: 6500, lo: 100, hi: 1000, max: [330, 330, 340] };
+const PITCH = { count: 3, shh: 1600, tone: 5000, answer: 16000, show: 6500, lo: 100, hi: 1000, max: [330, 330, 340],
+  // It gets harder note by note: a short clean note, then a quick blip on a different-sounding instrument,
+  // then a note followed by three decoys you have to block out
+  notes: [
+    { kind: 'pure', tone: 2200, label: 'Note 1' },
+    { kind: 'buzz', tone: 850, label: 'Quick note' },
+    { kind: 'pure', tone: 1300, decoys: 3, label: 'Decoys!' },
+  ],
+  decoyGap: 650, decoyMs: 420 };
+const pitchListenMs = n => n.tone + (n.decoys ? PITCH.decoyGap + n.decoys * (PITCH.decoyMs + 160) : 0);
 
 MODES.pitch = {
   name: 'Pitch Finder',
@@ -1549,6 +1560,11 @@ MODES.pitch = {
       const hz = Math.round(140 * Math.pow(780 / 140, rnd()) * 10) / 10;
       if (round.pitches.every(p => Math.abs(12 * Math.log2(p / hz)) > 3)) round.pitches.push(hz);
     }
+    // Decoys: a few semitones either side of the real note (close enough to muddle your memory)
+    round.decoys = PITCH.notes.map((n, i) => Array.from({ length: n.decoys || 0 }, () => {
+      const st = (2 + rnd() * 5) * (rnd() < 0.5 ? -1 : 1);
+      return Math.round(Math.min(900, Math.max(115, round.pitches[i] * Math.pow(2, st / 12))) * 10) / 10;
+    }));
     round.guesses = new Map(); // playerId → [hz or null] ×3
     round.shown = [];
     round.q = -1;
@@ -1561,7 +1577,9 @@ MODES.pitch = {
     const q = round.q;
     return {
       stage: round.stage, q, count: PITCH.count, lo: PITCH.lo, hi: PITCH.hi,
-      toneAt: round.toneAt || 0, toneMs: PITCH.tone, answerUntil: round.answerUntil || 0,
+      toneAt: round.toneAt || 0, toneMs: q >= 0 ? PITCH.notes[q].tone : 0, answerUntil: round.answerUntil || 0,
+      kind: q >= 0 ? PITCH.notes[q].kind : 'pure', decoys: q >= 0 && round.stage === 'listen' ? round.decoys[q] : [],
+      decoyGap: PITCH.decoyGap, decoyMs: PITCH.decoyMs, labels: PITCH.notes.map(n => n.label),
       tone: q >= 0 && round.stage !== 'show' ? hideWord(String(round.pitches[q])) : null,
       locked: q >= 0 ? [...round.guesses].filter(([, g]) => g[q] != null).map(([id]) => id) : [],
       results: round.shown.slice(),
@@ -1590,18 +1608,19 @@ MODES.pitch = {
   },
 };
 
-// Points for a guess: full marks within a quarter of a semitone, nothing past 5 semitones off.
+// Points for a guess: full marks within 15 cents (a sixth of a semitone), nothing past 3½ semitones off.
 function pitchPoints(target, guess, max) {
   const off = Math.abs(12 * Math.log2(guess / target));
-  return Math.round(max * Math.pow(Math.max(0, 1 - Math.max(0, off - 0.25) / 4.75), 1.3));
+  return Math.round(max * Math.pow(Math.max(0, 1 - Math.max(0, off - 0.15) / 3.35), 1.5));
 }
 
 function pitchStart(room, round, i) {
   round.q = i;
   round.stage = 'listen';
   round.toneAt = Date.now() + PITCH.shh;
-  round.deadline = round.toneAt + PITCH.tone;
-  round.ctx.setTimer(room, PITCH.shh + PITCH.tone + 300, () => pitchAnswer(room, round, i));
+  const ms = pitchListenMs(PITCH.notes[i]);
+  round.deadline = round.toneAt + ms;
+  round.ctx.setTimer(room, PITCH.shh + ms + 300, () => pitchAnswer(room, round, i));
   round.ctx.broadcast(room);
 }
 
@@ -1841,10 +1860,10 @@ function dotNext(room, round) {
 // Five lots. Each is a real sale (photo, year, model, auction house); everyone bids what they think it
 // went for. Closeness is a ratio, like Ballpark; within 2% is "on the money".
 const RECENT_CARS = []; // car ids shown lately, across every room
-const GAV = { rounds: 5, leadIn: 900, answer: 25, show: 9, max: 240, closest: 40, money: 80, lo: 10000, hi: 200000000, everyday: 3 };
+const GAV = { rounds: 5, leadIn: 900, answer: 25, show: 9, max: 240, closest: 40, money: 80, lo: 10000, hi: 500000000, everyday: 2, items: 2 };
 MODES.gavel = {
   name: 'Going Once',
-  howTo: 'Guess what each car costs: brand new, or what a legend sold for at auction. Closer scores more. Answer well and fast for a ⚡ speed bonus.',
+  howTo: 'Guess the price: a new car, a legend sold at auction, or something wild like a painting or a dinosaur. Closer scores more. Answer well and fast for a ⚡ speed bonus.',
   seconds: 60,
   setup(room, round) {
     room.usedCars = room.usedCars || new Set();
@@ -1858,8 +1877,11 @@ MODES.gavel = {
       if (c.length < n) { list.forEach(x => room.usedCars.delete(x.id)); c = list; }
       return shuffle(c.slice()).slice(0, n);
     };
-    const everyday = pick(NEW_CARS, Math.min(NEW_CARS.length, CARS.length ? GAV.everyday : GAV.rounds));
-    round.lots = shuffle(everyday.concat(pick(CARS, GAV.rounds - everyday.length)));
+    // Cars still lead (two everyday, a legend or so), with a couple of famous non-car lots mixed in:
+    // a painting, a dinosaur, a stamp, a jewel...
+    const items = pick(LOTS, Math.min(LOTS.length, GAV.items));
+    const everyday = pick(NEW_CARS, Math.min(NEW_CARS.length, CARS.length ? GAV.everyday : GAV.rounds - items.length));
+    round.lots = shuffle(everyday.concat(items, pick(CARS, GAV.rounds - everyday.length - items.length)));
     round.lots.forEach(c => { room.usedCars.add(c.id); RECENT_CARS.push(c.id); });
     if (RECENT_CARS.length > 400) RECENT_CARS.splice(0, RECENT_CARS.length - 400);
     round.bids = new Map(); // playerId → [dollars or null] per lot
@@ -1871,7 +1893,7 @@ MODES.gavel = {
     const q = round.q, c = q >= 0 ? round.lots[q] : null;
     return {
       stage: round.stage, q, count: round.lots.length, qStart: round.qStart || 0, lo: GAV.lo, hi: GAV.hi,
-      lot: c ? { id: c.id, kind: c.kind || 'auction', name: c.name, year: c.year, sold: c.sold, auction: c.auction, where: c.where, credit: c.credit } : null,
+      lot: c ? { id: c.id, kind: c.kind || 'auction', type: c.type, name: c.name, year: c.year, sold: c.sold, auction: c.auction, where: c.where, credit: c.credit } : null,
       locked: q >= 0 ? [...round.bids].filter(([, b]) => b[q] != null).map(([id]) => id) : [],
       results: round.shown.slice(),
     };
@@ -1934,6 +1956,9 @@ function gavNext(room, round) {
 // answers from each card's facts, or your own questions that pop up for the others to answer. First to
 // guess right scores most. In a daily, it's just you: fewer questions, more points.
 let WHO = []; try { WHO = require('./who-data').CATEGORIES; } catch { WHO = []; }
+// With friends (out loud) the cards come from the long lists; solo keeps the tagged ones the game can answer for
+let WHO_VERBAL = []; try { WHO_VERBAL = require('./who-verbal').VERBAL; } catch { WHO_VERBAL = []; }
+const WHO_RECENT = new Map(); // category → names dealt lately (any room), so the same faces don't keep coming back
 const GENIE = require('./genie-data');
 const WHOC = { time: 180, soloTime: 180, leadIn: 1500, show: 9, askGap: 1800, lock: 5000, askOpen: 12000,
   places: [1000, 750, 550, 400, 300, 220, 160, 120, 90, 60, 40, 20], solo: { max: 1000, free: 5, perQ: 50, wrong: 100, floor: 150 } };
@@ -1944,8 +1969,9 @@ MODES.who = {
   seconds: 180,
   setup(room, round) {
     room.usedWho = room.usedWho || [];
-    let choices = WHO.filter(c => !room.usedWho.includes(c.id));
-    if (!choices.length) { room.usedWho = []; choices = WHO; }
+    const pool = !room.solo && WHO_VERBAL.length ? WHO_VERBAL : WHO;
+    let choices = pool.filter(c => !room.usedWho.includes(c.id));
+    if (!choices.length) { room.usedWho = []; choices = pool; }
     const cat = choices[rndInt(choices.length)];
     room.usedWho.push(cat.id);
     round.cat = cat;
@@ -1962,8 +1988,12 @@ MODES.who = {
   begin(room, round, ctx) {
     round.ctx = ctx;
     // Each player gets a different card from the category
-    const deck = shuffle(round.cat.cards.map(c => c.name));
+    // (names dealt lately go to the bottom of the deck)
+    const recent = WHO_RECENT.get(round.cat.id) || [];
+    const names = round.cat.cards.map(c => c.name);
+    const deck = shuffle(names.filter(n => !recent.includes(n))).concat(shuffle(names.filter(n => recent.includes(n))));
     round.players.forEach((id, k) => round.cards.set(id, deck[k % deck.length]));
+    WHO_RECENT.set(round.cat.id, recent.concat([...round.cards.values()]).slice(-Math.floor(names.length * 0.6)));
     round.solo = !!room.solo;
     round.stage = 'play';
     round.startAt = Date.now() + WHOC.leadIn;

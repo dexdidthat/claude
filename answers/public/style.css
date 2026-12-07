@@ -2790,3 +2790,4 @@ body[data-screen="game"][data-mode="who"] .hud { position: relative; z-index: 3;
   .who-turnbar { left: 10px; right: 10px; bottom: 66px; }
   .who-turnbar .who-end { width: 100%; padding: 10px; }
 }
+.gv-photo img.item { object-fit: contain; background: radial-gradient(circle at 50% 40%, #2b2433, #0d0b12); }

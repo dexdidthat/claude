@@ -80,11 +80,13 @@
       const lot = d.lot;
       $('gvImg').src = url('cars/' + lot.id + '.jpg');
       $('gvLotNo').textContent = `LOT ${d.q + 1}`;
-      const isNew = lot.kind === 'new';
-      $('gvName').textContent = isNew ? lot.name : `${lot.year} ${lot.name}`;
-      $('gvSale').textContent = isNew ? '🆕 Brand new · starting price (US, 2025)' : `🔨 Sold at auction · ${lot.auction}${lot.where ? ' · ' + lot.where : ''} · ${lot.sold}`;
+      const isNew = lot.kind === 'new', isItem = lot.kind === 'item';
+      const ICON = { painting: '🖼️', fossil: '🦖', book: '📜', document: '📜', 'movie prop': '🎬', coin: '🪙', stamp: '✉️', jewel: '💎', gadget: '💾', fashion: '👜', guitar: '🎸', artifact: '🏺', car: '🚗', sports: '⚾', drink: '🥃' };
+      $('gvName').textContent = isNew || isItem ? lot.name : `${lot.year} ${lot.name}`;
+      $('gvSale').textContent = isNew ? '🆕 Brand new · starting price (US, 2025)' : isItem ? `${ICON[lot.type] || '🔨'} ${lot.year ? lot.year + ' · ' : ''}sold at ${lot.auction} in ${lot.sold}` : `🔨 Sold at auction · ${lot.auction}${lot.where ? ' · ' + lot.where : ''} · ${lot.sold}`;
       $('gvLabelTop').textContent = isNew ? 'What does a new one cost?' : 'What did it sell for?';
-      $('gvCredit').textContent = 'Photo: ' + lot.credit + ' · a car of this model, not always the one sold';
+      $('gvCredit').textContent = 'Photo: ' + lot.credit + (isItem ? '' : ' · a car of this model, not always the one sold');
+      $('gvImg').classList.toggle('item', isItem);
       const card = $('gvCard'); card.classList.remove('in'); void card.offsetWidth; card.classList.add('in');
       if (A.sfx) A.sfx.play('slide');
       $('gvStamp').hidden = true;

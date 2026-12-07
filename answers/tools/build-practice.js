@@ -47,11 +47,11 @@ const PUB = path.join(ROOT, 'public');
   const week = server.weekNumber();
   console.log('copied', merges.length, 'face merges');
   // Going Once: the car photos
-  for (const f of ['cars.js', 'everyday-cars.js']) { let list = []; try { list = require(path.join(ROOT, f)); } catch {} for (const c of list) if (fs.existsSync(path.join(PUB, 'cars', c.id + '.jpg'))) copy('cars/' + c.id + '.jpg'); }
+  for (const f of ['cars.js', 'everyday-cars.js', 'lots.js']) { let list = []; try { list = require(path.join(ROOT, f)); } catch {} for (const c of list) if (fs.existsSync(path.join(PUB, 'cars', c.id + '.jpg'))) copy('cars/' + c.id + '.jpg'); }
   // Server modules, wrapped for the in-page loader. itunes and wiki are swapped for stand-ins.
   const mods = {};
   const wrap = src => `function (module, exports, require, process, setInterval) {\nconst __dirname = '.';\n${src}\n}`;
-  for (const name of ['server', 'datasets', 'niche-prompts', 'niche-check', 'passages', 'people', 'songs', 'spelling-words', 'ballpark-questions', 'clout-data', 'cars', 'everyday-cars', 'who-data', 'genie-data', 'bots-core']) {
+  for (const name of ['server', 'datasets', 'niche-prompts', 'niche-check', 'passages', 'people', 'songs', 'spelling-words', 'ballpark-questions', 'clout-data', 'cars', 'everyday-cars', 'lots', 'who-data', 'who-verbal', 'genie-data', 'bots-core']) {
     if (fs.existsSync(path.join(ROOT, name + '.js'))) mods[name] = fs.readFileSync(path.join(ROOT, name + '.js'), 'utf8'); // (optional lists may not be built yet)
   }
   mods['public/js/shared/objects'] = fs.readFileSync(path.join(PUB, 'js/shared/objects.js'), 'utf8');

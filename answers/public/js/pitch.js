@@ -1,4 +1,4 @@
-// Mini-game: Pitch Finder. Shhh… a note plays for 5 seconds on everyone's device at once.
+// Mini-game: Pitch Finder. Shhh… a note plays on everyone's device at once (shorter, stranger and with decoys as it goes).
 // Then slide the meter until it sounds the same. Three notes; closer is more points.
 (() => {
   const { $ } = A;
@@ -42,6 +42,19 @@
     if (seconds) { o1.stop(t0 + seconds + 0.05); o2.stop(t0 + seconds + 0.05); }
     return { set: f => { o1.frequency.setTargetAtTime(f, c.currentTime, 0.015); o2.frequency.setTargetAtTime(f * 2, c.currentTime, 0.015); },
       stop: () => { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.35); o1.stop(t + 0.4); o2.stop(t + 0.4); } };
+  }
+  // A different instrument for the "quick note": a buzzy, reedy blip (harder to match against the smooth meter tone)
+  function buzz(hz, startAt, seconds, vol = 0.16) {
+    const c = audio();
+    if (!c) return;
+    const t0 = Math.max(c.currentTime, startAt), g = c.createGain(), o = c.createOscillator(), o2 = c.createOscillator(), lp = c.createBiquadFilter();
+    o.type = 'sawtooth'; o2.type = 'square'; o.frequency.value = hz; o2.frequency.value = hz; o2.detune.value = 6;
+    lp.type = 'lowpass'; lp.frequency.value = Math.min(6000, hz * 6); lp.Q.value = 2;
+    const g2 = c.createGain(); g2.gain.value = 0.35;
+    o.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(out(c));
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.03);
+    g.gain.setValueAtTime(vol, t0 + seconds * 0.6); g.gain.exponentialRampToValueAtTime(0.0008, t0 + seconds);
+    o.start(t0); o2.start(t0); o.stop(t0 + seconds + 0.05); o2.stop(t0 + seconds + 0.05);
   }
   // A whispered "shhh": soft filtered noise that fades away
   function shush() {
@@ -87,7 +100,7 @@
     local.pos = Math.max(0, Math.min(1, p));
     const pct = (PAD + local.pos * (1 - 2 * PAD)) * 100;
     $('pfKnob').style.bottom = pct + '%';
-    if (data().lo) { const hz = posToHz(local.pos), n = noteOf(hz); $('pfRead').innerHTML = `<b>${n.name}</b><span>${n.cents >= 0 ? '+' : ''}${n.cents}¢</span><small>${Math.round(hz)} Hz</small>`; $('pfRead').style.bottom = pct + '%'; }
+    if (data().lo) { const hz = posToHz(local.pos), n = noteOf(hz); $('pfRead').innerHTML = `<b>${n.name}</b>`; $('pfRead').style.bottom = pct + '%'; }
     if (sound) { if (!live) live = tone(posToHz(local.pos), 0, 0, 0.2); else live.set(posToHz(local.pos)); }
   }
   const stopLive = () => { if (live) { live.stop(); live = null; } };
@@ -130,7 +143,7 @@
 
   // ---------- screens ----------
   function steps(d) {
-    $('pfSteps').innerHTML = Array.from({ length: d.count }, (_, k) => `<span class="${k < d.q || (k === d.q && d.stage === 'show') ? 'done' : k === d.q ? 'now' : ''}">Note ${k + 1}</span>`).join('');
+    $('pfSteps').innerHTML = Array.from({ length: d.count }, (_, k) => `<span class="${k < d.q || (k === d.q && d.stage === 'show') ? 'done' : k === d.q ? 'now' : ''}">${(d.labels || [])[k] || `Note ${k + 1}`}</span>`).join('');
   }
 
   // At the reveal everyone's wave is drawn on the scope with the real note's gold wave; these are the
@@ -169,7 +182,10 @@
     if (d.stage === 'listen' && local.played !== d.q && d.tone) {
       local.played = d.q;
       if (d.toneAt - now > 1500) shush();
-      tone(unhide(d.tone), atServer(d.toneAt), d.toneMs / 1000, 0.25);
+      const at = atServer(d.toneAt), secs = d.toneMs / 1000;
+      if (d.kind === 'buzz') buzz(unhide(d.tone), at, secs); else tone(unhide(d.tone), at, secs, 0.25);
+      // then the decoys: other notes, quick, to knock the real one out of your head
+      (d.decoys || []).forEach((hz, k) => tone(hz, at + secs + d.decoyGap / 1000 + k * (d.decoyMs + 160) / 1000, d.decoyMs / 1000, 0.22));
     }
     const listening = d.stage === 'listen', answering = d.stage === 'answer', showing = d.stage === 'show';
     $('pfShh').hidden = !listening;
@@ -182,7 +198,11 @@
       const before = now < d.toneAt;
       $('pfShh').className = 'pf-shh ' + (before ? '' : 'playing');
       $('pfShhBig').textContent = before ? '🤫 Shhh…' : '🔊 Listen…';
-      $('pfShhSub').textContent = before ? `Note ${d.q + 1} in ${Math.max(1, Math.ceil((d.toneAt - now) / 1000))}` : 'Remember this note';
+      const decoying = (d.decoys || []).length && now > d.toneAt + d.toneMs + d.decoyGap - 100;
+      const label = (d.labels || [])[d.q] || `Note ${d.q + 1}`;
+      if (decoying) $('pfShhBig').textContent = '🙉 Decoys!';
+      $('pfShhSub').textContent = before ? `${label} in ${Math.max(1, Math.ceil((d.toneAt - now) / 1000))}${d.kind === 'buzz' ? ' · it\'s quick, and a different sound' : (d.decoys || []).length ? ' · remember the FIRST note' : ''}`
+        : decoying ? 'Ignore these. Match the first note.' : 'Remember this note';
     }
     const mine = local.locked[d.q];
     $('pfLock').textContent = mine ? 'Change my answer' : 'Lock it in';
@@ -206,9 +226,9 @@
     const players = A.state.players.filter(p => p.playing).sort((a, b) => (pts[b.id] || 0) - (pts[a.id] || 0));
     $('pfResults').innerHTML = A.resultCards(players, pts, p => d.results.map((r, i) => {
       const g = r.guesses[p.id];
-      // Spot on (within a quarter of a semitone) gets its own gold, glowing style
-      if (g && Math.abs(g.off) < 25) return `<span class="pf-spot">Note ${i + 1}: <b>🎯 SPOT ON</b></span>`;
-      return `<span class="${g && Math.abs(g.off) < 50 ? 'best' : g ? '' : 'miss'}">Note ${i + 1}: ${g ? offText(g.off) : '—'}</span>`;
+      // Spot on (within 15 cents) gets its own gold, glowing style
+      if (g && Math.abs(g.off) <= 15) return `<span class="pf-spot">Note ${i + 1}: <b>🎯 SPOT ON</b></span>`;
+      return `<span class="${g && Math.abs(g.off) < 40 ? 'best' : g ? '' : 'miss'}">Note ${i + 1}: ${g ? offText(g.off) : '—'}</span>`;
     }));
   }
 

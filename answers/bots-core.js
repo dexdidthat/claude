@@ -192,7 +192,7 @@ function tickRoom(room, bots) {
           const i = r.q, hz = r.pitches[i];
           plan(bot, k + 'p' + i, rand(3000, 11000), () => {
             if (room.round !== r || r.q !== i || r.stage !== 'answer') return;
-            const off = gauss() * (0.6 + (1 - s) * 2.6); // semitones off
+            const off = gauss() * (0.6 + (1 - s) * 2.6) * [1, 1.4, 1.7][i]; // semitones off (the later notes are harder)
             act(bot, { pitch: i, hz: Math.max(100, Math.min(1000, hz * Math.pow(2, off / 12))) });
           });
           break;
@@ -276,6 +276,16 @@ function tickRoom(room, bots) {
           // Taking turns (with friends): only on our turn; ask one question, then guess or pass
           const turns = !!r.turnOrder;
           if (turns && r.turnOrder[r.turnIdx] !== bot.id) break;
+          // The long out-loud lists have nothing for a bot to reason with: it "listens", then either works it out or passes
+          if (cat.verbal) {
+            plan(bot, k + 'turn' + r.turnNo, rand(3000, 5500), () => {
+              if (room.round !== r || r.turnOrder[r.turnIdx] !== bot.id) return;
+              const taken = (r.turns.get(bot.id) || 0) + 1;
+              if (Math.random() < Math.min(0.85, taken * 0.07 * (0.6 + s))) act(bot, { type: 'guess', name: r.cards.get(bot.id) });
+              else act(bot, { type: 'endTurn', turnNo: r.turnNo });
+            });
+            break;
+          }
           const n = r.asked.get(bot.id) || 0, wrong = r.wrong.get(bot.id) || 0;
           plan(bot, turns ? k + 'turn' + r.turnNo : k + 'q' + n + ':' + wrong, turns ? rand(2500, 4500) : rand(2600, 6500) / (0.6 + s), () => {
             if (turns && (room.round !== r || r.turnOrder[r.turnIdx] !== bot.id)) return;
