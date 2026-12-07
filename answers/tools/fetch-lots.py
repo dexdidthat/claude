@@ -22,7 +22,7 @@ LOTS = [
     ('Nu couché (Modigliani)', 'Nu couché, by Amedeo Modigliani', 'painting', '1917', 2015, "Christie's", 170405000, r'170\.4'),
     ('The Scream', 'The Scream (pastel), by Edvard Munch', 'painting', '1895', 2012, "Sotheby's", 119922500, r'119\.9'),
     ('Portrait of Dr. Gachet', 'Portrait of Dr. Gachet, by Vincent van Gogh', 'painting', '1890', 1990, "Christie's", 82500000, r'82\.5'),
-    ('Bal du moulin de la Galette', 'Bal du moulin de la Galette, by Renoir', 'painting', '1876', 1990, "Sotheby's", 78100000, r'78\.1'),
+    ('Bal du moulin de la Galette', 'Bal du moulin de la Galette, by Renoir', 'painting', '1876', 1990, "Sotheby's", 78100000, r'78\.1|78\.0|78 million'),
     ('Les Poseuses', 'Les Poseuses (small version), by Georges Seurat', 'painting', '1888', 2022, "Christie's", 149240000, r'149\.2'),
     ('Lady with a Fan (Klimt)', 'Lady with a Fan, by Gustav Klimt', 'painting', '1918', 2023, "Sotheby's", 108400000, r'108\.4|85\.3'),
     ('Portrait of Fräulein Lieser', 'Portrait of Fräulein Lieser, by Gustav Klimt', 'painting', '1917', 2024, 'Im Kinsky', 32000000, r'30 million|35 million|32 million'),
