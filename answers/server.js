@@ -39,6 +39,35 @@ const INTRO_MS = 3000; // the game's title card: a glance, then straight in
 const MAX_POINTS = 1000; // per mini-game
 const WAVE_PAUSE_MS = 1400;
 
+// ---------------- What everyone's seen lately ----------------
+// A memory of recently used questions, charts, words and cards that outlives a room (and, in the
+// practice page, a reload), so a new game doesn't open with the same things as the last one.
+// Kept in .seen.json next to the server, or in the browser's storage on the practice page.
+const Seen = (() => {
+  const browser = typeof window !== 'undefined' && window.localStorage;
+  const file = path.join(__dirname, '.seen.json');
+  let mem = {};
+  try { mem = JSON.parse(browser ? window.localStorage.getItem('pn-seen') || '{}' : fs.readFileSync(file, 'utf8')) || {}; } catch { mem = {}; }
+  let saveT = null;
+  const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { const j = JSON.stringify(mem); if (browser) window.localStorage.setItem('pn-seen', j); else fs.writeFile(file, j, () => {}); } catch {} }, 500); };
+  return {
+    // ids seen lately for this kind, about the most recent `share` of the whole list
+    recent(kind, size, share = 0.6) { return new Set((mem[kind] || []).slice(-Math.max(1, Math.floor(size * share)))); },
+    mark(kind, ids, size) { const a = (mem[kind] = (mem[kind] || []).filter(x => !ids.includes(x)).concat(ids)); if (a.length > size) a.splice(0, a.length - size); save(); },
+    // Pick n: not used in this room, and not seen lately anywhere, falling back as the pool runs dry
+    pick(kind, list, idOf, n, roomUsed) {
+      const recent = this.recent(kind, list.length);
+      let c = list.filter(x => !(roomUsed && roomUsed.has(idOf(x))) && !recent.has(idOf(x)));
+      if (c.length < n) c = list.filter(x => !(roomUsed && roomUsed.has(idOf(x))));
+      if (c.length < n) { if (roomUsed) roomUsed.clear(); c = list; }
+      const out = shuffle(c.slice()).slice(0, n);
+      if (roomUsed) out.forEach(x => roomUsed.add(idOf(x)));
+      this.mark(kind, out.map(idOf), list.length);
+      return out;
+    },
+  };
+})();
+
 // ---------------- Mini-games ----------------
 // Each mini-game gets a round object and fills in round.points (playerId → points).
 
@@ -51,11 +80,7 @@ const MODES = {
     seconds: 40,
     rounds: 3, leadIn: 800, max: [180, 180, 200],
     setup(room, round) {
-      const used = room.usedCharts;
-      let choices = DATASETS.filter(d => !used.has(d.id));
-      if (choices.length < this.rounds) { used.clear(); choices = DATASETS; }
-      round.charts = shuffle(choices).slice(0, this.rounds).map(d => d.id);
-      round.charts.forEach(id => used.add(id));
+      round.charts = Seen.pick('charts', DATASETS, d => d.id, this.rounds, room.usedCharts).map(d => d.id);
       round.guesses = round.charts.map(() => new Map()); // per track: playerId → { values, bet }
       round.results = [];
       round.q = -1;
@@ -190,10 +215,7 @@ MODES.niche = {
   seconds: 60,
   max: [330, 330, 340],
   setup(room, round) {
-    let choices = PROMPTS.filter(p => !room.usedPrompts.has(p.id));
-    if (choices.length < 3) { room.usedPrompts.clear(); choices = PROMPTS; }
-    const picked = shuffle(choices).slice(0, 3);
-    picked.forEach(p => room.usedPrompts.add(p.id));
+    const picked = Seen.pick('niche', PROMPTS, p => p.id, 3, room.usedPrompts);
     round.prompts = picked.map(p => p.id);
     round.answers = new Map(); // playerId → [answer or null] ×3
     round.q = -1;
@@ -624,16 +646,18 @@ function personMatch(person, guess) {
 
 // ---- Spelling Bee: one speller at a time, everyone watching; miss and you're out ----
 
-const BEE = { listen: 2200, result: 3000, grades: ['3', '4', '5', '6', '7', '8'], championRounds: 2 };
-const GRADE_NAME = g => (g === 'champion' ? 'Champion' : g + (g === '3' ? 'rd' : 'th') + ' grade');
-// Plenty of time: 10 seconds for a short word, about a second a letter for long ones.
-const beeLimit = word => Math.round(Math.max(10, 4 + word.length * 1.0) * 10) / 10;
+// The words stay at one steady level (about 6th–7th grade); what gets harder is the clock. Round 1 is
+// relaxed, then every round the time shrinks (×0.8), down to a floor that's a fast typist's pace.
+const BEE = { listen: 2200, result: 3000, shrink: 0.8, maxRounds: 12 };
+const GRADE_NAME = g => (typeof g === 'number' ? `Round ${g + 1}` : g);
+const beeLimit = (word, r = 0) => Math.round(Math.max(1.0 + word.length * 0.22, (4 + word.length * 0.9) * Math.pow(BEE.shrink, r)) * 10) / 10;
+const BEE_WORDS = WORDS.mid || [].concat(WORDS[5] || [], WORDS[6] || []);
 // The word travels hidden (reversed base64) so it isn't sitting in plain view; the browser's voice reads it.
 const hideWord = w => (typeof Buffer !== 'undefined' ? Buffer.from([...w].reverse().join('')).toString('base64') : btoa([...w].reverse().join('')));
 
 MODES.spell = {
   name: 'Spelling Bee',
-  howTo: "Hear the word. Spell it. One slip and you're out.",
+  howTo: "Hear the word, spell it before the clock runs out. Every round the clock gets shorter. One slip and you're out.",
   seconds: 10,
   setup(room, round) {
     round.alive = new Set(round.players);
@@ -656,7 +680,7 @@ MODES.spell = {
     return {
       stage: round.stage,
       turnNo: round.turns.length - 1,
-      grade: GRADE_NAME(round.grade || '3'),
+      grade: GRADE_NAME(round.grade || 0), roundNo: (round.grade || 0) + 1, maxRounds: BEE.maxRounds,
       alive: [...round.alive],
       out: Object.fromEntries(round.out),
       queue: round.queue.slice(),
@@ -710,9 +734,8 @@ MODES.spell = {
 
 // A bee round: everyone still in spells one word at this grade, in turn.
 function startBeeRound(room, round) {
-  const champs = round.gradeIndex - BEE.grades.length;
-  if (champs >= BEE.championRounds) return finishBee(room, round);
-  round.grade = round.gradeIndex < BEE.grades.length ? BEE.grades[round.gradeIndex] : 'champion';
+  if (round.gradeIndex >= BEE.maxRounds) return finishBee(room, round); // still tied at the fastest clock: they share it
+  round.grade = round.gradeIndex; // (the round number; the words don't change level)
   round.queue = round.order.filter(id => round.alive.has(id));
   round.roundMisses = [];
   nextTurn(room, round);
@@ -727,11 +750,14 @@ function nextTurn(room, round) {
   }
   if (!round.queue.length) return endBeeRound(room, round);
   const player = round.queue.shift();
-  let list = WORDS[round.grade].filter(w => !round.used.has(w[0]));
-  if (!list.length) { WORDS[round.grade].forEach(w => round.used.delete(w[0])); list = WORDS[round.grade]; }
+  const recentWords = Seen.recent('bee', BEE_WORDS.length);
+  let list = BEE_WORDS.filter(w => !round.used.has(w[0]) && !recentWords.has(w[0]));
+  if (!list.length) list = BEE_WORDS.filter(w => !round.used.has(w[0]));
+  if (!list.length) { BEE_WORDS.forEach(w => round.used.delete(w[0])); list = BEE_WORDS; }
   const [word, def, sentence] = list[rndInt(list.length)];
   round.used.add(word);
-  const limit = beeLimit(word);
+  Seen.mark('bee', [word], BEE_WORDS.length);
+  const limit = beeLimit(word, round.grade);
   const t = { player, grade: round.grade, word, def, sentence, limit, live: '', spellStart: Date.now() + BEE.listen };
   round.turns.push(t);
   round.stage = 'spell';
@@ -782,10 +808,7 @@ MODES.typerace = {
   howTo: 'Type the passage. Fastest fingers win.',
   seconds: RACE.limit,
   setup(room, round) {
-    let choices = PASSAGES.map((text, i) => i).filter(i => !room.usedPassages.has(i));
-    if (!choices.length) { room.usedPassages.clear(); choices = PASSAGES.map((_, i) => i); }
-    const i = choices[rndInt(choices.length)];
-    room.usedPassages.add(i);
+    const i = Seen.pick('passages', PASSAGES.map((_, k) => k), k => k, 1, room.usedPassages)[0];
     round.passage = PASSAGES[i];
     round.racers = new Map(); // playerId → { pos, errors, at, finishTime, place, wpm }
     round.finishers = 0;
@@ -860,7 +883,9 @@ MODES.tune = {
   seconds: TUNE.listen,
   setup(room, round) {
     // A mix of categories, with a few spares in case a song won't load.
-    const fresh = SONGS.map((song, i) => ({ song, i })).filter(x => !room.usedSongs.has(x.i));
+    const recentSongs = Seen.recent('songs', SONGS.length, 0.5);
+    let fresh = SONGS.map((song, i) => ({ song, i })).filter(x => !room.usedSongs.has(x.i) && !recentSongs.has(x.i));
+    if (fresh.length < TUNE.count + 3) fresh = SONGS.map((song, i) => ({ song, i })).filter(x => !room.usedSongs.has(x.i));
     const pool = fresh.length >= TUNE.count + 3 ? fresh : SONGS.map((song, i) => ({ song, i }));
     if (pool !== fresh) room.usedSongs.clear();
     const byCat = {};
@@ -885,7 +910,7 @@ MODES.tune = {
         if (round.songs.some(s => s.info.previewUrl === info.previewUrl || s.answer === x.song.answer)) continue;
         // Fetch the clip ahead of time; if this server can't, players' browsers fetch it from Apple themselves
         try { await itunes.clip(info.previewUrl); } catch {}
-        room.usedSongs.add(x.i);
+        room.usedSongs.add(x.i); Seen.mark('songs', [x.i], SONGS.length);
         round.songs.push({ ...x.song, info });
         round.solves.push(new Map());
       }
@@ -1662,10 +1687,7 @@ MODES.ballpark = {
   seconds: 60,
   setup(room, round) {
     room.usedBallpark = room.usedBallpark || new Set();
-    let choices = BALLPARK.filter(q => !room.usedBallpark.has(q.id));
-    if (choices.length < BALL.rounds) { room.usedBallpark.clear(); choices = BALLPARK; }
-    round.questions = shuffle(choices).slice(0, BALL.rounds);
-    round.questions.forEach(q => room.usedBallpark.add(q.id));
+    round.questions = Seen.pick('ballpark', BALLPARK, q => q.id, BALL.rounds, room.usedBallpark);
     round.guesses = new Map(); // playerId → [number or null] per question
     round.shown = [];
     round.q = -1;
@@ -1859,7 +1881,6 @@ function dotNext(room, round) {
 // ---- Going Once: guess what a real car sold for at auction ----
 // Five lots. Each is a real sale (photo, year, model, auction house); everyone bids what they think it
 // went for. Closeness is a ratio, like Ballpark; within 2% is "on the money".
-const RECENT_CARS = []; // car ids shown lately, across every room
 const GAV = { rounds: 5, leadIn: 900, answer: 25, show: 9, max: 240, closest: 40, money: 80, lo: 10000, hi: 500000000, everyday: 2, items: 2 };
 MODES.gavel = {
   name: 'Going Once',
@@ -1871,19 +1892,20 @@ MODES.gavel = {
     // Skip cars this room has had, and cars any room on this server showed lately (a new room after a
     // show used to start fresh, so the same car could come up two games running)
     const pick = (list, n) => {
-      const recent = new Set(RECENT_CARS.slice(-Math.floor(list.length * 0.6)));
+      const kind = list === NEW_CARS ? 'cars-new' : list === LOTS ? 'lots' : 'cars-legend', recent = Seen.recent(kind, list.length);
       let c = list.filter(x => !room.usedCars.has(x.id) && !recent.has(x.id));
       if (c.length < n) c = list.filter(x => !room.usedCars.has(x.id));
       if (c.length < n) { list.forEach(x => room.usedCars.delete(x.id)); c = list; }
-      return shuffle(c.slice()).slice(0, n);
+      const out = shuffle(c.slice()).slice(0, n);
+      Seen.mark(kind, out.map(x => x.id), list.length);
+      return out;
     };
     // Cars still lead (two everyday, a legend or so), with a couple of famous non-car lots mixed in:
     // a painting, a dinosaur, a stamp, a jewel...
     const items = pick(LOTS, Math.min(LOTS.length, GAV.items));
     const everyday = pick(NEW_CARS, Math.min(NEW_CARS.length, CARS.length ? GAV.everyday : GAV.rounds - items.length));
     round.lots = shuffle(everyday.concat(items, pick(CARS, GAV.rounds - everyday.length - items.length)));
-    round.lots.forEach(c => { room.usedCars.add(c.id); RECENT_CARS.push(c.id); });
-    if (RECENT_CARS.length > 400) RECENT_CARS.splice(0, RECENT_CARS.length - 400);
+    round.lots.forEach(c => room.usedCars.add(c.id));
     round.bids = new Map(); // playerId → [dollars or null] per lot
     round.shown = [];
     round.q = -1;
@@ -1958,7 +1980,7 @@ function gavNext(room, round) {
 let WHO = []; try { WHO = require('./who-data').CATEGORIES; } catch { WHO = []; }
 // With friends (out loud) the cards come from the long lists; solo keeps the tagged ones the game can answer for
 let WHO_VERBAL = []; try { WHO_VERBAL = require('./who-verbal').VERBAL; } catch { WHO_VERBAL = []; }
-const WHO_RECENT = new Map(); // category → names dealt lately (any room), so the same faces don't keep coming back
+
 const GENIE = require('./genie-data');
 const WHOC = { time: 180, soloTime: 180, leadIn: 1500, show: 9, askGap: 1800, lock: 5000, askOpen: 12000,
   places: [1000, 750, 550, 400, 300, 220, 160, 120, 90, 60, 40, 20], solo: { max: 1000, free: 5, perQ: 50, wrong: 100, floor: 150 } };
@@ -1968,12 +1990,9 @@ MODES.who = {
   howTo: "Everyone can see who you are but you. Ask yes/no questions, then guess who's on your head.",
   seconds: 180,
   setup(room, round) {
-    room.usedWho = room.usedWho || [];
+    room.usedWhoCats = room.usedWhoCats || new Set();
     const pool = !room.solo && WHO_VERBAL.length ? WHO_VERBAL : WHO;
-    let choices = pool.filter(c => !room.usedWho.includes(c.id));
-    if (!choices.length) { room.usedWho = []; choices = pool; }
-    const cat = choices[rndInt(choices.length)];
-    room.usedWho.push(cat.id);
+    const cat = Seen.pick(room.solo ? 'whocat-solo' : 'whocat', pool, c => c.id, 1, room.usedWhoCats)[0];
     round.cat = cat;
     round.cards = new Map();   // playerId → their card's name
     round.done = new Map();    // playerId → { place, at, questions, wrong }
@@ -1989,11 +2008,10 @@ MODES.who = {
     round.ctx = ctx;
     // Each player gets a different card from the category
     // (names dealt lately go to the bottom of the deck)
-    const recent = WHO_RECENT.get(round.cat.id) || [];
-    const names = round.cat.cards.map(c => c.name);
-    const deck = shuffle(names.filter(n => !recent.includes(n))).concat(shuffle(names.filter(n => recent.includes(n))));
+    const names = round.cat.cards.map(c => c.name), recent = Seen.recent('who:' + round.cat.id, names.length);
+    const deck = shuffle(names.filter(n => !recent.has(n))).concat(shuffle(names.filter(n => recent.has(n))));
     round.players.forEach((id, k) => round.cards.set(id, deck[k % deck.length]));
-    WHO_RECENT.set(round.cat.id, recent.concat([...round.cards.values()]).slice(-Math.floor(names.length * 0.6)));
+    Seen.mark('who:' + round.cat.id, [...round.cards.values()], names.length);
     round.solo = !!room.solo;
     round.stage = 'play';
     round.startAt = Date.now() + WHOC.leadIn;

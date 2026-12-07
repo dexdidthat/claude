@@ -108,7 +108,7 @@
     const now = A.serverNow(), mine = t.player === A.myId(), result = d.stage === 'result';
     const listening = !result && now < t.spellStart;
     const left = Math.max(0, t.spellStart + t.limit * 1000 - now);
-    $('beeGrade').textContent = t.grade;
+    $('beeGrade').textContent = `${t.grade} · ⏱ ${t.limit}s`;
     $('hudTimer').hidden = true;
 
     // Up next

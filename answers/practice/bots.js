@@ -109,8 +109,8 @@
           // Turn-based: only the bot in the spotlight types, letter by letter, so you can watch.
           const i = r.turns.length - 1, t = r.turns[i];
           if (r.stage !== 'spell' || !t || t.player !== bot.id) break;
-          const g = Math.max(0, ['3', '4', '5', '6', '7', '8'].indexOf(t.grade)) + (t.grade === 'champion' ? 6 : 0);
-          const right = Math.random() < s + 0.5 - g * 0.09; // harder grades trip up the weaker spellers
+          const g = typeof t.grade === 'number' ? t.grade : 0; // the round: the clock is shorter, so slips creep in
+          const right = Math.random() < s + 0.55 - g * 0.04;
           const w = t.word;
           const text = right ? w : w.length > 4 ? w.slice(0, 2) + w[3] + w[2] + w.slice(4) : w + 'e';
           const perKey = rand(110, 190) + (1 - s) * 120;
