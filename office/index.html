@@ -26,6 +26,13 @@
 <p id="toast" aria-live="polite"></p>
 <div id="stick" hidden aria-hidden="true"><i></i></div>
 
+<!-- what you type at the reader goes here; the reader's own screen shows it -->
+<form id="codeForm" autocomplete="on">
+  <input type="text" name="username" autocomplete="username" value="B7-0001" tabindex="-1" aria-hidden="true">
+  <label for="code">Clock-in code</label>
+  <input id="code" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go">
+  <button type="submit" tabindex="-1">Clock in</button>
+</form>
 
 <!-- what you say to a worker goes here; their monitor shows it -->
 <div class="offscreen"><label for="say">Say to the worker</label><input id="say" type="text" autocomplete="off" autocapitalize="sentences" spellcheck="true" enterkeyhint="send" maxlength="600"></div>
@@ -36,19 +43,18 @@
   <p class="i-hint" id="introHint">Drag your badge to the reader</p>
 </header>
 
-<!-- while you dial the vault: what to do next, in a line at the bottom -->
-<div id="dialHint" hidden aria-live="polite">
-  <p id="dialStep"></p>
-  <p class="d-keys" id="dialKeys">Drag around the dial to turn it · ← → one number, Shift for five · Enter pulls the wheel · Esc steps back</p>
-  <button type="button" id="pullBtn" hidden>Pull the wheel</button>
-</div>
-
 <section id="veil" class="gone" aria-labelledby="veilTitle">
   <p class="v-org">Dex Industries</p>
   <h1 id="veilTitle">Sublevel B7</h1>
   <p class="v-go" id="veilGo">Click to start your shift</p>
   <p class="v-keys"><span>WASD walk</span><span>Mouse look</span><span>Shift hurry</span><span>E use</span><span>Esc pause</span></p>
   <noscript><p class="v-keys">This floor needs JavaScript.</p></noscript>
+</section>
+
+<section id="turn" aria-live="polite">
+  <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="22" y="8" width="20" height="36" rx="4" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M14 50a22 22 0 0 0 32 4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M44 48l3 6-6 1" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <p class="t-big">Turn your phone sideways</p>
+  <p class="t-small">B7 is built for a computer. Sideways works on a phone.</p>
 </section>
 
 <div id="fade"></div>
