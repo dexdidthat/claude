@@ -2,7 +2,7 @@
 
 A 3D home for all the projects, seen in first person. You open on the badge reader beside a round bank-vault door with your badge in front of you. Drag the badge to the reader, dial the vault's combination, pull the wheel, and the door swings open on the elevator that takes you down to B7: an office floor where every project has a desk and a worker. Sit down at a desk to read the project's file, or talk to the worker and give them an order: they go and do it in Claude Code.
 
-It is built for a computer. On a phone, hold it sideways; held upright it asks you to turn it.
+It is built for a computer, and works on a phone held either way: the view widens on a tall screen, and the vault's dial always fits, with its plate and the line of help.
 
 ## Clocking in
 
@@ -17,7 +17,7 @@ Dial it like a real safe. Turning left (counter-clockwise) brings bigger numbers
 
 Every change of direction ends a step, so overshooting means starting again: turn left and the lamps reset to step 1. Its lamp blinks while you turn; on step 2 it stops blinking once you've gone a full turn, which is when your number can come round the second time. Each full turn makes a soft clunk as the lock picks up a wheel.
 
-Turn the dial by dragging around it (anywhere on the screen), with ← and → for one number (Shift for five), or with the mouse wheel. Enter, E or Space pulls the wheel, or click it. Esc steps back to the badge.
+Turn the dial by dragging around it (anywhere on the screen), with ← and → for one number (Shift for five), or with the mouse wheel. Enter, E or Space pulls the wheel, or click it; once the dial is set a **Pull the wheel** button appears too (on a phone the wheel can be off the side of the screen). Esc steps back to the badge.
 
 Get it right and the wheel spins, seven chrome bolts draw back one after another, and the reader beside the door prints your clock-in time and asks **Stay clocked in here? YES / NO**. Then the door swings open on its hinge, the elevator behind it dings and opens, and you ride down. A wrong combination stops the wheel dead. Three wrong ones put the vault on a time lock for a while, and the lockout doubles each time after that.
 
@@ -78,7 +78,7 @@ All of this only works when the office is open inside Claude (the artifact), wit
 - Link to a desk with its id: `office/#party-night` sits you at that desk once you've clocked in.
 - Movement keys can't stick: held keys are forgotten whenever the window, tab or mouse capture changes, and when the keyboard stops repeating.
 - If the page isn't allowed to capture the mouse (some embedded views), hold the button and drag to look instead, and click things directly.
-- Phone, sideways: drag the left side of the screen to walk, drag the right side to look, tap things to use them. Tap twice to skip the ride.
+- Phone: drag the left side of the screen to walk, drag the right side to look, tap things to use them. Tap twice to skip the ride.
 
 ## Running it
 

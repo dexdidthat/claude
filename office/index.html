@@ -40,6 +40,7 @@
 <div id="dialHint" hidden aria-live="polite">
   <p id="dialStep"></p>
   <p class="d-keys" id="dialKeys">Drag around the dial to turn it · ← → one number, Shift for five · Enter pulls the wheel · Esc steps back</p>
+  <button type="button" id="pullBtn" hidden>Pull the wheel</button>
 </div>
 
 <section id="veil" class="gone" aria-labelledby="veilTitle">
@@ -48,12 +49,6 @@
   <p class="v-go" id="veilGo">Click to start your shift</p>
   <p class="v-keys"><span>WASD walk</span><span>Mouse look</span><span>Shift hurry</span><span>E use</span><span>Esc pause</span></p>
   <noscript><p class="v-keys">This floor needs JavaScript.</p></noscript>
-</section>
-
-<section id="turn" aria-live="polite">
-  <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="22" y="8" width="20" height="36" rx="4" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M14 50a22 22 0 0 0 32 4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M44 48l3 6-6 1" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  <p class="t-big">Turn your phone sideways</p>
-  <p class="t-small">B7 is built for a computer. Sideways works on a phone.</p>
 </section>
 
 <div id="fade"></div>

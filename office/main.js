@@ -2632,6 +2632,13 @@ function keyClick(vol, pan) {
 const BASE_FOV = touch ? 70 : 62;
 const player = { pos: new THREE.Vector3(), yaw: Math.PI, pitch: 0 };
 const START_FOV = 46;
+// a screen taller than it is wide (a phone held upright) gets a taller view, so it still sees
+// as much across as a square screen would
+function fitFov(v) {
+  if (camera.aspect >= 1) return v;
+  const t = Math.tan(THREE.MathUtils.degToRad(v) / 2) / camera.aspect;
+  return Math.min(100, THREE.MathUtils.radToDeg(2 * Math.atan(t)));
+}
 function startView() {
   lobby.updateMatrixWorld(true);
   const pos = readerL.front(touch ? 1.0 : 0.9, -0.02);
@@ -3605,6 +3612,8 @@ function nudge(n) {
 
 // the lamps on the plate and the words at the bottom of the screen
 const dialHintEl = $('dialHint'), dialStepEl = $('dialStep');
+const pullBtn = $('pullBtn');
+pullBtn.addEventListener('click', () => pullWheel());
 let dialNote = '', dialNoteUntil = 0;
 function lampsFor() {
   const ph = seq.phase, tr = turned();
@@ -3619,7 +3628,7 @@ function stepWords() {
   if (ph === 'clear') return 'Turn the dial left to your first number';
   if (ph === 1) return 'Left to your first number, then turn right';
   if (ph === 2) return tr >= 101 ? 'Now stop on your second number' : 'Right: let your second number pass once';
-  if (ph === 3) return touch ? 'Left to your third number, then tap the wheel' : 'Left to your third number, then pull the wheel';
+  if (ph === 3) return 'Left to your third number, then pull the wheel';
   return 'Lost count. Turn left to start again';
 }
 function dialUI() {
@@ -3627,6 +3636,11 @@ function dialUI() {
   lamps.forEach((l, i) => { l.want = want[i].replace('*', ''); l.blink = want[i].endsWith('*'); });
   const text = performance.now() < dialNoteUntil ? dialNote : stepWords();
   if (dialStepEl.textContent !== text) dialStepEl.textContent = text;
+  // once the dial is set, a button stands in for the line of keys (the wheel can be off a
+  // narrow screen)
+  const ready = seq.phase === 3 && mode === 'dial';
+  pullBtn.hidden = !ready;
+  $('dialKeys').hidden = ready;
 }
 function note(text, ms = 2600) { dialNote = text; dialNoteUntil = performance.now() + ms; dialUI(); }
 function lockNote() {
@@ -3636,11 +3650,20 @@ function lockNote() {
 }
 
 // your view while dialing: the dial big in front of you, the plate and the wheel below it
+// Fit to the screen, whatever its shape: the magnifier at the top, the plate and its lamps at
+// the bottom, all above the line of help at the foot of the screen.
 function dialView() {
   lobby.updateMatrixWorld(true);
+  const t = Math.tan(THREE.MathUtils.degToRad(fitFov(46)) / 2);
+  const top = 0.24, bottom = -0.42, halfW = 0.25;
+  const short = innerHeight <= 520 && innerWidth > innerHeight;
+  const hint = dialHintEl.hidden ? 0 : dialStepEl.offsetHeight + (short ? 0 : 50);
+  const reserve = clamp(((hint || (short ? 22 : 74)) + 22) / innerHeight, 0.08, 0.32);
+  const d = Math.max((top - bottom) / (2 * t * (1 - reserve)), halfW / (t * camera.aspect)) * 1.05;
+  const y = (top + bottom) / 2 - reserve * d * t;
   return {
-    pos: dialBase.localToWorld(new THREE.Vector3(0, -0.1, touch ? 0.78 : 0.9)),
-    look: dialBase.localToWorld(new THREE.Vector3(0, -0.125, 0)),
+    pos: dialBase.localToWorld(new THREE.Vector3(0, y, d)),
+    look: dialBase.localToWorld(new THREE.Vector3(0, y, 0)),
   };
 }
 function toDial(then) {
@@ -3703,6 +3726,7 @@ async function pullWheel() {
   const code = `dial ${pad2(seq.nums[0])}-${pad2(seq.nums[1])}-${pad2(numAt(seq.seg.at))}`;
   mode = 'pull';
   dial.drag = null;
+  dialUI();
   lock();
   sfx.ratchet(0.7);
   const t0 = performance.now();
@@ -3892,6 +3916,13 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight, false);
   composer.setSize(innerWidth, innerHeight);
+  // keep the whole dial in view when the phone turns or the window changes shape
+  if (mode === 'dial' && !tween) {
+    const v = dialView();
+    player.pos.copy(v.pos);
+    const a = lookAngles(v.pos, v.look);
+    player.yaw = a.yaw; player.pitch = a.pitch;
+  }
 });
 
 /* ------------------------------------------------------------------ loop */
@@ -4058,8 +4089,9 @@ function frame() {
     camera.rotation.y -= sway.x * 0.05;
     camera.rotation.x -= sway.y * 0.03;
   }
-  if (Math.abs(camera.fov - fovTarget) > 0.05) {
-    camera.fov = lerp(camera.fov, fovTarget, 1 - Math.exp(-dt * 5));
+  const fovWant = fitFov(fovTarget);
+  if (Math.abs(camera.fov - fovWant) > 0.05) {
+    camera.fov = lerp(camera.fov, fovWant, 1 - Math.exp(-dt * 5));
     camera.updateProjectionMatrix();
   }
   camera.updateMatrixWorld();
