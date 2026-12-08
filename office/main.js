@@ -1712,7 +1712,7 @@ class FileView {
     this.hover = null; this.btns = [];
     this.dirty = true; this.last = -1;
     this.tab = 'file';
-    this.talk = rec.p ? loadTalk(rec.p) : null;
+    this.talk = rec.p ? (rec.tk = rec.tk || loadTalk(rec.p)) : null;
   }
   open(t) { this.boot = t; this.switchT = t; this.shotT = 0; this.dirty = true; }
   shotBy(d, t) {
@@ -2811,7 +2811,10 @@ function deskFromHash() {
 /* ------------------------------------------------------------------ talking to the person at the desk */
 
 const sayInput = $('say');
-function talkOf() { return current && current.p && current.file && current.file.talk ? current.file : null; }
+function talkOf() {
+  if (talkRec && (mode === 'talking' || mode === 'tween')) return face;
+  return current && current.p && current.file && current.file.talk ? current.file : null;
+}
 function setTab(tab) {
   const f = current && current.file;
   if (!f || !current.p) return;
@@ -2833,7 +2836,11 @@ sayInput.addEventListener('blur', () => {
   if (!f) return;
   f.talk.focus = false; f.dirty = true;
   // typing keeps going to the screen while you sit at the TALK tab
-  if (!touch) setTimeout(() => { const g = talkOf(); if (g && g.tab === 'talk' && mode === 'seated' && document.hasFocus()) sayInput.focus({ preventScroll: true }); }, 0);
+  if (!touch) setTimeout(() => {
+    const g = talkOf();
+    if (!g || g.tab !== 'talk' || !document.hasFocus()) return;
+    if (mode === 'seated' || (mode === 'talking' && (!document.activeElement || document.activeElement === document.body))) sayInput.focus({ preventScroll: true });
+  }, 0);
 });
 sayInput.addEventListener('input', () => {
   const f = talkOf();
@@ -2847,7 +2854,7 @@ sayInput.addEventListener('keydown', (e) => {
   if (!f) return;
   const tk = f.talk;
   if (e.key === 'Enter') { e.preventDefault(); sendSay(); return; }
-  if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); setTab('file'); return; }
+  if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); if (mode === 'talking') endTalk(); else setTab('file'); return; }
   if (e.key === 'PageUp' || e.key === 'ArrowUp') { if (!sayInput.value) { e.preventDefault(); f.scrollBy(80); } return; }
   if (e.key === 'PageDown' || e.key === 'ArrowDown') { if (!sayInput.value) { e.preventDefault(); f.scrollBy(-80); } return; }
   if (tk.pending && !sayInput.value && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); putToWork(); return; }
@@ -2878,7 +2885,7 @@ async function sendSay() {
     return;
   }
   tk.busy = true; tk.stream = '';
-  const rec = current;
+  const rec = talkRec || current;
   rec.talking = 1;
   let n = 0;
   try {
@@ -2910,7 +2917,7 @@ async function putToWork() {
     tk.pending = null;
     sfx.grant();
     sysLine(f, `Order sent ${nowText()}. ${p.worker} is starting a shift: a cloud session that works on it and pushes to the project's branch.`);
-    current.burstUntil = clock.elapsedTime + 8;
+    (talkRec || current).burstUntil = clock.elapsedTime + 8;
   } catch (e) {
     sfx.deny();
     sysLine(f, `It did not go out: ${(e && e.message) || 'unknown trouble'}. The order is still here.`);
@@ -2950,6 +2957,155 @@ function applyShifts() {
 Staff.onChange(applyShifts);
 setInterval(() => { if (unlocked && office.visible && !document.hidden) Staff.refresh(); }, 60000);
 
+/* ------------------------------------------------------------------ talking face to face */
+
+// Look at a worker and press E: you walk up beside their desk, they turn their chair to you,
+// and what they say floats over their head in a speech bubble. You type in the box at the
+// bottom. The conversation is the same one their monitor's TALK tab shows.
+let talkRec = null;
+const tmp2 = new THREE.Vector3();
+let bubblesDirty = true;
+const talkUI = $('talkUI'), themB = $('themB'), themScroll = $('themScroll'), themText = $('themText');
+const meB = $('meB'), shiftTag = $('shiftTag'), orderBox = $('orderBox');
+// the rest of the talk code reads the conversation through this, as it does a monitor
+const face = {
+  tab: 'talk',
+  scroll: 0,
+  get talk() { return talkRec.tk; },
+  get p() { return talkRec.p; },
+  get dirty() { return bubblesDirty; },
+  set dirty(v) { if (v) bubblesDirty = true; },
+  scrollBy(dy) { themScroll.scrollTop -= dy; },
+};
+function faceView(rec) {
+  rec.d.updateWorldMatrix(true, true);
+  const head = rec.worker.head.getWorldPosition(new THREE.Vector3());
+  const pos = rec.d.localToWorld(new THREE.Vector3(0.4, 0, 2.55));
+  pos.y = 1.52;
+  const look = rec.d.localToWorld(new THREE.Vector3(0, 0, 1.08));
+  look.y = head.y - 0.16;
+  return { pos, look };
+}
+function startTalk(rec) {
+  if (!rec || !rec.p) { sitAt(rec); return; }
+  if (current) { releaseDesk(current); current = null; }
+  talkRec = rec;
+  rec.tk = rec.tk || loadTalk(rec.p);
+  rec.faceT = 1;
+  mode = 'tween';
+  focusBase = null;
+  fovTarget = BASE_FOV - 6;
+  if (document.pointerLockElement) document.exitPointerLock();
+  const v = faceView(rec);
+  sfx.tick();
+  flyTo(v.pos, v.look, clamp(player.pos.distanceTo(v.pos) / 3, 0.6, 2.6), () => {
+    if (talkRec !== rec) return;
+    mode = 'talking';
+    focusBase = { yaw: player.yaw, pitch: player.pitch, ry: 0.18, rp: 0.12 };
+    lookOff.y = lookOff.p = 0;
+    document.body.classList.add('facetalk');
+    talkUI.hidden = false;
+    sayInput.placeholder = `Say something to ${rec.p.worker}…`;
+    sayInput.value = rec.tk.typing || '';
+    bubblesDirty = true;
+    Staff.refresh();
+    if (!touch) sayInput.focus({ preventScroll: true });
+  });
+}
+function endTalk() {
+  if (!talkRec) return;
+  const rec = talkRec;
+  rec.faceT = 0;
+  rec.talking = 0;
+  if (rec.tk) rec.tk.typing = sayInput.value;
+  talkRec = null;
+  talkUI.hidden = true;
+  document.body.classList.remove('facetalk');
+  sayInput.blur();
+  focusBase = null;
+  fovTarget = BASE_FOV;
+  mode = 'free';
+  if (canLock && !locked && !dragLook) veil('pause');
+}
+function greeting(p) {
+  const L = Staff.lines();
+  if (L.talk) return `Hey. I'm ${p.worker}, I keep ${p.name} going. Ask me anything about it, or tell me what you want changed and I'll put it to work.`;
+  if (L.orders) return `Hey, I'm ${p.worker}. The phone lines are down here, so I can't chat, but tell me what to change and I'll take it as an order.`;
+  return `Hey, I'm ${p.worker}. Open this office inside Claude and we can talk properly.`;
+}
+function renderBubbles() {
+  bubblesDirty = false;
+  const rec = talkRec, tk = rec.tk, p = rec.p;
+  $('themName').textContent = p.worker;
+  const lastThem = [...tk.log].reverse().find((m) => m.who !== 'me');
+  const lastMe = [...tk.log].reverse().find((m) => m.who === 'me');
+  let said, sys = false;
+  if (tk.busy) said = tk.stream || '';
+  else if (lastThem) { said = lastThem.text; sys = lastThem.who === 'sys'; } else said = greeting(p);
+  themText.textContent = said;
+  themText.classList.toggle('sys', sys);
+  themText.classList.toggle('dots', tk.busy && !said);
+  if (tk.busy) themScroll.scrollTop = themScroll.scrollHeight;
+  meB.hidden = !lastMe;
+  if (lastMe) meB.textContent = lastMe.text;
+  orderBox.hidden = !tk.pending;
+  if (tk.pending) {
+    $('orderText').textContent = tk.pending;
+    $('orderYes').disabled = $('orderNo').disabled = !!tk.sending;
+    $('orderYes').textContent = tk.sending ? 'Sending…' : `Put ${p.worker} to work · Y`;
+  }
+  const s = Staff.shift(p), L = Staff.lines();
+  const last = Staff.orders(p)[0];
+  let tag = 'At the desk';
+  if (s.working) tag = `On shift${last && Date.now() - last.at < 4 * 3600e3 ? ': ' + last.text.slice(0, 48) + (last.text.length > 48 ? '…' : '') : ''}`;
+  else if (s.failed) tag = 'Last shift did not finish';
+  else if (s.last) tag = `Last shift ${ago(s.last.fired_at)}`;
+  $('shiftText').textContent = tag;
+  $('shiftWatch').hidden = !s.session;
+  $('shiftNight').hidden = !L.night;
+  $('shiftNight').textContent = s.night ? 'Night shift: on' : 'Night shift: off';
+}
+// keep the bubble over their head, and inside the screen
+function placeBubbles() {
+  if (!talkRec || talkUI.hidden) return;
+  if (bubblesDirty) renderBubbles();
+  const hp = talkRec.worker.head.getWorldPosition(tmp);
+  const face2d = tmp2.copy(hp).project(camera);
+  const fx = ((face2d.x + 1) / 2) * innerWidth, fy = ((1 - face2d.y) / 2) * innerHeight;
+  const over = hp.add(tmp2.set(0, 0.3, 0)).project(camera);
+  let x = ((over.x + 1) / 2) * innerWidth, y = ((1 - over.y) / 2) * innerHeight;
+  const w = themB.offsetWidth, h = themB.offsetHeight;
+  const top = touch && innerWidth > innerHeight ? 74 : 12;
+  const tagH = shiftTag.offsetHeight || 0;
+  // no room over their head (a phone on its side): the bubble goes beside their face instead
+  const side = y < h + top + tagH + 22 && innerWidth > innerHeight && fx - 60 > w * 0.75;
+  themB.classList.toggle('side', side);
+  if (side) {
+    x = Math.max(w + 10, fx - 60);
+    y = clamp(fy, top + h / 2 + 8, innerHeight - h / 2 - 10);
+    themB.style.left = x + 'px';
+    themB.style.top = y + 'px';
+    shiftTag.style.left = x - w / 2 + 'px';
+    shiftTag.style.top = y - h / 2 - 8 + 'px';
+    return;
+  }
+  x = clamp(x, w / 2 + 10, innerWidth - w / 2 - 10);
+  y = clamp(y, h + top + tagH + 22, innerHeight - 140);
+  themB.style.left = x + 'px';
+  themB.style.top = y + 'px';
+  shiftTag.style.left = x + 'px';
+  shiftTag.style.top = y - h - 12 + 'px';
+}
+$('orderYes').addEventListener('click', () => putToWork());
+$('orderNo').addEventListener('click', () => dropOrder());
+$('sayGo').addEventListener('click', () => { sendSay(); if (!touch) sayInput.focus({ preventScroll: true }); });
+$('sayBye').addEventListener('click', () => endTalk());
+$('shiftWatch').addEventListener('click', () => {
+  const url = talkRec && Staff.shift(talkRec.p).session;
+  if (url) { linkAt = performance.now(); window.open(url, '_blank', 'noopener'); }
+});
+$('shiftNight').addEventListener('click', () => toggleNight());
+
 /* ------------------------------------------------------------------ using things */
 
 function use(nx = 0, ny = 0) {
@@ -2960,7 +3116,7 @@ function use(nx = 0, ny = 0) {
       if (!unlocked) scan(readerL);
       else { sfx.beep(); readerL.show(`CLOCKED IN ${nowText()}`, 'ELEVATOR IS WAITING'); }
     } else if (t.reader && t.reader === readerB) scan(readerB);
-    else if (t.rec) sitAt(t.rec, t.talk ? 'talk' : 'file');
+    else if (t.rec) { if (t.talk) startTalk(t.rec); else sitAt(t.rec); }
   } else if (mode === 'code') {
     codeInput.focus({ preventScroll: true });
   } else if (mode === 'remember' || mode === 'confirmOut') {
@@ -2974,7 +3130,8 @@ function use(nx = 0, ny = 0) {
 }
 // the Escape key, or losing the mouse: step back out of whatever you are doing
 function backOut() {
-  if (mode === 'seated' && current && current.file && current.file.tab === 'talk') setTab('file');
+  if (mode === 'talking') endTalk();
+  else if (mode === 'seated' && current && current.file && current.file.tab === 'talk') setTab('file');
   else if (mode === 'seated') standUp();
   else if (mode === 'code') cancelCode();
   else if (mode === 'remember') chooseRemember(false);
@@ -3004,7 +3161,7 @@ document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
   if (locked) { dragLook = false; document.body.classList.remove('drag'); veil(null); return; }
   keys.clear();
-  if (mode === 'out' || mode === 'start' || mode === 'code' || mode === 'scan' || mode === 'verifying' || dragLook) return;
+  if (mode === 'out' || mode === 'start' || mode === 'code' || mode === 'scan' || mode === 'verifying' || dragLook || talkRec) return;
   if (!office.visible) return;
   // a link just opened in a new tab: stay seated
   if (performance.now() - linkAt > 1500) backOut();
@@ -3064,7 +3221,7 @@ canvas.addEventListener('mousedown', (e) => {
   if (touch || e.button !== 0) return;
   if (locked) { use(0, 0); return; }
   if (dragLook) { drag = { moved: 0 }; canvas.classList.add('grabbing'); return; }
-  if (mode !== 'out' && mode !== 'start') lock();
+  if (mode !== 'out' && mode !== 'start' && mode !== 'talking' && !talkRec) lock();
 });
 addEventListener('wheel', (e) => {
   if (mode === 'seated' && current && current.file) current.file.scrollBy(e.deltaY * 0.6);
@@ -3105,6 +3262,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (c === 'KeyY' || c === 'KeyN') {
+    if (mode === 'talking' && talkRec.tk.pending) { if (c === 'KeyY') putToWork(); else dropOrder(); return; }
     if (mode === 'remember') chooseRemember(c === 'KeyY');
     else if (mode === 'confirmOut') chooseOut(c === 'KeyY');
     return;
@@ -3286,10 +3444,18 @@ function animateWorker(rec, t, dt) {
   const w = rec.worker;
   // roll aside while you read their screen
   rec.aside = lerp(rec.aside || 0, rec.asideT || 0, 1 - Math.exp(-dt * 3.2));
-  const a = ease(clamp(rec.aside, 0, 1));
-  w.g.position.set(0.62 * a, 0, 0.74 + 0.24 * a);
-  w.g.rotation.y = 0.85 * a;
-  const away = rec.asideT > 0;
+  // or turn their chair round to face you when you come to talk
+  rec.face = lerp(rec.face || 0, rec.faceT || 0, 1 - Math.exp(-dt * 2.6));
+  const a0 = ease(clamp(rec.aside, 0, 1)), fa = ease(clamp(rec.face, 0, 1));
+  const a = Math.max(a0, fa);
+  if (fa > a0) {
+    w.g.position.set(0.05 * fa, 0, 0.74 + 0.34 * fa);
+    w.g.rotation.y = (Math.PI + 0.3) * fa;
+  } else {
+    w.g.position.set(0.62 * a0, 0, 0.74 + 0.24 * a0);
+    w.g.rotation.y = 0.85 * a0;
+  }
+  const away = rec.asideT > 0 || rec.faceT > 0;
   rec.next -= dt;
   if (rec.next <= 0 && !away) {
     if (rec.burst <= 0) {
@@ -3333,9 +3499,9 @@ function animateWorker(rec, t, dt) {
   if (rec.blink <= 0) rec.blink = 2 + rnd() * 5;
   for (const e of w.eyes) e.scale.y = shut ? 0.12 : 1;
   // talking to you: turn toward the chair you are in, and nod along while answering
-  if (rec.talking) {
-    w.head.rotation.y = lerp(w.head.rotation.y, -0.75, dt * 4);
-    w.head.rotation.x = lerp(w.head.rotation.x, Math.sin(t * 7) * 0.05, dt * 6);
+  if (rec.talking || fa > 0.5) {
+    w.head.rotation.y = lerp(w.head.rotation.y, fa > 0.5 ? Math.sin(t * 0.7 + ph) * 0.06 : -0.75, dt * 4);
+    w.head.rotation.x = lerp(w.head.rotation.x, rec.talking ? Math.sin(t * 7) * 0.05 : -0.03, dt * 6);
   }
   w.body.position.y = Math.sin(t * 2 + ph) * 0.003;
 }
@@ -3480,6 +3646,7 @@ function frame() {
   }
 
   updateAim();
+  placeBubbles();
 
   grade.uniforms.time.value = t;
   grade.uniforms.res.value.set(innerWidth, innerHeight);

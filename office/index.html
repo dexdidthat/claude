@@ -35,7 +35,17 @@
 </form>
 
 <!-- what you say to a worker goes here; their monitor shows it -->
-<div class="offscreen"><label for="say">Say to the worker</label><input id="say" type="text" autocomplete="off" autocapitalize="sentences" spellcheck="true" enterkeyhint="send" maxlength="600"></div>
+<div class="offscreen" id="sayBar"><label for="say">Say to the worker</label><input id="say" type="text" autocomplete="off" autocapitalize="sentences" spellcheck="true" enterkeyhint="send" maxlength="600"><button type="button" id="sayGo">Send</button><button type="button" id="sayBye" title="Walk away (Esc)">Walk away</button></div>
+
+<!-- talking face to face: what the worker says floats over their head, what you said sits above the box -->
+<div id="talkUI" hidden>
+  <div id="shiftTag"><span id="shiftText"></span><button type="button" id="shiftWatch" hidden>Watch the shift ↗</button><button type="button" id="shiftNight" hidden></button></div>
+  <div id="themB" class="bubble them">
+    <div id="themScroll"><b id="themName"></b><div id="themText"></div></div>
+    <div id="orderBox" hidden><p class="ob-k">Put this to work?</p><p id="orderText"></p><div class="ob-row"><button type="button" id="orderYes"></button><button type="button" id="orderNo">Not yet · N</button></div></div>
+  </div>
+  <div id="meB" class="bubble me" hidden></div>
+</div>
 
 <!-- the first thing you see: the reader, your badge, and these few words -->
 <header id="intro">
