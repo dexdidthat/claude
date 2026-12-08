@@ -3494,6 +3494,7 @@ const aim = { x: 0, y: 0 };
 function updateAim() {
   hoverRec = null;
   document.body.classList.toggle('aiming', mode === 'free' || mode === 'seated');
+  document.body.classList.toggle('askcode', mode === 'code' || mode === 'verifying');
   // the dot in the middle, or the mouse pointer when the page may not capture the mouse
   if (dragLook) {
     aim.x = (mouse.x / innerWidth) * 2 - 1; aim.y = -(mouse.y / innerHeight) * 2 + 1;
@@ -3526,7 +3527,7 @@ function updateAim() {
     setPrompt('', touch ? 'Tap YES or NO' : 'Click YES or NO, or press Y or N', '');
     return;
   }
-  if (mode === 'code') { setPrompt('', touch ? 'Type your code' : 'Type your clock-in code, then Enter', ''); return; }
+  if (mode === 'code') { setPrompt('', touch ? 'Tap the box at the top to type your code' : 'Type your clock-in code, then Enter', ''); return; }
   if (mode === 'seated' && current && current.file) {
     const id = touch ? null : screenBtn(aim.x, aim.y);
     current.file.setHover(id);

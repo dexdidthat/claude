@@ -42,6 +42,15 @@ body.cardhover #view{cursor:grab}
 #codeForm{position:fixed;left:50%;bottom:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
 #codeForm input,#codeForm button{font-size:16px;width:1px;height:1px;padding:0;border:0}
 #codeForm label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* a phone only opens its keyboard for a box you tap yourself, so there the code box is shown,
+   at the top where the keyboard won't cover it */
+@media (pointer:coarse){
+  body.askcode #codeForm{left:50%;top:max(10px,env(safe-area-inset-top));bottom:auto;transform:translateX(-50%);width:min(88vw,440px);height:auto;overflow:visible;opacity:1;pointer-events:auto;display:flex;gap:8px;z-index:12}
+  body.askcode #codeForm input[name=username]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+  body.askcode #code{flex:1;min-width:0;width:auto;height:46px;padding:0 14px;border:1.5px solid rgba(233,228,214,.75);border-radius:10px;background:rgba(11,13,12,.85);color:var(--paper);font:16px Archivo,sans-serif}
+  body.askcode #code::placeholder{color:rgba(233,228,214,.6)}
+  body.askcode #codeForm button{width:auto;height:46px;padding:0 16px;border:0;border-radius:10px;background:var(--paper);color:var(--ink);font:700 15px "Archivo Narrow",sans-serif;letter-spacing:.06em;text-transform:uppercase}
+}
 
 /* title screen and pause: words over the scene, nothing else */
 #veil{position:fixed;inset:0;z-index:10;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px;background:radial-gradient(ellipse at 50% 50%,rgba(4,5,5,.25) 0%,rgba(4,5,5,.86) 78%);cursor:pointer;transition:opacity .7s}
