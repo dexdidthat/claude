@@ -26,13 +26,6 @@
 <p id="toast" aria-live="polite"></p>
 <div id="stick" hidden aria-hidden="true"><i></i></div>
 
-<!-- what you type at the reader goes here; the reader's own screen shows it -->
-<form id="codeForm" autocomplete="on">
-  <input type="text" name="username" autocomplete="username" value="B7-0001" tabindex="-1" aria-hidden="true">
-  <label for="code">Clock-in code</label>
-  <input id="code" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go">
-  <button type="submit" tabindex="-1">Clock in</button>
-</form>
 
 <!-- what you say to a worker goes here; their monitor shows it -->
 <div class="offscreen"><label for="say">Say to the worker</label><input id="say" type="text" autocomplete="off" autocapitalize="sentences" spellcheck="true" enterkeyhint="send" maxlength="600"></div>
@@ -42,6 +35,12 @@
   <p class="i-org">Dex Industries · Sublevel B7</p>
   <p class="i-hint" id="introHint">Drag your badge to the reader</p>
 </header>
+
+<!-- while you dial the vault: what to do next, in a line at the bottom -->
+<div id="dialHint" hidden aria-live="polite">
+  <p id="dialStep"></p>
+  <p class="d-keys" id="dialKeys">Drag around the dial to turn it · ← → one number, Shift for five · Enter pulls the wheel · Esc steps back</p>
+</div>
 
 <section id="veil" class="gone" aria-labelledby="veilTitle">
   <p class="v-org">Dex Industries</p>

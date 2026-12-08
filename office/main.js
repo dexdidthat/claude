@@ -546,30 +546,372 @@ class Reader {
 }
 
 // the lobby's reader sits right of the elevator; a call button and a floor indicator frame the door
-const readerL = new Reader(lobby, 1.0, 1.3, -0.112, 'DEX · TIMEKEEPER');
+const readerL = new Reader(lobby, 1.78, 1.3, -0.112, 'DEX · TIMEKEEPER');
 const callMat = new THREE.MeshBasicMaterial({ color: 0x2c2620, toneMapped: false });
-rbox(0.085, 0.16, 0.014, 0.006, brassMat, -0.92, 1.15, -0.118, lobby);
-const callBtn = cyl(0.019, 0.019, 0.012, callMat, -0.92, 1.15, -0.128, lobby, 24);
+rbox(0.085, 0.16, 0.014, 0.006, brassMat, -1.72, 1.15, -0.118, lobby);
+const callBtn = cyl(0.019, 0.019, 0.012, callMat, -1.72, 1.15, -0.128, lobby, 24);
 callBtn.rotation.x = Math.PI / 2;
 {
   const tri = canvasTex(64, 64, (c) => {
     c.fillStyle = '#000'; c.fillRect(0, 0, 64, 64);
     c.fillStyle = '#fff'; c.beginPath(); c.moveTo(18, 22); c.lineTo(46, 22); c.lineTo(32, 44); c.closePath(); c.fill();
   });
-  plane(0.022, 0.022, new THREE.MeshBasicMaterial({ map: tri, transparent: true, blending: THREE.AdditiveBlending, color: 0x5a4a30 }), -0.92, 1.214, -0.126, Math.PI, lobby);
+  plane(0.022, 0.022, new THREE.MeshBasicMaterial({ map: tri, transparent: true, blending: THREE.AdditiveBlending, color: 0x5a4a30 }), -1.72, 1.214, -0.126, Math.PI, lobby);
 }
-plane(0.36, 0.113, new THREE.MeshBasicMaterial({ map: indTex, toneMapped: false }), 0, 2.42, -0.112, Math.PI, lobby);
+plane(0.36, 0.113, new THREE.MeshBasicMaterial({ map: indTex, toneMapped: false }), 0, 2.98, -0.112, Math.PI, lobby);
 {
   // a pool of light on the elevator wall, and a small lamp over the reader
   const wash = new THREE.SpotLight(0xffe2b8, 8, 9, 0.75, 0.6, 1.6);
   wash.position.set(0, 3.4, -2.6);
-  wash.target.position.set(0.8, 1.2, -0.1);
+  wash.target.position.set(1.78, 1.25, -0.1);
   lobby.add(wash, wash.target);
   const over = new THREE.PointLight(0xfff0d8, 1.6, 2.2, 2);
-  over.position.set(1.0, 1.95, -0.45);
+  over.position.set(1.78, 1.95, -0.45);
   lobby.add(over);
-  box(0.24, 0.025, 0.07, brassMat, 1.0, 1.98, -0.145, lobby);
+  box(0.24, 0.025, 0.07, brassMat, 1.78, 1.98, -0.145, lobby);
 }
+
+/* ------------------------------------------------------------------ the vault door over the elevator */
+
+// A round bank-vault door stands in front of the elevator, and its dial is the clock-in code:
+// left to the first number, right past the second once and on to it, left to the third, then
+// pull the wheel. The three numbers are the key to vault.json; nothing in the page knows them.
+const VCY = 1.24; // the door's centre height
+const VZ = 0.34; // how far the frame stands out from the wall
+const HX = 1.39; // the hinge, on your right as you face the door
+const vaultG = new THREE.Group();
+vaultG.position.set(0, 0, -0.08);
+vaultG.rotation.y = Math.PI;
+lobby.add(vaultG);
+
+// steel turned on a lathe: fine concentric rings that catch the light
+function radialBrush(size, base, lo, span) {
+  return canvasTex(size, size, (g, w) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, w);
+    const c = w / 2;
+    for (let r = 1; r < c * 1.42; r += 1.15) {
+      const v = lo + Math.floor(Math.random() * span);
+      g.strokeStyle = `rgba(${v},${v + 2},${v + 5},${0.16 + Math.random() * 0.34})`;
+      g.lineWidth = 0.6 + Math.random() * 1.1;
+      g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.stroke();
+    }
+    const sh = g.createRadialGradient(c, c, c * 0.2, c, c, c * 1.05);
+    sh.addColorStop(0, 'rgba(255,255,255,0.05)'); sh.addColorStop(1, 'rgba(0,0,0,0.18)');
+    g.fillStyle = sh; g.fillRect(0, 0, w, w);
+  });
+}
+const lathe = radialBrush(narrow ? 512 : 1024, '#8c9196', 112, 56);
+const VM = {
+  face: new THREE.MeshStandardMaterial({ map: lathe, roughness: 0.3, metalness: 1, envMap: envTex, envMapIntensity: 1.3 }),
+  side: std(0x80868b, 0.38, 1, { envMap: envTex, envMapIntensity: 1.1 }),
+  tube: std(0x5a5f63, 0.42, 1, { envMap: envTex, envMapIntensity: 0.8, side: THREE.BackSide }),
+  dark: std(0x232628, 0.5, 0.85, { envMap: envTex, envMapIntensity: 0.6 }),
+  chrome: std(0xeef1f3, 0.1, 1, { envMap: envTex, envMapIntensity: 1.7 }),
+  brass: std(0xc9a258, 0.24, 1, { envMap: envTex, envMapIntensity: 1.25 }),
+};
+const alongZ = (m) => { m.rotation.x = Math.PI / 2; return m; };
+const tubeZ = (r, len, mat, x, y, z, parent, seg = 48, open = false) => {
+  const m = alongZ(new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg, 1, open), mat));
+  m.position.set(x, y, z);
+  parent.add(m);
+  return m;
+};
+const ringZ = (r, tube, mat, x, y, z, parent, seg = 96) => {
+  const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 8, seg), mat);
+  m.position.set(x, y, z);
+  parent.add(m);
+  return m;
+};
+const disc = (r, mat, x, y, z, parent, seg = 96) => {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r, seg), mat);
+  m.position.set(x, y, z);
+  parent.add(m);
+  return m;
+};
+
+// the frame: a thick steel ring set into the wall, riveted, with a keeper for every bolt
+const BOLTS_AT = [60, 100, 140, 180, 220, 260, 300].map((d) => THREE.MathUtils.degToRad(d));
+{
+  const face = new THREE.Mesh(new THREE.RingGeometry(1.205, 1.46, 120, 1), VM.face);
+  face.position.set(0, VCY, VZ);
+  vaultG.add(face);
+  tubeZ(1.46, VZ, VM.side, 0, VCY, VZ / 2, vaultG, 120, true);
+  tubeZ(1.205, VZ, VM.tube, 0, VCY, VZ / 2, vaultG, 120, true);
+  ringZ(1.205, 0.016, VM.side, 0, VCY, VZ, vaultG, 120);
+  ringZ(1.46, 0.02, VM.side, 0, VCY, VZ, vaultG, 120);
+  ringZ(1.32, 0.004, VM.dark, 0, VCY, VZ + 0.002, vaultG, 120);
+  for (let i = 0; i < 44; i++) {
+    const a = (i / 44) * Math.PI * 2;
+    const r = ball(0.012, VM.side, Math.cos(a) * 1.4, VCY + Math.sin(a) * 1.4, VZ, vaultG);
+    r.scale.z = 0.45;
+  }
+  for (const a of BOLTS_AT) {
+    const k = new THREE.Group();
+    k.position.set(0, VCY, VZ);
+    k.rotation.z = a;
+    vaultG.add(k);
+    rbox(0.12, 0.12, 0.18, 0.012, VM.side, 1.34, 0, 0.09, k);
+    tubeZ(0.036, 0.02, VM.dark, 1.28, 0, 0.125, k, 20).rotation.set(0, 0, Math.PI / 2);
+  }
+  // the hinge: two heavy barrels on the frame
+  for (const y of [-0.52, 0.52]) {
+    rbox(0.16, 0.3, 0.12, 0.02, VM.side, HX + 0.02, VCY + y, VZ + 0.06, vaultG);
+    cyl(0.07, 0.07, 0.34, VM.chrome, HX + 0.06, VCY + y, VZ + 0.12, vaultG, 32);
+    cyl(0.074, 0.074, 0.02, VM.dark, HX + 0.06, VCY + y + 0.18, VZ + 0.12, vaultG, 32);
+  }
+}
+
+// the door turns on the hinge; everything on it moves with it
+const hinge = new THREE.Group();
+hinge.position.set(HX + 0.06, VCY, VZ + 0.12);
+vaultG.add(hinge);
+const door = new THREE.Group();
+door.position.set(-(HX + 0.06), 0, -(VZ + 0.12));
+hinge.add(door);
+const DZ = 0.42; // the door's front face
+tubeZ(1.12, 0.3, VM.side, 0, 0, 0.2, door, 96);
+tubeZ(1.19, 0.08, VM.side, 0, 0, 0.38, door, 120);
+ringZ(1.19, 0.018, VM.side, 0, 0, DZ, door, 120);
+disc(1.19, VM.face, 0, 0, DZ + 0.001, door, 120);
+ringZ(0.97, 0.005, VM.dark, 0, 0, DZ + 0.002, door, 120);
+ringZ(0.94, 0.012, VM.side, 0, 0, DZ + 0.002, door, 120);
+ringZ(0.235, 0.012, VM.side, 0, 0.12, DZ + 0.002, door, 64);
+{
+  // the back of the door, seen once it swings open: plates, linkage, a maker's plate
+  const back = disc(1.12, VM.dark, 0, 0, 0.049, door, 96);
+  back.rotation.y = Math.PI;
+  for (let i = 0; i < 6; i++) {
+    const b = box(1.6, 0.05, 0.03, VM.side, 0, 0, 0.035, door);
+    b.rotation.z = (i / 6) * Math.PI;
+  }
+  tubeZ(0.2, 0.06, VM.chrome, 0, 0, 0.02, door, 40);
+  // the hinge arms that carry the door
+  for (const y of [-0.52, 0.52]) rbox(0.34, 0.16, 0.1, 0.02, VM.side, HX - 0.13, y, 0.43, door);
+}
+// the bolts: chrome bars in guides on the face, reaching into the keepers on the frame
+const bolts = [];
+for (const a of BOLTS_AT) {
+  const k = new THREE.Group();
+  k.rotation.z = a;
+  door.add(k);
+  const bar = capsule(0.03, 0.34, VM.chrome, 1.16, 0, DZ + 0.045, k);
+  bar.rotation.z = Math.PI / 2;
+  rbox(0.07, 0.1, 0.07, 0.01, VM.side, 0.97, 0, DZ + 0.04, k);
+  box(0.05, 0.006, 0.004, VM.dark, 0.97, 0.03, DZ + 0.076, k);
+  box(0.05, 0.006, 0.004, VM.dark, 0.97, -0.03, DZ + 0.076, k);
+  bolts.push({ bar, shut: 1.16, open: 0.86 });
+}
+// a brass maker's plate
+{
+  const t = canvasTex(1024, 220, (c, w, h) => {
+    const gr = c.createLinearGradient(0, 0, w, h);
+    gr.addColorStop(0, '#9c7a3e'); gr.addColorStop(0.45, '#e2c07a'); gr.addColorStop(0.55, '#d4b06a'); gr.addColorStop(1, '#8a6a32');
+    c.fillStyle = gr; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 400; i++) { c.fillStyle = `rgba(255,240,200,${Math.random() * 0.05})`; c.fillRect(0, Math.random() * h, w, 1); }
+    c.strokeStyle = '#4a3512'; c.lineWidth = 5; c.strokeRect(16, 16, w - 32, h - 32);
+    c.fillStyle = '#2a1d0a'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '800 74px Archivo, sans-serif'; c.fillText('DEX INDUSTRIES', w / 2, 86);
+    c.font = '700 34px "Archivo Narrow", sans-serif'; c.fillText('SUBLEVEL B7 · TIME VAULT · NO. 0007', w / 2, 158);
+  });
+  plane(0.6, 0.129, std(0xffffff, 0.3, 0.9, { map: t, envMap: envTex, envMapIntensity: 0.5 }), 0, 0.66, DZ + 0.004, 0, door);
+  for (const x of [-0.28, 0.28]) for (const y of [0.615, 0.705]) { const s = ball(0.007, VM.brass, x, y, DZ + 0.005, door); s.scale.z = 0.4; }
+}
+
+// the combination dial: a fixed bezel with the index at the top, the numbered dial inside it,
+// a knurled knob, and a magnifier over the index so you can read the exact number
+const dialBase = new THREE.Group();
+dialBase.position.set(0, 0.12, DZ);
+door.add(dialBase);
+tubeZ(0.215, 0.022, VM.side, 0, 0, 0.011, dialBase, 72);
+ringZ(0.215, 0.008, VM.brass, 0, 0, 0.022, dialBase, 72);
+{
+  const t = canvasTex(512, 512, (c, w) => {
+    const m = w / 2;
+    c.fillStyle = '#0d0e0f'; c.beginPath(); c.arc(m, m, m, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#3a3d40'; c.lineWidth = 3; c.beginPath(); c.arc(m, m, m - 3, 0, Math.PI * 2); c.stroke();
+    // the opening index: a white wedge at the top
+    c.fillStyle = '#f4efe2';
+    c.beginPath(); c.moveTo(m - 13, 8); c.lineTo(m + 13, 8); c.lineTo(m, 50); c.closePath(); c.fill();
+    // the change index, small, off to the left
+    c.save(); c.translate(m, m); c.rotate(-Math.PI / 6.5);
+    c.fillRect(-2.5, -m + 10, 5, 22); c.restore();
+    c.font = '700 22px "Archivo Narrow", sans-serif'; c.textAlign = 'center';
+    const words = 'TURN SLOWLY · DO NOT FORCE';
+    const r = m - 26;
+    const span = 0.065;
+    [...words].forEach((ch, i) => {
+      const a = Math.PI + (i - (words.length - 1) / 2) * -span;
+      c.save(); c.translate(m + Math.sin(a) * r, m - Math.cos(a) * r); c.rotate(a + Math.PI); c.fillStyle = '#8b8f92'; c.fillText(ch, 0, 8); c.restore();
+    });
+  });
+  const bez = new THREE.Mesh(new THREE.RingGeometry(0.153, 0.192, 96, 1), std(0xffffff, 0.35, 0.3, { map: t, envMap: envTex, envMapIntensity: 0.4 }));
+  bez.position.z = 0.0225;
+  dialBase.add(bez);
+  ringZ(0.192, 0.006, VM.chrome, 0, 0, 0.0225, dialBase, 72);
+}
+const dialSpin = new THREE.Group();
+dialSpin.position.z = 0.024;
+dialBase.add(dialSpin);
+const dialTex = canvasTex(1024, 1024, (c, w) => {
+  const m = w / 2, R = m;
+  const gr = c.createRadialGradient(m, m * 0.8, 20, m, m, R);
+  gr.addColorStop(0, '#e7e9ea'); gr.addColorStop(0.7, '#c6c9cb'); gr.addColorStop(1, '#9ea2a5');
+  c.fillStyle = gr; c.beginPath(); c.arc(m, m, R, 0, Math.PI * 2); c.fill();
+  for (let r = 4; r < R; r += 1.4) {
+    c.strokeStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},${Math.random() * 0.06})`;
+    c.lineWidth = 1; c.beginPath(); c.arc(m, m, r, 0, Math.PI * 2); c.stroke();
+  }
+  c.strokeStyle = '#111'; c.lineWidth = 5; c.beginPath(); c.arc(m, m, R * 0.975, 0, Math.PI * 2); c.stroke();
+  c.lineWidth = 3; c.beginPath(); c.arc(m, m, R * 0.83, 0, Math.PI * 2); c.stroke();
+  // numbers go up clockwise, so turning left brings bigger numbers to the index
+  c.fillStyle = '#111'; c.strokeStyle = '#111'; c.lineCap = 'butt';
+  for (let n = 0; n < 100; n++) {
+    const a = (n / 100) * Math.PI * 2;
+    const major = n % 10 === 0, mid = n % 5 === 0;
+    const len = major ? 0.13 : mid ? 0.1 : 0.06;
+    c.lineWidth = major ? 7 : mid ? 5 : 3;
+    const r1 = R * 0.965, r0 = R * (0.965 - len);
+    c.beginPath();
+    c.moveTo(m + Math.sin(a) * r0, m - Math.cos(a) * r0);
+    c.lineTo(m + Math.sin(a) * r1, m - Math.cos(a) * r1);
+    c.stroke();
+    if (major) {
+      c.save(); c.translate(m + Math.sin(a) * R * 0.71, m - Math.cos(a) * R * 0.71); c.rotate(a);
+      c.font = '800 84px Archivo, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(String(n), 0, 0); c.restore();
+    } else if (mid) {
+      c.save(); c.translate(m + Math.sin(a) * R * 0.73, m - Math.cos(a) * R * 0.73); c.rotate(a);
+      c.beginPath(); c.arc(0, 0, 6, 0, Math.PI * 2); c.fill(); c.restore();
+    }
+  }
+  const words = 'DEX INDUSTRIES · SUBLEVEL B7 · ';
+  c.font = '700 30px "Archivo Narrow", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#3c3f42';
+  [...words.repeat(2)].forEach((ch, i, all) => {
+    const a = (i / all.length) * Math.PI * 2;
+    c.save(); c.translate(m + Math.sin(a) * R * 0.555, m - Math.cos(a) * R * 0.555); c.rotate(a); c.fillText(ch, 0, 10); c.restore();
+  });
+});
+tubeZ(0.15, 0.026, VM.chrome, 0, 0, 0.013, dialSpin, 96);
+disc(0.15, std(0xffffff, 0.28, 0.75, { map: dialTex, envMap: envTex, envMapIntensity: 0.55 }), 0, 0, 0.0265, dialSpin);
+{
+  // the knob: knurled all round so your fingers can grip it
+  const knurl = canvasTex(512, 64, (c, w, h) => {
+    c.fillStyle = '#8d9296'; c.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 8) { c.fillStyle = '#d9dcde'; c.fillRect(x, 0, 3, h); c.fillStyle = '#3e4245'; c.fillRect(x + 5, 0, 2, h); }
+  });
+  const km = new THREE.MeshStandardMaterial({ map: knurl, bumpMap: knurl, bumpScale: 0.6, roughness: 0.3, metalness: 1, envMap: envTex, envMapIntensity: 1.3 });
+  tubeZ(0.082, 0.01, VM.chrome, 0, 0, 0.031, dialSpin, 64);
+  tubeZ(0.068, 0.058, km, 0, 0, 0.065, dialSpin, 64);
+  ringZ(0.066, 0.006, VM.chrome, 0, 0, 0.094, dialSpin, 64);
+  const cap = canvasTex(256, 256, (c, w) => {
+    const m = w / 2;
+    const gr = c.createRadialGradient(m * 0.8, m * 0.7, 10, m, m, m);
+    gr.addColorStop(0, '#f4d896'); gr.addColorStop(1, '#a37a34');
+    c.fillStyle = gr; c.beginPath(); c.arc(m, m, m, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#5a3f14'; c.lineWidth = 4; c.beginPath(); c.arc(m, m, m - 16, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = '#4a3410'; c.font = '800 70px Archivo, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('DEX', m, m - 6);
+    c.font = '700 26px "Archivo Narrow", sans-serif'; c.fillText('B7', m, m + 48);
+  });
+  disc(0.06, std(0xffffff, 0.25, 1, { map: cap, envMap: envTex, envMapIntensity: 0.9 }), 0, 0, 0.0945, dialSpin, 48);
+}
+// the magnifier: a lens in a brass ring over the index
+const magTex = canvasTex(256, 256, () => {});
+{
+  ringZ(0.034, 0.007, VM.brass, 0, 0.136, 0.064, dialBase, 40);
+  box(0.016, 0.03, 0.006, VM.brass, 0, 0.176, 0.06, dialBase);
+  disc(0.034, new THREE.MeshBasicMaterial({ map: magTex, color: 0xd8d8d8 }), 0, 0.136, 0.064, dialBase, 40);
+  const glint = ball(0.034, M.glass, 0, 0.136, 0.064, dialBase);
+  glint.scale.z = 0.22;
+}
+function drawMag(v) {
+  const g = magTex.userData.g, w = 256, m = 128;
+  const gr = g.createLinearGradient(0, 0, 0, w);
+  gr.addColorStop(0, '#f0f1f1'); gr.addColorStop(1, '#b8bcbe');
+  g.fillStyle = gr; g.fillRect(0, 0, w, w);
+  g.fillStyle = '#111'; g.strokeStyle = '#111';
+  const px = 46;
+  for (let n = Math.floor(v) - 4; n <= Math.ceil(v) + 4; n++) {
+    const x = m + (n - v) * px;
+    const k = ((n % 100) + 100) % 100;
+    const major = k % 10 === 0, mid = k % 5 === 0;
+    g.lineWidth = major ? 7 : mid ? 5 : 3.5;
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, major ? 92 : mid ? 74 : 52); g.stroke();
+  }
+  // the number at the index, large, under its tick
+  const n0 = Math.round(v);
+  g.font = '800 92px Archivo, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(String(((n0 % 100) + 100) % 100), m + (n0 - v) * px, 168);
+  g.fillStyle = '#c0281c'; g.fillRect(m - 1.5, 0, 3, 104);
+  const vg = g.createRadialGradient(m, m, 70, m, m, 130);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
+  g.fillStyle = vg; g.fillRect(0, 0, w, w);
+  magTex.needsUpdate = true;
+}
+
+// the wheel you pull once the dial is set: three spokes with chrome balls on the ends
+const wheelBase = new THREE.Group();
+wheelBase.position.set(-0.5, -0.26, DZ);
+door.add(wheelBase);
+tubeZ(0.08, 0.035, VM.side, 0, 0, 0.0175, wheelBase, 48);
+ringZ(0.08, 0.006, VM.brass, 0, 0, 0.035, wheelBase, 48);
+const wheelSpin = new THREE.Group();
+wheelSpin.position.z = 0.035;
+wheelBase.add(wheelSpin);
+tubeZ(0.055, 0.075, VM.chrome, 0, 0, 0.0375, wheelSpin, 40);
+disc(0.045, VM.brass, 0, 0, 0.0755, wheelSpin, 40);
+for (let k = 0; k < 3; k++) {
+  const a = Math.PI / 2 + (k * Math.PI * 2) / 3;
+  const s = cyl(0.014, 0.018, 0.24, VM.chrome, Math.cos(a) * 0.16, Math.sin(a) * 0.16, 0.045, wheelSpin, 20);
+  s.rotation.z = a - Math.PI / 2;
+  ball(0.032, VM.chrome, Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0.045, wheelSpin);
+}
+const wheelHit = disc(0.36, M.hit, 0, 0, 0.09, wheelBase, 24);
+wheelHit.layers.set(1);
+
+// an engraved plate under the dial with the way to dial, and a lamp for each step
+const LAMP = { off: 0x221812, amber: 0xffa31a, green: 0x2bff7a, red: 0xff2a1a };
+const lamps = [];
+{
+  const W2 = 0.44, H2 = 0.14;
+  const t = canvasTex(880, 280, (c, w, h) => {
+    const gr = c.createLinearGradient(0, 0, w, h);
+    gr.addColorStop(0, '#8f6e36'); gr.addColorStop(0.5, '#d9b670'); gr.addColorStop(1, '#8a6a32');
+    c.fillStyle = gr; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 300; i++) { c.fillStyle = `rgba(255,240,200,${Math.random() * 0.05})`; c.fillRect(0, Math.random() * h, w, 1); }
+    c.strokeStyle = '#4a3512'; c.lineWidth = 4; c.strokeRect(10, 10, w - 20, h - 20);
+    c.fillStyle = '#24190a'; c.textBaseline = 'middle';
+    const rows = ['LEFT TO THE FIRST NUMBER', 'RIGHT · PASS THE SECOND ONCE · STOP ON IT', 'LEFT TO THE THIRD NUMBER', 'PULL THE WHEEL'];
+    rows.forEach((r, i) => {
+      c.font = '800 30px "Archivo Narrow", sans-serif'; c.fillText(String(i + 1), 86, 52 + i * 58);
+      c.font = '700 30px "Archivo Narrow", sans-serif'; c.fillText(r, 122, 52 + i * 58);
+    });
+  });
+  const plate = plane(W2, H2, std(0xffffff, 0.3, 0.9, { map: t, envMap: envTex, envMapIntensity: 0.5 }), 0, -0.2, DZ + 0.004, 0, door);
+  void plate;
+  for (let i = 0; i < 4; i++) {
+    const x = -W2 / 2 + (44 / 880) * W2, y = -0.2 + H2 / 2 - ((52 + i * 58) / 280) * H2;
+    ringZ(0.0085, 0.0025, VM.chrome, x, y, DZ + 0.006, door, 20);
+    const mat = new THREE.MeshBasicMaterial({ color: LAMP.off, toneMapped: false });
+    const b = ball(0.0085, mat, x, y, DZ + 0.006, door);
+    b.scale.z = 0.6;
+    lamps.push({ mat, want: 'off', blink: false });
+  }
+}
+castAll(vaultG);
+vaultG.traverse((o) => { if (o.isMesh && (o.material === M.hit || o.material === M.glass)) o.castShadow = o.receiveShadow = false; });
+// light on the door, and a lamp in the passage behind it that comes on as it opens
+{
+  const s = new THREE.SpotLight(0xfff0dc, 5, 7, 0.5, 0.6, 1.4);
+  s.position.set(1.1, 3.2, -2.6);
+  s.target.position.set(0, 1.25, -0.4);
+  lobby.add(s, s.target);
+}
+const passage = new THREE.PointLight(0xdbe6ff, 0, 3, 2);
+passage.position.set(0, 2.1, -0.25);
+lobby.add(passage);
+const vaultDoor = { open: 0, unsealed: false };
 
 // the badge in your hand: a card on a lanyard, held low and to the right
 scene.add(camera);
@@ -2185,6 +2527,60 @@ const sfx = {
     tone(70, 0.5, 0.35, 'sine');
     noiseHit(0.25, 300, 0.4);
   },
+  // the vault: a crisp tick at every number, louder on the tens
+  dialTick(major) {
+    if (!A.ctx) return;
+    noiseHit(0.02, major ? 5200 : 7400, major ? 0.09 : 0.055);
+    tone(major ? 2200 : 3200, 0.02, major ? 0.022 : 0.012, 'square');
+  },
+  // a wheel inside the lock being picked up: a soft, deep clunk
+  pickup() {
+    if (!A.ctx) return;
+    tone(132, 0.16, 0.11, 'triangle');
+    noiseHit(0.07, 900, 0.14);
+  },
+  ratchet(sec) {
+    if (!A.ctx) return;
+    const n = Math.max(3, Math.round(sec * 13));
+    for (let i = 0; i < n; i++) {
+      setTimeout(() => { noiseHit(0.035, 2600, 0.09); tone(380 + Math.random() * 60, 0.035, 0.03, 'square'); }, (i * sec * 1000) / n);
+    }
+  },
+  bolt() {
+    if (!A.ctx) return;
+    noiseHit(0.1, 3200, 0.18);
+    tone(230, 0.14, 0.08, 'triangle');
+    tone(1250, 0.05, 0.02, 'square', 0.012);
+  },
+  clank(k) {
+    if (!A.ctx) return;
+    noiseHit(0.3 * k + 0.05, 1600, 0.35 * k);
+    tone(98, 0.35 * k + 0.05, 0.12 * k, 'square');
+    tone(147, 0.25 * k + 0.05, 0.05 * k, 'sawtooth');
+  },
+  // the door: a deep rumble, a groaning hinge, and a thud when it comes to rest
+  swing(sec) {
+    if (!A.ctx) return;
+    const ctx = A.ctx, t = ctx.currentTime;
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(34, t); o.frequency.linearRampToValueAtTime(46, t + sec);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 170;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + 0.6);
+    g.gain.linearRampToValueAtTime(0.1, t + sec - 0.5); g.gain.linearRampToValueAtTime(0.0001, t + sec);
+    o.connect(lp).connect(g).connect(A.master); o.start(t); o.stop(t + sec + 0.1);
+    const s = ctx.createOscillator(); s.type = 'triangle';
+    s.frequency.setValueAtTime(300, t); s.frequency.linearRampToValueAtTime(236, t + sec * 0.6); s.frequency.linearRampToValueAtTime(268, t + sec);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 290; bp.Q.value = 5;
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(0.0001, t); sg.gain.linearRampToValueAtTime(0.03, t + 0.9); sg.gain.linearRampToValueAtTime(0.0001, t + sec * 0.9);
+    s.connect(bp).connect(sg).connect(A.master); s.start(t); s.stop(t + sec);
+    const n = ctx.createBufferSource(); n.buffer = A.brown; n.loop = true;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.0001, t); ng.gain.linearRampToValueAtTime(0.5, t + 0.5); ng.gain.linearRampToValueAtTime(0.0001, t + sec);
+    n.connect(ng).connect(A.master); n.start(t); n.stop(t + sec + 0.1);
+    setTimeout(() => this.thunk(), sec * 1000 - 60);
+  },
   doors(sec) {
     if (!A.ctx) return;
     const ctx = A.ctx, t = ctx.currentTime;
@@ -2249,7 +2645,7 @@ function startView() {
   const a = lookAngles(v.pos, v.look);
   player.yaw = a.yaw; player.pitch = a.pitch;
 }
-let mode = 'start'; // start, free, scan, code, verifying, granted, remember, ride, tween, seated, confirmOut, out
+let mode = 'start'; // start, free, scan, dial, pull, granted, remember, ride, tween, seated, confirmOut, out
 let tween = null;
 let focusBase = null; // the view you are locked to at a reader or a monitor, with a little room to look around
 const lookOff = { y: 0, p: 0 };
@@ -2280,7 +2676,7 @@ const R = { lobby: [-4.1, 4.1, -8.6, -0.42], door: [-0.36, 0.36, -0.7, 0.5], car
 const inR = (r, x, z) => x > r[0] && x < r[1] && z > r[2] && z < r[3];
 function walkable(x, z) {
   if (inR(R.car, x, z)) return true;
-  if (inR(R.door, x, z)) return doorOpen > 0.75;
+  if (inR(R.door, x, z)) return doorOpen > 0.75 && vaultDoor.open >= 1;
   if (!office.visible) {
     if (!inR(R.lobby, x, z)) return false;
     if (Math.abs(x) < 1.62 && Math.abs(z + 5.6) < 0.67) return false;
@@ -2371,7 +2767,6 @@ function setSound(on) {
 
 /* ------------------------------------------------------------------ the reader: badge, code, door */
 
-const codeForm = $('codeForm'), codeInput = $('code');
 let vaultOk = false;
 V.ready.then(() => {
   vaultOk = true;
@@ -2425,7 +2820,6 @@ async function scan(rd) {
   mode = 'scan';
   badgePose = 'pad';
   padReader = rd;
-  if (touch && rd === readerL && !V.hasSaved()) { codeInput.value = ''; codeInput.focus({ preventScroll: true }); }
   focusOn(rd);
   await wait(reduced ? 150 : 520);
   sfx.beep();
@@ -2444,103 +2838,20 @@ async function scan(rd) {
   }
   sfx.chirp();
   if (V.hasSaved()) {
-    rd.show(who(), 'VERIFYING…');
-    try {
-      const data = await V.unlockSaved();
-      await wait(500);
+    rd.show(who(), 'TIME LOCK OPEN');
+    let data = null;
+    try { data = await V.unlockSaved(); } catch (e) { /* the saved key no longer fits: dial the combination */ }
+    if (data) {
+      await wait(400);
+      await new Promise((r) => toDial(r));
+      mode = 'granted';
+      await ghostSpin();
+      await unseal();
       return grant(data, false);
-    } catch (e) { /* the saved key no longer fits: ask for the code */ }
+    }
   }
   badgePose = 'low';
-  mode = 'code';
-  rd.led('wait');
-  if (Date.now() < V.attempts.lockedUntil) showLock();
-  else rd.show(who(), '', { entry: true });
-  codeInput.value = '';
-  codeInput.focus({ preventScroll: true });
-}
-
-function cancelCode() {
-  if (mode !== 'code') return;
-  codeInput.value = '';
-  codeInput.blur();
-  clearInterval(lockTimer);
-  readerL.led('idle');
-  readerL.show('PRESENT BADGE', '');
-  badgePose = 'hand';
-  leaveFocus();
-}
-
-let lockTimer = 0;
-function showLock() {
-  clearInterval(lockTimer);
-  const tick = () => {
-    const s = Math.ceil((V.attempts.lockedUntil - Date.now()) / 1000);
-    if (mode !== 'code') { clearInterval(lockTimer); return; }
-    if (s <= 0) {
-      clearInterval(lockTimer);
-      readerL.led('wait');
-      readerL.show(who(), '', { entry: true });
-      return;
-    }
-    readerL.led('deny');
-    readerL.show('READER LOCKED', `TRY AGAIN IN ${s}S`);
-  };
-  tick();
-  lockTimer = setInterval(tick, 500);
-}
-
-codeInput.addEventListener('input', () => {
-  if (mode !== 'code') return;
-  if (Date.now() < V.attempts.lockedUntil) { codeInput.value = ''; return; }
-  if (!readerL.entry) { readerL.led('wait'); readerL.show(who(), '', { entry: true }); }
-  readerL.dirty = true;
-  sfx.tick();
-});
-codeInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { e.preventDefault(); cancelCode(); }
-});
-codeInput.addEventListener('blur', () => {
-  // keep typing going to the reader while it is waiting for the code
-  if (mode === 'code' && !touch) setTimeout(() => { if (mode === 'code') codeInput.focus({ preventScroll: true }); }, 0);
-});
-codeForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  submitCode();
-});
-
-async function submitCode() {
-  if (mode !== 'code') return;
-  lock();
-  const code = codeInput.value;
-  if (!code.trim()) return;
-  if (Date.now() < V.attempts.lockedUntil) { showLock(); return; }
-  mode = 'verifying';
-  sfx.beep();
-  readerL.led('busy');
-  let n = 0;
-  const dots = setInterval(() => readerL.show('VERIFYING', '· '.repeat((n++ % 4) + 1).trim()), 160);
-  try {
-    const data = await V.unlock(code);
-    clearInterval(dots);
-    codeInput.value = '';
-    codeInput.blur();
-    V.attempts.clear();
-    grant(data, true);
-  } catch (err) {
-    clearInterval(dots);
-    codeInput.value = '';
-    mode = 'code';
-    const r = V.attempts.fail();
-    sfx.deny();
-    jolt = 1;
-    if (r.until) { showLock(); return; }
-    readerL.led('deny');
-    readerL.show('ACCESS DENIED', `${r.left} TR${r.left === 1 ? 'Y' : 'IES'} LEFT`);
-    setTimeout(() => {
-      if (mode === 'code' && !codeInput.value && readerL.l1 === 'ACCESS DENIED') { readerL.led('wait'); readerL.show(who(), '', { entry: true }); }
-    }, 1700);
-  }
+  startDial();
 }
 
 async function grant(data, ask) {
@@ -2578,6 +2889,7 @@ async function openElevator() {
   activeReader = null;
   fovTarget = BASE_FOV;
   await wait(350);
+  await swingOpen();
   callMat.color.setRGB(1.6, 1.15, 0.5);
   flyTo(new THREE.Vector3(0.42, 1.6, -1.15), new THREE.Vector3(0, 1.35, 0.6), reduced ? 0.4 : 1.3);
   await wait(reduced ? 300 : 800);
@@ -2961,8 +3273,6 @@ function use(nx = 0, ny = 0) {
       else { sfx.beep(); readerL.show(`CLOCKED IN ${nowText()}`, 'ELEVATOR IS WAITING'); }
     } else if (t.reader && t.reader === readerB) scan(readerB);
     else if (t.rec) sitAt(t.rec, t.talk ? 'talk' : 'file');
-  } else if (mode === 'code') {
-    codeInput.focus({ preventScroll: true });
   } else if (mode === 'remember' || mode === 'confirmOut') {
     const i = readerBtn(activeReader, nx, ny);
     if (i < 0) return;
@@ -2976,7 +3286,7 @@ function use(nx = 0, ny = 0) {
 function backOut() {
   if (mode === 'seated' && current && current.file && current.file.tab === 'talk') setTab('file');
   else if (mode === 'seated') standUp();
-  else if (mode === 'code') cancelCode();
+  else if (mode === 'dial') leaveDial();
   else if (mode === 'remember') chooseRemember(false);
   else if (mode === 'confirmOut') chooseOut(false);
 }
@@ -3004,7 +3314,7 @@ document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
   if (locked) { dragLook = false; document.body.classList.remove('drag'); veil(null); return; }
   keys.clear();
-  if (mode === 'out' || mode === 'start' || mode === 'code' || mode === 'scan' || mode === 'verifying' || dragLook) return;
+  if (mode === 'out' || mode === 'start' || mode === 'dial' || mode === 'pull' || mode === 'scan' || mode === 'granted' || mode === 'tween' || dragLook) return;
   if (!office.visible) return;
   // a link just opened in a new tab: stay seated
   if (performance.now() - linkAt > 1500) backOut();
@@ -3064,7 +3374,7 @@ canvas.addEventListener('mousedown', (e) => {
   if (touch || e.button !== 0) return;
   if (locked) { use(0, 0); return; }
   if (dragLook) { drag = { moved: 0 }; canvas.classList.add('grabbing'); return; }
-  if (mode !== 'out' && mode !== 'start') lock();
+  if (mode === 'free' || mode === 'seated' || mode === 'ride' || mode === 'remember' || mode === 'confirmOut') lock();
 });
 addEventListener('wheel', (e) => {
   if (mode === 'seated' && current && current.file) current.file.scrollBy(e.deltaY * 0.6);
@@ -3072,7 +3382,8 @@ addEventListener('wheel', (e) => {
 
 const MOVE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
 addEventListener('keydown', (e) => {
-  if (e.target === codeInput || e.target === sayInput) return;
+  if (e.target === sayInput) return;
+  if (mode === 'dial' || mode === 'pull') { dialKey(e); return; }
   if (mode === 'start') {
     if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') && !e.repeat) { e.preventDefault(); startScan(); }
     return;
@@ -3122,7 +3433,7 @@ let lastTap = 0;
 if (touch) {
   const stickEl = $('stick');
   canvas.addEventListener('pointerdown', (e) => {
-    if (mode === 'start') return;
+    if (mode === 'start' || mode === 'dial' || mode === 'pull') return;
     canvas.setPointerCapture(e.pointerId);
     const walk = e.clientX < innerWidth * 0.42 && mode === 'free' && ![...touches.values()].some((t) => t.walk);
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), moved: 0, walk });
@@ -3186,7 +3497,7 @@ function startScan() {
   document.body.classList.add('started');
   document.body.classList.remove('carding', 'cardhover');
   readerL.reading = 0;
-  // the code is typed next; a saved key goes straight down, so take the mouse now
+  // the vault is dialed next with the pointer free; a saved key goes straight down, so take the mouse now
   if (V.hasSaved()) lock();
   scan(readerL);
 }
@@ -3233,6 +3544,317 @@ function endDrag(e, cancel) {
 }
 canvas.addEventListener('pointerup', (e) => endDrag(e, false));
 canvas.addEventListener('pointercancel', (e) => endDrag(e, true));
+
+/* ------------------------------------------------------------------ dialing the vault */
+
+// The dial reads in whole numbers with a notch at each one. Turning left (counter-clockwise)
+// brings bigger numbers to the index. Every change of direction ends a turn, as on a real lock:
+//   1. turn left, stop on the first number
+//   2. turn right, let the second number pass the index once, stop on it the second time
+//   3. turn left, stop on the third number the first time it comes round
+//   4. pull the wheel
+// The page cannot tell a right number from a wrong one: the three numbers are tried as the key.
+const STEP = (Math.PI * 2) / 100;
+const dial = { theta: 0, p: 0, shown: 0, drag: null, scroll: 0, lastTick: 0, magV: -1, ghost: false };
+const seq = { phase: 'clear', seg: null, nums: [] };
+const pad2 = (n) => String(n).padStart(2, '0');
+const numAt = (p) => ((p % 100) + 100) % 100;
+const turned = () => (seq.seg ? Math.abs(seq.seg.at - seq.seg.from) : 0);
+
+function seqReset() { seq.phase = 'clear'; seq.seg = null; seq.nums = []; dialUI(); }
+// the dial changed direction: s is the turn that just ended
+function seqTurn(s) {
+  const tr = Math.abs(s.at - s.from);
+  if (seq.phase === 1 && s.dir > 0) { seq.nums = [numAt(s.at)]; seq.phase = 2; sfx.pickup(); }
+  else if (seq.phase === 2 && s.dir < 0) {
+    if (tr >= 101 && tr <= 200) { seq.nums.push(numAt(s.at)); seq.phase = 3; sfx.pickup(); } else seq.phase = 'bad';
+  } else if (seq.phase === 3 && s.dir > 0) seq.phase = 'bad';
+}
+function seqStep(p, d) {
+  const s = seq.seg;
+  if (!s || s.dir !== d) {
+    if (s) seqTurn(s);
+    seq.seg = { dir: d, from: p - d, at: p };
+  } else s.at = p;
+  const tr = turned();
+  // any turn to the left after a muddle starts over at step 1
+  if (d > 0 && (seq.phase === 'clear' || seq.phase === 'bad')) { seq.phase = 1; seq.nums = []; }
+  // past the third number and on round again: that is a fresh first turn
+  if (seq.phase === 3 && d > 0 && tr > 100) { seq.phase = 1; seq.nums = []; }
+  if (seq.phase === 2 && d < 0 && tr > 200) seq.phase = 'bad';
+  // each full turn picks up another wheel inside the lock, and you hear it
+  if (tr > 0 && tr % 100 === 0 && ((seq.phase === 1 && d > 0) || (seq.phase === 2 && d < 0))) sfx.pickup();
+  dialUI();
+}
+
+function setDial(theta) {
+  dial.theta = theta;
+  const pc = theta / STEP;
+  while (pc > dial.p + 0.6) { dial.p++; detent(1); }
+  while (pc < dial.p - 0.6) { dial.p--; detent(-1); }
+}
+function detent(d) {
+  const now = performance.now();
+  if (now - dial.lastTick > 16) { dial.lastTick = now; sfx.dialTick(numAt(dial.p) % 10 === 0); }
+  if (!dial.ghost) seqStep(dial.p, d);
+}
+function nudge(n) {
+  const d = Math.sign(n);
+  for (let i = 0; i < Math.abs(n); i++) setDial((dial.p + d) * STEP);
+}
+
+// the lamps on the plate and the words at the bottom of the screen
+const dialHintEl = $('dialHint'), dialStepEl = $('dialStep');
+let dialNote = '', dialNoteUntil = 0;
+function lampsFor() {
+  const ph = seq.phase, tr = turned();
+  if (ph === 'bad') return ['red', 'red', 'red', 'off'];
+  if (ph === 'clear') return ['off', 'off', 'off', 'off'];
+  if (ph === 1) return ['amber*', 'off', 'off', 'off'];
+  if (ph === 2) return ['green', tr > 200 ? 'red' : tr >= 101 ? 'amber' : 'amber*', 'off', 'off'];
+  return ['green', 'green', 'amber', 'green*'];
+}
+function stepWords() {
+  const ph = seq.phase, tr = turned();
+  if (ph === 'clear') return 'Turn the dial left to your first number';
+  if (ph === 1) return 'Left to your first number, then turn right';
+  if (ph === 2) return tr >= 101 ? 'Now stop on your second number' : 'Right: let your second number pass once';
+  if (ph === 3) return touch ? 'Left to your third number, then tap the wheel' : 'Left to your third number, then pull the wheel';
+  return 'Lost count. Turn left to start again';
+}
+function dialUI() {
+  const want = lampsFor();
+  lamps.forEach((l, i) => { l.want = want[i].replace('*', ''); l.blink = want[i].endsWith('*'); });
+  const text = performance.now() < dialNoteUntil ? dialNote : stepWords();
+  if (dialStepEl.textContent !== text) dialStepEl.textContent = text;
+}
+function note(text, ms = 2600) { dialNote = text; dialNoteUntil = performance.now() + ms; dialUI(); }
+function lockNote() {
+  const s = Math.ceil((V.attempts.lockedUntil - Date.now()) / 1000);
+  if (s > 0) note(`The vault is on a time lock. Try again in ${s}s`, 900);
+  return s > 0;
+}
+
+// your view while dialing: the dial big in front of you, the plate and the wheel below it
+function dialView() {
+  lobby.updateMatrixWorld(true);
+  return {
+    pos: dialBase.localToWorld(new THREE.Vector3(0, -0.1, touch ? 0.78 : 0.9)),
+    look: dialBase.localToWorld(new THREE.Vector3(0, -0.125, 0)),
+  };
+}
+function toDial(then) {
+  mode = 'tween';
+  badgePose = 'low';
+  focusBase = null;
+  activeReader = null;
+  fovTarget = 46;
+  const v = dialView();
+  flyTo(v.pos, v.look, reduced ? 0.35 : 1.2, () => { mode = 'dial'; then && then(); });
+}
+if (touch) $('dialKeys').textContent = 'Drag around the dial to turn it · tap the wheel to pull';
+function showDialHint(on) {
+  dialHintEl.hidden = !on;
+  document.body.classList.toggle('dialmode', on);
+  if (on) dialUI();
+}
+function startDial() {
+  readerL.show(who(), 'DIAL THE VAULT');
+  readerL.led('wait');
+  toDial(() => {
+    showDialHint(true);
+    if (!lockNote()) dialUI();
+  });
+}
+function leaveDial() {
+  if (mode !== 'dial') return;
+  dial.drag = null;
+  showDialHint(false);
+  seqReset();
+  readerL.led('idle');
+  readerL.show('PRESENT BADGE', '');
+  toStart();
+}
+
+// small timed movements: the wheel, the bolts, the door
+const anims = [];
+const easeOut = (k) => 1 - (1 - k) ** 3;
+function anim(ms, fn, ez = ease) {
+  return new Promise((res) => anims.push({ t: 0, d: Math.max(1, ms) / 1000, fn, ez, res }));
+}
+function runAnims(dt) {
+  for (let i = anims.length - 1; i >= 0; i--) {
+    const a = anims[i];
+    a.t += dt;
+    const k = Math.min(1, a.t / a.d);
+    a.fn(a.ez(k));
+    if (k >= 1) { anims.splice(i, 1); a.res(); }
+  }
+}
+
+async function pullWheel() {
+  if (mode !== 'dial') return;
+  wake();
+  if (lockNote()) return jiggle();
+  if (seq.phase !== 3) {
+    note(seq.phase === 'clear' ? 'The wheel will not turn until the dial is set' : 'The wheel will not turn yet. Finish the combination');
+    return jiggle();
+  }
+  const code = `dial ${pad2(seq.nums[0])}-${pad2(seq.nums[1])}-${pad2(numAt(seq.seg.at))}`;
+  mode = 'pull';
+  dial.drag = null;
+  lock();
+  sfx.ratchet(0.7);
+  const t0 = performance.now();
+  anim(reduced ? 200 : 650, (k) => { wheelSpin.rotation.z = -0.42 * k; }, easeOut);
+  let data = null;
+  try { data = await V.unlock(code); } catch (e) { data = null; }
+  await wait(Math.max(0, (reduced ? 220 : 700) - (performance.now() - t0)));
+  if (!data) return refused();
+  V.attempts.clear();
+  showDialHint(false);
+  await unseal();
+  // the reader keeps the time and asks whether to remember this computer
+  focusOn(readerL, () => grant(data, true));
+}
+async function jiggle() {
+  sfx.clank(0.5);
+  await anim(90, (k) => { wheelSpin.rotation.z = -0.07 * k; }, easeOut);
+  await anim(220, (k) => { wheelSpin.rotation.z = -0.07 * (1 - k); }, easeOut);
+}
+async function refused() {
+  const r = V.attempts.fail();
+  sfx.clank(1);
+  sfx.deny();
+  jolt = 1;
+  seq.phase = 'bad';
+  dialUI();
+  readerL.led('deny');
+  readerL.show('ACCESS DENIED', r.until ? 'TIME LOCK ON' : `${r.left} TR${r.left === 1 ? 'Y' : 'IES'} LEFT`);
+  await anim(260, (k) => { wheelSpin.rotation.z = -0.42 * (1 - k); }, easeOut);
+  if (document.pointerLockElement) document.exitPointerLock();
+  mode = 'dial';
+  if (!r.until) note(`The wheel stops dead. Wrong combination: ${r.left} ${r.left === 1 ? 'try' : 'tries'} left`, 3200);
+  else lockNote();
+  setTimeout(() => { if (mode === 'dial' && seq.phase === 'bad' && !turned()) seqReset(); }, 1400);
+  seq.seg = null;
+}
+// the wheel goes round, the bolts draw back one after another, and the door lets go
+async function unseal() {
+  mode = 'granted';
+  vaultDoor.unsealed = true;
+  sfx.ratchet(reduced ? 0.4 : 1.1);
+  anim(reduced ? 400 : 1150, (k) => { wheelSpin.rotation.z = lerp(-0.42, -2.3, k); }, ease);
+  lamps.forEach((l) => { l.want = 'green'; l.blink = false; });
+  const gap = reduced ? 40 : 125;
+  bolts.forEach((b, i) => setTimeout(() => {
+    sfx.bolt();
+    anim(reduced ? 120 : 280, (k) => { b.bar.position.x = lerp(b.shut, b.open, k); }, easeOut);
+  }, 260 + i * gap));
+  await wait(260 + bolts.length * gap + 320);
+  sfx.thunk();
+  shake = 0.5;
+  await wait(380);
+  shake = 0;
+  await wait(reduced ? 100 : 350);
+}
+// a saved key: the dial turns itself, as if someone on the other side knew you were coming
+async function ghostSpin() {
+  dial.ghost = true;
+  const legs = reduced ? [40] : [120 + Math.floor(rnd() * 60), -(110 + Math.floor(rnd() * 60)), 20 + Math.floor(rnd() * 60)];
+  for (const leg of legs) {
+    const from = dial.p * STEP;
+    await anim(Math.abs(leg) * 8, (k) => setDial(from + leg * STEP * k), ease);
+    sfx.pickup();
+    await wait(110);
+  }
+  dial.ghost = false;
+}
+// the heavy door swings out on its hinge, and the lamp in the passage behind it comes on
+async function swingOpen() {
+  if (vaultDoor.open >= 1) return;
+  flyTo(new THREE.Vector3(0.95, 1.6, -2.75), new THREE.Vector3(-0.2, 1.25, -0.3), reduced ? 0.4 : 1.4);
+  await wait(reduced ? 300 : 1000);
+  const dur = reduced ? 700 : 3600;
+  sfx.swing(dur / 1000);
+  await anim(dur, (k) => {
+    vaultDoor.open = k;
+    hinge.rotation.y = 1.8 * k;
+    passage.intensity = Math.min(1, k * 3) * 2.2 * (k < 0.2 && Math.random() < 0.3 ? 0.2 : 1);
+  }, ease);
+  vaultDoor.open = 1;
+}
+
+function updateVault(dt, t) {
+  // the dial follows your hand with a little give at every notch
+  const pc = dial.theta / STEP;
+  const target = (dial.p + (dial.drag ? clamp(pc - dial.p, -0.5, 0.5) * 0.45 : 0)) * STEP;
+  dial.shown = lerp(dial.shown, target, 1 - Math.exp(-dt * 30));
+  if (!dial.drag) dial.theta = lerp(dial.theta, dial.p * STEP, 1 - Math.exp(-dt * 20));
+  dialSpin.rotation.z = dial.shown;
+  const v = dial.shown / STEP;
+  if (Math.abs(v - dial.magV) > 0.003) { dial.magV = v; drawMag(v); }
+  const on = Math.floor(t * 3.2) % 2 === 0;
+  for (const l of lamps) l.mat.color.setHex(LAMP[l.blink && !on ? 'off' : l.want]);
+  if (mode === 'dial' && performance.now() > dialNoteUntil && dialNote) { dialNote = ''; dialUI(); }
+}
+
+// dragging the dial: it turns with your hand, like gripping the knob
+function dialCenterPx() {
+  const v = dialBase.getWorldPosition(new THREE.Vector3()).project(camera);
+  return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
+}
+canvas.addEventListener('pointerdown', (e) => {
+  if (mode !== 'dial' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  wake();
+  const n = evNdc(e);
+  if (castFrom(n.x, n.y, [wheelHit], 4)) { pullWheel(); return; }
+  const c = dialCenterPx();
+  dial.drag = { id: e.pointerId, c, a: Math.atan2(-(e.clientY - c.y), e.clientX - c.x) };
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  document.body.classList.add('dialing');
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (mode !== 'dial') return;
+  if (!dial.drag) {
+    const n = evNdc(e);
+    document.body.classList.toggle('wheelhover', !touch && !!castFrom(n.x, n.y, [wheelHit], 4));
+    return;
+  }
+  if (e.pointerId !== dial.drag.id) return;
+  const c = dial.drag.c;
+  const dx = e.clientX - c.x, dy = e.clientY - c.y;
+  if (Math.hypot(dx, dy) < 14) return;
+  const a = Math.atan2(-dy, dx);
+  const da = clamp(wrapAngle(a - dial.drag.a), -0.9, 0.9);
+  dial.drag.a = a;
+  setDial(dial.theta + da);
+});
+function endDialDrag(e) {
+  if (!dial.drag || e.pointerId !== dial.drag.id) return;
+  dial.drag = null;
+  document.body.classList.remove('dialing');
+}
+canvas.addEventListener('pointerup', endDialDrag);
+canvas.addEventListener('pointercancel', endDialDrag);
+addEventListener('wheel', (e) => {
+  if (mode !== 'dial') return;
+  // scroll up turns left; a mouse notch is one number, a trackpad turns smoothly
+  dial.scroll += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+  const steps = Math.trunc(dial.scroll / 40);
+  if (steps) { dial.scroll -= steps * 40; wake(); nudge(-steps); }
+}, { passive: true });
+function dialKey(e) {
+  const c = e.code;
+  if (mode === 'pull') { if (c !== 'KeyM') e.preventDefault(); return; }
+  const n = e.shiftKey ? 5 : 1;
+  if (c === 'ArrowLeft' || c === 'KeyA') { e.preventDefault(); wake(); nudge(n); }
+  else if (c === 'ArrowRight' || c === 'KeyD') { e.preventDefault(); wake(); nudge(-n); }
+  else if (e.repeat) return;
+  else if (c === 'Enter' || c === 'KeyE' || c === 'Space') { e.preventDefault(); pullWheel(); }
+  else if (c === 'Escape') leaveDial();
+  else if (c === 'KeyM') { setSound(!A.on); toast(A.on ? 'Sound on' : 'Sound off'); }
+}
 
 /* ------------------------------------------------------------------ keys that never stick */
 
@@ -3455,7 +4077,8 @@ function frame() {
   }
 
   // readers
-  if (lobby.visible) readerL.draw(t, codeInput.value);
+  runAnims(dt);
+  if (lobby.visible) { readerL.draw(t, ''); updateVault(dt, t); }
   if (office.visible && readerB) readerB.draw(t, '');
 
   // the floor
@@ -3526,7 +4149,6 @@ function updateAim() {
     setPrompt('', touch ? 'Tap YES or NO' : 'Click YES or NO, or press Y or N', '');
     return;
   }
-  if (mode === 'code') { setPrompt('', touch ? 'Type your code' : 'Type your clock-in code, then Enter', ''); return; }
   if (mode === 'seated' && current && current.file) {
     const id = touch ? null : screenBtn(aim.x, aim.y);
     current.file.setHover(id);
@@ -3578,5 +4200,7 @@ if (/[?&]debug\b/.test(location.search)) {
       const a = lookAngles(player.pos, head); player.yaw = a.yaw; player.pitch = a.pitch;
     },
     tab: () => (current && current.file ? current.file.tab : null),
+    dialPx: () => dialCenterPx(),
+    dial: () => ({ p: dial.p, at: numAt(dial.p), phase: seq.phase, turned: turned(), set: seq.nums.length, step: dialStepEl.textContent, vault: +vaultDoor.open.toFixed(2) }),
   };
 }
