@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '34';
+const BUILD = '35';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Show unexpected errors instead of failing silently, so a stuck button says
@@ -1260,7 +1260,7 @@ function render() {
   const p = P();
   $('#tabbar').hidden = !p;
   $('#profileChip').hidden = true; // the Profile tab already does this
-  if (!p) { $('#app').innerHTML = viewOnboarding(); renderSheet(); return; }
+  if (!p) { $('#app').innerHTML = viewOnboarding(); renderSheet(); afterRender(p); return; }
   if (!ui.planDay || !rotation(p).includes(ui.planDay)) ui.planDay = rotation(p)[0];
   ensureBlock(p);
   $('#profileChip').innerHTML = avatarHtml(p);
@@ -1273,7 +1273,56 @@ function render() {
   $('#app').innerHTML = views[ui.tab](p);
   if (ui.tab === 'today') mountScan();
   renderSheet();
+  afterRender(p);
 }
+
+/* ---------- feel: small bits of motion when you tap ---------- */
+
+const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+let lastScreen = '';
+function screenKey(p) {
+  if (!p) return 'signup';
+  const s = p.session;
+  const home = s && !s.editing ? (ui.reviewing ? 'review' : 'live') : ui.summary ? 'done' : 'home';
+  return `${ui.tab}|${ui.tab === 'today' ? home : ui.wview || ''}`;
+}
+// A new screen slides in and counts its numbers up; the button just tapped,
+// redrawn fresh, gets a little bounce.
+function afterRender(p) {
+  const app = $('#app');
+  const key = screenKey(p);
+  if (key !== lastScreen && !calm()) {
+    app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter');
+    clearTimeout(afterRender.t);
+    afterRender.t = setTimeout(() => app.classList.remove('enter'), 1000);
+    app.querySelectorAll('[data-count]').forEach(countUp);
+  }
+  lastScreen = key;
+  if (ui.pop && !calm()) {
+    const el = document.querySelector(ui.pop);
+    if (el) { el.classList.remove('popped'); void el.offsetWidth; el.classList.add('popped'); }
+  }
+}
+function countUp(el) {
+  const to = +el.dataset.count, pre = el.dataset.prefix || '';
+  if (!Number.isFinite(to) || !to) return;
+  const t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / 750);
+    el.textContent = pre + Math.round(to * (1 - (1 - k) ** 3)).toLocaleString();
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  const keys = ['action', 'ei', 'val', 'tab', 'type', 'v', 'id', 'seg'].filter((k) => b.dataset[k] !== undefined);
+  ui.pop = keys.length ? `button${keys.map((k) => `[data-${k}="${CSS.escape(b.dataset[k])}"]`).join('')}` : null;
+  if (!calm()) { b.classList.remove('popped'); void b.offsetWidth; b.classList.add('popped'); } // buttons that aren't redrawn
+  setTimeout(() => { ui.pop = null; }, 0);
+  if (b.classList.contains('sb-btn')) { try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* no haptics here */ } }
+}, true);
 
 // Sign-up is one screen: body weight, days a week, experience. Everything
 // else has a default (plan from the number of days, weights from body
@@ -2916,7 +2965,7 @@ function sbReview(p) {
         const l = sbLoad(e, p);
         return `<button class="sb-rrow" data-action="result" data-ei="${ei}" aria-label="${esc(e.name)}: ${RESULTS[r]}. Tap to change.">
           <span class="sb-name"><b>${esc(e.name)}</b><small>${e.sets.length} × ${esc(l.big)}${l.small ? ` ${esc(l.small)}` : ''}</small></span>
-          <span class="sb-tag ${r}">${RESULTS[r]}</span>
+          <span class="sb-tag ${r} ${ui.flipEi === ei ? 'flip' : ''}">${RESULTS[r]}</span>
         </button>`;
       }).join('')}
     </div>
@@ -2951,12 +3000,12 @@ function sbDone(p) {
   return `
   <section class="sb-home">
     <div class="sb-label">${s.practice ? 'Practice run · nothing saved' : 'Final score'}</div>
-    <h1 class="sb-title ${pr ? 'l hot' : 'xl'}">${pr ? 'NEW PR' : s.practice ? 'PRACTICE' : 'DONE'}</h1>
+    <h1 class="sb-title slam ${pr ? 'l hot' : 'xl'}">${pr ? 'NEW PR' : s.practice ? 'PRACTICE' : 'DONE'}</h1>
     ${pr ? `<div class="sb-prs">${s.prs.map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : `<p class="sb-sub">${esc(dayLabel(s.type))} finished</p>`}
     <div class="sb-grid2">
-      <div class="sb-tile"><b>${s.sets}</b><span>Sets</span></div>
+      <div class="sb-tile"><b data-count="${s.sets}">${s.sets}</b><span>Sets</span></div>
       <div class="sb-tile"><b>${s.duration ? Math.max(1, Math.round(s.duration / 60)) : '—'}</b><span>Minutes</span></div>
-      ${s.practice ? '' : `<div class="sb-tile"><b>+${s.xp || 0}</b><span>XP</span></div>
+      ${s.practice ? '' : `<div class="sb-tile"><b data-count="${s.xp || 0}" data-prefix="+">+${s.xp || 0}</b><span>XP</span></div>
       <div class="sb-tile"><b>LV ${lv.level}</b><span>${esc(lv.rank)}</span></div>`}
     </div>
     ${s.next && s.next.length ? `<div class="sb-label">Next ${esc(dayLabel(s.type))}</div><ul class="sb-nextlist">${s.next.slice(0, 6).map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}
@@ -3274,7 +3323,7 @@ document.addEventListener('click', (ev) => {
       break;
     case 'review': ui.reviewing = true; ui.entryMenu = null; stopRest(); window.scrollTo(0, 0); break;
     case 'review-back': ui.reviewing = false; break;
-    case 'result': { const e = p.session.entries[d.ei]; e.result = NEXT_RESULT[e.result || 'hit']; save(); break; }
+    case 'result': { const e = p.session.entries[d.ei]; e.result = NEXT_RESULT[e.result || 'hit']; ui.flipEi = +d.ei; setTimeout(() => { ui.flipEi = null; }, 0); save(); break; }
     case 'save-review': saveReview(p); window.scrollTo(0, 0); break;
     case 'live-here': p.session.now = +d.ei; p.session.nowAt = Date.now(); ui.entryMenu = null; save(); break;
     case 'goto': ui.backTab = ui.tab; ui.tab = d.tab; ui.wview = d.v || ''; window.scrollTo(0, 0); break;
