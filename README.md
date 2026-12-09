@@ -6,12 +6,13 @@ A mobile-friendly workout tracker with a 3D body scan, a coach that refreshes yo
 
 A bold black-and-yellow "scoreboard" that's built to stay out of your way at the gym.
 
+- **Sign-up is one screen.** Body weight, days a week (3–6) and lifting experience. The plan comes from the days (3: Full Body, 4: Upper/Lower, 5–6: Push/Pull/Legs) and every starting weight from body weight and experience, on the safe side. On an exercise's first workout, EASY jumps two weight steps and SHORT drops about 10%, so weights fit you after a session or two. Entering your bests is optional (You → Your bests).
 - **Home: one button.** Your day in big letters (PUSH, PULL, LEGS or REST), the PR you're closest to beating, your streak, level and week, and **START**. Rest days offer a one-tap cardio log.
 - **During the workout: nothing to tap.** The whole workout is one list with each weight × reps and how long to rest, plus a running clock. The exercise you're probably on is highlighted from the clock. Tapping an exercise is optional: mark that you're on it, swap it for today (machine taken), or add or remove a set.
 - **At the end: one check.** Everything starts as **HIT**. Tap an exercise to cycle it: **EASY** (goes up a weight step next time), **SHORT** (didn't get all the reps; holds the weight), **SKIP** (not done). Then **SAVE**.
 - **Results.** **NEW PR** when you set one, XP and level, and what goes up next Push / Pull / Legs.
-- **Progress tab.** Level and XP, week streak, PRs, workouts, total lifted, a records board of your best lifts (estimated max and best set), a 12-week consistency grid, badges, cardio streak and body-weight tracking.
-- **You tab.** Edit plan (split and training days), starting strength, full history and charts, about you, units, profiles, backup, and the optional AI coach.
+- **Progress tab.** Level and XP, week streak, PRs, workouts, total lifted, a records board of your best lifts (estimated max and best set), a 12-week consistency grid, badges, cardio streak, body-weight tracking and a list of recent workouts (tap to see the sets or delete a mistake).
+- **You tab.** Edit plan (split and training days), your bests (optional), about you, units, profiles, backup, the optional AI coach, and **Start over as a new user**, which erases everything here and on the Claude account (other devices follow on their next open).
 - **Progression that protects you** (unchanged underneath): double progression with one weight step at most per session, holds and resets when you're stuck, pain handling, easing back in after time off, recovery weeks, assisted pull-ups until strict sets are realistic, and exercises around your main lifts that rotate every 2 weeks.
 - **Practice run** under START: a full workout that saves nothing.
 - **Saved to your Claude account** when opened inside Claude, so it survives reloads and follows you across devices; browser storage elsewhere. The AI key is never synced or backed up.

@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '32';
+const BUILD = '34';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Show unexpected errors instead of failing silently, so a stuck button says
@@ -430,13 +430,13 @@ function cloudDocs(st) {
       (docs[key] = docs[key] || { logs: [] }).logs.push(l);
     }
   }
-  docs.state = { v: 2, savedAt: st.savedAt || Date.now(), activeId: st.activeId, aiOn: st.aiOn !== false, profiles };
+  docs.state = { v: 2, savedAt: st.savedAt || Date.now(), activeId: st.activeId, aiOn: st.aiOn !== false, profiles, ...(st.resetAt ? { resetAt: st.resetAt } : {}) };
   return docs;
 }
 
 function stateFromCloud(docs) {
   const meta = docs.state;
-  const st = { profiles: {}, activeId: meta.activeId, aiOn: meta.aiOn, savedAt: meta.savedAt };
+  const st = { profiles: {}, activeId: meta.activeId, aiOn: meta.aiOn, savedAt: meta.savedAt, ...(meta.resetAt ? { resetAt: meta.resetAt } : {}) };
   for (const [id, p] of Object.entries(meta.profiles || {})) st.profiles[id] = { ...p, logs: [] };
   for (const [key, d] of Object.entries(docs)) {
     const [kind, pid] = key.split('~');
@@ -511,7 +511,9 @@ async function cloudInit() {
     cloud.status = 'cloud';
     earlyErrors.splice(0).forEach((m) => diag(m));
     const local = Object.keys(state.profiles).length;
-    if (docs.state && (docs.state.savedAt || 0) >= (state.savedAt || 0)) {
+    // a "start over" from any device wins over older copies, even ones this device saved since
+    const resetHere = docs.state && docs.state.resetAt && docs.state.resetAt !== state.resetAt;
+    if (docs.state && (resetHere || (docs.state.savedAt || 0) >= (state.savedAt || 0))) {
       // the account copy is newer: use it (keeping this device's AI key)
       const aiKey = state.aiKey;
       state = stateFromCloud(docs);
@@ -610,7 +612,7 @@ function strictPullBest(p) {
 function fitPullUps(p, recheck = false) {
   if (p.pullPlan && !recheck) return;
   const best = strictPullBest(p);
-  const assisted = best === null ? p.body.experience === 'new' : best < STRICT_PULLUPS;
+  const assisted = best === null ? p.body.experience !== 'exp' : best < STRICT_PULLUPS;
   p.pullPlan = assisted ? 'assisted' : 'strict';
   const from = assisted ? ['Pull-Up', 'Chin-Up'] : ['Assisted Pull-Up'];
   const to = assisted ? 'Assisted Pull-Up' : 'Pull-Up';
@@ -641,7 +643,7 @@ function sortedLogs(p) { return [...p.logs].sort((a, b) => a.date.localeCompare(
 function history(p, name) {
   const k = keyOf(name);
   const out = [];
-  for (const log of sortedLogs(p)) for (const e of log.entries) if (keyOf(e.name) === k && e.sets.length) out.push({ date: log.date, sets: e.sets, feel: e.feel, pain: e.pain, logId: log.id });
+  for (const log of sortedLogs(p)) for (const e of log.entries) if (keyOf(e.name) === k && e.sets.length) out.push({ date: log.date, sets: e.sets, feel: e.feel, pain: e.pain, est: e.est, logId: log.id });
   return out;
 }
 const topWeight = (sets) => Math.max(...sets.map((s) => s.w));
@@ -660,7 +662,7 @@ const floorTo = (x, step) => Math.floor(x / step + 1e-9) * step;
 
 // When someone doesn't know a lift, estimate its max from body weight and
 // experience, on the low side; the first set's "too light / heavy" fixes it.
-const BW_RATIOS = { 'Barbell Bench Press': 0.6, 'Overhead Press': 0.4, 'Barbell Row': 0.55, 'Back Squat': 0.8, 'Romanian Deadlift': 0.85 };
+const BW_RATIOS = { 'Barbell Bench Press': 0.75, 'Overhead Press': 0.5, 'Barbell Row': 0.7, 'Back Squat': 1.0, 'Romanian Deadlift': 1.0 }; // a recreational lifter's max as a share of body weight, before the experience factor
 const EXPERIENCE = {
   new: { label: 'New to lifting', f: 0.65, reps: 2 },
   some: { label: 'Some experience', f: 0.85, reps: 5 },
@@ -819,7 +821,12 @@ function suggestCore(p, ex, h, W) {
   } else if (work.length >= ex.sets && minReps >= ex.repMax && feel !== 'hard' && feel !== 'fail') {
     s = { action: 'increase', weight: top + inc, reps: repsFor(ex.repMin), title: `Go for ${W(top + inc)}`, note: `You hit ${ex.repMax}+ reps on every set at ${W(top)} (${lastReps}). Add weight and aim for ${ex.repMin}+ reps.` };
   } else if (feel === 'easy' && work.length >= ex.sets && minReps >= ex.repMin) {
-    s = { action: 'increase', weight: top + inc, reps: repsFor(ex.repMin), title: `Go for ${W(top + inc)}`, note: `You said ${W(top)} felt easy (${lastReps}). Move up now and aim for ${ex.repMin}+ reps.` };
+    // the first weight was a guess from body weight, so "easy" moves it further
+    const jump = last.est && h.length === 1 ? inc * 2 : inc;
+    s = { action: 'increase', weight: top + jump, reps: repsFor(ex.repMin), title: `Go for ${W(top + jump)}`, note: `You said ${W(top)} felt easy (${lastReps}). Move up now and aim for ${ex.repMin}+ reps.` };
+  } else if (feel === 'hard' && last.est && h.length === 1) {
+    const lighter = Math.max(step, floorTo(top * 0.9, step));
+    s = { action: 'build', weight: lighter, reps: repsFor(ex.repMin + 1), title: `Settle in at ${W(lighter)}`, note: `${W(top)} was a first guess and came up short, so this starts about 10% lighter. Build from here.` };
   } else if ((feel === 'hard' || feel === 'fail') && minReps >= ex.repMin) {
     s = { action: 'build', weight: top, reps: Array.from({ length: ex.sets }, (_, i) => clamp(work[i] ? work[i].r : minReps, ex.repMin, ex.repMax)), title: `Own ${W(top)} first`, note: `Last time felt ${feel === 'fail' ? 'like a grind' : 'hard'} (${lastReps}). Same weight, match those reps with cleaner form, then build from there.` };
   } else if (streak >= 3 && minReps >= ex.repMin) {
@@ -1268,34 +1275,29 @@ function render() {
   renderSheet();
 }
 
+// Sign-up is one screen: body weight, days a week, experience. Everything
+// else has a default (plan from the number of days, weights from body
+// weight) and can be changed later in You.
 function viewOnboarding() {
+  const opt = (seg, vals, on) => `<div class="sb-seg" data-seg="${seg}">${vals.map(([v, l]) => `<button type="button" class="${v === on ? 'on' : ''}" data-val="${v}">${l}</button>`).join('')}</div>`;
   return `
-  <div class="onboard">
-    <span class="eyebrow">Muscle Man</span>
-    <h1>Train smarter, not just harder.</h1>
-    <p class="muted">One button to start, nothing to tap between sets. Your weights go up on their own, and every PR, streak and level gets tracked.</p>
-    <form novalidate class="stack" data-form="onboard">
-      <label class="field"><span>Your name</span><input type="text" name="name" required maxlength="30" placeholder="e.g. Alex" autocomplete="given-name"></label>
-      <div><label class="field"><span>How do you like to train?</span></label>
-        <div class="split-pick" data-seg="split">
-          ${Object.entries(SPLITS).map(([k, s], i) => `<button type="button" class="${i === 0 ? 'on' : ''}" data-val="${k}"><b>${s.label}</b><span>${s.blurb}</span></button>`).join('')}
-        </div>
+  <section class="sb-home onboard2">
+    <h1 class="sb-title l hot">LET'S LIFT</h1>
+    <p class="sb-sub">Three quick answers. We pick every weight; you just lift.</p>
+    <form novalidate data-form="onboard">
+      <div class="sb-label">Your body weight</div>
+      <div class="ob-bw">
+        <input type="text" inputmode="decimal" autocomplete="off" name="bw" placeholder="180" aria-label="Your body weight">
+        ${opt('units', [['lb', 'LB'], ['kg', 'KG']], 'lb')}
       </div>
-      <div><label class="field"><span>Which days do you train?</span></label>
-        <div class="ob-presets"><span class="tiny muted">Quick pick:</span>${[3, 4, 5, 6].map((n) => `<button type="button" class="chip sm" data-obpreset="${n}">${n} days</button>`).join('')}</div>
-        <div class="weekday-toggle" id="obDays">${WEEK_ORDER.map((i) => `<button type="button" class="${[1, 2, 4, 5].includes(i) ? 'on' : ''}" data-obday="${i}" aria-pressed="${[1, 2, 4, 5].includes(i)}">${DAYS[i]}</button>`).join('')}</div>
-        <p class="tiny muted" id="obDaysNote" style="margin-top:6px">${daysNote([false, true, true, false, true, true, false])}</p>
-      </div>
-      <div><label class="field"><span>Main goal</span></label>
-        <div class="seg wrap" data-seg="goal">${Object.entries(GOALS).map(([k, g], i) => `<button type="button" class="${i === 0 ? 'on' : ''}" data-val="${k}">${g.label}</button>`).join('')}</div>
-      </div>
-      <div><label class="field"><span>Units</span></label>
-        <div class="seg" data-seg="units"><button type="button" class="on" data-val="lb">Pounds</button><button type="button" data-val="kg">Kilograms</button></div>
-      </div>
-      <button class="btn primary block" type="submit">Let's go</button>
+      <div class="sb-label">Days a week</div>
+      ${opt('days', [['3', '3'], ['4', '4'], ['5', '5'], ['6', '6']], '4')}
+      <div class="sb-label">Lifting experience</div>
+      ${opt('exp', [['new', 'New'], ['some', 'Some'], ['exp', 'A lot']], 'some')}
+      <div class="sb-actions"><button class="sb-btn" type="submit">START TRAINING</button></div>
+      <p class="sb-note center">Your plan, rest days and name can be changed any time in You.</p>
     </form>
-    ${Object.keys(state.profiles).length ? '' : `<p class="small muted">Sharing a phone or laptop with friends? Everyone can add their own profile later from the You tab.</p>`}
-  </div>`;
+  </section>`;
 }
 
 /* ---------- home ---------- */
@@ -1946,7 +1948,7 @@ function finishSession(p, force = false) {
       const top = sets.reduce((a, b) => (e1rm(b.w, b.r) > e1rm(a.w, a.r) ? b : a));
       prs.push(`${e.name}: ${fmtW(top.w, p)} × ${top.r} (est. max ${Math.round(best)} ${p.units})`);
     }
-    entries.push({ exId: e.exId, name: e.name, sets, ...(e.feel ? { feel: e.feel } : {}), ...(e.pain ? { pain: true } : {}) });
+    entries.push({ exId: e.exId, name: e.name, sets, ...(e.feel ? { feel: e.feel } : {}), ...(e.pain ? { pain: true } : {}), ...(e.estimated ? { est: true } : {}) });
   }
   if (!entries.length) { toast('Log at least one set first'); return; }
   if (s.practice) return finishPractice(p, entries, prs);
@@ -2714,8 +2716,7 @@ function viewProfile(p) {
 
   <nav class="sb-menu" aria-label="Your plan">
     <button data-action="goto" data-tab="plan" data-v="edit"><span>Edit plan</span><small>${esc(SPLITS[p.split].label)} · ${trainingDays(p)} days a week</small></button>
-    <button data-action="goto" data-tab="plan" data-v="baseline"><span>Starting strength</span><small>Your bests, used to set first weights</small></button>
-    <button data-action="goto" data-tab="plan" data-v="progress"><span>History &amp; charts</span><small>${p.logs.length} workout${p.logs.length === 1 ? '' : 's'} logged</small></button>
+    <button data-action="goto" data-tab="plan" data-v="baseline"><span>Your bests (optional)</span><small>Know your maxes? Add them for sharper first weights</small></button>
   </nav>
 
   <details class="panel fold" data-fold="about"${ui.folds['about'] ? ' open' : ''}><summary>About you</summary><div class="stack fold-body">
@@ -2767,7 +2768,8 @@ function viewProfile(p) {
     <label class="link small" style="cursor:pointer">Or import a backup file<input type="file" accept="application/json,.json" data-field="import" hidden></label>
   </div></details>
 
-  <button class="btn ghost danger block" data-action="rm-profile">Delete ${esc(p.name)}'s profile</button>`;
+  <button class="btn ghost danger block" data-action="rm-profile">Delete ${esc(p.name)}'s profile</button>
+  <button class="link danger block" data-action="start-over" style="margin-top:8px">Start over as a new user</button>`;
 }
 
 /* =========================================================================
@@ -3023,7 +3025,13 @@ function sbProgress(p) {
       <button class="sb-btn small" type="submit">LOG</button>
     </form>
 
-    <div class="sb-actions"><button class="link sb-link" data-action="goto" data-tab="plan" data-v="progress">Full history &amp; charts</button></div>
+    <div class="sb-label">Recent workouts</div>
+    ${p.logs.length ? `<div class="sb-history">${sortedLogs(p).reverse().slice(0, 12).map((l) => `
+      <details><summary><span class="sb-name"><b>${esc(dayLabel(l.type))}</b><small>${prettyDate(l.date)} · ${l.entries.length} exercises${l.prs && l.prs.length ? ' · PR' : ''}</small></span></summary>
+        <ul>${l.entries.map((e) => `<li><span>${esc(e.name)}</span><span>${e.sets.map((x) => `${x.w ? +x.w.toFixed(1) : 'BW'}×${x.r}`).join(', ')}</span></li>`).join('')}</ul>
+        <button class="link sb-link" data-action="rm-log" data-id="${l.id}">Delete this workout</button>
+      </details>`).join('')}</div>`
+    : '<p class="sb-note">Your workouts show up here once you finish one.</p>'}
   </section>`;
 }
 
@@ -3486,6 +3494,14 @@ document.addEventListener('click', (ev) => {
       return;
     case 'switch': state.activeId = d.id; ui.tab = 'today'; ui.summary = null; ui.muscle = null; save(); stopRest(); break;
     case 'add-profile': state.activeId = null; ui.summary = null; break;
+    case 'start-over':
+      confirmThen({ title: 'Start over as a new user?', body: 'Every profile, workout, PR and weigh-in is erased here and on your Claude account. This can’t be undone.', ok: 'Erase everything', danger: true }, () => {
+        const aiKey = state.aiKey;
+        state = { profiles: {}, activeId: null, resetAt: Date.now(), ...(aiKey ? { aiKey } : {}) };
+        ui.tab = 'today'; ui.summary = null; ui.reviewing = false;
+        save();
+      });
+      return;
     case 'rm-profile':
       confirmThen({ title: `Delete ${p.name}'s profile?`, body: 'All their workouts and stats go too. This can’t be undone.', ok: 'Delete profile', danger: true }, () => { delete state.profiles[p.id]; state.activeId = Object.keys(state.profiles)[0] || null; ui.tab = 'today'; save(); });
       return;
@@ -3588,17 +3604,23 @@ document.addEventListener('submit', (ev) => {
   const pick = (name) => (form.querySelector(`[data-seg="${name}"] .on`) || form.querySelector(`[data-seg="${name}"] button`)).dataset.val;
   switch (form.dataset.form) {
     case 'onboard': {
-      const name = form.elements.name.value.trim();
-      if (!name) { toast('Enter your name'); form.elements.name.focus(); return; }
-      const days = [0, 1, 2, 3, 4, 5, 6].map((i) => !!form.querySelector(`[data-obday="${i}"].on`));
-      if (!days.some(Boolean)) { toast('Pick at least one training day'); return; }
-      const prof = newProfile({ name, units: pick('units'), split: pick('split'), days, goal: pick('goal') });
+      const units = pick('units');
+      const bw = num(form.elements.bw.value);
+      const range = units === 'kg' ? [30, 320] : [70, 700];
+      if (!bw || bw < range[0] || bw > range[1]) { toast(`Enter your body weight in ${units}`); form.elements.bw.focus(); return; }
+      const n = +pick('days');
+      const days = [0, 1, 2, 3, 4, 5, 6].map((i) => QUICK_DAYS[n].includes(i));
+      const split = n <= 3 ? 'fullbody' : n === 4 ? 'upperlower' : 'ppl';
+      const prof = newProfile({ name: 'Lifter', units, split, days, goal: 'muscle' });
+      prof.body.experience = pick('exp');
+      prof.weights.push({ date: dateStr(), w: bw });
+      prof.baselineDone = true; // starting weights come from body weight; first workouts tune them
+      fitPullUps(prof, true);
       state.profiles[prof.id] = prof;
       state.activeId = prof.id;
       ui.tab = 'today';
       save(); render();
       window.scrollTo(0, 0);
-      toast(`Welcome, ${name}!`);
       return;
     }
     case 'add-ex': {
