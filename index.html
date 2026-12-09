@@ -3,10 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#050807">
-  <meta name="description" content="Track your workouts, see every muscle you've trained this week on a 3D body scan, and know when to go for a new max.">
+  <meta name="theme-color" content="#0A0A0A">
+  <meta name="description" content="One button to start, nothing to tap between sets. Muscle Man picks your weights and tracks your PRs, streaks and level.">
   <title>Muscle Man</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏋️</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -27,8 +29,8 @@
 
   <nav class="tabbar" id="tabbar" hidden aria-label="Main">
     <button data-action="tab" data-tab="today"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
-    <button data-action="tab" data-tab="plan"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg><span>Workouts</span></button>
-    <button data-action="tab" data-tab="profile"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Profile</span></button>
+    <button data-action="tab" data-tab="progress"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Progress</span></button>
+    <button data-action="tab" data-tab="profile"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>You</span></button>
   </nav>
 
   <div id="sheet" hidden></div>
@@ -37,6 +39,5 @@
   <div class="toast" id="toast" role="status" hidden></div>
 
   <script src="app.js"></script>
-  <script type="module" src="body3d.js"></script>
 </body>
 </html>

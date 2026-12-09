@@ -4,32 +4,17 @@ A mobile-friendly workout tracker with a 3D body scan, a coach that refreshes yo
 
 ## What it does
 
-- **Home is where you start**: on a training day the 3D figure turns to the side you're training and the camera moves in on today's muscles, which glow while the rest of the body dims (Pull shows the back and arms, Push the chest and shoulders, Legs the legs). Underneath is one button: **Start Pull**. Tap a glowing muscle to see today's exercises for it, with Start right there. During a workout Home shows **Resume**; once you're done it shows what's next; on rest days the body spins with your weekly coverage (grey = not hit, green = trained) and one button logs your usual cardio. Tap the ring under the feet for the full muscle coverage list.
-- **Any split, your days**: Push / Pull / Legs, Upper / Lower, Full Body, Arnold or a body-part split. At sign-up you tap exactly which weekdays you train (quick picks for 3–6 days), so your rest days land where your schedule needs them; change them any time in Workouts → Edit plan or Profile → About you. Miss a day and the rotation just picks up where you left off.
-- **2-week coach blocks**: your main lifts stay fixed so you keep adding weight to them. Every 2 weeks the accessory exercises around them rotate to fresh variations of the same movement, favouring ones you haven't done lately, adding a set for muscles that were missed, and alternating heavier and higher-rep blocks. Lock any exercise to keep it.
-  - The **built-in coach** runs on the device and is free.
-  - The optional **AI coach** uses Claude (`claude-opus-5-5`, via the official Anthropic SDK) with the person's own API key to plan each block. It only chooses from valid alternatives, and the built-in coach takes over if the call fails.
-- **No typing during workouts**: enter your bests once (bench, overhead press, row, squat, RDL, pull-ups), or mark any of them **Not sure** and they're estimated conservatively from your body weight and experience (new / some / experienced). Fewer than 5 strict pull-ups? The plan uses **assisted pull-ups** instead: full sets of 6–10 on the machine, taking help off as you get stronger, until it tells you you're ready for strict sets. Every exercise's starting weight is worked out from those, then each set just asks **✓ Got it** or **✗ Missed** (tap the reps you got). New exercises ask "too light / just right / too heavy?" after the first set and fix the rest.
-- **One-tap review**: there's no rating after every exercise. How each one went is read from your taps (every rep hit = good, +1 rep beyond the target = easy, missed reps = hard) and you move straight on. Miss a set by 3+ reps and the rest of that exercise drops one weight step. When you finish, one "How was today?" check (Too easy / About right / Too hard, About right preselected) tunes next time, with an optional per-exercise override, and the summary shows what goes up next time.
-- **Progression that protects you**:
-  - Hit the top of your rep range (or say it felt easy) → one weight jump next time, never more.
-  - Felt hard or missed reps → hold the weight and own it; stuck for 3 sessions → back off 10% and build again.
-  - "Something hurt" → stop that exercise, go 20% lighter next time; hurts twice in three sessions → swap it and get it checked.
-  - 2+ weeks away → ease back in at 80–90%; lots of hard sets in a week → a 10% lighter recovery session.
-  - With the AI coach on, Claude plans the next workout in the background after you finish, always clamped to these safe limits.
-- **Workouts tab**: your week as an **orbit** of seven days around today's workout: done days light up (🏆 for PRs), skipped days are flagged, rest days are dashed and today pulses. Tap any day to see what you did, what's planned, log a missed day, or get rest-day tips. The coach block, plan editing, starting strength and the live workout all live here too.
-- **Fits each person's week**: rest one day or four, the plan adapts. Weekly sets per muscle are kept in a sensible range (fewer training days means more sets per session), recovery weeks come round more often the fewer rest days you take (every 5 weeks at 6+ days, 6 at 4–5, 8 at 3 or fewer), and the AI coach sees your schedule and how recently each muscle was trained.
-- **Profile that shows off your progress**:
-  - Your picture: upload a photo (shrunk to a tiny square on the device) or pick one of 12 goofy built-in characters.
-  - Level and rank (Rookie → Iron → Bronze → Silver → Gold → Platinum → Diamond → Legend) from XP earned by workouts, sets, PRs and streaks.
-  - Current and best week streak, total workouts, PRs, and total weight lifted with a fun comparison ("≈ 2 blue whales").
-  - Trophy case of your best lifts (estimated max, best set, how much it's gone up) with your latest PR in the spotlight, plus your big-3 total.
-  - 12 badges with progress bars for the locked ones, and a 12-week consistency heat grid.
-  - Body-weight tracking: weigh-ins, a trend chart with an optional goal line, a 7-day average, 30-day change and a weekly rate judged against your goal. Settings live in tidy collapsible sections.
-- **Cardio, any day**: a tap-only cardio log on the Workouts screen and inside a live workout. Pick the type (incline walk, run, bike, stairs, elliptical, rower), tap the minutes and log it. It remembers your usual so daily cardio is one tap, works on rest days, and tracks a day streak and weekly minutes on your profile. It's kept separate from lifting, so it never changes your weights.
-- **Practice run**: under Start on Home. It runs a full workout (sets, calibration, finish and summary) behind a "nothing will be saved" banner, then throws it all away: no workout logged, no PRs, next weights unchanged. Notes and cardio are switched off during practice.
-- **History & charts** (in Workouts): estimated 1-rep max chart per lift, top lifts and full history.
-- **Multiple profiles** on one device, lb or kg, and JSON backup/import (the API key is never included in backups).
+A bold black-and-yellow "scoreboard" that's built to stay out of your way at the gym.
+
+- **Home: one button.** Your day in big letters (PUSH, PULL, LEGS or REST), the PR you're closest to beating, your streak, level and week, and **START**. Rest days offer a one-tap cardio log.
+- **During the workout: nothing to tap.** The whole workout is one list with each weight × reps and how long to rest, plus a running clock. The exercise you're probably on is highlighted from the clock. Tapping an exercise is optional: mark that you're on it, swap it for today (machine taken), or add or remove a set.
+- **At the end: one check.** Everything starts as **HIT**. Tap an exercise to cycle it: **EASY** (goes up a weight step next time), **SHORT** (didn't get all the reps; holds the weight), **SKIP** (not done). Then **SAVE**.
+- **Results.** **NEW PR** when you set one, XP and level, and what goes up next Push / Pull / Legs.
+- **Progress tab.** Level and XP, week streak, PRs, workouts, total lifted, a records board of your best lifts (estimated max and best set), a 12-week consistency grid, badges, cardio streak and body-weight tracking.
+- **You tab.** Edit plan (split and training days), starting strength, full history and charts, about you, units, profiles, backup, and the optional AI coach.
+- **Progression that protects you** (unchanged underneath): double progression with one weight step at most per session, holds and resets when you're stuck, pain handling, easing back in after time off, recovery weeks, assisted pull-ups until strict sets are realistic, and exercises around your main lifts that rotate every 2 weeks.
+- **Practice run** under START: a full workout that saves nothing.
+- **Saved to your Claude account** when opened inside Claude, so it survives reloads and follows you across devices; browser storage elsewhere. The AI key is never synced or backed up.
 
 ## Running it
 

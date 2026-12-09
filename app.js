@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '31';
+const BUILD = '32';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Show unexpected errors instead of failing silently, so a stuck button says
@@ -818,7 +818,7 @@ function suggestCore(p, ex, h, W) {
     };
   } else if (work.length >= ex.sets && minReps >= ex.repMax && feel !== 'hard' && feel !== 'fail') {
     s = { action: 'increase', weight: top + inc, reps: repsFor(ex.repMin), title: `Go for ${W(top + inc)}`, note: `You hit ${ex.repMax}+ reps on every set at ${W(top)} (${lastReps}). Add weight and aim for ${ex.repMin}+ reps.` };
-  } else if (feel === 'easy' && work.length >= ex.sets && minReps >= ex.repMax - 1) {
+  } else if (feel === 'easy' && work.length >= ex.sets && minReps >= ex.repMin) {
     s = { action: 'increase', weight: top + inc, reps: repsFor(ex.repMin), title: `Go for ${W(top + inc)}`, note: `You said ${W(top)} felt easy (${lastReps}). Move up now and aim for ${ex.repMin}+ reps.` };
   } else if ((feel === 'hard' || feel === 'fail') && minReps >= ex.repMin) {
     s = { action: 'build', weight: top, reps: Array.from({ length: ex.sets }, (_, i) => clamp(work[i] ? work[i].r : minReps, ex.repMin, ex.repMax)), title: `Own ${W(top)} first`, note: `Last time felt ${feel === 'fail' ? 'like a grind' : 'hard'} (${lastReps}). Same weight, match those reps with cleaner form, then build from there.` };
@@ -1259,8 +1259,10 @@ function render() {
   $('#profileChip').innerHTML = avatarHtml(p);
   $('#profileChip').setAttribute('aria-label', `${p.name}'s profile`);
   document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
-  const views = { today: viewToday, plan: viewWorkouts, profile: viewProfile };
+  const views = { today: viewToday, progress: sbProgress, plan: viewWorkouts, profile: viewProfile };
   if (!views[ui.tab]) ui.tab = 'today';
+  // the plan screens are reached from You and Progress; with none open, go back there
+  if (ui.tab === 'plan' && !ui.wview && !(p.session && p.session.editing)) ui.tab = ui.backTab || 'profile';
   $('#app').innerHTML = views[ui.tab](p);
   if (ui.tab === 'today') mountScan();
   renderSheet();
@@ -1271,7 +1273,7 @@ function viewOnboarding() {
   <div class="onboard">
     <span class="eyebrow">Muscle Man</span>
     <h1>Train smarter, not just harder.</h1>
-    <p class="muted">Log your workouts, watch your body light up as you train it, and get told exactly when it's time to go heavier. Your exercises refresh every 2 weeks so training never gets stale.</p>
+    <p class="muted">One button to start, nothing to tap between sets. Your weights go up on their own, and every PR, streak and level gets tracked.</p>
     <form novalidate class="stack" data-form="onboard">
       <label class="field"><span>Your name</span><input type="text" name="name" required maxlength="30" placeholder="e.g. Alex" autocomplete="given-name"></label>
       <div><label class="field"><span>How do you like to train?</span></label>
@@ -1292,7 +1294,7 @@ function viewOnboarding() {
       </div>
       <button class="btn primary block" type="submit">Let's go</button>
     </form>
-    ${Object.keys(state.profiles).length ? '' : `<p class="small muted">Sharing a phone or laptop with friends? Everyone can add their own profile later from the Profile tab.</p>`}
+    ${Object.keys(state.profiles).length ? '' : `<p class="small muted">Sharing a phone or laptop with friends? Everyone can add their own profile later from the You tab.</p>`}
   </div>`;
 }
 
@@ -1542,6 +1544,13 @@ function cardioPanel(p, date) {
 // Home is where a workout starts: the body zooms in on what today trains,
 // with one button underneath. Rest days show the week and a one-tap cardio log.
 function viewToday(p) {
+  const s = p.session;
+  if (s && !s.editing) return ui.reviewing ? sbReview(p) : sbLive(p);
+  if (ui.summary) return sbDone(p);
+  return sbHome(p);
+}
+
+function viewTodayOld(p) {
   const t = todayInfo(p);
   return `
   <div class="hello"><h1>${greeting()}, ${esc(p.name.split(' ')[0])}</h1></div>
@@ -1987,7 +1996,11 @@ document.addEventListener('visibilitychange', () => {
 setInterval(() => {
   const p = P();
   const el = document.getElementById('sessionClock');
-  if (el && p && p.session && !p.session.editing) el.textContent = elapsed(p.session);
+  if (el && p && p.session && !p.session.editing) {
+    el.textContent = elapsed(p.session);
+    const n = liveNow(p);
+    if (ui.tab === 'today' && !ui.reviewing && n !== ui.lastNow && !document.activeElement.matches('input, select, textarea')) { ui.lastNow = n; render(); }
+  }
 }, 1000);
 
 
@@ -2144,8 +2157,8 @@ function orbitDetail(p, d) {
 function viewWorkouts(p) {
   if (p.session) return viewSession(p);
   if (ui.wview === 'baseline') return viewBaseline(p);
-  if (ui.wview === 'edit') return `<button class="link back" data-action="wview" data-v="">‹ Workouts</button>${viewPlan(p)}`;
-  if (ui.wview === 'progress') return `<button class="link back" data-action="wview" data-v="">‹ Workouts</button>${viewProgress(p)}`;
+  if (ui.wview === 'edit') return `<button class="link back" data-action="back">‹ Back</button>${viewPlan(p)}`;
+  if (ui.wview === 'progress') return `<button class="link back" data-action="back">‹ Back</button>${viewProgress(p)}`;
   const needBase = !Object.keys(p.baselines).length && !p.baselineDone && !p.logs.length;
   return `
   <h1>Workouts</h1>
@@ -2177,7 +2190,7 @@ function viewBaseline(p) {
   const bw = has('bw') ? dr.bw : bodyWeight(p);
   const exp = dr['seg:exp'] || p.body.experience || 'some';
   return `
-  <button class="link back" data-action="wview" data-v="">‹ Workouts</button>
+  <button class="link back" data-action="back">‹ Back</button>
   <h1>Starting strength</h1>
   <p class="small muted">Enter your best recent set for each lift. Don't do one or don't know it? Tap <b>Not sure</b> and it's estimated from your body weight and experience, on the safe side; your first set fixes it.</p>
   <form novalidate class="stack" data-form="baseline">
@@ -2673,24 +2686,12 @@ function loadPhoto(file) {
 
 function viewProfile(p) {
   const others = Object.values(state.profiles).filter((x) => x.id !== p.id);
-  const st = weightStats(p);
-  const series = weightSeries(p).filter((x) => x.date >= addDays(dateStr(), -120));
   const b = p.body;
   const ft = b.heightCm ? Math.floor(b.heightCm / 2.54 / 12) : '';
   const inch = b.heightCm ? Math.round(b.heightCm / 2.54 - ft * 12) : '';
   const age = b.birthYear ? new Date().getFullYear() - b.birthYear : null;
-  const goalW = num(b.goalWeight);
 
   const lv = playerLevel(p);
-  const vol = lifetimeVolume(p);
-  const tro = trophies(p);
-  const bdg = badges(p).sort((x, y) => (y.done - x.done) || (y.progress - x.progress));
-  const unlocked = bdg.filter((x) => x.done).length;
-  const b3 = big3(p);
-  const latestPR = sortedLogs(p).reverse().find((l) => l.prs && l.prs.length);
-  const cur = weekStreak(p), best = bestWeekStreak(p);
-  const weeks = weeksWithLogs(p);
-  const bestWeek = Math.max(0, ...Object.values(weeks).map((w) => w.length));
 
   return `
   <section class="player" style="--rank:${lv.color}">
@@ -2711,60 +2712,11 @@ function viewProfile(p) {
     <label class="btn block" style="margin-top:12px;cursor:pointer">📷 Use my own photo<input type="file" accept="image/*" data-field="avatarFile" hidden></label>
   </section>` : ''}
 
-  <section class="hi-stats">
-    <div class="hi"><span class="hi-ico">🔥</span><b>${cur}</b><span>week streak</span><small>${cur || best ? `Best: ${best} week${best === 1 ? '' : 's'}` : 'Counts once a full week is done'}</small></div>
-    <div class="hi"><span class="hi-ico">🏋️</span><b>${p.logs.length}</b><span>workouts</span><small>Best week: ${bestWeek}</small></div>
-    <div class="hi"><span class="hi-ico">🏆</span><b>${countPRs(p)}</b><span>PRs</span><small>${tro.length} lift${tro.length === 1 ? '' : 's'} tracked</small></div>
-    <div class="hi"><span class="hi-ico">⚖️</span><b>${compact(vol)}</b><span>${p.units} lifted</span><small>${volumeFun(p, vol) || 'Every rep counts'}</small></div>
-    <div class="hi wide"><span class="hi-ico">❤️</span><b>${cardioStreak(p)}</b><span>day cardio streak</span><small>Best: ${bestCardioStreak(p)} day${bestCardioStreak(p) === 1 ? '' : 's'} · ${cardioWeekMin(p)} min this week</small></div>
-  </section>
-
-  <section class="panel">
-    <div class="row between"><h2>🏆 Trophy case</h2>${b3.complete ? `<span class="tiny muted">Big 3: <b class="good">${Math.round(b3.total)} ${p.units}</b></span>` : ''}</div>
-    ${latestPR ? `<div class="spotlight"><span class="eyebrow">Latest PR · ${shortDate(latestPR.date)}</span><b>${esc(latestPR.prs[0])}</b></div>` : ''}
-    ${tro.length ? `<div class="trophies">${tro.slice(0, 8).map((t, k) => `
-      <div class="trophy ${k === 0 ? 'gold' : k === 1 ? 'silver' : k === 2 ? 'bronze' : ''}">
-        <span class="medal">${k === 0 ? '🥇' : k === 1 ? '🥈' : k === 2 ? '🥉' : '🏅'}</span>
-        <span class="t-name">${esc(t.name)}</span>
-        <b>${Math.round(t.v)}</b><span class="tiny muted">est. max (${p.units})</span>
-        <span class="t-set">${fmtW(t.w, p)} × ${t.r}</span>
-        ${t.gain > 0.5 ? `<span class="t-gain">▲ ${Math.round(t.gain)} ${p.units}</span>` : `<span class="tiny muted">${t.sessions} session${t.sessions === 1 ? '' : 's'}</span>`}
-      </div>`).join('')}</div>` : '<p class="small muted">Finish a workout and your best lifts show up here.</p>'}
-  </section>
-
-  <section class="panel">
-    <div class="row between"><h2>🎖️ Badges</h2><span class="tiny muted">${unlocked} of ${bdg.length} unlocked</span></div>
-    <div class="badges">${bdg.map((x) => `
-      <div class="badge ${x.done ? 'got' : ''}" title="${esc(x.desc)}">
-        <span class="b-ico">${x.icon}</span><b>${esc(x.title)}</b><small>${esc(x.desc)}</small>
-        ${x.done ? '' : `<i style="--w:${Math.round(x.progress * 100)}%"></i><small class="b-prog">${esc(x.label)}</small>`}
-      </div>`).join('')}</div>
-  </section>
-
-  <section class="panel">
-    <div class="row between"><h2>Consistency</h2><span class="tiny muted">Last 12 weeks</span></div>
-    ${heatGrid(p)}
-    <div class="row between tiny muted" style="margin-top:8px"><span>Less</span><span class="heat-key"><i class="hc h1"></i><i class="hc h2"></i><i class="hc h3"></i><i class="hc h4"></i></span><span>More</span></div>
-  </section>
-
-  <section class="panel">
-    <div class="row between"><h2>Body weight</h2>${st ? `<span class="tiny muted">${st.count} weigh-in${st.count === 1 ? '' : 's'}</span>` : ''}</div>
-    <div class="stats inner">
-      <div class="stat"><b>${st ? +st.last.w.toFixed(1) : '—'}</b><span>Current (${p.units})</span></div>
-      <div class="stat"><b>${st && st.avg7 ? +st.avg7.toFixed(1) : '—'}</b><span>7-day average</span></div>
-      <div class="stat"><b>${st && st.change30 !== null ? (st.change30 > 0 ? '+' : '') + st.change30.toFixed(1) : '—'}</b><span>30-day change</span></div>
-    </div>
-    ${series.length > 1 ? chart(series.map((x) => ({ date: x.date, v: x.w })), 'Body weight over time', goalW) : ''}
-    <p class="small" style="margin:10px 0">${esc(trendVerdict(p, st))}</p>
-    <p class="tiny muted">${esc(GOALS[b.goal].rate)}${goalW && st ? ` ${Math.abs(st.last.w - goalW).toFixed(1)} ${p.units} to your goal weight.` : ''}</p>
-    <form novalidate class="weigh-form" data-form="weigh" style="margin-top:10px">
-      <input type="text" inputmode="decimal" autocomplete="off" name="w" placeholder="Today's weight (${p.units})" aria-label="Today's weight in ${p.units}">
-      <button class="btn primary" type="submit">Log</button>
-    </form>
-    ${p.weights.length ? `<details class="changes" style="margin-top:10px"><summary class="small">Weigh-in history</summary><ul class="goal-list">
-      ${weightSeries(p).reverse().slice(0, 20).map((x) => `<li><span>${prettyDate(x.date)}</span><span><b>${+x.w.toFixed(1)}</b> ${p.units} <button class="link danger small" data-action="rm-weight" data-date="${x.date}" aria-label="Delete weigh-in">✕</button></span></li>`).join('')}
-    </ul></details>` : ''}
-  </section>
+  <nav class="sb-menu" aria-label="Your plan">
+    <button data-action="goto" data-tab="plan" data-v="edit"><span>Edit plan</span><small>${esc(SPLITS[p.split].label)} · ${trainingDays(p)} days a week</small></button>
+    <button data-action="goto" data-tab="plan" data-v="baseline"><span>Starting strength</span><small>Your bests, used to set first weights</small></button>
+    <button data-action="goto" data-tab="plan" data-v="progress"><span>History &amp; charts</span><small>${p.logs.length} workout${p.logs.length === 1 ? '' : 's'} logged</small></button>
+  </nav>
 
   <details class="panel fold" data-fold="about"${ui.folds['about'] ? ' open' : ''}><summary>About you</summary><div class="stack fold-body">
     <div><label class="field"><span>Main goal</span></label>
@@ -2807,7 +2759,7 @@ function viewProfile(p) {
   <p class="tiny muted sync-line" id="syncLine">${syncLine()}</p>
   <p class="tiny muted">Version ${BUILD}</p>
   <details class="panel fold" data-fold="backup"${ui.folds['backup'] ? ' open' : ''}><summary>Backup & move devices</summary><div class="stack fold-body">
-    <p class="small muted" style="margin:0">Your data lives in this browser only. Back it up to keep it safe or move it to another phone.</p>
+    <p class="small muted" style="margin:0">A backup copy is handy for moving your data to another app or phone.</p>
     <div class="grid2">
       <button class="btn" data-action="export">Back up my data</button>
       <button class="btn" data-action="paste-backup">Paste a backup</button>
@@ -2816,6 +2768,263 @@ function viewProfile(p) {
   </div></details>
 
   <button class="btn ghost danger block" data-action="rm-profile">Delete ${esc(p.name)}'s profile</button>`;
+}
+
+/* =========================================================================
+   Scoreboard UI: Home holds the whole workout. Nothing to tap between sets;
+   one check at the end (everything starts as HIT) feeds the progression.
+   ========================================================================= */
+
+const RESULTS = { hit: 'HIT', easy: 'EASY', short: 'SHORT', skip: 'SKIP' };
+const NEXT_RESULT = { hit: 'easy', easy: 'short', short: 'skip', skip: 'hit' };
+
+// Big words shrink so long day names still fit on one line.
+const titleSize = (t) => (t.length <= 5 ? 'xl' : t.length <= 9 ? 'l' : 'm');
+
+function weekNumber(p) { return Math.max(1, Math.floor(daysBetween(weekKey(p.createdAt), weekKey(dateStr())) / 7) + 1); }
+
+// The lift in today's plan closest to a new best: what to chase.
+function prChase(p, type) {
+  let pick = null;
+  for (const ex of (p.templates[type] || [])) {
+    if (isBodyweight(ex.name) || isAssisted(ex.name)) continue;
+    const best = bestE1rm(p, ex.name);
+    const g = suggest(p, ex);
+    if (!best || !g.weight) continue;
+    const pct = e1rm(g.weight, Math.max(...g.reps)) / best;
+    if (!pick || pct > pick.pct) pick = { name: ex.name, w: g.weight, r: Math.max(...g.reps), pct };
+  }
+  return pick;
+}
+
+function sbWeek(p) {
+  return `<div class="sb-week">${weekDays(p).map((d) => `<div class="sb-day ${d.state} ${d.today ? 'today' : ''}" aria-label="${DAYS[d.dow]}: ${d.type ? esc(dayLabel(d.type)) : 'rest'}${d.state === 'done' ? ', done' : ''}"><b>${DAYS[d.dow][0]}</b><i></i></div>`).join('')}</div>`;
+}
+
+function sbHome(p) {
+  const t = todayInfo(p);
+  const lv = playerLevel(p);
+  const next = nextTrainingDay(p);
+  const big = t.state === 'rest' ? 'REST' : t.state === 'done' ? 'DONE' : dayLabel(t.type).toUpperCase();
+  const sub = t.state === 'train' ? `${p.templates[t.type].length} exercises · about ${estMinutes(p, t.type)} min`
+    : t.state === 'done' ? `${dayLabel(t.type)} finished${next ? ` · next: ${next}` : ''}`
+    : next ? `Next: ${next}` : 'Enjoy the day off';
+  const chase = prChase(p, t.state === 'train' ? t.type : nextType(p));
+  const cardio = cardioOn(p, dateStr());
+  const last = p.cardio[p.cardio.length - 1] || { kind: 'walk', min: 20 };
+  return `
+  <section class="sb-home">
+    <div class="sb-kicker"><span>Week ${weekNumber(p)}</span><span>Streak ${weekStreak(p)}</span></div>
+    <h1 class="sb-title ${titleSize(big)} ${t.state === 'train' ? 'hot' : ''}">${esc(big)}</h1>
+    <p class="sb-sub">${esc(sub)}</p>
+
+    ${chase ? `
+    <div class="sb-label">${t.state === 'train' ? 'PR to chase' : 'Next PR to chase'}</div>
+    <div class="sb-chase"><b>${+chase.w.toFixed(1)}</b><span>${p.units} × ${chase.r} ${esc(chase.name.toLowerCase())}</span></div>
+    <div class="sb-bar"><i style="--w:${Math.min(100, Math.round(chase.pct * 100))}%"></i></div>
+    <p class="sb-note">${chase.pct >= 1 ? 'Hit this and it’s a new personal best' : `${Math.round(chase.pct * 100)}% of the way to a new best`}</p>`
+    : `<div class="sb-label">Records</div><p class="sb-note">${p.logs.length ? `No records yet for ${esc(dayLabel(t.state === 'train' ? t.type : nextType(p)))}. This one sets them, and next time you chase them.` : 'Your first workout sets your records. Then you chase them.'}</p>`}
+
+    <div class="sb-grid3">
+      <div class="sb-tile"><b>${countPRs(p)}</b><span>PRs</span></div>
+      <div class="sb-tile"><b>${p.logs.length}</b><span>Workouts</span></div>
+      <div class="sb-tile"><b>LV ${lv.level}</b><span>${esc(lv.rank)}</span></div>
+    </div>
+    ${sbWeek(p)}
+
+    <div class="sb-actions">
+      ${t.state === 'train' ? `<button class="sb-btn" data-action="start" data-type="${t.type}">START</button>` : ''}
+      ${t.state === 'rest' ? `<button class="sb-btn ghost" data-action="start" data-type="${t.type}">TRAIN ANYWAY: ${esc(dayLabel(t.type).toUpperCase())}</button>` : ''}
+      ${cardio.length
+        ? `<p class="sb-note center">Cardio done: ${esc(cardio.map(cardioLabel).join(', '))}</p>`
+        : `<button class="sb-btn ${t.state === 'train' ? 'quiet' : ''}" data-action="cardio-add" data-date="${dateStr()}" data-kind="${last.kind}" data-min="${last.min}">LOG ${esc(cardioLabel(last).toUpperCase())}</button>`}
+      ${t.state === 'train' ? `<button class="link sb-link" data-action="practice" data-type="${t.type}">Practice run (nothing saves)</button>` : ''}
+    </div>
+  </section>`;
+}
+
+// Which exercise you're probably on, from the clock (or the one you tapped).
+function liveNow(p) {
+  const s = p.session;
+  let t = (Date.now() - (s.nowAt || s.startedAt)) / 1000;
+  for (let i = s.now || 0; i < s.entries.length; i++) {
+    const e = s.entries[i];
+    t -= e.sets.length * (restFor(p, e) + 45);
+    if (t < 0) return i;
+  }
+  return s.entries.length - 1;
+}
+
+function sbLoad(e, p) {
+  const w = num(e.sets[0] && e.sets[0].w) || 0;
+  const r = e.sets[0] ? e.sets[0].target : '';
+  if (!w) return { big: `BW×${r}`, small: '' };
+  return { big: `${+w.toFixed(1)}×${r}`, small: isAssisted(e.name) ? `${p.units} assist` : p.units };
+}
+
+function sbLive(p) {
+  const s = p.session;
+  const now = liveNow(p);
+  return `
+  <section class="sb-live">
+    ${s.practice ? '<div class="practice-banner"><span><b>Practice run</b> · nothing will be saved</span><button class="link" data-action="end-practice">End</button></div>' : ''}
+    <div class="sb-livehead"><span class="sb-day-name">${esc(dayLabel(s.type).toUpperCase())}</span><b id="sessionClock">${elapsed(s)}</b></div>
+    <p class="sb-note">Nothing to tap. Just follow the list. Tap an exercise only to swap it.</p>
+    <ol class="sb-list">
+      ${s.entries.map((e, ei) => {
+        const l = sbLoad(e, p);
+        const open = ui.entryMenu === ei;
+        const swaps = ui.swapEntry === ei ? LIBRARY.filter((x) => x.group === e.group && keyOf(x.name) !== keyOf(e.name)) : [];
+        return `<li class="${ei === now ? 'now' : ''} ${open ? 'open' : ''}">
+          <button class="sb-row" data-action="entry-menu" data-ei="${ei}" aria-expanded="${open}">
+            <span class="sb-num">${ei + 1}</span>
+            <span class="sb-name"><b>${esc(e.name)}</b><small>${e.sets.length} sets · rest ${Math.round(restFor(p, e) / 60 * 10) / 10} min</small></span>
+            <span class="sb-load"><b>${esc(l.big)}</b>${l.small ? `<small>${esc(l.small)}</small>` : ''}</span>
+          </button>
+          ${open ? `<div class="sb-more">
+            ${e.advice ? `<p><b>${esc(e.advice.title)}</b> ${esc(e.advice.note)}</p>` : ''}
+            ${e.planNote ? `<p>${esc(e.planNote)}</p>` : ''}
+            <div class="sb-chips">
+              <button class="sb-chip" data-action="live-here" data-ei="${ei}">I'm on this one</button>
+              ${e.group !== 'custom' ? `<button class="sb-chip" data-action="swap-entry" data-ei="${ei}">Swap for today</button>` : ''}
+              <button class="sb-chip" data-action="add-set" data-ei="${ei}">+ Set</button>
+              ${e.sets.length > 1 ? `<button class="sb-chip" data-action="rm-set" data-ei="${ei}">− Set</button>` : ''}
+            </div>
+            ${swaps.length ? `<div class="sb-chips">${swaps.map((x) => `<button class="sb-chip" data-action="do-swap-entry" data-ei="${ei}" data-name="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div>` : ''}
+          </div>` : ''}
+        </li>`;
+      }).join('')}
+    </ol>
+    <div class="sb-actions">
+      <button class="sb-btn ghost" data-action="review">FINISH</button>
+      <button class="link sb-link" data-action="${s.practice ? 'end-practice' : 'cancel-session'}">${s.practice ? 'End practice' : 'Discard workout'}</button>
+    </div>
+  </section>`;
+}
+
+function sbReview(p) {
+  const s = p.session;
+  return `
+  <section class="sb-live">
+    <h1 class="sb-title m">ANY MISSES?</h1>
+    <p class="sb-note">Everything is marked HIT. Tap one to change it: <b>EASY</b> goes heavier next time, <b>SHORT</b> holds the weight, <b>SKIP</b> means you didn't do it.</p>
+    <div class="sb-review">
+      ${s.entries.map((e, ei) => {
+        const r = e.result || 'hit';
+        const l = sbLoad(e, p);
+        return `<button class="sb-rrow" data-action="result" data-ei="${ei}" aria-label="${esc(e.name)}: ${RESULTS[r]}. Tap to change.">
+          <span class="sb-name"><b>${esc(e.name)}</b><small>${e.sets.length} × ${esc(l.big)}${l.small ? ` ${esc(l.small)}` : ''}</small></span>
+          <span class="sb-tag ${r}">${RESULTS[r]}</span>
+        </button>`;
+      }).join('')}
+    </div>
+    <div class="sb-actions">
+      <button class="sb-btn" data-action="save-review">SAVE</button>
+      <button class="link sb-link" data-action="review-back">Back to the workout</button>
+    </div>
+  </section>`;
+}
+
+// The end-of-workout check becomes the sets the progression engine reads.
+function saveReview(p) {
+  const s = p.session;
+  for (const e of s.entries) {
+    const r = e.result || 'hit';
+    if (r === 'skip') { e.sets = []; continue; }
+    e.sets.forEach((x) => { x.done = true; x.r = x.target; });
+    if (r === 'short' && e.sets.length) { const x = e.sets[e.sets.length - 1]; x.r = Math.max(1, x.target - 3); }
+    e.feel = r === 'easy' ? 'easy' : r === 'short' ? 'hard' : 'good';
+  }
+  if (!s.entries.some((e) => e.sets.length)) { toast('Mark at least one exercise as done'); return; }
+  const before = playerLevel(p);
+  ui.reviewing = false;
+  finishSession(p, true);
+  if (ui.summary) ui.summary.xp = playerLevel(p).xp - before.xp;
+}
+
+function sbDone(p) {
+  const s = ui.summary;
+  const lv = playerLevel(p);
+  const pr = s.prs && s.prs.length && !s.practice;
+  return `
+  <section class="sb-home">
+    <div class="sb-label">${s.practice ? 'Practice run · nothing saved' : 'Final score'}</div>
+    <h1 class="sb-title ${pr ? 'l hot' : 'xl'}">${pr ? 'NEW PR' : s.practice ? 'PRACTICE' : 'DONE'}</h1>
+    ${pr ? `<div class="sb-prs">${s.prs.map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : `<p class="sb-sub">${esc(dayLabel(s.type))} finished</p>`}
+    <div class="sb-grid2">
+      <div class="sb-tile"><b>${s.sets}</b><span>Sets</span></div>
+      <div class="sb-tile"><b>${s.duration ? Math.max(1, Math.round(s.duration / 60)) : '—'}</b><span>Minutes</span></div>
+      ${s.practice ? '' : `<div class="sb-tile"><b>+${s.xp || 0}</b><span>XP</span></div>
+      <div class="sb-tile"><b>LV ${lv.level}</b><span>${esc(lv.rank)}</span></div>`}
+    </div>
+    ${s.next && s.next.length ? `<div class="sb-label">Next ${esc(dayLabel(s.type))}</div><ul class="sb-nextlist">${s.next.slice(0, 6).map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}
+    <div class="sb-actions"><button class="sb-btn light" data-action="dismiss-summary">DONE</button></div>
+  </section>`;
+}
+
+/* ---------- Progress tab: the trackers ---------- */
+
+function sbProgress(p) {
+  const lv = playerLevel(p);
+  const vol = lifetimeVolume(p);
+  const tro = trophies(p);
+  const cur = weekStreak(p), best = bestWeekStreak(p);
+  const st = weightStats(p);
+  const series = weightSeries(p).filter((x) => x.date >= addDays(dateStr(), -120));
+  const goalW = num(p.body.goalWeight);
+  const bdg = badges(p).sort((x, y) => (y.done - x.done) || (y.progress - x.progress));
+  const latestPR = sortedLogs(p).reverse().find((l) => l.prs && l.prs.length);
+  return `
+  <section class="sb-home">
+    <h1 class="sb-title m">PROGRESS</h1>
+    <div class="sb-level">
+      <div class="sb-kicker"><span>Level ${lv.level} · ${esc(lv.rank)}</span><span>${lv.into.toLocaleString()} / ${lv.need.toLocaleString()} XP</span></div>
+      <div class="sb-bar"><i style="--w:${Math.round((lv.into / lv.need) * 100)}%"></i></div>
+      <p class="sb-note">${lv.nextRank ? `${esc(lv.nextRank[1])} at level ${lv.nextRank[0]}` : 'Top rank'}. XP comes from workouts, sets, PRs and streaks.</p>
+    </div>
+    <div class="sb-grid2">
+      <div class="sb-tile"><b>${cur}</b><span>Week streak · best ${best}</span></div>
+      <div class="sb-tile"><b>${countPRs(p)}</b><span>PRs</span></div>
+      <div class="sb-tile"><b>${p.logs.length}</b><span>Workouts</span></div>
+      <div class="sb-tile"><b>${compact(vol)}</b><span>${p.units} lifted</span></div>
+    </div>
+
+    <div class="sb-label">Records</div>
+    ${latestPR ? `<p class="sb-note">Latest: ${esc(latestPR.prs[0])} · ${shortDate(latestPR.date)}</p>` : ''}
+    ${tro.length ? `<ol class="sb-records">${tro.slice(0, 10).map((x, k) => `
+      <li><span class="sb-num ${k < 3 ? 'top' : ''}">${k + 1}</span>
+        <span class="sb-name"><b>${esc(x.name)}</b><small>Best set ${fmtW(x.w, p)} × ${x.r}${x.gain > 0.5 ? ` · up ${Math.round(x.gain)} ${p.units}` : ''}</small></span>
+        <span class="sb-load"><b>${Math.round(x.v)}</b><small>est. max</small></span></li>`).join('')}</ol>`
+    : '<p class="sb-note">Finish a workout and your best lifts show up here.</p>'}
+
+    <div class="sb-label">Consistency · last 12 weeks</div>
+    ${heatGrid(p)}
+
+    <div class="sb-label">Badges · ${bdg.filter((x) => x.done).length} of ${bdg.length}</div>
+    <div class="sb-badges">${bdg.map((x) => `
+      <div class="sb-badge ${x.done ? 'got' : ''}"><b>${esc(x.title)}</b><small>${esc(x.desc)}</small>
+        ${x.done ? '<span class="sb-tag hit">EARNED</span>' : `<div class="sb-bar thin"><i style="--w:${Math.round(x.progress * 100)}%"></i></div><small>${esc(x.label)}</small>`}</div>`).join('')}</div>
+
+    <div class="sb-label">Cardio</div>
+    <div class="sb-grid2">
+      <div class="sb-tile"><b>${cardioStreak(p)}</b><span>Day streak · best ${bestCardioStreak(p)}</span></div>
+      <div class="sb-tile"><b>${cardioWeekMin(p)}</b><span>Minutes this week</span></div>
+    </div>
+
+    <div class="sb-label">Body weight</div>
+    <div class="sb-grid2">
+      <div class="sb-tile"><b>${st ? +st.last.w.toFixed(1) : '—'}</b><span>Now (${p.units})</span></div>
+      <div class="sb-tile"><b>${st && st.change30 !== null ? (st.change30 > 0 ? '+' : '') + st.change30.toFixed(1) : '—'}</b><span>30-day change</span></div>
+    </div>
+    ${series.length > 1 ? chart(series.map((x) => ({ date: x.date, v: x.w })), 'Body weight over time', goalW) : ''}
+    <p class="sb-note">${esc(trendVerdict(p, st))}</p>
+    <form novalidate class="weigh-form" data-form="weigh">
+      <input type="text" inputmode="decimal" autocomplete="off" name="w" placeholder="Today's weight (${p.units})" aria-label="Today's weight in ${p.units}">
+      <button class="sb-btn small" type="submit">LOG</button>
+    </form>
+
+    <div class="sb-actions"><button class="link sb-link" data-action="goto" data-tab="plan" data-v="progress">Full history &amp; charts</button></div>
+  </section>`;
 }
 
 /* =========================================================================
@@ -3042,21 +3251,28 @@ document.addEventListener('click', (ev) => {
       if (d.tab === 'plan' && ui.tab === 'plan' && !p.session) ui.wview = ''; // tapping Workouts again goes back to its main screen
       ui.tab = d.tab; ui.swap = null; ui.sheet = false; ui.muscle = null; window.scrollTo(0, 0); break;
     case 'start':
-      ui.tab = 'plan'; ui.sheet = false; ui.muscle = null; ui.entryMenu = null;
+      ui.tab = 'today'; ui.reviewing = false; ui.sheet = false; ui.muscle = null; ui.entryMenu = null;
       if (p.session) { toast('Finish or discard your current workout first'); break; }
-      if (!Object.keys(p.baselines).length && !p.baselineDone && !p.logs.length && !ui.skippedBaseline) { ui.pendingStart = d.type; ui.draft = {}; ui.wview = 'baseline'; window.scrollTo(0, 0); break; }
+      if (!Object.keys(p.baselines).length && !p.baselineDone && !p.logs.length && !ui.skippedBaseline) { ui.tab = 'plan'; ui.backTab = 'today'; ui.pendingStart = d.type; ui.draft = {}; ui.wview = 'baseline'; window.scrollTo(0, 0); break; }
       ui.wview = '';
       startSession(p, d.type); window.scrollTo(0, 0); break;
     case 'practice':
       if (p.session) { toast('Finish or discard your current workout first'); break; }
-      ui.tab = 'plan'; ui.sheet = false; ui.muscle = null; ui.entryMenu = null; ui.wview = '';
+      ui.tab = 'today'; ui.reviewing = false; ui.sheet = false; ui.muscle = null; ui.entryMenu = null; ui.wview = '';
       startSession(p, d.type);
       p.session.practice = true;
       save(); window.scrollTo(0, 0);
       toast('Practice run: try anything, nothing will be saved');
       break;
+    case 'review': ui.reviewing = true; ui.entryMenu = null; stopRest(); window.scrollTo(0, 0); break;
+    case 'review-back': ui.reviewing = false; break;
+    case 'result': { const e = p.session.entries[d.ei]; e.result = NEXT_RESULT[e.result || 'hit']; save(); break; }
+    case 'save-review': saveReview(p); window.scrollTo(0, 0); break;
+    case 'live-here': p.session.now = +d.ei; p.session.nowAt = Date.now(); ui.entryMenu = null; save(); break;
+    case 'goto': ui.backTab = ui.tab; ui.tab = d.tab; ui.wview = d.v || ''; window.scrollTo(0, 0); break;
+    case 'back': ui.wview = ''; ui.tab = ui.backTab || 'profile'; window.scrollTo(0, 0); break;
     case 'end-practice':
-      p.session = null; ui.finishing = false; stopRest(); keepAwake(false); save();
+      p.session = null; ui.finishing = false; ui.reviewing = false; stopRest(); keepAwake(false); save();
       ui.tab = 'today';
       toast('Practice over. Nothing was saved');
       break;
@@ -3421,7 +3637,7 @@ document.addEventListener('submit', (ev) => {
       else if (bw) p.weights = p.weights.filter((x) => x.date !== dateStr()).concat({ date: dateStr(), w: bw });
       ui.wview = ''; ui.draft = {};
       const t = ui.pendingStart; ui.pendingStart = null;
-      if (t) startSession(p, t);
+      if (t) { startSession(p, t); ui.tab = 'today'; ui.reviewing = false; }
       save(); render(); window.scrollTo(0, 0);
       toast(t ? 'Weights set. Just tap ✓ or ✗ as you go' : 'Starting strength saved');
       return;
