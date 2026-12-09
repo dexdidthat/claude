@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '36';
+const BUILD = '37';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Show unexpected errors instead of failing silently, so a stuck button says
@@ -23,7 +23,8 @@ window.addEventListener('error', (ev) => {
 window.addEventListener('unhandledrejection', (ev) => { if (ev.reason && ev.reason.message) reportError(ev.reason, 'promise: '); });
 
 const STRICT_PULLUPS = 5; // fewer strict pull-ups than this: the plan uses the assisted machine
-const BLOCK_DAYS = 14; // the coach rotates accessory exercises every 2 weeks
+const BLOCK_DAYS = 14; // the coach rotates accessory exercises every 2 weeks by default
+const blockDays = (p) => (p.blockDays === 7 ? 7 : BLOCK_DAYS); // or every week, if the person picks that
 const AI_MODEL = 'claude-opus-5-5';
 
 // Training splits. Each day lists its main lifts (kept for progression) and
@@ -960,7 +961,8 @@ function weekScan(p) {
 function blockInfo(p) {
   const b = p.block;
   const day = daysBetween(b.start, dateStr());
-  return { ...b, week: Math.min(2, Math.floor(day / 7) + 1), next: addDays(b.start, BLOCK_DAYS), daysLeft: Math.max(0, BLOCK_DAYS - day) };
+  const len = blockDays(p);
+  return { ...b, week: Math.min(len / 7, Math.floor(day / 7) + 1), next: addDays(b.start, len), daysLeft: Math.max(0, len - day) };
 }
 const blockStyle = (n) => (n % 2 === 0 ? { label: 'Volume', note: 'Lighter weight, higher reps on accessories' } : { label: 'Strength', note: 'Heavier accessories in your normal rep ranges' });
 
@@ -973,9 +975,12 @@ function recentCoverage(p) {
   return out;
 }
 
+// Hard-to-learn moves only rotate in for people who said they have a lot of experience.
+const ADVANCED = new Set(['nordic curl', 'sissy squat', 'copenhagen plank']);
 function candidatesFor(p, day, slot) {
   const taken = new Set(p.templates[day].filter((s) => s !== slot).map((s) => keyOf(s.name)));
-  return LIBRARY.filter((l) => l.group === slot.group && !taken.has(keyOf(l.name)));
+  const pro = p.body && p.body.experience === 'exp';
+  return LIBRARY.filter((l) => l.group === slot.group && !taken.has(keyOf(l.name)) && (pro || !ADVANCED.has(keyOf(l.name))));
 }
 
 function primaryMuscle(slot) {
@@ -1196,7 +1201,7 @@ async function rotateBlock(p, reason) {
   const changed = applyPlan(p, plan, source);
   fitVolume(p);
   save();
-  if (reason !== 'first') toast(`New 2-week block: ${changed} exercise${changed === 1 ? '' : 's'} changed`);
+  if (reason !== 'first') toast(`Fresh exercises: ${changed} swapped in`);
   render();
 }
 
@@ -1207,7 +1212,7 @@ function ensureBlock(p) {
     save();
     return;
   }
-  if (!p.session && !ui.coachBusy && !ui.rotating && daysBetween(p.block.start, dateStr()) >= BLOCK_DAYS) {
+  if (!p.session && !ui.coachBusy && !ui.rotating && daysBetween(p.block.start, dateStr()) >= blockDays(p)) {
     ui.rotating = true; // run after this render finishes
     setTimeout(() => rotateBlock(p, 'auto').finally(() => { ui.rotating = false; }));
   }
@@ -2393,7 +2398,7 @@ function coachCard(p) {
       <span class="tiny muted">New exercises ${shortDate(b.next)}</span>
     </summary>
     <p class="small muted">${esc(b.note)}</p>
-    <div class="block-bar"><i style="--w:${Math.round(((BLOCK_DAYS - b.daysLeft) / BLOCK_DAYS) * 100)}%"></i></div>
+    <div class="block-bar"><i style="--w:${Math.round(((blockDays(p) - b.daysLeft) / blockDays(p)) * 100)}%"></i></div>
     <p class="tiny muted">Main lifts stay the same so you keep adding weight. The exercises around them change on <b>${shortDate(b.next)}</b>${b.daysLeft ? ` (${b.daysLeft} day${b.daysLeft === 1 ? '' : 's'})` : ''}. Lock any you want to keep.</p>
     ${b.changes && b.changes.length ? `<details class="changes"><summary class="small">What changed this block (${b.changes.length})</summary><ul>
       ${b.changes.map((c) => `<li><span class="tiny muted">${esc(dayLabel(c.day))}</span> ${c.from !== c.to ? `${esc(c.from)} → <b>${esc(c.to)}</b>` : `<b>${esc(c.to)}</b>`} · ${c.sets} sets${c.why ? `<br><span class="tiny muted">${esc(c.why)}</span>` : ''}</li>`).join('')}
@@ -2770,6 +2775,13 @@ function viewProfile(p) {
     <button data-action="goto" data-tab="plan" data-v="baseline"><span>Your bests (optional)</span><small>Know your maxes? Add them for sharper first weights</small></button>
   </nav>
 
+  <section class="sb-fresh-set">
+    <div class="sb-label" style="margin-top:0">Fresh exercises</div>
+    <p class="sb-note" style="margin:0 0 10px">The exercises around your main lifts swap to new variations so training never gets stale. Main lifts stay so you keep adding weight.</p>
+    <div class="sb-seg">${[[7, 'EVERY WEEK'], [14, 'EVERY 2 WEEKS']].map(([n, l]) => `<button type="button" class="${blockDays(p) === n ? 'on' : ''}" data-action="block-days" data-val="${n}">${l}</button>`).join('')}</div>
+    <p class="sb-note">Next swap ${shortDate(blockInfo(p).next)}. <button class="link" data-action="rotate-now" ${p.session ? 'disabled' : ''}>Swap them now</button></p>
+  </section>
+
   <details class="panel fold" data-fold="about"${ui.folds['about'] ? ' open' : ''}><summary>About you</summary><div class="stack fold-body">
     <div><label class="field"><span>Main goal</span></label>
       <div class="seg wrap">${Object.entries(GOALS).map(([k, g]) => `<button class="${b.goal === k ? 'on' : ''}" data-action="goal" data-val="${k}">${g.label}</button>`).join('')}</div></div>
@@ -2850,6 +2862,21 @@ function prChase(p, type) {
   return pick;
 }
 
+// Exercises swapped in at the start of this block, by day.
+function freshNames(p) {
+  const ch = (p.block && p.block.changes) || [];
+  return new Set(ch.filter((c) => c.from !== c.to).map((c) => keyOf(c.to)));
+}
+function freshLine(p) {
+  if (!p.block) return '';
+  const b = blockInfo(p);
+  const fresh = [...freshNames(p)];
+  const recent = daysBetween(b.start, dateStr()) < 7 && fresh.length;
+  return `<div class="sb-fresh"><span class="sb-tag ${recent ? 'hit' : 'skip'}">${recent ? 'NEW' : 'FRESH'}</span><span>${recent
+    ? `${fresh.length} new exercise${fresh.length === 1 ? '' : 's'} this ${blockDays(p) === 7 ? 'week' : 'block'}`
+    : `New exercises ${b.daysLeft <= 1 ? 'tomorrow' : `in ${b.daysLeft} days`}. Main lifts stay so you keep adding weight`}</span></div>`;
+}
+
 function sbWeek(p) {
   return `<div class="sb-week">${weekDays(p).map((d) => `<div class="sb-day ${d.state} ${d.today ? 'today' : ''}" aria-label="${DAYS[d.dow]}: ${d.type ? esc(dayLabel(d.type)) : 'rest'}${d.state === 'done' ? ', done' : ''}"><b>${DAYS[d.dow][0]}</b><i></i></div>`).join('')}</div>`;
 }
@@ -2878,6 +2905,7 @@ function sbHome(p) {
     <p class="sb-note">${chase.pct >= 1 ? 'Hit this and it’s a new personal best' : `${Math.round(chase.pct * 100)}% of the way to a new best`}</p>`
     : `<div class="sb-label">Records</div><p class="sb-note">${p.logs.length ? `No records yet for ${esc(dayLabel(t.state === 'train' ? t.type : nextType(p)))}. This one sets them, and next time you chase them.` : 'Your first workout sets your records. Then you chase them.'}</p>`}
 
+    ${freshLine(p)}
     <div class="sb-grid3">
       <div class="sb-tile"><b>${countPRs(p)}</b><span>PRs</span></div>
       <div class="sb-tile"><b>${p.logs.length}</b><span>Workouts</span></div>
@@ -2919,6 +2947,7 @@ function sbLoad(e, p) {
 function sbLive(p) {
   const s = p.session;
   const now = liveNow(p);
+  const fresh = daysBetween(p.block ? p.block.start : dateStr(), dateStr()) < blockDays(p) ? freshNames(p) : new Set();
   return `
   <section class="sb-live">
     ${s.practice ? '<div class="practice-banner"><span><b>Practice run</b> · nothing will be saved</span><button class="link" data-action="end-practice">End</button></div>' : ''}
@@ -2932,7 +2961,7 @@ function sbLive(p) {
         return `<li class="${ei === now ? 'now' : ''} ${open ? 'open' : ''}">
           <button class="sb-row" data-action="entry-menu" data-ei="${ei}" aria-expanded="${open}">
             <span class="sb-num">${ei + 1}</span>
-            <span class="sb-name"><b>${esc(e.name)}</b><small>${e.sets.length} sets · rest ${Math.round(restFor(p, e) / 60 * 10) / 10} min</small></span>
+            <span class="sb-name"><b>${esc(e.name)}${fresh.has(keyOf(e.name)) ? ' <span class="sb-new">NEW</span>' : ''}</b><small>${e.sets.length} sets · rest ${Math.round(restFor(p, e) / 60 * 10) / 10} min</small></span>
             <span class="sb-load"><b>${esc(l.big)}</b>${l.small ? `<small>${esc(l.small)}</small>` : ''}</span>
           </button>
           ${open ? `<div class="sb-more">
@@ -3530,8 +3559,9 @@ document.addEventListener('click', (ev) => {
     case 'rm-ex':
       confirmThen({ title: `Remove ${tpl[d.i].name}?`, body: `It comes off ${dayLabel(ui.planDay)}. Your history for it is kept.`, ok: 'Remove', danger: true }, () => { tpl.splice(d.i, 1); save(); });
       return;
+    case 'block-days': p.blockDays = +d.val; save(); toast(+d.val === 7 ? 'New exercises every week' : 'New exercises every 2 weeks'); break;
     case 'rotate-now':
-      ask({ title: 'Start a new block now?', body: 'Exercises that rotate will change. Main lifts and locked exercises stay.', ok: 'New block' })
+      ask({ title: 'Swap in fresh exercises now?', body: 'The exercises around your main lifts change to new variations. Main lifts and locked exercises stay.', ok: 'Swap them' })
         .then((ok) => { if (ok) rotateBlock(p, 'manual'); });
       return;
 
