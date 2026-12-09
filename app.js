@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '38';
+const BUILD = '39';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Show unexpected errors instead of failing silently, so a stuck button says
@@ -2055,11 +2055,7 @@ document.addEventListener('visibilitychange', () => {
 setInterval(() => {
   const p = P();
   const el = document.getElementById('sessionClock');
-  if (el && p && p.session && !p.session.editing) {
-    el.textContent = elapsed(p.session);
-    const n = liveNow(p);
-    if (ui.tab === 'today' && !ui.reviewing && n !== ui.lastNow && !document.activeElement.matches('input, select, textarea')) { ui.lastNow = n; render(); }
-  }
+  if (el && p && p.session && !p.session.editing) el.textContent = elapsed(p.session);
 }, 1000);
 
 
@@ -2926,18 +2922,6 @@ function sbHome(p) {
   </section>`;
 }
 
-// Which exercise you're probably on, from the clock (or the one you tapped).
-function liveNow(p) {
-  const s = p.session;
-  let t = (Date.now() - (s.nowAt || s.startedAt)) / 1000;
-  for (let i = s.now || 0; i < s.entries.length; i++) {
-    const e = s.entries[i];
-    t -= e.sets.length * (restFor(p, e) + 45);
-    if (t < 0) return i;
-  }
-  return s.entries.length - 1;
-}
-
 function sbLoad(e, p) {
   const w = num(e.sets[0] && e.sets[0].w) || 0;
   const r = e.sets[0] ? e.sets[0].target : '';
@@ -2947,19 +2931,18 @@ function sbLoad(e, p) {
 
 function sbLive(p) {
   const s = p.session;
-  const now = liveNow(p);
   const fresh = daysBetween(p.block ? p.block.start : dateStr(), dateStr()) < blockDays(p) ? freshNames(p) : new Set();
   return `
   <section class="sb-live">
     ${s.practice ? '<div class="practice-banner"><span><b>Practice run</b> · nothing will be saved</span><button class="link" data-action="end-practice">End</button></div>' : ''}
     <div class="sb-livehead"><span class="sb-day-name">${esc(dayLabel(s.type).toUpperCase())}</span><b id="sessionClock">${elapsed(s)}</b></div>
-    <p class="sb-note">Nothing to tap. Just follow the list. Tap an exercise only to swap it.</p>
+    <p class="sb-note">Nothing to tap. Tap an exercise only to swap it or change its sets.</p>
     <ol class="sb-list">
       ${s.entries.map((e, ei) => {
         const l = sbLoad(e, p);
         const open = ui.entryMenu === ei;
         const swaps = ui.swapEntry === ei ? LIBRARY.filter((x) => x.group === e.group && keyOf(x.name) !== keyOf(e.name) && !(p.unavailable || []).includes(keyOf(x.name))) : [];
-        return `<li class="${ei === now ? 'now' : ''} ${open ? 'open' : ''}">
+        return `<li class="${open ? 'open' : ''}">
           <button class="sb-row" data-action="entry-menu" data-ei="${ei}" aria-expanded="${open}">
             <span class="sb-num">${ei + 1}</span>
             <span class="sb-name"><b>${esc(e.name)}${fresh.has(keyOf(e.name)) ? ' <span class="sb-new">NEW</span>' : ''}</b><small>${e.sets.length} sets · rest ${Math.round(restFor(p, e) / 60 * 10) / 10} min</small></span>
@@ -2969,7 +2952,6 @@ function sbLive(p) {
             ${e.advice ? `<p><b>${esc(e.advice.title)}</b> ${esc(e.advice.note)}</p>` : ''}
             ${e.planNote ? `<p>${esc(e.planNote)}</p>` : ''}
             <div class="sb-chips">
-              <button class="sb-chip" data-action="live-here" data-ei="${ei}">I'm on this one</button>
               ${e.group !== 'custom' ? `<button class="sb-chip" data-action="swap-entry" data-ei="${ei}">Swap for today</button>` : ''}
               <button class="sb-chip" data-action="add-set" data-ei="${ei}">+ Set</button>
               ${e.sets.length > 1 ? `<button class="sb-chip" data-action="rm-set" data-ei="${ei}">− Set</button>` : ''}
@@ -3363,7 +3345,6 @@ document.addEventListener('click', (ev) => {
     case 'review-back': ui.reviewing = false; break;
     case 'result': { const e = p.session.entries[d.ei]; e.result = NEXT_RESULT[e.result || 'hit']; ui.flipEi = +d.ei; setTimeout(() => { ui.flipEi = null; }, 0); save(); break; }
     case 'save-review': saveReview(p); window.scrollTo(0, 0); break;
-    case 'live-here': p.session.now = +d.ei; p.session.nowAt = Date.now(); ui.entryMenu = null; save(); break;
     case 'goto': ui.backTab = ui.tab; ui.tab = d.tab; ui.wview = d.v || ''; window.scrollTo(0, 0); break;
     case 'back': ui.wview = ''; ui.tab = ui.backTab || 'profile'; window.scrollTo(0, 0); break;
     case 'end-practice':

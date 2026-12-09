@@ -911,8 +911,7 @@ h1, h2.big { font-family: var(--display); font-weight: 400; letter-spacing: .01e
 .sb-list li { border-bottom: 1px solid #1E1E1E; }
 .sb-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 12px 0; border: 0; background: none; text-align: left; cursor: pointer; }
 .sb-num { flex: none; width: 30px; font-family: var(--display); font-size: 22px; color: #4A4A4A; }
-.sb-list li.now .sb-num, .sb-num.top { color: var(--accent); }
-.sb-list li.now .sb-name b { color: var(--accent); }
+.sb-num.top { color: var(--accent); }
 .sb-name { flex: 1; min-width: 0; }
 .sb-name b { display: block; font-size: 17px; font-weight: 600; }
 .sb-name small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
