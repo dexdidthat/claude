@@ -997,3 +997,6 @@ button:active:not(:disabled) { transform: scale(.95); transition-duration: .06s;
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.sb-switch { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; font-size: 14px; color: var(--muted); }
+.sb-switch .sb-chip { font-family: var(--display); font-size: 16px; letter-spacing: .04em; color: var(--text); }

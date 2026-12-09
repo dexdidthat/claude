@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '35';
+const BUILD = '36';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Show unexpected errors instead of failing silently, so a stuck button says
@@ -862,6 +862,7 @@ function bestE1rm(p, name, excludeLogId = null) {
 const rotation = (p) => SPLITS[p.split].days;
 function nextType(p) {
   const rot = rotation(p);
+  if (p.nextOverride && rot.includes(p.nextOverride)) return p.nextOverride; // picked on Home for today
   const logs = sortedLogs(p).filter((l) => rot.includes(l.type));
   if (!logs.length) return rot[0];
   return rot[(rot.indexOf(logs[logs.length - 1].type) + 1) % rot.length];
@@ -2005,6 +2006,7 @@ function finishSession(p, force = false) {
   const log = { id: s.id, date: s.date, type: s.type, entries, prs, ...(duration ? { duration } : {}) };
   const prevSame = sortedLogs(p).filter((l) => l.type === s.type && l.id !== s.id && l.date <= s.date).slice(-1)[0];
   p.logs = p.logs.filter((l) => l.id !== s.id).concat(log);
+  if (!s.editing) delete p.nextOverride; // the rotation carries on from what was actually done
   if (log.date < p.createdAt) p.createdAt = log.date; // a backdated workout moves the start date back
   const allSets = entries.flatMap((e) => e.sets);
   const volume = entries.filter((e) => !isAssisted(e.name)).flatMap((e) => e.sets).reduce((v, x) => v + x.w * x.r, 0);
@@ -2889,6 +2891,7 @@ function sbHome(p) {
       ${cardio.length
         ? `<p class="sb-note center">Cardio done: ${esc(cardio.map(cardioLabel).join(', '))}</p>`
         : `<button class="sb-btn ${t.state === 'train' ? 'quiet' : ''}" data-action="cardio-add" data-date="${dateStr()}" data-kind="${last.kind}" data-min="${last.min}">LOG ${esc(cardioLabel(last).toUpperCase())}</button>`}
+      ${t.state === 'train' && rotation(p).length > 1 ? `<div class="sb-switch"><span>Not doing ${esc(dayLabel(t.type))} today?</span>${rotation(p).filter((x) => x !== t.type).map((x) => `<button class="sb-chip" data-action="switch-day" data-type="${x}">${esc(dayLabel(x).toUpperCase())}</button>`).join('')}</div>` : ''}
       ${t.state === 'train' ? `<button class="link sb-link" data-action="practice" data-type="${t.type}">Practice run (nothing saves)</button>` : ''}
     </div>
   </section>`;
@@ -3321,6 +3324,7 @@ document.addEventListener('click', (ev) => {
       save(); window.scrollTo(0, 0);
       toast('Practice run: try anything, nothing will be saved');
       break;
+    case 'switch-day': p.nextOverride = d.type; save(); toast(`Today is ${dayLabel(d.type)}. The rotation carries on from there.`); break;
     case 'review': ui.reviewing = true; ui.entryMenu = null; stopRest(); window.scrollTo(0, 0); break;
     case 'review-back': ui.reviewing = false; break;
     case 'result': { const e = p.session.entries[d.ei]; e.result = NEXT_RESULT[e.result || 'hit']; ui.flipEi = +d.ei; setTimeout(() => { ui.flipEi = null; }, 0); save(); break; }
