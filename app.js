@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '37';
+const BUILD = '38';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Show unexpected errors instead of failing silently, so a stuck button says
@@ -205,7 +205,7 @@ const LIBRARY = [
   ...G('biceps', 'Biceps', ['Barbell Curl', 'Dumbbell Curl', 'Cable Curl', 'Incline Dumbbell Curl', 'EZ-Bar Curl']),
   ...G('brachialis', 'Biceps', ['Hammer Curl', 'Preacher Curl', 'Cross-Body Hammer Curl', 'Reverse Curl']),
   ...G('squat', 'Legs', ['Back Squat', 'Hack Squat', 'Front Squat', 'Smith Machine Squat'], { compound: true, lower: true }),
-  ...G('hinge', 'Legs', ['Romanian Deadlift', 'Deadlift', 'Stiff-Leg Deadlift', 'Dumbbell RDL'], { compound: true, lower: true }),
+  ...G('hinge', 'Legs', ['Romanian Deadlift', 'Deadlift', 'Stiff-Leg Deadlift', 'Dumbbell RDL', 'Smith Machine RDL', 'Cable Pull-Through'], { compound: true, lower: true }),
   ...G('glute', 'Legs', ['Hip Thrust', 'Glute Bridge', 'Cable Kickback'], { lower: true }),
   ...G('quad-2', 'Legs', ['Leg Press', 'Bulgarian Split Squat', 'Walking Lunge', 'Step-Up', 'Goblet Squat'], { compound: true, lower: true }),
   ...G('hamstring', 'Legs', ['Lying Leg Curl', 'Seated Leg Curl', 'Nordic Curl']),
@@ -244,7 +244,7 @@ const ESTIMATES = {
   'Incline Dumbbell Curl': ['db', 'Barbell Row', 0.15], 'EZ-Bar Curl': ['barbell', 'Barbell Row', 0.42],
   'Hammer Curl': ['db', 'Barbell Row', 0.21], 'Preacher Curl': ['machine', 'Barbell Row', 0.33], 'Cross-Body Hammer Curl': ['db', 'Barbell Row', 0.19], 'Reverse Curl': ['barbell', 'Barbell Row', 0.3],
   'Back Squat': ['barbell', 'Back Squat', 1], 'Hack Squat': ['machine', 'Back Squat', 1.05], 'Front Squat': ['barbell', 'Back Squat', 0.8], 'Smith Machine Squat': ['machine', 'Back Squat', 0.95],
-  'Romanian Deadlift': ['barbell', 'Romanian Deadlift', 1], Deadlift: ['barbell', 'Romanian Deadlift', 1.2], 'Stiff-Leg Deadlift': ['barbell', 'Romanian Deadlift', 0.95], 'Dumbbell RDL': ['db', 'Romanian Deadlift', 0.4],
+  'Romanian Deadlift': ['barbell', 'Romanian Deadlift', 1], Deadlift: ['barbell', 'Romanian Deadlift', 1.2], 'Stiff-Leg Deadlift': ['barbell', 'Romanian Deadlift', 0.95], 'Dumbbell RDL': ['db', 'Romanian Deadlift', 0.4], 'Smith Machine RDL': ['machine', 'Romanian Deadlift', 0.9], 'Cable Pull-Through': ['cable', 'Romanian Deadlift', 0.35],
   'Hip Thrust': ['barbell', 'Back Squat', 1.1], 'Glute Bridge': ['barbell', 'Back Squat', 0.9], 'Cable Kickback': ['cable', 'Back Squat', 0.1],
   'Leg Press': ['machine', 'Back Squat', 1.8], 'Bulgarian Split Squat': ['db', 'Back Squat', 0.22], 'Walking Lunge': ['db', 'Back Squat', 0.22],
   'Step-Up': ['db', 'Back Squat', 0.2], 'Goblet Squat': ['db', 'Back Squat', 0.35],
@@ -732,7 +732,7 @@ function suggestAssisted(p, ex) {
     const r = Math.round((ex.repMin + ex.repMax) / 2);
     return {
       action: 'start', weight: a, reps: repsFor(r), calibrate: true, estimated: true, title: `Start with ${fmtW(a, p)} assist`,
-      note: `Set the machine to ${fmtW(a, p)} and do full, controlled reps, all the way down. After set 1, tell me if it felt light or heavy. Less help over time means you're getting stronger.`,
+      note: `Set the machine to ${fmtW(a, p)} and do full, controlled reps, all the way down. Too easy or too hard? Mark it EASY or SHORT at the end. Less help over time means you're getting stronger.`,
     };
   }
   const loads = h.map((x) => ({ ...x, sets: x.sets.map((y) => ({ ...y, w: Math.max(0, bw - y.w) })) }));
@@ -774,12 +774,12 @@ function suggestCore(p, ex, h, W) {
       action: 'start', weight: st.weight, reps: repsFor(mid), calibrate: true, estimated: st.estimated,
       title: `Start at ${W(st.weight)}`,
       note: st.source === 'body weight'
-        ? 'A safe guess from your body weight and experience. After set 1, tell me if it felt light or heavy and I’ll fix the rest.'
+        ? 'A safe guess from your body weight and experience. Too light or too heavy? Mark it EASY or SHORT at the end and next time adjusts.'
         : st.source
           ? keyOf(st.source) === keyOf(ex.name)
-            ? 'From your best on this lift, with a couple of reps left in the tank. After set 1, tell me if it felt light or heavy.'
-            : `A safe first guess for this exercise, scaled from your ${st.source.toLowerCase()} strength. After set 1, tell me if it felt light or heavy and I’ll fix the rest.`
-          : 'A light, safe starting weight. After set 1, tell me if it felt light or heavy and I’ll fix the rest.',
+            ? 'From your best on this lift, with a couple of reps left in the tank. Too light or too heavy? Mark it EASY or SHORT at the end.'
+            : `A safe first guess for this exercise, scaled from your ${st.source.toLowerCase()} strength. Too light or too heavy? Mark it EASY or SHORT at the end and next time adjusts.`
+          : 'A light, safe starting weight. Too light or too heavy? Mark it EASY or SHORT at the end and next time adjusts.',
     };
   }
 
@@ -980,7 +980,8 @@ const ADVANCED = new Set(['nordic curl', 'sissy squat', 'copenhagen plank']);
 function candidatesFor(p, day, slot) {
   const taken = new Set(p.templates[day].filter((s) => s !== slot).map((s) => keyOf(s.name)));
   const pro = p.body && p.body.experience === 'exp';
-  return LIBRARY.filter((l) => l.group === slot.group && !taken.has(keyOf(l.name)) && (pro || !ADVANCED.has(keyOf(l.name))));
+  const missing = new Set(p.unavailable || []);
+  return LIBRARY.filter((l) => l.group === slot.group && !taken.has(keyOf(l.name)) && !missing.has(keyOf(l.name)) && (pro || !ADVANCED.has(keyOf(l.name))));
 }
 
 function primaryMuscle(slot) {
@@ -2957,7 +2958,7 @@ function sbLive(p) {
       ${s.entries.map((e, ei) => {
         const l = sbLoad(e, p);
         const open = ui.entryMenu === ei;
-        const swaps = ui.swapEntry === ei ? LIBRARY.filter((x) => x.group === e.group && keyOf(x.name) !== keyOf(e.name)) : [];
+        const swaps = ui.swapEntry === ei ? LIBRARY.filter((x) => x.group === e.group && keyOf(x.name) !== keyOf(e.name) && !(p.unavailable || []).includes(keyOf(x.name))) : [];
         return `<li class="${ei === now ? 'now' : ''} ${open ? 'open' : ''}">
           <button class="sb-row" data-action="entry-menu" data-ei="${ei}" aria-expanded="${open}">
             <span class="sb-num">${ei + 1}</span>
@@ -2973,7 +2974,11 @@ function sbLive(p) {
               <button class="sb-chip" data-action="add-set" data-ei="${ei}">+ Set</button>
               ${e.sets.length > 1 ? `<button class="sb-chip" data-action="rm-set" data-ei="${ei}">− Set</button>` : ''}
             </div>
-            ${swaps.length ? `<div class="sb-chips">${swaps.map((x) => `<button class="sb-chip" data-action="do-swap-entry" data-ei="${ei}" data-name="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div>` : ''}
+            ${swaps.length ? `<div class="sb-swap">
+              <button class="sb-check ${ui.swapKeep ? 'on' : ''}" data-action="swap-keep" aria-pressed="${!!ui.swapKeep}"><i></i>My gym doesn't have ${esc(e.name)}. Replace it in my plan</button>
+              <p>${ui.swapKeep ? 'Pick what to use from now on:' : 'Pick a replacement for today:'}</p>
+              <div class="sb-chips">${swaps.map((x) => `<button class="sb-chip pick" data-action="do-swap-entry" data-ei="${ei}" data-name="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div>
+            </div>` : ''}
           </div>` : ''}
         </li>`;
       }).join('')}
@@ -3466,7 +3471,8 @@ document.addEventListener('click', (ev) => {
     }
     case 'open-entry': p.session.open = p.session.open === +d.ei ? null : +d.ei; ui.swapEntry = null; save(); break;
     case 'entry-menu': ui.entryMenu = ui.entryMenu === +d.ei ? null : +d.ei; ui.swapEntry = null; break;
-    case 'swap-entry': ui.swapEntry = ui.swapEntry === +d.ei ? null : +d.ei; ui.entryMenu = null; break;
+    case 'swap-entry': ui.swapEntry = ui.swapEntry === +d.ei ? null : +d.ei; ui.entryMenu = +d.ei; ui.swapKeep = false; break;
+    case 'swap-keep': ui.swapKeep = !ui.swapKeep; break;
     case 'do-swap-entry': {
       const s = p.session;
       const old = s.entries[d.ei];
@@ -3474,8 +3480,16 @@ document.addEventListener('click', (ev) => {
       const fresh = makeEntry(p, { id: old.exId, name: d.name, role: old.role, group: lib ? lib.group : old.group, sets: old.sets.length, repMin: old.repMin, repMax: old.repMax, inc: defaultInc(p.units, lib) });
       fresh.sets.forEach((x, i) => { if (old.sets[i] && old.sets[i].done) Object.assign(x, old.sets[i]); });
       s.entries[d.ei] = fresh;
-      ui.swapEntry = null;
-      save(); toast(`Swapped in ${d.name} for today`); break;
+      if (ui.swapKeep) {
+        // the gym doesn't have it: change the plan too, and never rotate it back in
+        p.unavailable = [...new Set([...(p.unavailable || []), keyOf(old.name)])];
+        for (const t of Object.values(p.templates)) for (const slot of t) {
+          if (keyOf(slot.name) === keyOf(old.name)) Object.assign(slot, { name: d.name, group: lib ? lib.group : slot.group, inc: defaultInc(p.units, lib) });
+        }
+      }
+      toast(ui.swapKeep ? `${d.name} replaces ${old.name} in your plan` : `Swapped in ${d.name} for today`);
+      ui.swapEntry = null; ui.entryMenu = null; ui.swapKeep = false;
+      save(); break;
     }
     case 'note-entry': {
       if (p.session.practice) { ui.entryMenu = null; toast('Notes are off in a practice run'); break; }

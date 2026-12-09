@@ -1007,3 +1007,10 @@ button:active:not(:disabled) { transform: scale(.95); transition-duration: .06s;
 .sb-fresh-set { margin: 0 0 18px; padding: 16px; border-radius: 14px; background: var(--surface); }
 .sb-fresh-set .sb-seg button { font-size: 18px; min-height: 52px; }
 .sb-fresh-set .link { font-size: 14px; }
+
+.sb-swap { margin: 4px 0 8px; padding: 12px; border-radius: 12px; background: #111; border: 1px solid #262626; }
+.sb-swap p { margin: 10px 0 8px !important; font-size: 13px !important; color: var(--muted) !important; }
+.sb-check { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; text-align: left; font-size: 14px; color: var(--text); cursor: pointer; }
+.sb-check i { flex: none; width: 22px; height: 22px; border-radius: 6px; border: 2px solid #4A4A4A; }
+.sb-check.on i { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 4px #111; }
+.sb-chip.pick { border-color: rgba(255, 214, 10, .45); }
