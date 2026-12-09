@@ -1290,6 +1290,7 @@ function makePlaque(p) {
 
 function buildOffice(projects) {
   PROJECTS = projects;
+  Staff.setFloor(projects);
   const nDesks = Math.max(4, Math.ceil((PROJECTS.length + 1) / 4) * 4);
   const nPods = nDesks / 4;
   const cols = nPods <= 3 ? nPods : nPods === 4 ? 2 : 3;
@@ -2216,7 +2217,7 @@ function noiseHit(dur, hz, vol, dest) {
 function keyClick(vol, pan) {
   const ctx = A.ctx, t = ctx.currentTime;
   const s = ctx.createBufferSource(); s.buffer = A.white;
-  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800 + Math.random() * 2600; f.Q.value = 1.1;
+  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500 + Math.random() * 1700; f.Q.value = 1.1;
   const g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + 0.002);
@@ -3029,7 +3030,7 @@ function endTalk() {
 }
 function greeting(p) {
   const L = Staff.lines();
-  if (L.talk) return `Hey. I'm ${p.worker}, I keep ${p.name} going. Ask me anything about it, or tell me what you want changed and I'll put it to work.`;
+  if (L.talk) return `Hey. I'm ${p.worker}, I keep ${p.name} going. Ask me what I'm working on, or anything else at all.`;
   if (L.orders) return `Hey, I'm ${p.worker}. The phone lines are down here, so I can't chat, but tell me what to change and I'll take it as an order.`;
   return `Hey, I'm ${p.worker}. Open this office inside Claude and we can talk properly.`;
 }
@@ -3473,7 +3474,7 @@ function animateWorker(rec, t, dt) {
         w.head.getWorldPosition(tmp);
         tmp.sub(camera.position);
         const d2 = tmp.lengthSq();
-        const vol = 0.55 / (1 + d2 * 0.3);
+        const vol = 0.3 / (1 + d2 * 0.3);
         if (vol > 0.008) {
           tmp.applyQuaternion(camInv);
           keyClick(vol, clamp(tmp.x / Math.sqrt(d2 + 0.01), -1, 1) * 0.8);
