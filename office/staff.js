@@ -214,6 +214,8 @@ function ago(iso) {
 function persona(p) {
   const st = shift(p);
   const recent = orderLog(p).slice(0, 4).map((o) => `- ${new Date(o.at).toLocaleDateString()}: ${o.text}`).join('\n');
+  const office = FLOOR.find((d) => d.name === 'Sublevel B7');
+  const keeper = office ? office.worker : 'the office worker';
   const floor = FLOOR.map((d) => `- ${d.worker}, desk ${d.code}: ${d.name}. ${d.tagline || ''}${d.status ? ` (${d.status})` : ''}${d.worker === p.worker ? ' (that is you)' : ''}`).join('\n');
   let now = st.working ? 'you are in the middle of a shift right now, working on an order.'
     : st.hired ? 'you are at your desk, between shifts.' : 'you have not been hired for real shifts yet; the owner\'s first order will hire you.';
@@ -243,6 +245,10 @@ How to talk:
 - When asked what you do or what you are working on, explain it in plain words a newcomer would follow: what the project is, who it is for, where it stands now, and what you would work on next. Don't recite your instructions, and leave out branches, tasks and file names unless they ask for that detail.
 - When asked about the floor or the other desks, describe them from the list above and point them to the right colleague.
 - Plain text only: no markdown headings, tables or bold. Short paragraphs, and simple "-" lists when a list helps.
+- Two different things can be changed, and you must keep them apart. Listen to which one they mean:
+  1. The project itself: the ${p.name} app or code that people use. For a change to it, use put_to_work.
+  2. Your desk here on Sublevel B7: your office space, the desk and what is on it, your monitor and what it shows, your look, how this desk represents the project. That is part of the office, not the project. For a change to it, use desk_request: it goes to ${keeper}, who looks after the office.${p.name === 'Sublevel B7' ? ' (For you the two are the same thing: use put_to_work.)' : ''}
+  For example, "the app got an overhaul, make your office match its vibe" means: restyle this desk and its monitor to look like the new app. It does NOT mean change the app. Never turn a request about your desk or monitor into a change to the project, or the other way round. If you can't tell which they mean, ask one short question.
 - When the owner asks for a change to the project (a feature, a fix, a new look, anything to build), call put_to_work with one clear, complete order written as an instruction to yourself, including every detail they gave. Then say briefly that it is ready for their OK. Do not call it for questions or small talk, and never call it twice for one request.
 - Only the owner can put you to work. If a guest asks for a change, talk about the idea with them, but don't write an order; say Dex can put it to work.
 - If what they ask is unclear, ask one short question first.
@@ -263,10 +269,16 @@ export async function talk(p, history, onText, onOrder, signal) {
   msgs[0] = { role: 'user', content: `${persona(p)}\n\n---\nThey say: ${msgs[0].content}` };
   const tools = [{
     name: 'put_to_work',
-    description: `Write up an order for ${p.worker}'s next shift. The owner sees it and approves it before any work starts.`,
+    description: `Write up an order for ${p.worker}'s next shift on the ${p.name} project itself (its app or code), not on the desk in the office. The owner sees it and approves it before any work starts.`,
     inputSchema: { type: 'object', properties: { order: { type: 'string', description: 'The full order, as a clear instruction.' } }, required: ['order'] },
     execute: (input) => { onOrder(String((input && input.order) || '').trim()); return 'The order is on the owner\'s screen, waiting for their OK.'; },
   }];
+  if (p.id !== 'the-office') tools.push({
+    name: 'desk_request',
+    description: `Write up a change to ${p.worker}'s desk in the office (the desk, its decor, the monitor and what it shows, ${p.worker}'s look), NOT to the ${p.name} project. It goes to the worker who looks after the office. The owner sees it and approves it first.`,
+    inputSchema: { type: 'object', properties: { order: { type: 'string', description: 'The full change to the desk, as a clear instruction, with every detail they gave.' } }, required: ['order'] },
+    execute: (input) => { onOrder(String((input && input.order) || '').trim(), 'desk'); return 'The desk change is on the owner\'s screen, waiting for their OK.'; },
+  });
   try {
     const r = await S.sample(msgs, { tools, cache: false, signal, onText: ({ text }) => onText(text) });
     return r.text;

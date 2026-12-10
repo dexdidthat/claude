@@ -659,6 +659,24 @@ drawClock();
 
 /* ------------------------------------------------------------------ monitor screens */
 
+// Desks whose project has its own look (Muscle Man's black-and-yellow scoreboard) swap the
+// office's green monitor ink for neutral greys, and the office green accent for the project's.
+const tintCache = new Map();
+function tint(p, hex) {
+  if (!p || p.screen !== 'scoreboard') return hex;
+  const k = p.color + hex;
+  if (tintCache.has(k)) return tintCache.get(k);
+  const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  let out = hex;
+  if (hex.toLowerCase() === '#3cf08f') out = p.color;
+  else if (g > r + 6 && g >= b - 10) {
+    const l = Math.round(0.3 * r + 0.59 * g + 0.11 * b);
+    out = '#' + [l, l, Math.round(l * 0.97)].map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+  tintCache.set(k, out);
+  return out;
+}
+
 class Screen {
   constructor(p) {
     this.p = p;
@@ -686,6 +704,7 @@ class Screen {
     this.grid = Array.from({ length: 40 }, () => ({ v: Math.floor(rnd() * 10), heat: 0 }));
     this.words = [];
     this.frame = 0;
+    this.sb = { day: Math.floor(rnd() * 3), row: 0, done: 0, secs: Math.floor(rnd() * 1500), pr: -9 };
     this.dirty = true;
     this.last = 0;
     if (!p) this.drawVacant();
@@ -712,13 +731,21 @@ class Screen {
       c.heat = 1;
     } else if (mode === 'video') {
       if (rnd() < 0.25) this.frame = (this.frame + 1) % 6;
+    } else if (mode === 'scoreboard') {
+      const sb = this.sb;
+      sb.secs += 1 + Math.floor(rnd() * 3);
+      if (rnd() < 0.05) {
+        sb.done++;
+        if (sb.done >= 4) { sb.done = 0; sb.day = (sb.day + 1) % 3; }
+        if (rnd() < 0.3) sb.pr = 0;
+      }
     }
     this.dirty = true;
   }
   drawVacant() {
     const g = this.g;
-    g.fillStyle = '#0d1110'; g.fillRect(0, 0, 320, 240);
-    g.fillStyle = '#2b3531'; g.font = 'bold 22px "Archivo Narrow", sans-serif'; g.textAlign = 'center';
+    g.fillStyle = tint(this.p, '#0d1110'); g.fillRect(0, 0, 320, 240);
+    g.fillStyle = tint(this.p, '#2b3531'); g.font = 'bold 22px "Archivo Narrow", sans-serif'; g.textAlign = 'center';
     g.fillText('OPEN SEAT', 160, 118);
     g.font = '14px ui-monospace, monospace'; g.fillText('projects.js', 160, 144);
     this.tex.needsUpdate = true;
@@ -740,7 +767,7 @@ class Screen {
   }
   drawSlide(t) {
     const g = this.g, p = this.p, im = this.imgs[this.slide];
-    g.fillStyle = '#040605'; g.fillRect(0, 0, 320, 240);
+    g.fillStyle = tint(this.p, '#040605'); g.fillRect(0, 0, 320, 240);
     const top = 26, H = 240 - top - 16;
     const age = t - this.switchT;
     const tall = im.naturalHeight > im.naturalWidth;
@@ -770,7 +797,7 @@ class Screen {
     }
     g.restore();
     g.fillStyle = p.color; g.fillRect(0, 0, 320, 26);
-    g.fillStyle = '#0b0d0c'; g.font = 'bold 15px "Archivo Narrow", sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.fillStyle = tint(this.p, '#0b0d0c'); g.font = 'bold 15px "Archivo Narrow", sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
     g.fillText(`${p.code}  ${p.name.toUpperCase()}`, 10, 14);
     g.textAlign = 'right'; g.fillText(`LIVE ${this.slide + 1}/${this.imgs.length}`, 310, 14);
     g.textAlign = 'left'; g.textBaseline = 'alphabetic';
@@ -789,8 +816,8 @@ class Screen {
     g.fillStyle = 'rgba(4,8,6,0.88)'; g.fillRect(0, 206, 320, 34);
     g.fillStyle = this.p.color; g.fillRect(0, 206, 320, 2);
     g.textBaseline = 'middle'; g.textAlign = 'left';
-    g.fillStyle = on ? this.p.color : '#3a5a4a'; g.beginPath(); g.arc(12, 223, 4.5, 0, 7); g.fill();
-    g.fillStyle = '#e6f5ec'; g.font = 'bold 12px "Archivo Narrow", sans-serif';
+    g.fillStyle = on ? this.p.color : tint(this.p, '#3a5a4a'); g.beginPath(); g.arc(12, 223, 4.5, 0, 7); g.fill();
+    g.fillStyle = tint(this.p, '#e6f5ec'); g.font = 'bold 12px "Archivo Narrow", sans-serif';
     let text = this.banner;
     while (g.measureText(text).width > 290 && text.length > 4) text = text.slice(0, -2);
     if (text !== this.banner) text += '…';
@@ -821,16 +848,16 @@ class Screen {
     this.blink = blink;
     this.dirty = false;
     const g = this.g, p = this.p, acc = p.color;
-    g.fillStyle = '#07120e'; g.fillRect(0, 0, 320, 240);
+    g.fillStyle = tint(this.p, '#07120e'); g.fillRect(0, 0, 320, 240);
     // header
     g.fillStyle = acc; g.fillRect(0, 0, 320, 26);
-    g.fillStyle = '#0b0d0c'; g.font = 'bold 15px "Archivo Narrow", sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.fillStyle = tint(this.p, '#0b0d0c'); g.font = 'bold 15px "Archivo Narrow", sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
     g.fillText(`${p.code}  ${p.name.toUpperCase()}`, 10, 14);
     g.textAlign = 'right'; g.fillText(`${(this.li % 97) + 1}%`, 310, 14);
     g.textAlign = 'left'; g.textBaseline = 'alphabetic';
     const mono = '13px ui-monospace, Menlo, monospace';
     const typed = () => {
-      g.fillStyle = '#d7f5e3'; g.font = mono;
+      g.fillStyle = tint(this.p, '#d7f5e3'); g.font = mono;
       const s = '> ' + this.cur;
       g.fillText(s, 10, 226);
       if (blink) g.fillRect(10 + g.measureText(s).width + 1, 215, 8, 13);
@@ -839,8 +866,8 @@ class Screen {
       g.font = mono;
       const shown = this.lines.slice(-10);
       shown.forEach((ln, i) => {
-        g.fillStyle = '#3d6a55'; g.fillText(String(this.li - shown.length + i + 1).padStart(3, ' '), 6, 48 + i * 17);
-        g.fillStyle = i === shown.length - 1 ? '#bdf0d2' : '#7fb79a'; g.fillText(ln, 36, 48 + i * 17);
+        g.fillStyle = tint(this.p, '#3d6a55'); g.fillText(String(this.li - shown.length + i + 1).padStart(3, ' '), 6, 48 + i * 17);
+        g.fillStyle = i === shown.length - 1 ? tint(this.p, '#bdf0d2') : tint(this.p, '#7fb79a'); g.fillText(ln, 36, 48 + i * 17);
       });
       typed();
     } else if (p.screen === 'grid') {
@@ -848,7 +875,7 @@ class Screen {
       this.grid.forEach((c, i) => {
         const x = 26 + (i % 8) * 38, y = 54 + Math.floor(i / 8) * 31;
         c.heat *= 0.9;
-        g.fillStyle = c.heat > 0.05 ? acc : '#6fa98b';
+        g.fillStyle = c.heat > 0.05 ? acc : tint(this.p, '#6fa98b');
         g.globalAlpha = 0.55 + c.heat * 0.45;
         g.fillText(String(c.v), x + Math.sin(t * 1.3 + i) * 1.5, y + Math.cos(t * 1.1 + i * 2) * 1.5);
       });
@@ -860,35 +887,69 @@ class Screen {
       g.strokeStyle = 'rgba(111,169,139,0.18)'; g.lineWidth = 1;
       for (let y = 50; y < 190; y += 28) { g.beginPath(); g.moveTo(10, y); g.lineTo(310, y); g.stroke(); }
       const up = s[s.length - 1] >= s[0];
-      g.strokeStyle = up ? '#3fdc8a' : '#ff5a5a'; g.lineWidth = 2.2; g.beginPath();
+      g.strokeStyle = up ? tint(this.p, '#3fdc8a') : tint(this.p, '#ff5a5a'); g.lineWidth = 2.2; g.beginPath();
       s.forEach((v, i) => {
         const x = 10 + (i / (s.length - 1)) * 250, y = 186 - ((v - lo) / (hi - lo || 1)) * 140;
         i ? g.lineTo(x, y) : g.moveTo(x, y);
       });
       g.stroke();
-      g.fillStyle = up ? '#3fdc8a' : '#ff5a5a'; g.font = 'bold 15px ui-monospace, Menlo, monospace';
+      g.fillStyle = up ? tint(this.p, '#3fdc8a') : tint(this.p, '#ff5a5a'); g.font = 'bold 15px ui-monospace, Menlo, monospace';
       g.fillText(s[s.length - 1].toFixed(2), 262, 60);
-      g.font = '11px ui-monospace, Menlo, monospace'; g.fillStyle = '#7fb79a';
+      g.font = '11px ui-monospace, Menlo, monospace'; g.fillStyle = tint(this.p, '#7fb79a');
       g.fillText(up ? 'LONG' : 'FLAT', 262, 80);
       typed();
+    } else if (p.screen === 'scoreboard') {
+      // Muscle Man's look: near-black, big condensed type, yellow numbers
+      const sb = this.sb, Y = p.color, big = (px) => `${px}px Anton, Impact, "Archivo Narrow", sans-serif`;
+      g.fillStyle = '#0a0a0a'; g.fillRect(0, 26, 320, 214);
+      const days = [['PUSH', [['BENCH PRESS', '225 x 5'], ['INCLINE DB', '70 x 8'], ['DIPS', 'BW x 10'], ['LATERAL RAISE', '25 x 15']]],
+        ['PULL', [['DEADLIFT', '315 x 5'], ['PULL-UPS', 'BW x 8'], ['CABLE ROW', '140 x 10'], ['HAMMER CURL', '35 x 12']]],
+        ['LEGS', [['SQUAT', '275 x 5'], ['RDL', '205 x 8'], ['LEG PRESS', '450 x 10'], ['CALF RAISE', '180 x 15']]]][sb.day];
+      g.textBaseline = 'alphabetic';
+      g.fillStyle = Y; g.font = big(46); g.textAlign = 'left'; g.fillText(days[0], 12, 78);
+      const mm = Math.floor(sb.secs / 60), ss = sb.secs % 60;
+      g.fillStyle = '#ffffff'; g.font = big(30); g.textAlign = 'right';
+      g.fillText(`${mm}:${String(ss).padStart(2, '0')}`, 308, 66);
+      g.fillStyle = '#8c8c8c'; g.font = 'bold 10px Inter, Arial, sans-serif'; g.fillText('WORKOUT CLOCK', 308, 80);
+      days[1].forEach(([name, set], i) => {
+        const y = 96 + i * 26, cur = i === sb.done;
+        g.fillStyle = cur ? '#1e1e1e' : '#141414'; g.fillRect(10, y, 300, 22);
+        if (cur) { g.fillStyle = Y; g.fillRect(10, y, 3, 22); }
+        g.textAlign = 'left'; g.font = 'bold 12px "Archivo Narrow", Inter, sans-serif';
+        g.fillStyle = i < sb.done ? '#5c5c5c' : '#ffffff'; g.fillText(name, 20, y + 15);
+        g.textAlign = 'right'; g.font = big(15);
+        g.fillStyle = i < sb.done ? '#5c5c5c' : Y; g.fillText(i < sb.done ? 'HIT' : set, 302, y + 16);
+      });
+      g.textAlign = 'left';
+      sb.pr += 1 / 60;
+      if (sb.pr >= 0 && sb.pr < 2.2 && Math.floor(t * 3) % 2 === 0) {
+        g.fillStyle = Y; g.font = big(13); g.textAlign = 'center';
+        g.fillRect(118, 38, 72, 20); g.fillStyle = '#0a0a0a'; g.fillText('NEW PR', 154, 53);
+        g.textAlign = 'left';
+      }
+      if (sb.pr < 2.2) this.dirty = true;
+      g.fillStyle = '#8c8c8c'; g.font = '13px ui-monospace, Menlo, monospace';
+      const s2 = '> ' + this.cur;
+      g.fillText(s2, 10, 226);
+      if (blink) { g.fillStyle = Y; g.fillRect(10 + g.measureText(s2).width + 1, 215, 8, 13); }
     } else {
       // video: a 9:16 frame and a timeline
       const fx = 14, fy = 36, fw = 92, fh = 164;
       const grad = g.createLinearGradient(fx, fy, fx, fy + fh);
-      grad.addColorStop(0, ['#2b3a67', '#5c2b4f', '#1f5c4a', '#5c4a1f', '#3a2b5c', '#1f3f5c'][this.frame]);
-      grad.addColorStop(1, '#0b0d0c');
+      grad.addColorStop(0, [tint(this.p, '#2b3a67'), tint(this.p, '#5c2b4f'), tint(this.p, '#1f5c4a'), tint(this.p, '#5c4a1f'), tint(this.p, '#3a2b5c'), tint(this.p, '#1f3f5c')][this.frame]);
+      grad.addColorStop(1, tint(this.p, '#0b0d0c'));
       g.fillStyle = grad; g.fillRect(fx, fy, fw, fh);
       g.fillStyle = '#fff'; g.font = 'bold 14px Archivo, sans-serif'; g.textAlign = 'center';
       const word = this.cur.split(/[^A-Za-z]+/).filter(Boolean).pop() || 'hook';
       g.fillText(word.slice(0, 9).toUpperCase(), fx + fw / 2, fy + fh * 0.72);
       g.textAlign = 'left';
       for (let i = 0; i < 6; i++) {
-        g.fillStyle = i === this.frame ? acc : '#2a4a3c';
+        g.fillStyle = i === this.frame ? acc : tint(this.p, '#2a4a3c');
         g.fillRect(124 + i * 30, 60, 26, 46);
       }
-      g.fillStyle = '#2a4a3c'; g.fillRect(124, 126, 178, 6);
+      g.fillStyle = tint(this.p, '#2a4a3c'); g.fillRect(124, 126, 178, 6);
       g.fillStyle = acc; g.fillRect(124, 126, ((this.ci + 1) / 30 % 1) * 178, 6);
-      g.fillStyle = '#7fb79a'; g.font = '12px ui-monospace, Menlo, monospace';
+      g.fillStyle = tint(this.p, '#7fb79a'); g.font = '12px ui-monospace, Menlo, monospace';
       g.fillText('1080x1920  30fps', 124, 156);
       g.fillText(`take ${(this.li % 9) + 1} / captions on`, 124, 176);
       typed();
@@ -1151,6 +1212,8 @@ const steamTex = canvasTex(64, 64, (g) => {
 const STICKY = ['#f7e36b', '#ffb3c7', '#9fe0c0', '#ffd27a'];
 function deskProps(d, p, rec) {
   const occupied = !!p;
+  // Muscle Man's desk wears the app's black and yellow and has gym kit on it
+  const gym = occupied && p.screen === 'scoreboard';
   // the monitor's power light and maker's mark
   const led = new THREE.MeshBasicMaterial({ color: occupied ? 0x3cff7a : 0x2a3a2a, toneMapped: false });
   ball(0.0055, led, 0.17, 0.83, 0.022, d);
@@ -1163,7 +1226,7 @@ function deskProps(d, p, rec) {
   // a sticky note on the bezel
   if (occupied) {
     const note = canvasTex(64, 64, (g, w, h) => {
-      g.fillStyle = pick(STICKY); g.fillRect(0, 0, w, h);
+      g.fillStyle = gym ? p.color : pick(STICKY); g.fillRect(0, 0, w, h);
       g.strokeStyle = 'rgba(30,30,60,0.75)'; g.lineWidth = 2.2; g.lineCap = 'round';
       for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(8, 18 + i * 14); g.lineTo(18 + rnd() * 36, 18 + i * 14 + (rnd() - 0.5) * 3); g.stroke(); }
     });
@@ -1189,6 +1252,13 @@ function deskProps(d, p, rec) {
   if (!occupied) return;
   // a framed photo
   const photo = canvasTex(96, 72, (g, w, h) => {
+    if (gym) {
+      g.fillStyle = '#0a0a0a'; g.fillRect(0, 0, w, h);
+      g.fillStyle = p.color; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '30px Anton, Impact, "Archivo Narrow", sans-serif'; g.fillText('NEW PR', w / 2, h / 2 - 8);
+      g.font = 'bold 13px Inter, Arial, sans-serif'; g.fillText('BENCH 225 x 5', w / 2, h / 2 + 20);
+      return;
+    }
     const sky = g.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, pick(['#8fc3e8', '#f2b48a', '#a8d8b0'])); sky.addColorStop(1, '#f4efe0');
     g.fillStyle = sky; g.fillRect(0, 0, w, h);
@@ -1215,7 +1285,7 @@ function deskProps(d, p, rec) {
   handset.rotation.z = Math.PI / 2;
   for (let i = 0; i < 9; i++) box(0.02, 0.006, 0.018, std(0xd8d4c8, 0.5), -0.035 + (i % 3) * 0.035, 0.056, 0.035 + Math.floor(i / 3) * 0.028, phone);
   // a mug with a handle, steaming
-  const mugMat = std(pick(['#f4f2ec', '#2e4a3c', '#b84a35', '#3a5a8c', p.color]), 0.45);
+  const mugMat = std(gym ? '#141414' : pick(['#f4f2ec', '#2e4a3c', '#b84a35', '#3a5a8c', p.color]), 0.45);
   const mug = new THREE.Group();
   mug.position.set(-0.52, 0.742, 0.14);
   d.add(mug);
@@ -1252,8 +1322,27 @@ function deskProps(d, p, rec) {
   face.rotation.x = -0.35;
   const backPlate = box(0.19, 0.05, 0.006, M.dark, 0, 0.035, 0.004, plate);
   backPlate.rotation.x = -0.35;
+  if (gym) {
+    // a dumbbell behind the keyboard and a yellow shaker bottle
+    const bell = new THREE.Group();
+    bell.position.set(-0.3, 0.742 + 0.045, -0.27);
+    bell.rotation.y = 0.5;
+    d.add(bell);
+    const iron = std('#1a1a1a', 0.35, 0.6), knurl = std('#9a9a9a', 0.3, 0.9);
+    const bar = cyl(0.012, 0.012, 0.2, knurl, 0, 0, 0, bell, 10); bar.rotation.z = Math.PI / 2;
+    for (const sx of [-1, 1]) {
+      const plateA = cyl(0.045, 0.045, 0.035, iron, sx * 0.07, 0, 0, bell, 8); plateA.rotation.z = Math.PI / 2;
+      const ring = cyl(0.046, 0.046, 0.006, std(p.color, 0.4), sx * 0.09, 0, 0, bell, 8); ring.rotation.z = Math.PI / 2;
+    }
+    const shaker = new THREE.Group();
+    shaker.position.set(-0.33, 0.742, 0.0);
+    d.add(shaker);
+    cyl(0.032, 0.028, 0.15, std(p.color, 0.35), 0, 0.075, 0, shaker, 18);
+    cyl(0.034, 0.034, 0.03, std('#0a0a0a', 0.4), 0, 0.165, 0, shaker, 18);
+    cyl(0.01, 0.012, 0.02, std('#0a0a0a', 0.4), 0.012, 0.19, 0, shaker, 10);
+  }
   // a lamp at every other desk
-  if (rnd() < 0.5) {
+  if (gym || rnd() < 0.5) {
     const lamp = new THREE.Group();
     lamp.position.set(-0.62, 0.742, -0.3);
     d.add(lamp);
@@ -1744,8 +1833,8 @@ class FileView {
   button(id, text, x, y, w, h, primary, title) {
     const g = this.g, hot = this.hover === id, acc = this.p.color;
     rrect(g, x, y, w, h, 8);
-    if (hot) { g.fillStyle = '#eef4ea'; g.fill(); } else if (primary) { g.fillStyle = acc; g.fill(); } else { g.strokeStyle = '#3f6f58'; g.lineWidth = 2; g.stroke(); }
-    g.fillStyle = hot || primary ? '#0b0d0c' : '#cfe9da';
+    if (hot) { g.fillStyle = tint(this.p, '#eef4ea'); g.fill(); } else if (primary) { g.fillStyle = acc; g.fill(); } else { g.strokeStyle = tint(this.p, '#3f6f58'); g.lineWidth = 2; g.stroke(); }
+    g.fillStyle = hot || primary ? tint(this.p, '#0b0d0c') : tint(this.p, '#cfe9da');
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(text, x + w / 2, y + h / 2 + 1);
     g.textAlign = 'left';
@@ -1772,10 +1861,10 @@ class FileView {
     this.dirty = false;
     const g = this.g, p = this.p, acc = p.color;
     this.btns = [];
-    g.fillStyle = '#07100c'; g.fillRect(0, 0, 1024, 768);
+    g.fillStyle = tint(this.p, '#07100c'); g.fillRect(0, 0, 1024, 768);
     // header
     g.fillStyle = acc; g.fillRect(0, 0, 1024, 70);
-    g.fillStyle = '#0b0d0c'; g.textBaseline = 'middle'; g.textAlign = 'left';
+    g.fillStyle = tint(this.p, '#0b0d0c'); g.textBaseline = 'middle'; g.textAlign = 'left';
     g.font = '700 26px "Archivo Narrow", sans-serif';
     g.fillText(p.code, 28, 37);
     const cw = g.measureText(p.code).width;
@@ -1796,19 +1885,19 @@ class FileView {
       for (const [id, text, title] of tabs) {
         const w = g.measureText(text).width + 40, on = this.tab === id.slice(4), hot = this.hover === id;
         rrect(g, tx, 80, w, 40, 8);
-        g.fillStyle = on ? '#16271f' : hot ? '#10201a' : '#07100c'; g.fill();
-        g.strokeStyle = on ? acc : '#2c4a3b'; g.lineWidth = 2; g.stroke();
+        g.fillStyle = on ? tint(this.p, '#16271f') : hot ? tint(this.p, '#10201a') : tint(this.p, '#07100c'); g.fill();
+        g.strokeStyle = on ? acc : tint(this.p, '#2c4a3b'); g.lineWidth = 2; g.stroke();
         if (on) { g.fillStyle = acc; g.fillRect(tx + 12, 116, w - 24, 3); }
-        g.fillStyle = on ? '#eef7f1' : '#8fb7a2'; g.textAlign = 'center';
+        g.fillStyle = on ? tint(this.p, '#eef7f1') : tint(this.p, '#8fb7a2'); g.textAlign = 'center';
         g.fillText(text, tx + w / 2, 101); g.textAlign = 'left';
         this.btns.push({ id, x: tx, y: 80, w, h: 40, title });
         tx += w + 10;
       }
       const s = Staff.shift(p);
       if (s.working) {
-        g.fillStyle = Math.floor(t * 1.5) % 2 ? acc : '#3a5a4a';
+        g.fillStyle = Math.floor(t * 1.5) % 2 ? acc : tint(this.p, '#3a5a4a');
         g.beginPath(); g.arc(tx + 16, 100, 6, 0, 7); g.fill();
-        g.fillStyle = '#cfe9da'; g.font = '700 18px "Archivo Narrow", sans-serif';
+        g.fillStyle = tint(this.p, '#cfe9da'); g.font = '700 18px "Archivo Narrow", sans-serif';
         g.fillText(`${p.worker.toUpperCase()} IS ON A SHIFT`, tx + 30, 101);
         this.dirty = true;
       }
@@ -1818,7 +1907,7 @@ class FileView {
     else this.drawFile(t, im, ok, tall, age);
 
     // footer: open the project, other desks, stand up
-    g.fillStyle = '#0c1813'; g.fillRect(0, 684, 1024, 84);
+    g.fillStyle = tint(this.p, '#0c1813'); g.fillRect(0, 684, 1024, 84);
     let bx = 28;
     g.font = '700 20px Archivo, sans-serif';
     (p.links || []).filter((l) => /^https?:\/\//.test(l.url)).slice(0, 2).forEach((l, i) => {
@@ -1857,7 +1946,7 @@ class FileView {
     let x0 = 32;
     if (this.imgs.length) {
       const px = 28, py = top, pw = 440, ph = bottom - top - 48;
-      rrect(g, px, py, pw, ph, 10); g.fillStyle = '#020504'; g.fill();
+      rrect(g, px, py, pw, ph, 10); g.fillStyle = tint(this.p, '#020504'); g.fill();
       g.save(); rrect(g, px, py, pw, ph, 10); g.clip();
       if (ok) {
         const k = tall ? pw / im.naturalWidth : Math.min(pw / im.naturalWidth, ph / im.naturalHeight);
@@ -1868,7 +1957,7 @@ class FileView {
         g.drawImage(im, px + (pw - w) / 2, y, w, h);
         g.globalAlpha = 1;
       } else {
-        g.fillStyle = '#3f6f58'; g.font = '600 20px ui-monospace, Menlo, monospace'; g.textAlign = 'center';
+        g.fillStyle = tint(this.p, '#3f6f58'); g.font = '600 20px ui-monospace, Menlo, monospace'; g.textAlign = 'center';
         g.fillText('LOADING…', px + pw / 2, py + ph / 2); g.textAlign = 'left';
       }
       g.restore();
@@ -1878,7 +1967,7 @@ class FileView {
         this.button('prevShot', '‹', px, cy, 52, 38, false, 'Previous screenshot');
         this.button('nextShot', '›', px + pw - 52, cy, 52, 38, false, 'Next screenshot');
         for (let i = 0; i < n; i++) {
-          g.fillStyle = i === this.shot ? acc : '#2c4a3b';
+          g.fillStyle = i === this.shot ? acc : tint(this.p, '#2c4a3b');
           g.beginPath(); g.arc(px + pw / 2 + (i - (n - 1) / 2) * 20, cy + 19, 5.5, 0, Math.PI * 2); g.fill();
         }
       }
@@ -1889,16 +1978,16 @@ class FileView {
     g.save(); g.beginPath(); g.rect(x0 - 4, top, 1024 - x0 - 16, bottom - top); g.clip();
     let y = top + 4 - this.scroll;
     g.textBaseline = 'top';
-    g.fillStyle = '#eef7f1'; g.font = '700 30px Archivo, sans-serif';
+    g.fillStyle = tint(this.p, '#eef7f1'); g.font = '700 30px Archivo, sans-serif';
     for (const ln of wrapText(g, p.tagline, tw)) { g.fillText(ln, x0, y); y += 38; }
     y += 14;
-    g.fillStyle = '#a8c8b6'; g.font = '400 21px Archivo, sans-serif';
+    g.fillStyle = tint(this.p, '#a8c8b6'); g.font = '400 21px Archivo, sans-serif';
     for (const ln of wrapText(g, p.description, tw)) { g.fillText(ln, x0, y); y += 31; }
     y += 18;
     g.font = '400 20px Archivo, sans-serif';
     for (const hl of p.highlights || []) {
       g.fillStyle = acc; g.fillRect(x0, y + 12, 12, 3);
-      g.fillStyle = '#dcefe4';
+      g.fillStyle = tint(this.p, '#dcefe4');
       for (const ln of wrapText(g, hl, tw - 28)) { g.fillText(ln, x0 + 28, y); y += 29; }
       y += 5;
     }
@@ -1909,13 +1998,13 @@ class FileView {
       const label = String(s).toUpperCase();
       const w = g.measureText(label).width + 24;
       if (cx + w > x0 + tw) { cx = x0; y += 38; }
-      rrect(g, cx, y, w, 30, 15); g.strokeStyle = '#3f6f58'; g.lineWidth = 1.5; g.stroke();
-      g.fillStyle = '#9fd0b6'; g.fillText(label, cx + 12, y + 7);
+      rrect(g, cx, y, w, 30, 15); g.strokeStyle = tint(this.p, '#3f6f58'); g.lineWidth = 1.5; g.stroke();
+      g.fillStyle = tint(this.p, '#9fd0b6'); g.fillText(label, cx + 12, y + 7);
       cx += w + 8;
     }
     if ((p.stack || []).length) y += 46;
     if (p.draft) {
-      g.fillStyle = '#7d9186'; g.font = 'italic 400 18px Archivo, sans-serif';
+      g.fillStyle = tint(this.p, '#7d9186'); g.font = 'italic 400 18px Archivo, sans-serif';
       for (const ln of wrapText(g, `Placeholder text. Tell ${p.worker || 'the worker'} about it on the TALK tab, or write it in projects.js and seal the vault again.`, tw)) { g.fillText(ln, x0, y); y += 25; }
     }
     g.restore();
@@ -1923,8 +2012,8 @@ class FileView {
     this.maxScroll = Math.max(0, y + this.scroll - top - (bottom - top) + 10);
     if (this.maxScroll > 0) {
       const trackH = bottom - top, barH = Math.max(40, trackH * trackH / (trackH + this.maxScroll));
-      g.fillStyle = '#16271f'; g.fillRect(1006, top, 6, trackH);
-      g.fillStyle = '#3f6f58'; g.fillRect(1006, top + (trackH - barH) * (this.scroll / this.maxScroll), 6, barH);
+      g.fillStyle = tint(this.p, '#16271f'); g.fillRect(1006, top, 6, trackH);
+      g.fillStyle = tint(this.p, '#3f6f58'); g.fillRect(1006, top + (trackH - barH) * (this.scroll / this.maxScroll), 6, barH);
     }
   }
   // the TALK tab: who works here, what they are doing, and a line to them
@@ -1934,32 +2023,32 @@ class FileView {
     const L = Staff.lines(), s = Staff.shift(p);
     // left: the worker's card
     const lx = 28, lw = 300;
-    rrect(g, lx, top, lw, bottom - top, 10); g.fillStyle = '#0b1712'; g.fill();
+    rrect(g, lx, top, lw, bottom - top, 10); g.fillStyle = tint(this.p, '#0b1712'); g.fill();
     g.textBaseline = 'middle';
     // a little portrait
     g.save(); rrect(g, lx + 18, top + 18, 76, 76, 8); g.clip();
-    g.fillStyle = '#cfd6cf'; g.fillRect(lx + 18, top + 18, 76, 76);
+    g.fillStyle = tint(this.p, '#cfd6cf'); g.fillRect(lx + 18, top + 18, 76, 76);
     const look = this.rec.worker && this.rec.worker.look;
-    g.fillStyle = look ? look.shirt : '#f4f2ec'; g.beginPath(); g.ellipse(lx + 56, top + 98, 34, 26, 0, Math.PI, 0); g.fill();
+    g.fillStyle = look ? look.shirt : tint(this.p, '#f4f2ec'); g.beginPath(); g.ellipse(lx + 56, top + 98, 34, 26, 0, Math.PI, 0); g.fill();
     g.fillStyle = acc; g.fillRect(lx + 52, top + 74, 8, 22);
-    g.fillStyle = look ? look.skin : '#e0ac85'; g.beginPath(); g.arc(lx + 56, top + 52, 17, 0, 7); g.fill();
-    g.fillStyle = look ? look.hair : '#3b2618'; g.beginPath(); g.arc(lx + 56, top + 48, 18, Math.PI, 0); g.fill();
+    g.fillStyle = look ? look.skin : tint(this.p, '#e0ac85'); g.beginPath(); g.arc(lx + 56, top + 52, 17, 0, 7); g.fill();
+    g.fillStyle = look ? look.hair : tint(this.p, '#3b2618'); g.beginPath(); g.arc(lx + 56, top + 48, 18, Math.PI, 0); g.fill();
     g.restore();
-    g.fillStyle = '#eef7f1'; g.font = '800 34px Archivo, sans-serif'; g.fillText(p.worker || 'Nobody', lx + 110, top + 44);
-    g.fillStyle = '#8fb7a2'; g.font = '700 18px "Archivo Narrow", sans-serif'; g.fillText(`DESK ${p.code}`, lx + 110, top + 76);
+    g.fillStyle = tint(this.p, '#eef7f1'); g.font = '800 34px Archivo, sans-serif'; g.fillText(p.worker || 'Nobody', lx + 110, top + 44);
+    g.fillStyle = tint(this.p, '#8fb7a2'); g.font = '700 18px "Archivo Narrow", sans-serif'; g.fillText(`DESK ${p.code}`, lx + 110, top + 76);
     // shift status
     let y = top + 128;
     const dot = (c, label) => {
       g.fillStyle = c; g.beginPath(); g.arc(lx + 26, y, 6, 0, 7); g.fill();
-      g.fillStyle = '#dcefe4'; g.font = '700 20px "Archivo Narrow", sans-serif'; g.fillText(label, lx + 42, y + 1);
+      g.fillStyle = tint(this.p, '#dcefe4'); g.font = '700 20px "Archivo Narrow", sans-serif'; g.fillText(label, lx + 42, y + 1);
       y += 34;
     };
-    if (!L.status && !L.orders) dot('#6b6b5e', 'PHONE LINES DOWN');
-    else if (!Staff.loadedYet()) dot('#c9a23a', 'CHECKING THE ROTA…');
-    else if (s.working) dot(Math.floor(t * 1.5) % 2 ? acc : '#3a5a4a', 'ON A SHIFT NOW');
-    else if (s.hired) dot('#3cf08f', 'AT THE DESK');
-    else dot('#c9a23a', 'NOT ON THE PAYROLL');
-    g.fillStyle = '#8fb7a2'; g.font = '400 17px Archivo, sans-serif';
+    if (!L.status && !L.orders) dot(tint(this.p, '#6b6b5e'), 'PHONE LINES DOWN');
+    else if (!Staff.loadedYet()) dot(tint(this.p, '#c9a23a'), 'CHECKING THE ROTA…');
+    else if (s.working) dot(Math.floor(t * 1.5) % 2 ? acc : tint(this.p, '#3a5a4a'), 'ON A SHIFT NOW');
+    else if (s.hired) dot(tint(this.p, '#3cf08f'), 'AT THE DESK');
+    else dot(tint(this.p, '#c9a23a'), 'NOT ON THE PAYROLL');
+    g.fillStyle = tint(this.p, '#8fb7a2'); g.font = '400 17px Archivo, sans-serif';
     const note = (text) => { for (const ln of wrapText(g, text, lw - 36).slice(0, 3)) { g.fillText(ln, lx + 18, y); y += 24; } y += 6; };
     if (!L.status && !L.orders) note('Orders reach the floor only when this office is opened inside Claude, with the Claude Code Remote connector.');
     else if (Staff.error()) note(Staff.error());
@@ -1979,13 +2068,13 @@ class FileView {
     const past = Staff.orders(p).slice(0, 3);
     if (past.length && y < bottom - 70) {
       y += 6;
-      g.fillStyle = '#5f8a74'; g.font = '700 15px "Archivo Narrow", sans-serif'; g.fillText('YOUR LAST ORDERS', lx + 18, y); y += 24;
+      g.fillStyle = tint(this.p, '#5f8a74'); g.font = '700 15px "Archivo Narrow", sans-serif'; g.fillText('YOUR LAST ORDERS', lx + 18, y); y += 24;
       g.font = '400 15px Archivo, sans-serif';
       for (const o of past) {
         if (y > bottom - 22) break;
         let text = `${ago(o.at)} · ${o.text}`;
         while (g.measureText(text).width > lw - 36 && text.length > 8) text = text.slice(0, -2);
-        g.fillStyle = '#a8c8b6'; g.fillText(text, lx + 18, y); y += 22;
+        g.fillStyle = tint(this.p, '#a8c8b6'); g.fillText(text, lx + 18, y); y += 22;
       }
     }
 
@@ -2012,7 +2101,7 @@ class FileView {
     tk.scroll = clamp(tk.scroll || 0, 0, tk.maxScroll);
     let by = logBottom - total + tk.scroll + 12;
     if (!items.length) {
-      g.fillStyle = '#5f8a74'; g.font = 'italic 400 19px Archivo, sans-serif'; g.textAlign = 'center';
+      g.fillStyle = tint(this.p, '#5f8a74'); g.font = 'italic 400 19px Archivo, sans-serif'; g.textAlign = 'center';
       const hint = L.talk ? `Say something to ${p.worker}. Ask about the project, or tell them what to change.`
         : L.orders ? `Type an order for ${p.worker}. You will see it before it goes out.`
           : 'Open this office inside Claude to talk to the floor.';
@@ -2024,14 +2113,14 @@ class FileView {
         const bwid = Math.min(rw * (m.sys ? 0.92 : 0.74), Math.max(...m.lines.map((ln) => { g.font = m.sys ? 'italic 400 17px Archivo, sans-serif' : '400 20px Archivo, sans-serif'; return g.measureText(ln).width; }), m.mine || m.sys ? 0 : 90) + 32);
         const bx = m.mine ? rx + rw - bwid : m.sys ? rx + (rw - bwid) / 2 : rx;
         rrect(g, bx, by, bwid, m.h, 12);
-        g.fillStyle = m.mine ? acc : m.sys ? '#0f1d17' : '#e9eee7'; g.fill();
-        if (m.sys) { g.strokeStyle = '#2c4a3b'; g.lineWidth = 1.5; g.stroke(); }
+        g.fillStyle = m.mine ? acc : m.sys ? tint(this.p, '#0f1d17') : tint(this.p, '#e9eee7'); g.fill();
+        if (m.sys) { g.strokeStyle = tint(this.p, '#2c4a3b'); g.lineWidth = 1.5; g.stroke(); }
         let ty = by + 12;
         g.textBaseline = 'top';
         if (!m.mine && !m.sys) {
-          g.fillStyle = '#5d6b62'; g.font = '700 15px "Archivo Narrow", sans-serif'; g.fillText(p.worker.toUpperCase(), bx + 16, ty); ty += 22;
+          g.fillStyle = tint(this.p, '#5d6b62'); g.font = '700 15px "Archivo Narrow", sans-serif'; g.fillText(p.worker.toUpperCase(), bx + 16, ty); ty += 22;
         }
-        g.fillStyle = m.mine ? '#0b0d0c' : m.sys ? '#9fc3b0' : '#1a1f1c';
+        g.fillStyle = m.mine ? tint(this.p, '#0b0d0c') : m.sys ? tint(this.p, '#9fc3b0') : tint(this.p, '#1a1f1c');
         g.font = m.sys ? 'italic 400 17px Archivo, sans-serif' : '400 20px Archivo, sans-serif';
         if (m.sys) g.textAlign = 'center';
         for (const ln of m.lines) { g.fillText(ln, m.sys ? bx + bwid / 2 : bx + 16, ty); ty += m.sys ? 24 : 28; }
@@ -2043,29 +2132,30 @@ class FileView {
     // the order waiting for your OK
     if (tk.pending) {
       const cy = inputY - 12 - confirmH + 6, ch = confirmH - 12;
-      rrect(g, rx, cy, rw, ch, 12); g.fillStyle = '#14261d'; g.fill();
+      rrect(g, rx, cy, rw, ch, 12); g.fillStyle = tint(this.p, '#14261d'); g.fill();
       g.strokeStyle = acc; g.lineWidth = 3; g.stroke();
       g.fillStyle = acc; g.font = '700 17px "Archivo Narrow", sans-serif'; g.fillText(`ORDER FOR ${p.worker.toUpperCase()}`, rx + 18, cy + 22);
-      g.fillStyle = '#eef7f1'; g.font = '400 18px Archivo, sans-serif'; g.textBaseline = 'top';
+      g.fillStyle = tint(this.p, '#eef7f1'); g.font = '400 18px Archivo, sans-serif'; g.textBaseline = 'top';
       const ls = wrapText(g, tk.pending, rw - 36);
       ls.slice(0, 2).forEach((ln, i) => g.fillText(i === 1 && ls.length > 2 ? ln.slice(0, -3) + '…' : ln, rx + 18, cy + 38 + i * 24));
       g.textBaseline = 'middle';
       g.font = '700 18px "Archivo Narrow", sans-serif';
-      this.button('yes', tk.sending ? 'SENDING…' : 'PUT TO WORK  (Y)', rx + 18, cy + ch - 50, 230, 40, true, `Send ${p.worker} to work on this`);
+      const to = orderTarget(this);
+      this.button('yes', tk.sending ? 'SENDING…' : to !== p ? `SEND TO ${to.worker.toUpperCase()}  (Y)` : 'PUT TO WORK  (Y)', rx + 18, cy + ch - 50, 230, 40, true, to !== p ? `${to.worker} looks after the office` : `Send ${p.worker} to work on this`);
       this.button('no', 'NOT YET  (N)', rx + 260, cy + ch - 50, 160, 40, false, 'Drop this order');
     }
     // the line you type on
     rrect(g, rx, inputY, rw, inputH, 10);
-    g.fillStyle = '#0b1712'; g.fill();
-    g.strokeStyle = tk.focus ? acc : '#2c4a3b'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = tint(this.p, '#0b1712'); g.fill();
+    g.strokeStyle = tk.focus ? acc : tint(this.p, '#2c4a3b'); g.lineWidth = 2; g.stroke();
     g.font = '400 21px Archivo, sans-serif';
     const caret = tk.focus && this.blink ? '▏' : ' ';
     if (tk.typing) {
       let text = tk.typing;
       while (g.measureText(text).width > rw - 160 && text.length > 1) text = text.slice(1);
-      g.fillStyle = '#eef7f1'; g.fillText((text !== tk.typing ? '…' : '') + text + caret, rx + 18, inputY + inputH / 2 + 1);
+      g.fillStyle = tint(this.p, '#eef7f1'); g.fillText((text !== tk.typing ? '…' : '') + text + caret, rx + 18, inputY + inputH / 2 + 1);
     } else {
-      g.fillStyle = '#5f8a74';
+      g.fillStyle = tint(this.p, '#5f8a74');
       g.fillText(tk.busy ? `${p.worker} is typing…` : (tk.focus ? caret : '') + (touch ? 'Tap here to type' : `Type to ${p.worker}…`), rx + 18, inputY + inputH / 2 + 1);
     }
     g.font = '700 17px "Archivo Narrow", sans-serif';
@@ -2882,7 +2972,7 @@ async function sendSay() {
   f.dirty = true;
   const L = Staff.lines();
   if (!L.talk) {
-    if (L.orders) { tk.pending = text; sysLine(f, `${p.worker} cannot chat from here, but this can go out as an order.`); } else sysLine(f, 'The phone lines are down. Open this office inside Claude to talk to the floor.');
+    if (L.orders) { tk.pending = text; tk.pendingFor = null; sysLine(f, `${p.worker} cannot chat from here, but this can go out as an order.`); } else sysLine(f, 'The phone lines are down. Open this office inside Claude to talk to the floor.');
     return;
   }
   tk.busy = true; tk.stream = '';
@@ -2892,14 +2982,14 @@ async function sendSay() {
   try {
     const reply = await Staff.talk(p, tk.log,
       (txt) => { tk.stream = txt; f.dirty = true; if (++n % 3 === 0 && A.ctx && A.on) keyClick(0.08, -0.2); },
-      (order) => { if (order) { tk.pending = order; sfx.chirp(); } f.dirty = true; });
+      (order, kind) => { if (order) { tk.pending = order; tk.pendingFor = kind === 'desk' ? 'the-office' : null; sfx.chirp(); } f.dirty = true; });
     const said = String(reply || tk.stream || '').trim();
     if (said && said !== 'Thinking...') tk.log.push({ who: 'them', text: said });
   } catch (e) {
     const code = e && e.code;
     if (code === 'rate_limited') sysLine(f, `${p.worker} needs a minute. Try again shortly.`);
     else if (code === 'not_granted' || (e && e.message === 'nosample')) {
-      if (L.orders) { tk.pending = text; sysLine(f, `${p.worker} cannot chat from here, but this can go out as an order.`); } else sysLine(f, 'Talking needs your OK for Claude on this page.');
+      if (L.orders) { tk.pending = text; tk.pendingFor = null; sysLine(f, `${p.worker} cannot chat from here, but this can go out as an order.`); } else sysLine(f, 'Talking needs your OK for Claude on this page.');
     } else sysLine(f, 'The line crackled. Say that again?');
   } finally {
     tk.busy = false; tk.stream = '';
@@ -2911,13 +3001,15 @@ async function sendSay() {
 async function putToWork() {
   const f = talkOf();
   if (!f || !f.talk.pending || f.talk.sending) return;
-  const tk = f.talk, p = f.p, order = tk.pending;
+  const tk = f.talk, p = f.p, to = orderTarget(f), order = tk.pending;
   tk.sending = true; f.dirty = true;
   try {
-    await Staff.give(p, order);
-    tk.pending = null;
+    if (to !== p) await Staff.give(to, `A change to ${p.worker}'s desk in the office (desk ${p.code}, project "${p.name}"). This is about the desk and its monitor in Sublevel B7, not about the ${p.name} project itself: ${order}`);
+    else await Staff.give(p, order);
+    tk.pending = null; tk.pendingFor = null;
     sfx.grant();
-    sysLine(f, `Order sent ${nowText()}. ${p.worker} is starting a shift: a cloud session that works on it and pushes to the project's branch.`);
+    if (to !== p) sysLine(f, `Sent to ${to.worker} ${nowText()}. ${to.worker} looks after the office and is starting a shift on this desk.`);
+    else sysLine(f, `Order sent ${nowText()}. ${p.worker} is starting a shift: a cloud session that works on it and pushes to the project's branch.`);
     (talkRec || current).burstUntil = clock.elapsedTime + 8;
   } catch (e) {
     sfx.deny();
@@ -2926,10 +3018,14 @@ async function putToWork() {
     tk.sending = false; f.dirty = true;
   }
 }
+// who an order goes to: the worker's own project, or Ines when it is about the desk itself
+function orderTarget(f) {
+  return (f.talk.pendingFor && PROJECTS.find((x) => x.id === f.talk.pendingFor)) || f.p;
+}
 function dropOrder() {
   const f = talkOf();
   if (!f || !f.talk.pending) return;
-  f.talk.pending = null;
+  f.talk.pending = null; f.talk.pendingFor = null;
   sysLine(f, 'Order dropped.');
 }
 async function toggleNight() {
@@ -3053,7 +3149,8 @@ function renderBubbles() {
   if (tk.pending) {
     $('orderText').textContent = tk.pending;
     $('orderYes').disabled = $('orderNo').disabled = !!tk.sending;
-    $('orderYes').textContent = tk.sending ? 'Sending…' : `Put ${p.worker} to work · Y`;
+    const to = orderTarget({ talk: tk, p });
+    $('orderYes').textContent = tk.sending ? 'Sending…' : to !== p ? `Send to ${to.worker} (office) · Y` : `Put ${p.worker} to work · Y`;
   }
   const s = Staff.shift(p), L = Staff.lines();
   const last = Staff.orders(p)[0];
