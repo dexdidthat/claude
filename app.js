@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '41';
+const BUILD = '42';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Show unexpected errors instead of failing silently, so a stuck button says
@@ -1384,6 +1384,7 @@ function viewOnboarding() {
       <div class="sb-actions"><button class="sb-btn" type="submit">START TRAINING</button></div>
       <p class="sb-note center">Your plan, rest days and name can be changed any time in You.</p>
     </form>
+    <div class="sb-actions"><button class="link sb-link" data-action="paste-backup">Already have Muscle Man somewhere? Paste a backup</button></div>
   </section>`;
 }
 
@@ -3829,15 +3830,19 @@ function importText(text) {
     try {
       const data = JSON.parse(text);
       if (!data || typeof data.profiles !== 'object') throw new Error('bad file');
-      let added = 0;
-      for (const prof of Object.values(data.profiles)) {
-        if (!prof || !prof.id || !prof.templates || !Array.isArray(prof.logs)) continue;
+      let added = 0, first = null;
+      const incoming = Object.values(data.profiles).filter((prof) => prof && prof.id && prof.templates && Array.isArray(prof.logs));
+      // an empty profile made on this device just now gives way to the imported one
+      if (incoming.length) for (const [id, prof] of Object.entries(state.profiles)) if (!prof.logs.length && !prof.session) delete state.profiles[id];
+      for (const prof of incoming) {
         migrate(prof);
         state.profiles[prof.id] = prof;
         added++;
+        first = first || prof.id;
       }
       if (!added) throw new Error('no profiles');
-      if (!state.activeId || !state.profiles[state.activeId]) state.activeId = Object.keys(state.profiles)[0];
+      state.activeId = first;
+      ui.tab = 'today';
       save(); render();
       toast(`Imported ${added} profile${added > 1 ? 's' : ''}`);
     } catch (e) {
