@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '42';
+const BUILD = '43';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Show unexpected errors instead of failing silently, so a stuck button says
@@ -45,6 +45,7 @@ function viewGate() {
   <section class="sb-home gate">
     <h1 class="sb-title l hot">MUSCLE MAN</h1>
     <p class="sb-sub">Enter the code to get in. This phone will remember it.</p>
+    <p class="sb-note">Version ${BUILD}</p>
     <form novalidate data-form="gate">
       <input type="password" inputmode="numeric" autocomplete="off" name="code" placeholder="••••" aria-label="Passcode" class="gate-input">
       <div class="sb-actions"><button class="sb-btn" type="submit">UNLOCK</button></div>
@@ -1381,10 +1382,10 @@ function viewOnboarding() {
       ${opt('days', [['3', '3'], ['4', '4'], ['5', '5'], ['6', '6']], '4')}
       <div class="sb-label">Lifting experience</div>
       ${opt('exp', [['new', 'New'], ['some', 'Some'], ['exp', 'A lot']], 'some')}
-      <div class="sb-actions"><button class="sb-btn" type="submit">START TRAINING</button></div>
-      <p class="sb-note center">Your plan, rest days and name can be changed any time in You.</p>
+      <div class="sb-actions"><button class="sb-btn" type="submit">START TRAINING</button>
+        <button type="button" class="sb-btn quiet" data-action="paste-backup">HAVE A BACKUP? PASTE IT</button></div>
+      <p class="sb-note center">Your plan, rest days and name can be changed any time in You. Version ${BUILD}</p>
     </form>
-    <div class="sb-actions"><button class="link sb-link" data-action="paste-backup">Already have Muscle Man somewhere? Paste a backup</button></div>
   </section>`;
 }
 

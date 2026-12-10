@@ -1,7 +1,7 @@
 // Offline support for the home-screen app. Network first, so every launch
 // picks up the latest version; the saved copy is only used when the gym's
 // signal drops.
-const CACHE = 'muscle-man-v1';
+const CACHE = 'muscle-man-v2';
 const CORE = ['./', 'index.html', 'app.js', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (ev) => {
@@ -21,8 +21,9 @@ self.addEventListener('fetch', (ev) => {
   const ours = url.origin === self.location.origin;
   const fonts = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (!ours && !fonts) return;
+  // our own files skip the browser's HTTP cache (GitHub Pages holds them ~10 min), so updates show at once
   ev.respondWith(
-    fetch(req)
+    fetch(req, ours ? { cache: 'no-cache' } : undefined)
       .then((res) => {
         if (res && (res.ok || res.type === 'opaque')) {
           const copy = res.clone();
