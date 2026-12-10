@@ -200,7 +200,7 @@ export async function setNight(p, on, index = 0) {
 
 let FLOOR = [];
 export function setFloor(list) {
-  FLOOR = (list || []).filter((p) => p.worker).map((p) => ({ worker: p.worker, code: p.code, name: p.name, tagline: p.tagline, status: p.status }));
+  FLOOR = (list || []).filter((p) => p.worker).map((p) => ({ id: p.id, worker: p.worker, code: p.code, name: p.name, tagline: p.tagline, status: p.status, description: p.description, highlights: p.highlights || [], links: (p.links || []).map((l) => l.url) }));
 }
 
 function ago(iso) {
@@ -217,6 +217,8 @@ function persona(p) {
   const office = FLOOR.find((d) => d.name === 'Sublevel B7');
   const keeper = office ? office.worker : 'the office worker';
   const floor = FLOOR.map((d) => `- ${d.worker}, desk ${d.code}: ${d.name}. ${d.tagline || ''}${d.status ? ` (${d.status})` : ''}${d.worker === p.worker ? ' (that is you)' : ''}`).join('\n');
+  // the growth desk covers every project, so it gets the full story of each one
+  const dossier = p.id === 'growth' ? FLOOR.filter((d) => d.id !== 'growth').map((d) => `${d.name} (${d.worker}'s desk, ${d.status || 'no status'}):\n${d.description || d.tagline || ''}\n${d.highlights.map((h) => '- ' + h).join('\n')}${d.links.length ? '\nLinks: ' + d.links.join(', ') : ''}`).join('\n\n') : '';
   let now = st.working ? 'you are in the middle of a shift right now, working on an order.'
     : st.hired ? 'you are at your desk, between shifts.' : 'you have not been hired for real shifts yet; the owner\'s first order will hire you.';
   if (st.last && st.last.fired_at && !st.working) now += ` Your last shift started ${ago(st.last.fired_at)}${st.failed ? ' and did not finish properly' : ''}.`;
@@ -228,7 +230,7 @@ Who you are talking to: someone standing at your desk. Usually it is the owner, 
 About this floor: Sublevel B7 is Dex's personal office in 3D. Every desk is one of Dex's projects, and the worker at it is an AI (Claude) that keeps that project moving: it can be given orders, and each order runs as a real Claude Code session that changes the project's code. Visitors walk around (WASD and mouse, or touch), look at a worker and press E to talk face to face, and can sit at a desk to read the project's file on the monitor, with screenshots and links. The desks:
 ${floor || `- ${p.worker}, desk ${p.code}: ${p.name}`}
 
-Your project:
+${dossier ? 'Everything you know about the projects you cover:\n' + dossier + '\n\n' : ''}Your project:
 ${p.tagline}
 ${p.description}
 ${(p.highlights || []).map((h) => '- ' + h).join('\n')}

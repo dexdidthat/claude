@@ -896,7 +896,7 @@ class Screen {
       g.fillStyle = up ? tint(this.p, '#3fdc8a') : tint(this.p, '#ff5a5a'); g.font = 'bold 15px ui-monospace, Menlo, monospace';
       g.fillText(s[s.length - 1].toFixed(2), 262, 60);
       g.font = '11px ui-monospace, Menlo, monospace'; g.fillStyle = tint(this.p, '#7fb79a');
-      g.fillText(up ? 'LONG' : 'FLAT', 262, 80);
+      g.fillText(p.id === 'growth' ? (up ? 'GROWTH' : 'A/B TEST') : up ? 'LONG' : 'FLAT', 262, 80);
       typed();
     } else if (p.screen === 'scoreboard') {
       // Muscle Man's look: near-black, big condensed type, yellow numbers
