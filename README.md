@@ -33,6 +33,8 @@ Muscle Man is an installable web app: it gets its own icon, opens full screen an
 - **iPhone:** open the address in Safari → Share → **Add to Home Screen**.
 - **Android:** open it in Chrome → menu → **Install app** (or Add to Home screen).
 
+The first open asks for a passcode (each phone remembers it once entered). It's there to keep strangers who find the link out, not real security: only a hash of the code is in the files, so change it by replacing `PASS_HASH` in `app.js` with `sha256('muscle-man:' + newCode)`. Inside the Claude viewer no code is asked, since everyone there is already signed in.
+
 Updates need no re-install: the app always loads the newest version when it has signal, and falls back to the saved copy offline.
 
 On its own address the app saves to that phone's storage (**You → Backup & move devices** copies everything between phones). Inside the Claude viewer it saves to the signed-in person's Claude account instead (the artifact `db` capability under `data/users/<id>/`). The AI key is never synced or backed up.

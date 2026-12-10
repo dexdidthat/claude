@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '40';
+const BUILD = '41';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Show unexpected errors instead of failing silently, so a stuck button says
@@ -21,6 +21,36 @@ window.addEventListener('error', (ev) => {
   reportError(ev.error || ev.message, `@${ev.lineno}:${ev.colno} `);
 });
 window.addEventListener('unhandledrejection', (ev) => { if (ev.reason && ev.reason.message) reportError(ev.reason, 'promise: '); });
+
+// A passcode to keep strangers who find the link out. Only its hash lives
+// here; each phone remembers once it has been entered. It keeps casual
+// visitors out, it is not real security.
+const PASS_HASH = '1d8d4e9d68a65d7a8690697b9d609818087c4923ea3ac518e71ca4c53b845f90'; // sha256('muscle-man:' + code)
+const PASS_KEY = 'mm-pass';
+function unlocked() {
+  if (window.claude) return true; // inside Claude everyone is already signed in, and storage there forgets
+  try { if (localStorage.getItem(PASS_KEY) === PASS_HASH || sessionStorage.getItem(PASS_KEY) === PASS_HASH) return true; } catch (e) { /* storage blocked */ }
+  return !!window.__mmUnlocked;
+}
+async function tryPasscode(code) {
+  const bytes = new TextEncoder().encode(`muscle-man:${code.trim()}`);
+  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  if (hash !== PASS_HASH) return false;
+  window.__mmUnlocked = true;
+  try { localStorage.setItem(PASS_KEY, hash); } catch (e) { try { sessionStorage.setItem(PASS_KEY, hash); } catch (x) { /* remembered for this visit only */ } }
+  return true;
+}
+function viewGate() {
+  return `
+  <section class="sb-home gate">
+    <h1 class="sb-title l hot">MUSCLE MAN</h1>
+    <p class="sb-sub">Enter the code to get in. This phone will remember it.</p>
+    <form novalidate data-form="gate">
+      <input type="password" inputmode="numeric" autocomplete="off" name="code" placeholder="••••" aria-label="Passcode" class="gate-input">
+      <div class="sb-actions"><button class="sb-btn" type="submit">UNLOCK</button></div>
+    </form>
+  </section>`;
+}
 
 const STRICT_PULLUPS = 5; // fewer strict pull-ups than this: the plan uses the assisted machine
 const BLOCK_DAYS = 14; // the coach rotates accessory exercises every 2 weeks by default
@@ -1265,6 +1295,7 @@ function trendVerdict(p, st) {
 
 function render() {
   const p = P();
+  if (!unlocked()) { $('#tabbar').hidden = true; $('#app').innerHTML = viewGate(); afterRender(null); return; }
   $('#tabbar').hidden = !p;
   $('#profileChip').hidden = true; // the Profile tab already does this
   if (!p) { $('#app').innerHTML = viewOnboarding(); renderSheet(); afterRender(p); return; }
@@ -3681,6 +3712,15 @@ document.addEventListener('submit', (ev) => {
   const p = P();
   const pick = (name) => (form.querySelector(`[data-seg="${name}"] .on`) || form.querySelector(`[data-seg="${name}"] button`)).dataset.val;
   switch (form.dataset.form) {
+    case 'gate': {
+      const input = form.elements.code;
+      tryPasscode(input.value).then((ok) => {
+        if (ok) { render(); return; }
+        input.value = ''; input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake');
+        toast('Wrong code');
+      }).catch(() => toast('This browser can’t check the code'));
+      return;
+    }
     case 'onboard': {
       const units = pick('units');
       const bw = num(form.elements.bw.value);
