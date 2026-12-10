@@ -26,15 +26,21 @@ No build step. The 3D scan is a JavaScript module, so serve the folder rather th
 python3 -m http.server 8000
 ```
 
-### Sharing with friends (free hosting)
+### Install it as an app
 
-Turn on **GitHub Pages** for this repo (Settings → Pages → deploy from branch, root folder). Everyone gets a link they can open on their phone and "Add to Home Screen".
+Muscle Man is an installable web app: it gets its own icon, opens full screen and works with no signal once it has been opened once. Host the folder on any HTTPS address (GitHub Pages: Settings → Pages → deploy from a branch, root folder), then:
 
-Inside the Claude viewer, each signed-in person's profile is saved to a private store on their own Claude account (the artifact `db` capability under `data/users/<id>/`), so it survives reloads and follows them across devices; browser storage is a fast local copy. Anywhere else (e.g. GitHub Pages) data lives in the browser only. **Profile → Backup & move devices** copies or restores everything as text. The AI key is never synced or backed up.
+- **iPhone:** open the address in Safari → Share → **Add to Home Screen**.
+- **Android:** open it in Chrome → menu → **Install app** (or Add to Home screen).
+
+Updates need no re-install: the app always loads the newest version when it has signal, and falls back to the saved copy offline.
+
+On its own address the app saves to that phone's storage (**You → Backup & move devices** copies everything between phones). Inside the Claude viewer it saves to the signed-in person's Claude account instead (the artifact `db` capability under `data/users/<id>/`). The AI key is never synced or backed up.
 
 ## Files
 
 - `index.html`: page shell and navigation
+- `manifest.webmanifest`, `icons/`, `sw.js`: what makes it installable (name, icon, full screen) and lets it open offline
 - `styles.css`: dark theme and layout
 - `app.js`: state, splits, progression engine, coach blocks, muscle mapping, views and events
 - `body3d.js`: the 3D body scan (Three.js)
