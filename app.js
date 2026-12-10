@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '43';
+const BUILD = '44';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Show unexpected errors instead of failing silently, so a stuck button says
@@ -455,11 +455,15 @@ function cloudDocs(st) {
   const docs = {};
   const profiles = {};
   for (const [id, p] of Object.entries(st.profiles)) {
-    const { logs, ...rest } = p;
+    const { logs, meals, ...rest } = p;
     profiles[id] = rest;
     for (const l of logs || []) {
       const key = `logs~${id}~${l.date.slice(0, 7)}`;
       (docs[key] = docs[key] || { logs: [] }).logs.push(l);
+    }
+    for (const m of meals || []) {
+      const key = `meals~${id}~${m.date.slice(0, 7)}`;
+      (docs[key] = docs[key] || { meals: [] }).meals.push(m);
     }
   }
   docs.state = { v: 2, savedAt: st.savedAt || Date.now(), activeId: st.activeId, aiOn: st.aiOn !== false, profiles, ...(st.resetAt ? { resetAt: st.resetAt } : {}) };
@@ -469,10 +473,11 @@ function cloudDocs(st) {
 function stateFromCloud(docs) {
   const meta = docs.state;
   const st = { profiles: {}, activeId: meta.activeId, aiOn: meta.aiOn, savedAt: meta.savedAt, ...(meta.resetAt ? { resetAt: meta.resetAt } : {}) };
-  for (const [id, p] of Object.entries(meta.profiles || {})) st.profiles[id] = { ...p, logs: [] };
+  for (const [id, p] of Object.entries(meta.profiles || {})) st.profiles[id] = { ...p, logs: [], meals: [] };
   for (const [key, d] of Object.entries(docs)) {
     const [kind, pid] = key.split('~');
     if (kind === 'logs' && st.profiles[pid]) st.profiles[pid].logs.push(...(d.logs || []));
+    if (kind === 'meals' && st.profiles[pid]) st.profiles[pid].meals.push(...(d.meals || []));
   }
   for (const p of Object.values(st.profiles)) migrate(p);
   if (!st.profiles[st.activeId]) st.activeId = Object.keys(st.profiles)[0] || null;
@@ -627,6 +632,7 @@ function migrate(p) {
   p.cardio = p.cardio || [];
   p.block = p.block || null;
   delete p.food;
+  p.meals = p.meals || [];
   ensureTemplates(p);
   try { fitPullUps(p); } catch (e) { reportError(e); }
 }
@@ -1305,7 +1311,7 @@ function render() {
   $('#profileChip').innerHTML = avatarHtml(p);
   $('#profileChip').setAttribute('aria-label', `${p.name}'s profile`);
   document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === ui.tab));
-  const views = { today: viewToday, progress: sbProgress, plan: viewWorkouts, profile: viewProfile };
+  const views = { today: viewToday, fuel: sbFuel, progress: sbProgress, plan: viewWorkouts, profile: viewProfile };
   if (!views[ui.tab]) ui.tab = 'today';
   // the plan screens are reached from You and Progress; with none open, go back there
   if (ui.tab === 'plan' && !ui.wview && !(p.session && p.session.editing)) ui.tab = ui.backTab || 'profile';
@@ -2823,6 +2829,8 @@ function viewProfile(p) {
         ? `<label class="field"><span>Height (ft / in)</span><div class="row"><input type="number" inputmode="numeric" min="3" max="8" value="${ft}" data-body="ft" aria-label="Feet"><input type="number" inputmode="numeric" min="0" max="11" value="${inch}" data-body="in" aria-label="Inches"></div></label>`
         : `<label class="field"><span>Height (cm)</span><input type="number" inputmode="numeric" min="100" max="250" value="${esc(b.heightCm ? Math.round(b.heightCm) : '')}" data-body="heightCm"></label>`}
       <label class="field"><span>Goal weight (${p.units})</span><input type="number" inputmode="decimal" step="any" value="${esc(b.goalWeight)}" data-body="goalWeight" placeholder="Optional"></label>
+      <label class="field"><span>Daily calories</span><input type="number" inputmode="numeric" value="${esc(b.calTarget || '')}" data-body="calTarget" placeholder="Auto: ${fuelTargets(p).cal}"></label>
+      <label class="field"><span>Daily protein (g)</span><input type="number" inputmode="numeric" value="${esc(b.proteinTarget || '')}" data-body="proteinTarget" placeholder="Auto: ${fuelTargets(p).protein}"></label>
     </div>
   </div></details>
 
@@ -3063,6 +3071,102 @@ function sbDone(p) {
     ${s.next && s.next.length ? `<div class="sb-label">Next ${esc(dayLabel(s.type))}</div><ul class="sb-nextlist">${s.next.slice(0, 6).map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}
     <div class="sb-actions"><button class="sb-btn light" data-action="dismiss-summary">DONE</button></div>
   </section>`;
+}
+
+/* ---------- Fuel tab: calories and protein, tap-first ---------- */
+
+// Common foods in normal portions: [name, portion, calories, protein g]
+const FOODS = [
+  ['Chicken breast', '6 oz', 280, 52], ['Eggs', '2 large', 140, 12], ['White rice', '1 cup', 205, 4], ['Protein shake', '1 scoop', 120, 24],
+  ['Greek yogurt', '1 cup', 130, 22], ['Oatmeal', '1 cup', 160, 6], ['Banana', '1', 105, 1], ['Peanut butter', '2 tbsp', 190, 8],
+  ['Ground beef', '4 oz', 240, 22], ['Salmon', '6 oz', 350, 34], ['Pasta', '1 cup', 220, 8], ['Bread', '2 slices', 160, 8],
+  ['Milk', '1 cup', 150, 8], ['Apple', '1', 95, 0], ['Protein bar', '1', 200, 20], ['Potatoes', '1 cup', 160, 4],
+];
+
+// Daily targets from body weight and goal; either can be set by hand in You.
+function fuelTargets(p) {
+  const bw = bodyWeight(p) || (p.units === 'kg' ? 80 : 180);
+  const lb = p.units === 'kg' ? bw * 2.2046 : bw;
+  const adjust = { muscle: 300, strength: 200, fat: -500, maintain: 0 }[p.body.goal] || 0;
+  const cal = Math.round((lb * 15 + adjust) / 50) * 50; // about 15 kcal per lb keeps an active lifter steady
+  const protein = Math.round(lb * (p.body.goal === 'fat' ? 1 : 0.8) / 5) * 5;
+  return { cal: num(p.body.calTarget) || cal, protein: num(p.body.proteinTarget) || protein, auto: !num(p.body.calTarget) };
+}
+
+const mealsOn = (p, date) => p.meals.filter((m) => m.date === date);
+const sumOf = (list) => list.reduce((a, m) => ({ cal: a.cal + m.cal, p: a.p + m.p }), { cal: 0, p: 0 });
+
+function proteinStreak(p) {
+  const goal = fuelTargets(p).protein;
+  let d = sumOf(mealsOn(p, dateStr())).p >= goal ? dateStr() : addDays(dateStr(), -1);
+  let n = 0;
+  while (sumOf(mealsOn(p, d)).p >= goal) { n++; d = addDays(d, -1); }
+  return n;
+}
+
+// The person's own foods, most used first: they become one-tap chips.
+function recentFoods(p) {
+  const seen = new Map();
+  for (const m of [...p.meals].reverse()) {
+    if (!m.custom) continue;
+    const k = keyOf(m.name);
+    if (!seen.has(k)) seen.set(k, { name: m.name, cal: m.cal, p: m.p, n: 0 });
+    seen.get(k).n++;
+  }
+  return [...seen.values()].sort((a, b) => b.n - a.n).slice(0, 8);
+}
+
+function sbFuel(p) {
+  const t = fuelTargets(p);
+  const today = mealsOn(p, dateStr());
+  const sum = sumOf(today);
+  const left = t.cal - sum.cal;
+  const week = Array.from({ length: 7 }, (_, i) => { const d = addDays(dateStr(), i - 6); return { d, ...sumOf(mealsOn(p, d)) }; });
+  const recent = recentFoods(p);
+  const pct = (v, of) => Math.min(100, Math.round((v / of) * 100));
+  return `
+  <section class="sb-home">
+    <h1 class="sb-title m">FUEL</h1>
+    <div class="sb-fuel">
+      <div class="sb-kicker"><span>Calories</span><span>${left >= 0 ? `${left.toLocaleString()} left` : `${(-left).toLocaleString()} over`}</span></div>
+      <div class="sb-chase"><b data-count="${sum.cal}">${sum.cal.toLocaleString()}</b><span>/ ${t.cal.toLocaleString()}</span></div>
+      <div class="sb-bar"><i style="--w:${pct(sum.cal, t.cal)}%"></i></div>
+      <div class="sb-kicker" style="margin-top:16px"><span>Protein</span><span>${Math.max(0, t.protein - sum.p)} g to go</span></div>
+      <div class="sb-chase small"><b data-count="${sum.p}">${sum.p}</b><span>/ ${t.protein} g</span></div>
+      <div class="sb-bar protein"><i style="--w:${pct(sum.p, t.protein)}%"></i></div>
+    </div>
+
+    <div class="sb-label">Tap to add</div>
+    ${recent.length ? `<div class="sb-foods">${recent.map((f, i) => `<button class="sb-food mine" data-action="meal-recent" data-i="${i}"><b>${esc(f.name)}</b><small>${f.cal} cal · ${f.p} g</small></button>`).join('')}</div>` : ''}
+    <div class="sb-foods">${FOODS.map(([name, size, cal, pr], i) => `<button class="sb-food" data-action="meal-add" data-i="${i}"><b>${esc(name)}</b><small>${esc(size)} · ${cal} cal · ${pr} g</small></button>`).join('')}</div>
+
+    <div class="sb-label">Something else</div>
+    <form novalidate class="sb-quick" data-form="meal">
+      <input type="text" name="name" maxlength="30" autocomplete="off" placeholder="Name (optional)" aria-label="Food name">
+      <input type="text" inputmode="numeric" autocomplete="off" name="cal" placeholder="Calories" aria-label="Calories">
+      <input type="text" inputmode="numeric" autocomplete="off" name="p" placeholder="Protein g" aria-label="Protein in grams">
+      <button class="sb-btn small" type="submit">ADD</button>
+    </form>
+
+    <div class="sb-label">Today</div>
+    ${today.length ? `<ul class="sb-meals">${[...today].reverse().map((m) => `<li><span class="sb-name"><b>${esc(m.name)}</b><small>${m.cal} cal · ${m.p} g protein</small></span><button class="link" data-action="meal-del" data-id="${m.id}" aria-label="Remove ${esc(m.name)}">✕</button></li>`).join('')}</ul>`
+    : '<p class="sb-note">Nothing yet. Tap a food above to log it.</p>'}
+
+    <div class="sb-label">Last 7 days</div>
+    <div class="sb-week7">${week.map((w) => `<div class="${w.d === dateStr() ? 'today' : ''}"><i style="--h:${Math.min(100, Math.round((w.cal / t.cal) * 100))}%" class="${w.cal > t.cal * 1.1 ? 'over' : ''}"></i><b>${DAYS[parseDate(w.d).getDay()][0]}</b></div>`).join('')}</div>
+    <div class="sb-grid2">
+      <div class="sb-tile"><b>${proteinStreak(p)}</b><span>Day protein streak</span></div>
+      <div class="sb-tile"><b>${Math.round(sumOf(week.flatMap((w) => mealsOn(p, w.d))).cal / Math.max(1, week.filter((w) => w.cal).length)).toLocaleString()}</b><span>Avg calories (days logged)</span></div>
+    </div>
+    <p class="sb-note">Targets: ${t.cal.toLocaleString()} cal and ${t.protein} g protein${t.auto ? `, from your body weight and goal (${esc(GOALS[p.body.goal].label.toLowerCase())})` : ', set by you'}. Change them in You → About you.</p>
+  </section>`;
+}
+
+function addMeal(p, m) {
+  p.meals.push({ id: uid(), date: dateStr(), ...m });
+  if (p.meals.length > 3000) p.meals = p.meals.slice(-3000);
+  save(); render();
+  toast(`Added ${m.name}: ${m.cal} cal`);
 }
 
 /* ---------- Progress tab: the trackers ---------- */
@@ -3373,6 +3477,9 @@ document.addEventListener('click', (ev) => {
       save(); window.scrollTo(0, 0);
       toast('Practice run: try anything, nothing will be saved');
       break;
+    case 'meal-add': { const [name, size, cal, pr] = FOODS[+d.i]; addMeal(p, { name: `${name} (${size})`, cal, p: pr }); return; }
+    case 'meal-recent': { const f = recentFoods(p)[+d.i]; if (f) addMeal(p, { name: f.name, cal: f.cal, p: f.p, custom: true }); return; }
+    case 'meal-del': p.meals = p.meals.filter((m) => m.id !== d.id); save(); break;
     case 'switch-day': p.nextOverride = d.type; save(); toast(`Today is ${dayLabel(d.type)}. The rotation carries on from there.`); break;
     case 'review': ui.reviewing = true; ui.entryMenu = null; stopRest(); window.scrollTo(0, 0); break;
     case 'review-back': ui.reviewing = false; break;
@@ -3714,6 +3821,13 @@ document.addEventListener('submit', (ev) => {
   const p = P();
   const pick = (name) => (form.querySelector(`[data-seg="${name}"] .on`) || form.querySelector(`[data-seg="${name}"] button`)).dataset.val;
   switch (form.dataset.form) {
+    case 'meal': {
+      const cal = Math.round(num(form.elements.cal.value) || 0);
+      const pr = Math.round(num(form.elements.p.value) || 0);
+      if (cal <= 0 || cal > 5000 || pr < 0 || pr > 400) { toast('Enter the calories (and protein if you know it)'); form.elements.cal.focus(); return; }
+      addMeal(p, { name: form.elements.name.value.trim().slice(0, 30) || 'Food', cal, p: pr, custom: true });
+      return;
+    }
     case 'gate': {
       const input = form.elements.code;
       tryPasscode(input.value).then((ok) => {
