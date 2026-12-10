@@ -237,42 +237,33 @@
   };
 
   // ---------- Odd One Out: a crowd of the same face, one is different, a detective spots it ----------
+  // Find Peeter: one of the game's own scenes, with a big loupe held over Peeter
   SCENES.oddone = () => {
-    const pal = { a: 0xff9fbd, b: 0xffd23f, bg: 0x3a1638, floor: 0x5a2350, glow: 0xffd23f };
-    const scene = setStage(pal, { focus: [0.62, 0.45], noStage: false });
-    const same = { shape: 'round', eyes: 'dots', mouth: 'smile', teeth: 'none', hat: 'none', face: 'none', shoes: 'bare' };
-    let n = 0;
-    for (let row = 0; row < 5; row++) {
-      for (let i = 0; i < 9 - (row % 2); i++) {
-        const x = -7.2 + i * 1.8 + (row % 2) * 0.9 + 2.4, z = -1.6 - row * 1.5, y = row * 1.25;
-        const odd = row === 0 && i === 5;
-        const bl = makeBlob(odd ? 0xffd23f : 0xffd23f, odd ? { ...same, eyes: 'googly', mouth: 'tongue', hat: 'antenna' } : same);
-        bl.userData.phase = 0; animateBlob(bl, n * 0.37); bl.userData.eyes.scale.y = 1;
-        at(bl, x, y, z, 0.95); bl.rotation.y = Math.sin(n * 1.7) * 0.25;
-        scene.add(shadows(bl)); n++;
-        if (odd) {
-          // a ring of light around the odd one
-          const glow = new THREE.Mesh(new THREE.CircleGeometry(1.5, 48), basic(0xfff6c8, { transparent: true, opacity: 0.55, depthWrite: false })); glow.position.set(x, y + 1.05, z - 0.75); scene.add(glow);
-          sparkle(scene, x + 1.4, y + 2.4, z + 0.6, 0.5); sparkle(scene, x - 1.3, y + 2.5, z + 0.4, 0.32); sparkle(scene, x + 1.6, y + 0.4, z + 0.8, 0.25);
-        }
-      }
-    }
-    // risers under the back rows
-    for (let row = 1; row < 5; row++) { const st = new THREE.Mesh(new THREE.BoxGeometry(18, row * 1.25, 1.5), toon(mix(0x5a2350, 0x000000, 0.1 * row))); st.position.set(2.4, row * 0.625, -1.6 - row * 1.5); st.receiveShadow = true; scene.add(st); }
-    // the detective, magnifying glass up
-    const det = guy(0xff5a5f, { eyes: 'big', mouth: 'shocked', hat: 'tophat', face: 'monocle', shape: 'bean' }, { arms: [[-0.7, 1.6, 0.3], [0.55, 3.2, 0.9]], head: [0, -0.35, 0] });
-    at(det, -6.6, 0, 4.2, 1.45); det.rotation.y = 0.8; scene.add(det);
-    const glass = new THREE.Group();
-    glass.add(outlined(new THREE.TorusGeometry(0.55, 0.09, 10, 40), 0x3b3a48, 0.08));
-    glass.add(new THREE.Mesh(new THREE.CircleGeometry(0.55, 32), new THREE.MeshBasicMaterial({ color: 0xcfefff, transparent: true, opacity: 0.35, side: THREE.DoubleSide })));
-    glass.add(at(outlined(new THREE.CylinderGeometry(0.08, 0.1, 1.0, 10), 0x7a4a2a, 0.08), 0, -1.05, 0));
-    glass.rotation.set(0, -0.6, -0.3);
-    hold(det, 1, glass, [0, 0.75, 0]);
-    confetti(scene, [0xff9fbd, 0xffd23f, 0xffffff], 30, [[-12, 12], [6, 12], [-6, 4]]);
-    return finish(scene, camera([0, 5.0, 20], [0.4, 3.4, 0], 34));
+    const F = A.findPeeter, M = F.makeMap(20261210, 1); // a busy beach
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d');
+    const k = W / F.MW, [px, py] = [M.peeter.x, M.peeter.y - 20];
+    // The scene, shifted so Peeter sits right of centre
+    const ox = Math.max(Math.min(W * 0.64 - px * k, 0), W - F.MW * k), oy = Math.max(Math.min(H * 0.5 - py * k, 0), H - F.MH * k);
+    x.setTransform(k, 0, 0, k, ox, oy); F.drawScene(x, M);
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.fillStyle = 'rgba(10,8,20,.28)'; x.fillRect(0, 0, W, H);
+    // The loupe: a handle, a thick rim, and Peeter up close inside it
+    const cx = ox + px * k, cy = oy + py * k, R = 300, Z = 4.2;
+    x.save(); x.translate(cx, cy); x.rotate(0.75);
+    x.fillStyle = '#5a3a22'; x.strokeStyle = '#1d1a2e'; x.lineWidth = 10;
+    x.beginPath(); x.roundRect(R - 10, -42, 330, 84, 40); x.fill(); x.stroke();
+    x.restore();
+    x.save(); x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.clip();
+    x.setTransform(k * Z, 0, 0, k * Z, cx - px * k * Z, cy - py * k * Z); F.drawScene(x, M);
+    x.restore();
+    const shine = x.createRadialGradient(cx - R * 0.4, cy - R * 0.45, 10, cx, cy, R);
+    shine.addColorStop(0, 'rgba(255,255,255,.28)'); shine.addColorStop(0.5, 'rgba(255,255,255,0)'); shine.addColorStop(1, 'rgba(0,0,0,.25)');
+    x.fillStyle = shine; x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.fill();
+    x.lineWidth = 34; x.strokeStyle = '#1d1a2e'; x.beginPath(); x.arc(cx, cy, R + 14, 0, Math.PI * 2); x.stroke();
+    x.lineWidth = 22; x.strokeStyle = '#ffd23f'; x.beginPath(); x.arc(cx, cy, R + 14, 0, Math.PI * 2); x.stroke();
+    return c.toDataURL('image/jpeg', 0.9);
   };
-
-  // ---------- Niche: a saucer beams one bold answer-giver up into the night, the others gawp ----------
   SCENES.niche = () => {
     const pal = { a: 0x4de1ff, b: 0x7a5cff, bg: 0x0d1638, floor: 0x1d2a5a, glow: 0x4de1ff };
     const scene = setStage(pal, { stars: true, noRays: true, focus: [0.6, 0.35], paintBack: (x, w, h) => {

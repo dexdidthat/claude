@@ -135,10 +135,10 @@ const MODES = {
   },
 
   oddone: {
-    name: 'Odd One Out',
-    howTo: "Find the one face that doesn't match. First click wins.",
-    rounds: 3, hunt: 25, show: 4, leadIn: 1300, max: [330, 330, 340],
-    seconds: 25,
+    name: 'Find Peeter',
+    howTo: 'Peeter is hiding in the crowd: ginger quiff, round glasses, lime shirt, purple trousers. Use the loupe to look closely. Look-alikes get one thing wrong. First to click him wins.',
+    rounds: 3, hunt: 50, show: 5, leadIn: 2600, max: [330, 330, 340],
+    seconds: 50,
     setup(room, round) {
       round.seed = 1 + rndInt(2 ** 31 - 1);
       round.hunts = [];   // per round: { winner, time }
@@ -181,7 +181,7 @@ const MODES = {
   },
 };
 
-// Odd One Out rounds: everyone sees the same crowd, starting at the same moment.
+// Find Peeter rounds: everyone sees the same scene, starting at the same moment.
 function startHunt(room, round, i) {
   const M = MODES.oddone;
   round.current = i;

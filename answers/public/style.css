@@ -2921,3 +2921,24 @@ body[data-screen="game"][data-mode="who"] .hud { position: relative; z-index: 3;
   .solo-hub .hub-test { font-size: .72rem; }
 }
 @media (max-width: 700px) { .hub-wname > span { display: none; } .hub-wname { left: 6px; right: 6px; bottom: 5px; } .hub-wname b { font-size: .7rem; } .hub-wtile .hub-done { font-size: .6rem; padding: 2px 5px; top: 4px; right: 4px; } }
+
+/* Find Peeter: the loupe (a round magnifier that follows the mouse, or floats above your finger) */
+.odd-wrap canvas.odd-loupe { position: absolute; z-index: 3; border-radius: 50%; pointer-events: none; transform: none; cursor: none;
+  border: 4px solid #f4eedd; box-shadow: 0 0 0 2px rgba(0,0,0,.45), 0 14px 34px rgba(0,0,0,.5), inset 0 0 18px rgba(0,0,0,.35); }
+.odd-wrap canvas.odd-loupe.found { border-color: #ff5a5f; transition: left .4s ease, top .4s ease; }
+.odd-wrap canvas.odd-loupe.found.mine { border-color: #2ee59d; }
+.odd-wrap canvas.odd-loupe.found:not(.mine):not(.none) { border-color: #4de1ff; }
+.odd-wrap canvas#oddCanvas { cursor: none; border-radius: 10px; }
+.odd-overlay.odd-found { z-index: 4; }
+.odd-compare .cmp-pics canvas { border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+
+/* Find Peeter: a slim one-line header, so the scene gets the room */
+#mode-oddone .odd-head .wanted { padding: 4px 12px 4px 4px; gap: 10px; }
+#mode-oddone .odd-head .wanted b { font-size: 1rem; }
+#mode-oddone .odd-head .wanted span { font-size: .8rem; }
+#mode-oddone .odd-wrap { margin-top: 6px; }
+.odd-wrap canvas#oddCanvas { touch-action: none; }
+.odd-overlay.pt-intro { display: flex; align-items: center; gap: 18px; text-align: left; max-width: min(620px, 90%); }
+.odd-overlay.pt-intro small { font-size: 1rem; line-height: 1.35; margin-top: 6px; }
+.odd-overlay.pt-intro .pt-pic { flex: none; background: #fff6d6; border-radius: 14px; padding: 4px; }
+@media (max-height: 480px) { #mode-oddone .odd-head .wanted span { display: none; } }

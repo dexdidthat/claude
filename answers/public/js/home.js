@@ -6,7 +6,7 @@
   const { $ } = A;
   const GAMES = [
     { id: 'drawline', long: 'Each chart stops partway through. Draw where you think the line goes next. The closer your line is to what really happened, the more points you score.', name: 'Track Record', desc: 'Draw where the chart goes next.', color: '#ff5c7a' },
-    { id: 'oddone', long: 'A crowd of faces that all look the same, except one. Find it and tap it before time runs out. Three rounds, each one busier. Faster finds score more.', name: 'Odd One Out', desc: 'Find the one face that doesn\'t match.', color: '#ff9fbd' },
+    { id: 'oddone', long: 'Peeter is hiding in a busy scene: ginger quiff, round glasses, lime shirt, purple trousers. Use the loupe to look closely, and watch out for look-alikes who get one thing wrong. Three rounds, each one busier. Faster finds score more.', name: 'Find Peeter', desc: 'Spot Peeter in the crowd.', color: '#ff9fbd' },
     { id: 'niche', long: 'Name something in the category that nobody else would think of. The deeper the cut, the bigger the score.', name: 'Niche', desc: 'Name the thing nobody else would.', color: '#4de1ff' },
     { id: 'ballpark', long: 'You get four questions, each with a number for an answer. Type your best guess. The closer you are to the real number, the more points you score.', name: 'Ballpark', desc: 'Guess the number. Closer scores more.', color: '#f2c14e' },
     { id: 'clout', long: 'Two things, one question: which gets looked up more? Call higher or lower and see how long your streak lasts.', name: 'Clout', desc: 'Higher or lower? How long can you last?', color: '#ff2e88' },

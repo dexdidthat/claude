@@ -64,11 +64,11 @@
         }
 
         case 'oddone': {
-          // Shared rounds: each bot spots it after a while; whoever is fastest wins the round
+          // Find Peeter: each bot spots him after a while; whoever is fastest wins the round
           if (r.stage !== 'hunt' || r.current < 0) break;
           const i = r.current;
           const finds = Math.random() < 0.4 + s * 0.5;
-          if (finds) plan(bot, k + i, (r.huntStart - now) + rand(4000, 9000 + (1 - s) * 14000), () => {
+          if (finds) plan(bot, k + i, (r.huntStart - now) + rand(9000, 18000 + (1 - s) * 26000), () => {
             if (room.round === r && r.current === i && r.stage === 'hunt') act(bot, { round: i });
           });
           break;
