@@ -125,6 +125,12 @@
   A.homeGames = GAMES;
   // The 3D room behind the two halves (home3d.js); it may load after this runs
   const show3d = () => { if (A.home3d && !$('home').hidden) A.home3d.start($('home')); };
+  // Light rays fanning in from the top-right corner, over the room and under the sign (SideRays, side-rays.js).
+  // They pause by themselves while the home screen is hidden.
+  if (window.SideRays && !A.homeRays) A.homeRays = window.SideRays($('homeRays'), {
+    rayColor1: '#FFC46B', rayColor2: '#96c8ff', origin: 'top-right',
+    speed: 2.5, intensity: 2, spread: 2, density: 5, followMouse: true
+  });
   A.onHome3d = show3d;
   A.onStage3d = () => { show3d(); if (!$('soloHub').hidden) renderHub(); };
   ['homeMulti', 'homeSolo'].forEach(id => {
