@@ -2812,3 +2812,98 @@ body[data-screen="game"][data-mode="who"] .hud { position: relative; z-index: 3;
   width: 100%;
   height: 100%;
 }
+
+/* GridMotion (React Bits) */
+.grid-motion {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.grid-motion__plane {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  opacity: 0;
+}
+
+.grid-motion__row {
+  position: absolute;
+  left: 0;
+  display: flex;
+  gap: var(--gm-gap);
+  will-change: transform;
+}
+
+.grid-motion__tile {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--gm-tile-w);
+  height: var(--gm-tile-h);
+  overflow: hidden;
+  border-radius: var(--gm-radius);
+  background: var(--gm-tile);
+  color: var(--gm-text);
+  font-size: var(--gm-font);
+  line-height: 1.2;
+  text-align: center;
+  opacity: calc(1 - var(--gm-dim) * (1 - var(--spot, 0)));
+}
+
+.grid-motion__tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--gm-border);
+  pointer-events: none;
+}
+
+.grid-motion--gray .grid-motion__tile {
+  filter: grayscale(calc(1 - var(--spot, 0)));
+}
+
+.grid-motion__tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+}
+
+.grid-motion__text {
+  padding: 0 1em;
+}
+
+/* Daily Games: the wall of games along the bottom (replaces the old strip) */
+.solo-hub .hub-wall { position: absolute; left: 0; right: 0; bottom: 0; height: 36vh; z-index: 2; }
+.solo-hub .hub-rowhead { display: none; }
+.hub-wtile { position: absolute; inset: 0; cursor: pointer; text-align: left; font-family: var(--hand); }
+.hub-wtile img { transition: transform .35s ease, filter .35s ease; filter: saturate(.92) brightness(.92); }
+.hub-wtile:hover img { transform: scale(1.06); filter: none; }
+.hub-wtile::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(180deg, transparent 45%, rgba(0,0,0,.78)); }
+.hub-wtile.on::after { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: var(--gm-radius);
+  box-shadow: inset 0 0 0 3px #fff, inset 0 0 26px color-mix(in srgb, var(--tc, #fff) 60%, transparent); }
+.hub-wname { position: absolute; left: 12px; right: 12px; bottom: 9px; z-index: 2; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; color: #fff; }
+.hub-wname b { font-family: var(--display); font-size: clamp(.85rem, 1.15vw, 1.1rem); font-weight: 700; line-height: 1.1; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+.hub-wname span { font-size: .75rem; color: rgba(255,255,255,.65); white-space: nowrap; }
+.hub-wtile .hub-done { z-index: 2; }
+@media (max-height: 540px) { .solo-hub .hub-wall { height: 34vh; } }
+/* Narrow screens (a phone held upright): the game's write-up uses the full width and stays above the wall */
+@media (max-width: 700px) {
+  .solo-hub .hub-feature { left: 5vw; right: 5vw; top: 104px; max-width: none; }
+  .solo-hub .hub-h1 { font-size: 2.4rem; margin: 6px 0 8px; }
+  .solo-hub .hub-blurb { font-size: .92rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .solo-hub .hub-cta { margin-top: 14px; }
+  .solo-hub .hub-meta { margin-top: 14px; gap: 24px; }
+  .solo-hub .hub-wall { height: 38vh; }
+  .solo-hub .hub-top { flex-wrap: wrap; row-gap: 6px; }
+  .solo-hub .hub-test { font-size: .72rem; }
+}

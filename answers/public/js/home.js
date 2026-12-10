@@ -147,7 +147,7 @@
   // One game fills the top of the screen (today's pick, or whichever you click below), and every game
   // sits in one strip of in-game pictures underneath, all visible at once.
   const pic = id => `img/daily/${id}.jpg`, thumb = id => `img/daily/small/${id}.jpg`;
-  let featured = null, heroFlip = false;
+  let featured = null, heroFlip = false, wall = null, wallTiles = [];
   // Today's pick: the next game you haven't played today, starting from a different one each day
   function todaysPick() {
     const s = load(), day = today(), n = GAMES.length;
@@ -172,7 +172,8 @@
     $('hubPlay').innerHTML = `${$('hubTest').checked ? 'Play a new one' : t != null ? 'Play again' : "Play today's"} <i>▶</i>`;
     $('hubBest').textContent = fmt(t != null ? t : rec.best);
     $('hubBestLabel').textContent = t != null ? 'today' : 'your best';
-    document.querySelectorAll('#hubGrid .hub-tile').forEach(el => el.classList.toggle('on', el.dataset.game === id));
+    // Light up the picked game's tiles (and the originals, which the wall copies from when it rebuilds)
+    [...wallTiles, ...document.querySelectorAll('#hubGrid .hub-wtile')].forEach(el => el.classList.toggle('on', el.dataset.game === id));
     const f = document.querySelector('.hub-feature'); f.classList.remove('swap'); void f.offsetWidth; f.classList.add('swap');
   }
   function renderHub() {
@@ -182,19 +183,27 @@
     $('hubStreak').textContent = st ? `🔥 ${st}` : '0';
     $('hubPlayed').textContent = `${GAMES.filter(g => s[g.id] && s[g.id].days[day] != null).length} / ${GAMES.length}`;
     $('hubName').value = localStorage.getItem('answers-name') || '';
-    $('hubGrid').innerHTML = GAMES.map((g, i) => {
+    // The wall of games: each tile is the game's picture with its name; the wall repeats them to fill itself
+    wallTiles = GAMES.map(g => {
       const rec = s[g.id] || {}, t = rec.days ? rec.days[day] : null;
-      return `<button type="button" class="hub-tile" data-game="${g.id}" style="--i:${i}; --tc:${g.color}">
-        <span class="hub-shot"><img src="${thumb(g.id)}" alt="" loading="lazy">${t != null ? `<span class="hub-done">✓ ${fmt(t)}</span>` : ''}</span>
-        <span class="hub-label"><b>${g.name}</b><span>${rec.best != null ? 'Best ' + fmt(rec.best) : 'New'}</span></span>
-      </button>`;
-    }).join('');
+      const el = document.createElement('div');
+      el.className = 'hub-wtile'; el.dataset.game = g.id; el.style.setProperty('--tc', g.color);
+      el.innerHTML = `<img src="${thumb(g.id)}" alt="" draggable="false">${t != null ? `<span class="hub-done">✓ ${fmt(t)}</span>` : ''}
+        <span class="hub-wname"><b>${g.name}</b><span>${rec.best != null ? 'Best ' + fmt(rec.best) : 'New'}</span></span>`;
+      return el;
+    });
+    // Drifts by itself, rows passing each other; it doesn't follow the mouse (no parallax, no spotlight)
+    const wallOpts = { items: wallTiles, rows: 4, aspectRatio: 1.78, gap: 14, radius: 14, angle: -8, tilt: 30,
+      speed: 30, direction: 'alternate', parallax: 0, spotlight: 0, dim: 0, fade: 0.35, grayscale: false };
+    if (!window.GridMotion) $('hubGrid').innerHTML = '';
+    else if (!wall) wall = window.GridMotion($('hubGrid'), wallOpts);
+    else wall.update(wallOpts);
     const keep = featured; featured = null;
     feature(keep || todaysPick(), true);
   }
   $('hubName').addEventListener('change', () => { const n = $('hubName').value.trim(); if (n) localStorage.setItem('answers-name', n); });
-  // Clicking a game shows it up top (picture, what it is, your scores); "Play" starts it. Clicking the
-  // one that's already showing starts it too.
+  // Clicking a game on the wall shows it up top (picture, what it is, your scores); "Play" starts it.
+  // Clicking the one that's already showing starts it too.
   $('hubGrid').addEventListener('click', e => { const c = e.target.closest('[data-game]'); if (!c) return; if (featured === c.dataset.game) startDaily(c.dataset.game); else feature(c.dataset.game); });
   $('hubPlay').onclick = () => featured && startDaily(featured);
   // Test mode: every play draws fresh content instead of today's fixed set (remembered on this computer)
