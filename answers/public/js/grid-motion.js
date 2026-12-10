@@ -6,6 +6,8 @@
 // items: image URLs/paths (photos), other strings (text tiles), { src, alt }, or DOM nodes (cloned into each
 // tile that shows them; items repeat to fill the wall). interactive: true leaves the tiles in the
 // accessibility tree, for walls you click on (the React version always hides them from screen readers).
+// cycle: true (an addition to the original) makes every row hold every item once per lap, each row starting
+// further along the list, so all the items stay in view; the original gives each row a slice of the list.
 // Styles: .grid-motion and friends in style.css.
 (function () {
 const THEMES = {
@@ -100,7 +102,8 @@ const DEFAULTS = {
   textColor: undefined,
   theme: 'dark',
   className: '',
-  interactive: false
+  interactive: false,
+  cycle: false
 };
 
 const toSettings = o => ({
@@ -181,6 +184,12 @@ function GridMotion(host, options = {}) {
   const render = () => {
     const s = settingsRef.current;
     layout = computeLayout(size, s);
+    if (layout && opts.cycle && tiles.length) {
+      // Round each row up to whole laps of the list (the period and copies follow from perRow)
+      layout.perRow = Math.ceil(layout.perRow / tiles.length) * tiles.length;
+      layout.period = layout.perRow * layout.step;
+      layout.copies = Math.ceil(layout.planeWidth / layout.period) + 2;
+    }
     styleRoot();
     if (stopLoop) stopLoop();
     stopLoop = null;
@@ -200,8 +209,9 @@ function GridMotion(host, options = {}) {
     plane.style.setProperty('--gm-tile-h', `${layout.tileHeight}px`);
     plane.style.setProperty('--gm-font', `${clamp(layout.tileHeight * 0.12, 12, 32)}px`);
     for (let r = 0; r < s.rows; r++) {
+      const lead = opts.cycle ? Math.round(tiles.length * 0.38) * r : r * layout.perRow;
       const sequence = Array.from({ length: layout.perRow }, (_, j) =>
-        tiles.length ? tiles[(r * layout.perRow + j) % tiles.length] : EMPTY
+        tiles.length ? tiles[(lead + j) % tiles.length] : EMPTY
       );
       const row = document.createElement('div');
       row.className = 'grid-motion__row';

@@ -2881,8 +2881,20 @@ body[data-screen="game"][data-mode="who"] .hud { position: relative; z-index: 3;
   padding: 0 1em;
 }
 
-/* Daily Games: the wall of games along the bottom (replaces the old strip) */
-.solo-hub .hub-wall { position: absolute; left: 0; right: 0; bottom: 0; height: 36vh; z-index: 2; }
+/* Daily Games: the wall of every game fills the screen behind the picked game's write-up */
+.solo-hub .hub-wall { position: absolute; inset: 0; z-index: 1; }
+.solo-hub .hub-wall::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(12,10,18,.88) 0, rgba(12,10,18,.6) 60px, transparent 100px); }
+/* The picked game's write-up sits on a card over the wall, so the rest of the wall stays in view */
+.solo-hub .hub-feature { top: 76px; max-width: min(440px, 36vw); padding: 24px 26px 22px; border-radius: 22px;
+  background: rgba(12,10,18,.84); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,.08); box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+.solo-hub .hub-h1 { font-size: clamp(2rem, 4vw, 3.4rem); margin: 6px 0 8px; }
+.solo-hub .hub-blurb { font-size: .95rem; line-height: 1.45; }
+.solo-hub .hub-cta { margin-top: 16px; }
+.solo-hub .hub-meta { margin-top: 16px; gap: 26px; }
+.solo-hub .hub-meta b { font-size: 1.2rem; }
+.solo-hub .hub-hero { display: none; }
 .solo-hub .hub-rowhead { display: none; }
 .hub-wtile { position: absolute; inset: 0; cursor: pointer; text-align: left; font-family: var(--hand); }
 .hub-wtile img { transition: transform .35s ease, filter .35s ease; filter: saturate(.92) brightness(.92); }
@@ -2895,15 +2907,17 @@ body[data-screen="game"][data-mode="who"] .hud { position: relative; z-index: 3;
 .hub-wname b { font-family: var(--display); font-size: clamp(.85rem, 1.15vw, 1.1rem); font-weight: 700; line-height: 1.1; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
 .hub-wname span { font-size: .75rem; color: rgba(255,255,255,.65); white-space: nowrap; }
 .hub-wtile .hub-done { z-index: 2; }
-@media (max-height: 540px) { .solo-hub .hub-wall { height: 34vh; } }
 /* Narrow screens (a phone held upright): the game's write-up uses the full width and stays above the wall */
 @media (max-width: 700px) {
   .solo-hub .hub-feature { left: 5vw; right: 5vw; top: 104px; max-width: none; }
-  .solo-hub .hub-h1 { font-size: 2.4rem; margin: 6px 0 8px; }
+  .solo-hub .hub-h1 { font-size: 2rem; margin: 4px 0 6px; }
   .solo-hub .hub-blurb { font-size: .92rem; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
   .solo-hub .hub-cta { margin-top: 14px; }
   .solo-hub .hub-meta { margin-top: 14px; gap: 24px; }
-  .solo-hub .hub-wall { height: 38vh; }
+  .solo-hub .hub-feature { padding: 16px 18px; max-width: none; }
+  .solo-hub .hub-blurb { -webkit-line-clamp: 2; }
+  .solo-hub .hub-meta { display: none; }
   .solo-hub .hub-top { flex-wrap: wrap; row-gap: 6px; }
   .solo-hub .hub-test { font-size: .72rem; }
 }
+@media (max-width: 700px) { .hub-wname > span { display: none; } .hub-wname { left: 6px; right: 6px; bottom: 5px; } .hub-wname b { font-size: .7rem; } .hub-wtile .hub-done { font-size: .6rem; padding: 2px 5px; top: 4px; right: 4px; } }

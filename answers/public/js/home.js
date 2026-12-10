@@ -148,6 +148,12 @@
   // sits in one strip of in-game pictures underneath, all visible at once.
   const pic = id => `img/daily/${id}.jpg`, thumb = id => `img/daily/small/${id}.jpg`;
   let featured = null, heroFlip = false, wall = null, wallTiles = [];
+  // The wall's size settings: smaller, narrower tiles on a phone held upright
+  const narrow = window.matchMedia('(max-width: 700px)');
+  const wallFit = () => narrow.matches
+    ? { rows: 12, aspectRatio: 1.3, gap: 8, angle: -6, tilt: 8 }
+    : { rows: 10, aspectRatio: 1.78, gap: 12, angle: -8, tilt: 12 };
+  narrow.addEventListener('change', () => wall && wall.update(wallFit()));
   // Today's pick: the next game you haven't played today, starting from a different one each day
   function todaysPick() {
     const s = load(), day = today(), n = GAMES.length;
@@ -192,11 +198,12 @@
         <span class="hub-wname"><b>${g.name}</b><span>${rec.best != null ? 'Best ' + fmt(rec.best) : 'New'}</span></span>`;
       return el;
     });
-    // Drifts by itself, rows passing each other; it doesn't follow the mouse (no parallax, no spotlight)
-    const wallOpts = { items: wallTiles, rows: 4, aspectRatio: 1.78, gap: 14, radius: 14, angle: -8, tilt: 30,
-      speed: 30, direction: 'alternate', parallax: 0, spotlight: 0, dim: 0, fade: 0.35, grayscale: false };
+    // Drifts by itself, rows passing each other; it doesn't follow the mouse (no parallax, no spotlight).
+    // Small tiles, and every row cycles through every game, so all of them are in view at once.
+    const wallOpts = { items: wallTiles, ...wallFit(), radius: 12, speed: 30, direction: 'alternate',
+      parallax: 0, spotlight: 0, dim: 0, fade: 0.35, grayscale: false, cycle: true };
     if (!window.GridMotion) $('hubGrid').innerHTML = '';
-    else if (!wall) wall = window.GridMotion($('hubGrid'), wallOpts);
+    else if (!wall) wall = A.hubWall = window.GridMotion($('hubGrid'), wallOpts);
     else wall.update(wallOpts);
     const keep = featured; featured = null;
     feature(keep || todaysPick(), true);
