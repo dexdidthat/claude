@@ -1,8 +1,8 @@
 // Offline support for the home-screen app. Network first, so every launch
 // picks up the latest version; the saved copy is only used when the gym's
 // signal drops.
-const CACHE = 'muscle-man-v2';
-const CORE = ['./', 'index.html', 'app.js', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
+const CACHE = 'muscle-man-v3';
+const CORE = ['./', 'index.html', 'app.js', 'demo.js', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (ev) => {
   ev.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));

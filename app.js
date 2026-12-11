@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '44';
+const BUILD = '45';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Show unexpected errors instead of failing silently, so a stuck button says
@@ -1317,6 +1317,7 @@ function render() {
   if (ui.tab === 'plan' && !ui.wview && !(p.session && p.session.editing)) ui.tab = ui.backTab || 'profile';
   $('#app').innerHTML = views[ui.tab](p);
   if (ui.tab === 'today') mountScan();
+  if (window.StickDemo) document.querySelectorAll('[data-demo]').forEach(StickDemo.mount);
   renderSheet();
   afterRender(p);
 }
@@ -2977,7 +2978,7 @@ function sbLive(p) {
   <section class="sb-live">
     ${s.practice ? '<div class="practice-banner"><span><b>Practice run</b> · nothing will be saved</span><button class="link" data-action="end-practice">End</button></div>' : ''}
     <div class="sb-livehead"><span class="sb-day-name">${esc(dayLabel(s.type).toUpperCase())}</span><b id="sessionClock">${elapsed(s)}</b></div>
-    <p class="sb-note">Nothing to tap. Tap an exercise only to swap it or change its sets.</p>
+    <p class="sb-note">Nothing to tap. Tap an exercise to see how it’s done, swap it or change its sets.</p>
     <ol class="sb-list">
       ${s.entries.map((e, ei) => {
         const l = sbLoad(e, p);
@@ -2990,6 +2991,11 @@ function sbLive(p) {
             <span class="sb-load"><b>${esc(l.big)}</b>${l.small ? `<small>${esc(l.small)}</small>` : ''}</span>
           </button>
           ${open ? `<div class="sb-more">
+            ${window.StickDemo ? `<div class="demo" data-demo="${esc(e.name)}">
+              <div class="demo-head"><b>${esc(e.name)}</b><button class="demo-x" data-action="entry-menu" data-ei="${ei}" aria-label="Close the ${esc(e.name)} demo">✕</button></div>
+              <svg viewBox="-10 0 220 196" role="img" aria-label="Stick figure doing ${esc(e.name)}"></svg>
+              <p class="demo-cue">${esc(StickDemo.cue(e.name))}</p>
+            </div>` : ''}
             ${e.advice ? `<p><b>${esc(e.advice.title)}</b> ${esc(e.advice.note)}</p>` : ''}
             ${e.planNote ? `<p>${esc(e.planNote)}</p>` : ''}
             <div class="sb-chips">
