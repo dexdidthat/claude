@@ -1304,6 +1304,8 @@ function render() {
   const p = P();
   if (!unlocked()) { $('#tabbar').hidden = true; $('#app').innerHTML = viewGate(); afterRender(null); return; }
   $('#tabbar').hidden = !p;
+  // mid-workout the screen belongs to the workout: no tab bar over the list
+  document.body.classList.toggle('in-workout', !!(p && p.session && !p.session.editing && ui.tab === 'today'));
   $('#profileChip').hidden = true; // the Profile tab already does this
   if (!p) { $('#app').innerHTML = viewOnboarding(); renderSheet(); afterRender(p); return; }
   if (!ui.planDay || !rotation(p).includes(ui.planDay)) ui.planDay = rotation(p)[0];
@@ -1340,7 +1342,7 @@ function afterRender(p) {
   if (key !== lastScreen && !calm()) {
     app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter');
     clearTimeout(afterRender.t);
-    afterRender.t = setTimeout(() => app.classList.remove('enter'), 1000);
+    afterRender.t = setTimeout(() => app.classList.remove('enter'), 700);
     app.querySelectorAll('[data-count]').forEach(countUp);
   }
   lastScreen = key;
@@ -1354,7 +1356,7 @@ function countUp(el) {
   if (!Number.isFinite(to) || !to) return;
   const t0 = performance.now();
   const step = (now) => {
-    const k = Math.min(1, (now - t0) / 750);
+    const k = Math.min(1, (now - t0) / 600);
     el.textContent = pre + Math.round(to * (1 - (1 - k) ** 3)).toLocaleString();
     if (k < 1) requestAnimationFrame(step);
   };
