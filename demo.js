@@ -255,44 +255,62 @@
     return { front, hip, neck, head, sL, sR, hL, hR, arm1, arm2, leg1, leg2, toe1: toe(leg1[1], 1), toe2: toe(leg2[1], 2), dirT: toward };
   }
 
+  // Shapes are kept as data ([tag, class, attrs]) so the picture is built once
+  // and each frame only moves its points.
   const f = (n) => Math.round(n * 10) / 10;
-  const ln = (a, b, cls) => `<line class="${cls}" x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}"/>`;
-  const limb = (root, seg, toe, cls) => ln(root, seg[0], cls) + ln(seg[0], seg[1], cls) + (toe ? ln(seg[1], toe, cls) : '');
+  const ln = (a, b, cls) => ['line', cls, { x1: f(a[0]), y1: f(a[1]), x2: f(b[0]), y2: f(b[1]) }];
+  const dot = (c, r, cls) => ['circle', cls, { cx: f(c[0]), cy: f(c[1]), r }];
+  const limb = (root, seg, toe, cls) => [ln(root, seg[0], cls), ln(seg[0], seg[1], cls), ...(toe ? [ln(seg[1], toe, cls)] : [])];
 
   function props(list, j) {
     const hands = j.front ? [j.arm1[1], j.arm2[1]] : [j.arm1[1]];
-    let out = '';
+    const out = [];
     for (const p of list) {
       const [type, ...v] = p;
-      if (type === 'rect') out += `<rect class="dp" x="${v[0]}" y="${v[1]}" width="${v[2]}" height="${v[3]}" rx="2"/>`;
-      else if (type === 'line') out += `<line class="dp" x1="${v[0]}" y1="${v[1]}" x2="${v[2]}" y2="${v[3]}"/>`;
-      else if (type === 'bar') { const h = j.arm1[1]; out += `<line class="dw" x1="${f(h[0] - 3)}" y1="${f(h[1])}" x2="${f(h[0] + 3)}" y2="${f(h[1])}"/><circle class="dplate" cx="${f(h[0])}" cy="${f(h[1])}" r="10"/>`; }
-      else if (type === 'db') hands.forEach((h) => { out += `<line class="dw" x1="${f(h[0] - 6)}" y1="${f(h[1])}" x2="${f(h[0] + 6)}" y2="${f(h[1])}"/><circle class="dplate" cx="${f(h[0] - 6)}" cy="${f(h[1])}" r="3.5"/><circle class="dplate" cx="${f(h[0] + 6)}" cy="${f(h[1])}" r="3.5"/>`; });
-      else if (type === 'hbar') { const h = j.arm1[1]; out += `<line class="dw" x1="${f(h[0])}" y1="${f(h[1] - 7)}" x2="${f(h[0])}" y2="${f(h[1] + 7)}"/>`; }
-      else if (type === 'wheel') { const h = j.arm1[1]; out += `<circle class="dplate" cx="${f(h[0])}" cy="${f(186 - 8)}" r="8"/>`; }
-      else if (type === 'plateFoot') { const a = j.leg1[1], k = j.leg1[0]; const dx = a[0] - k[0], dy = a[1] - k[1], d = Math.hypot(dx, dy) || 1; out += `<line class="dw" x1="${f(a[0] + 8 - (dy / d) * 14)}" y1="${f(a[1] + (dx / d) * 14)}" x2="${f(a[0] + 8 + (dy / d) * 14)}" y2="${f(a[1] - (dx / d) * 14)}"/>`; }
+      if (type === 'rect') out.push(['rect', 'dp', { x: v[0], y: v[1], width: v[2], height: v[3], rx: 2 }]);
+      else if (type === 'line') out.push(['line', 'dp', { x1: v[0], y1: v[1], x2: v[2], y2: v[3] }]);
+      else if (type === 'bar') { const h = j.arm1[1]; out.push(ln([h[0] - 3, h[1]], [h[0] + 3, h[1]], 'dw'), dot(h, 10, 'dplate')); }
+      else if (type === 'db') hands.forEach((h) => { out.push(ln([h[0] - 6, h[1]], [h[0] + 6, h[1]], 'dw'), dot([h[0] - 6, h[1]], 3.5, 'dplate'), dot([h[0] + 6, h[1]], 3.5, 'dplate')); });
+      else if (type === 'hbar') { const h = j.arm1[1]; out.push(ln([h[0], h[1] - 7], [h[0], h[1] + 7], 'dw')); }
+      else if (type === 'wheel') { const h = j.arm1[1]; out.push(dot([h[0], 186 - 8], 8, 'dplate')); }
+      else if (type === 'plateFoot') { const a = j.leg1[1], k = j.leg1[0]; const dx = a[0] - k[0], dy = a[1] - k[1], d = Math.hypot(dx, dy) || 1; out.push(ln([a[0] + 8 - (dy / d) * 14, a[1] + (dx / d) * 14], [a[0] + 8 + (dy / d) * 14, a[1] - (dx / d) * 14], 'dw')); }
       else if (type === 'cable') {
         const targets = v[2] === 'foot2' ? [j.leg2[1]] : v[2] === 'one' ? [j.arm1[1]] : hands;
-        targets.forEach((h, i) => { const ax = i ? 2 * j.hip[0] - v[0] : v[0]; out += `<line class="dc" x1="${ax}" y1="${v[1]}" x2="${f(h[0])}" y2="${f(h[1])}"/><circle class="dp" cx="${ax}" cy="${v[1]}" r="3"/>`; });
+        targets.forEach((h, i) => { const ax = i ? 2 * j.hip[0] - v[0] : v[0]; out.push(ln([ax, v[1]], h, 'dc'), dot([ax, v[1]], 3, 'dp')); });
       }
     }
     return out;
   }
 
-  function draw(def, s) {
+  function shapes(def, s) {
     const j = solve(mix(def.a, def.b, s));
     const far = j.front ? 'df' : 'df far';
-    return `<line class="dg" x1="-20" y1="${G + 1.5}" x2="230" y2="${G + 1.5}"/>`
-      + limb(j.hR, j.leg2, j.toe2, far) + limb(j.sR, j.arm2, null, far)
-      + props(def.props, j)
-      + ln(j.hip, j.neck, 'df') + (j.front ? ln(j.sL, j.sR, 'df') + ln(j.hL, j.hR, 'df') : '')
-      + `<circle class="dh" cx="${f(j.head[0])}" cy="${f(j.head[1])}" r="${L.head}"/>`
-      + limb(j.hL, j.leg1, j.toe1, 'df') + limb(j.sL, j.arm1, null, 'df')
-      + [j.arm1[0], j.leg1[0], j.hip].map((p) => `<circle class="dj" cx="${f(p[0])}" cy="${f(p[1])}" r="2.6"/>`).join('');
+    return [
+      ['line', 'dg', { x1: -20, y1: G + 1.5, x2: 230, y2: G + 1.5 }],
+      ...limb(j.hR, j.leg2, j.toe2, far), ...limb(j.sR, j.arm2, null, far),
+      ...props(def.props, j),
+      ln(j.hip, j.neck, 'df'), ...(j.front ? [ln(j.sL, j.sR, 'df'), ln(j.hL, j.hR, 'df')] : []),
+      dot(j.head, L.head, 'dh'),
+      ...limb(j.hL, j.leg1, j.toe1, 'df'), ...limb(j.sL, j.arm1, null, 'df'),
+      ...[j.arm1[0], j.leg1[0], j.hip].map((p) => dot(p, 2.6, 'dj')),
+    ];
   }
+  const markup = (list) => list.map(([tag, cls, at]) => `<${tag} class="${cls}" ${Object.entries(at).map(([k, v]) => `${k}="${v}"`).join(' ')}/>`).join('');
+  const draw = (def, s) => markup(shapes(def, s));
 
-  const PERIOD = 2800;
-  const still = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // One rep, about 2 seconds: a smooth move each way with a short hold at both
+  // ends, so it reads as reps rather than a sway. (Demos start at either end of
+  // the lift, so both directions get the same speed.)
+  const PERIOD = 2000;
+  const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
+  function tempo(u) {
+    if (u < 0.38) return easeInOut(u / 0.38);
+    if (u < 0.5) return 1;
+    if (u < 0.88) return 1 - easeInOut((u - 0.5) / 0.38);
+    return 0;
+  }
+  const motionQuery = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+
   // Bring a [data-demo] element to life. It stops by itself once it leaves the page.
   function mount(el) {
     if (el.__demo) return;
@@ -300,11 +318,14 @@
     const def = M[kind(el.dataset.demo)];
     const svg = el.querySelector('svg');
     if (!svg) return;
+    svg.innerHTML = draw(def, 0);
+    const nodes = [...svg.children];
+    const t0 = performance.now();
     const frame = (now) => {
       if (!el.isConnected) return;
-      const u = (now % PERIOD) / PERIOD;
-      const s = still() ? (u < 0.5 ? 0 : 1) : 0.5 - 0.5 * Math.cos(u * 2 * Math.PI);
-      svg.innerHTML = draw(def, s);
+      const u = ((now - t0) % PERIOD) / PERIOD;
+      const s = motionQuery && motionQuery.matches ? (u < 0.5 ? 0 : 1) : tempo(u);
+      shapes(def, s).forEach(([, , at], i) => { const n = nodes[i]; if (n) for (const k in at) n.setAttribute(k, at[k]); });
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
