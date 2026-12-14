@@ -4,7 +4,7 @@
    Muscle Man: everything runs in the browser and saves to localStorage.
    ========================================================================= */
 
-const BUILD = '46';
+const BUILD = '47';
 const STORE_KEY = 'ppl-tracker-v1';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // Show unexpected errors instead of failing silently, so a stuck button says
@@ -2922,6 +2922,23 @@ function sbWeek(p) {
   return `<div class="sb-week">${weekDays(p).map((d) => `<div class="sb-day ${d.state} ${d.today ? 'today' : ''}" aria-label="${DAYS[d.dow]}: ${d.type ? esc(dayLabel(d.type)) : 'rest'}${d.state === 'done' ? ', done' : ''}"><b>${DAYS[d.dow][0]}</b><i></i></div>`).join('')}</div>`;
 }
 
+// A workout's full list before it starts: no guessing what's coming.
+function sbPreview(p, type) {
+  const fresh = p.block && daysBetween(p.block.start, dateStr()) < blockDays(p) ? freshNames(p) : new Set();
+  return `<ol class="sb-preview">${(p.templates[type] || []).map((ex) => {
+    const g = suggest(p, ex);
+    const load = g.weight ? `${+(+g.weight).toFixed(1)}×${g.reps[0]}` : `BW×${g.reps[0]}`;
+    return `<li><span class="sb-name"><b>${esc(ex.name)}${fresh.has(keyOf(ex.name)) ? ' <span class="sb-new">NEW</span>' : ''}</b><small>${ex.sets} sets${isAssisted(ex.name) && g.weight ? ` · ${p.units} of help` : ''}</small></span><span class="sb-load"><b>${esc(load)}</b>${g.weight ? `<small>${p.units}</small>` : ''}</span></li>`;
+  }).join('')}</ol>`;
+}
+
+// The next training day after today, with its type and when it is.
+function nextUp(p) {
+  const d = weekPlan(p).slice(1).find((x) => x.type);
+  if (!d) return null;
+  return { type: d.type, when: addDays(dateStr(), 1) === d.date ? 'Tomorrow' : DAYS[d.dow] };
+}
+
 function sbHome(p) {
   const t = todayInfo(p);
   const lv = playerLevel(p);
@@ -2933,11 +2950,20 @@ function sbHome(p) {
   const chase = prChase(p, t.state === 'train' ? t.type : nextType(p));
   const cardio = cardioOn(p, dateStr());
   const last = p.cardio[p.cardio.length - 1] || { kind: 'walk', min: 20 };
+  const nu = nextUp(p);
   return `
   <section class="sb-home">
     <div class="sb-kicker"><span>Week ${weekNumber(p)}</span><span>Streak ${weekStreak(p)}</span></div>
     <h1 class="sb-title ${titleSize(big)} ${t.state === 'train' ? 'hot' : ''}">${esc(big)}</h1>
     <p class="sb-sub">${esc(sub)}</p>
+
+    ${t.state === 'train' ? `
+    <div class="sb-actions tight"><button class="sb-btn" data-action="start" data-type="${t.type}">START</button></div>
+    <div class="sb-label">Today's workout</div>
+    ${sbPreview(p, t.type)}`
+    : nu ? `
+    <div class="sb-label">${esc(nu.when)} · ${esc(dayLabel(nu.type))}</div>
+    ${sbPreview(p, nu.type)}` : ''}
 
     ${chase ? `
     <div class="sb-label">${t.state === 'train' ? 'PR to chase' : 'Next PR to chase'}</div>
@@ -2954,8 +2980,11 @@ function sbHome(p) {
     </div>
     ${sbWeek(p)}
 
+    ${t.state === 'train' && nu ? `
+    <div class="sb-label">${esc(nu.when)} · ${esc(dayLabel(nu.type))}</div>
+    ${sbPreview(p, nu.type)}` : ''}
+
     <div class="sb-actions">
-      ${t.state === 'train' ? `<button class="sb-btn" data-action="start" data-type="${t.type}">START</button>` : ''}
       ${t.state === 'rest' ? `<button class="sb-btn ghost" data-action="start" data-type="${t.type}">TRAIN ANYWAY: ${esc(dayLabel(t.type).toUpperCase())}</button>` : ''}
       ${cardio.length
         ? `<p class="sb-note center">Cardio done: ${esc(cardio.map(cardioLabel).join(', '))}</p>`
