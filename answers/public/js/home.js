@@ -162,6 +162,12 @@
     return GAMES[start].id;
   }
   function openHub() { if (A.state) A.leave(); A.showScreen('soloHub'); featured = null; renderHub(); }
+  // Quit a daily game part way: back to the Daily Games wall (nothing is scored)
+  $('quitBtn').onclick = () => {
+    if (!A.state || !A.state.solo) return;
+    if (A.state.phase !== 'final' && !confirm('Quit this game? Your score for this run won\'t be saved.')) return;
+    openHub();
+  };
   function feature(id, instant) {
     if (featured === id) return;
     featured = id;

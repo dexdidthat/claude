@@ -2942,3 +2942,8 @@ body[data-screen="game"][data-mode="who"] .hud { position: relative; z-index: 3;
 .odd-overlay.pt-intro small { font-size: 1rem; line-height: 1.35; margin-top: 6px; }
 .odd-overlay.pt-intro .pt-pic { flex: none; background: #fff6d6; border-radius: 14px; padding: 4px; }
 @media (max-height: 480px) { #mode-oddone .odd-head .wanted span { display: none; } }
+
+/* Daily games: a quit button in the top bar (only shown while playing a daily) */
+.quit-btn { display: none; position: fixed; left: 14px; bottom: 64px; z-index: 60; box-shadow: 0 6px 18px rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.18); background: rgba(20,16,28,.72); color: #fff; font: 600 .95rem/1 var(--body, inherit); padding: 9px 14px; border-radius: 999px; cursor: pointer; backdrop-filter: blur(6px); }
+.quit-btn:hover { background: #c0304a; border-color: #c0304a; }
+body.solo-game .quit-btn { display: inline-block; }
