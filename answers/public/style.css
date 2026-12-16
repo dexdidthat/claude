@@ -2947,3 +2947,9 @@ body[data-screen="game"][data-mode="who"] .hud { position: relative; z-index: 3;
 .quit-btn { display: none; position: fixed; left: 14px; bottom: 64px; z-index: 60; box-shadow: 0 6px 18px rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.18); background: rgba(20,16,28,.72); color: #fff; font: 600 .95rem/1 var(--body, inherit); padding: 9px 14px; border-radius: 999px; cursor: pointer; backdrop-filter: blur(6px); }
 .quit-btn:hover { background: #c0304a; border-color: #c0304a; }
 body.solo-game .quit-btn { display: inline-block; }
+
+/* Find Peeter: the scene gets the whole screen, so the crowd is drawn as big as it can be
+   (side margins keep the Quit / volume buttons and the host button off the map) */
+#mode-oddone:not([hidden]) { position: fixed; inset: 0; z-index: 5; background: var(--bg); display: flex; flex-direction: column; padding: 10px 150px 10px; }
+#mode-oddone:not([hidden]) .odd-head { margin: 0 -134px 0; }
+#mode-oddone:not([hidden]) .odd-wrap { margin-top: 6px; }

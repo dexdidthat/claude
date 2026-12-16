@@ -756,7 +756,15 @@
     if (parked) drawPerson(ctx, g.maps[i].peeter); // on top of anyone in front of him, once he's found
     // A little crosshair in the middle
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (!parked) { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(L / 2 - 7, L / 2); ctx.lineTo(L / 2 + 7, L / 2); ctx.moveTo(L / 2, L / 2 - 7); ctx.lineTo(L / 2, L / 2 + 7); ctx.stroke(); }
+    // The aim: a clear crosshair in the middle. Clicking puts your pick right there.
+    if (!parked) {
+      const c = L / 2, r = 13, gap = 5, arm = 11;
+      const aim = () => { ctx.beginPath(); ctx.arc(c, c, r, 0, 7); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([ax, ay]) => { ctx.moveTo(c + ax * (r - gap), c + ay * (r - gap)); ctx.lineTo(c + ax * (r + arm), c + ay * (r + arm)); }); ctx.stroke(); };
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 4.5; aim();
+      ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 2; aim();
+      ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.arc(c, c, 1.8, 0, 7); ctx.fill();
+    }
   }
 
   function overlay(html, cls) {
@@ -932,14 +940,19 @@
     const now = Date.now();
     if (now < g.frozenUntil) return;
     const d = data(), i = d.current, M = g.maps[i], P = M.peeter;
-    // Clicking anywhere on Peeter counts, even where someone in front overlaps him
-    const h = FIG * P.hs, hw = 8 * P.bw * P.hs * (touch ? 1.5 : 1.15);
-    if (px > P.x - hw && px < P.x + hw && py > P.y - h * 1.22 && py < P.y + 3) {
+    // How far the click is from Peeter's outline (0 = on him, even where someone in front overlaps him)
+    const h = FIG * P.hs, hw = 8 * P.bw * P.hs * 1.15;
+    const dx = Math.max(P.x - hw - px, 0, px - (P.x + hw)), dy = Math.max(P.y - h * 1.3 - py, 0, py - (P.y + 3));
+    const miss = Math.hypot(dx, dy) * view.s;  // in screen pixels
+    const other = personAt(M, px, py, touch ? 1.2 : 1);
+    // Forgiving: right on him, a few pixels off, or a near miss onto empty ground all count
+    const near = touch ? 22 : 14;
+    if (miss <= (touch ? 10 : 6) || (miss <= near && (!other || other === P))) {
       g.claimed = i;
-      try { await A.api('act', { round: i }); } catch (err) { A.toast(err.message); }
+      try { await A.api('act', { round: i }); } catch (err) { A.toast(err.message); if (g && g.claimed === i) g.claimed = -1; }
       return;
     }
-    if (!personAt(M, px, py, touch ? 1.2 : 1)) return; // just ground: nothing happens
+    if (!other) return; // just ground: nothing happens
     g.frozenUntil = now + FREEZE_MS;
     g.miss = { at: [px, py], time: now };
     const wrapEl = document.querySelector('.odd-wrap');
