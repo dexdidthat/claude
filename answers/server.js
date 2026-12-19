@@ -2073,6 +2073,7 @@ MODES.who = {
     }
     if (round.done.has(id)) return { error: 'You already got it!' };
     if (body.type === 'ask') {
+      if (round.turnOrder && round.turnOrder[round.turnIdx] !== id) return { error: 'Wait for your turn to ask.' };
       if (now - (round.lastAsk.get(id) || 0) < WHOC.askGap) return { error: 'One question at a time.' };
       const mine = round.cat.cards.find(c => c.name === round.cards.get(id));
       if (body.key) { // a quick question: the game answers it from the card

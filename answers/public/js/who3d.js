@@ -648,7 +648,7 @@ function frame() {
     });
     // your card, peeking down from the top of the screen; it comes down and flips when you get it
     if (!S.peekCard && cat) { S.peekCard = makeCard(cat); S.peekCard.scale.setScalar(0.22); S.peek.add(S.peekCard); }
-    if (S.peekCard) {
+    if (S.peekCard && me) {
       const name = v.cards[me.id], show = (myStatus.got || v.over) && name;
       const r = t - S.myRevealAt, down = r >= 0 && r < 4.2 ? easeIO(Math.min(1, r / 0.7)) * (1 - easeIO((r - 3.4) / 0.8)) : 0;
       // the back faces you while it's on your head; once it comes down it turns round to show the name

@@ -904,7 +904,22 @@
     drawPerson(ctx, { ...p, hs: 1, face: 1, pose: 'wave' }, w / 2, h - 6, s);
     return c;
   }
+  // A big picture of Peeter beside the map while you search, so you always know who you're after
+  function renderPoster() {
+    const el = $('oddPoster');
+    const d = data(), show = playing() && d.current >= 0 && (d.stage === 'hunt' || d.stage === 'loading');
+    el.hidden = !show;
+    if (!show || el.dataset.made) return;
+    el.dataset.made = '1';
+    el.innerHTML = '<b class="op-title">WANTED</b>';
+    const pic = document.createElement('div'); pic.className = 'op-pic'; pic.append(portrait(118, 168)); el.append(pic);
+    const list = document.createElement('ul');
+    list.innerHTML = [['#e0601f', 'Ginger quiff'], ['#222', 'Round glasses'], ['#9be22d', 'Lime shirt'], ['#7a3fc4', 'Purple trousers'], ['#ff8a1f', 'Orange shoes']]
+      .map(([c, t]) => `<li><i style="background:${c}"></i>${t}</li>`).join('');
+    el.append(list);
+  }
   function renderHud() {
+    renderPoster();
     const d = data(), i = d.current;
     $('oddWaves').innerHTML = [0, 1, 2].map(k => {
       const h = d.hunts[k];
@@ -1019,7 +1034,7 @@
     document.querySelector('.odd-wrap').hidden = revealed;
     $('oddHud').hidden = revealed;
     $('oddResults').hidden = !revealed;
-    if (revealed) { $('oddLoupe').hidden = true; renderResults(); return; }
+    if (revealed) { $('oddLoupe').hidden = true; $('oddPoster').hidden = true; renderResults(); return; }
     renderHud();
     if (!g.raf) frame();
   }

@@ -47,7 +47,7 @@
     try { await A.api('act', { type: 'answer', ask, value }); } catch {}
     render();
   }
-  const canAsk = () => { const d = data(), m = A.me(); return active() && m && m.playing && d.stage === 'play' && !(d.done || {})[me()] && A.serverNow() >= d.startAt; };
+  const canAsk = () => { const d = data(), m = A.me(); return active() && m && m.playing && d.stage === 'play' && !(d.done || {})[me()] && A.serverNow() >= d.startAt && (!d.turnOrder || d.turn === me()); };
   function setNote(text, kind) { local.note = { text, kind, until: Date.now() + 4500 }; render(); }
 
   // ---------- controls ----------
@@ -142,6 +142,9 @@
     put('whoQs', d.category.questions.filter(q => !asked.has(q.key)).map(q => `<button type="button" class="who-q" data-key="${q.key}" ${canAsk() ? '' : 'disabled'}>${A.escape(firstPerson(q.text))}</button>`).join(''));
     $('whoOwn').hidden = d.solo;
     $('whoOwnInput').disabled = !canAsk();
+    const quick = d.category.questions.length > 0, waitTurn = turns && d.turn !== me() && !mineDone && !showing;
+    $('whoAskHead').textContent = quick ? 'Ask a quick question' : 'Ask the table';
+    $('whoOwnInput').placeholder = waitTurn ? 'Wait for your turn…' : quick ? 'Or ask the table your own…' : 'Type a yes/no question…';
     // Turns: a big banner for whoever's up, End turn for them (or the host), and guessing only on your turn
     const started = A.serverNow() >= d.startAt, myTurn = turns && d.turn === me();
     $('whoTurn').hidden = !turns || showing || !started || !d.turn;
@@ -150,7 +153,7 @@
       const tp = player(d.turn) || {};
       put('whoTurnName', myTurn ? '🎤 YOUR TURN' : `🎤 ${A.escape(tp.name || '?')}'s turn`);
       $('whoTurn').style.setProperty('--c', tp.color || '#ff9f43');
-      $('whoTurnHint').textContent = myTurn ? 'Ask one yes/no question out loud. Then guess (uses your turn) or press End turn.' : `They ask out loud, everyone answers. Turn ${d.turnNo}`;
+      $('whoTurnHint').textContent = myTurn ? 'Ask one yes/no question, out loud or in the chat. Then guess (uses your turn) or press End turn.' : `They ask, everyone answers. Turn ${d.turnNo}`;
       $('whoEndTurn').textContent = myTurn ? 'End turn ⏭' : `End ${tp.name || 'their'} turn ⏭`;
       $('whoTurnBar').classList.toggle('mine', myTurn);
     }
@@ -173,7 +176,7 @@
     if (myOpen.length) $('whoWaiting').textContent = `Waiting for the table to answer “${myOpen[0].text}” (${myOpen[0].answered.length} in)…`;
 
     // Someone else's question for me to answer: I can see their card
-    const ask = turns ? null : (d.asks || []).find(a => a.from !== me() && !a.answered.includes(me()) && !local.answered.has(a.id));
+    const ask = (d.asks || []).find(a => a.from !== me() && !a.answered.includes(me()) && !local.answered.has(a.id));
     $('whoAsk').hidden = !ask;
     if (ask && local.popup !== ask.id) {
       local.popup = ask.id;
@@ -190,7 +193,7 @@
     else if (showing) { msg = mineDone ? `You were ${cards[me()]}! Got it ${ordinal(mineDone.place)}.` : `Time's up! You were ${cards[me()] || '…'}.`; kind = mineDone ? 'good' : 'bad'; }
     else if (mineDone) { msg = d.solo ? `🎉 You got it: ${cards[me()]}!` : `🎉 You got it: ${cards[me()]}! Answer the others' questions while they work it out.`; kind = 'good'; }
     else if (local.note && local.note.until > Date.now()) { msg = local.note.text; kind = local.note.kind; }
-    else msg = d.solo ? 'Who\'s on your head? Ask questions, then type your guess.' : turns ? 'Everyone can see your card but you. Take turns asking out loud.' : 'Everyone can see your card but you. Ask the table, then guess!';
+    else msg = d.solo ? 'Who\'s on your head? Ask questions, then type your guess.' : turns ? 'Everyone can see your card but you. Take turns asking, out loud or in the chat.' : 'Everyone can see your card but you. Ask the table, then guess!';
     $('whoMsg').textContent = msg;
     $('whoMsg').className = 'who-msg ' + kind;
   }

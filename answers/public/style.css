@@ -2761,7 +2761,12 @@ body[data-screen="game"][data-mode="ballpark"] .bp-one #bpAsk { position: fixed;
 
 /* Who Am I? with friends: taken in turns out loud, the table fills the whole screen */
 .who-stage.turns .who-play { grid-template-columns: 1fr; }
-.who-stage.turns .who-side { display: none; }
+/* With friends the table fills the screen; the chat floats on the right */
+.who-stage.turns .who-side { position: fixed; z-index: 4; right: 16px; top: 84px; bottom: 140px; width: 320px; padding: 12px; border-radius: 16px;
+  background: rgba(12,10,20,.84); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 12px 30px rgba(0,0,0,.45); backdrop-filter: blur(8px); }
+.who-stage.turns .who-over { right: 350px; }
+/* keep the turn banner and the guess box in the space left of the chat */
+@media (min-width: 900px) { .who-stage.turns .who-turn, .who-stage.turns .who-guess { left: calc(50% - 170px); } .who-stage.turns .who-guess { width: min(520px, calc(100% - 400px)); } }
 body[data-screen="game"][data-mode="who"] .who-stage.turns .who-table { position: fixed; inset: 0; z-index: 0; border-radius: 0; }
 body[data-screen="game"][data-mode="who"] .hud { position: relative; z-index: 3; }
 .who-stage.turns .who-over { top: 92px; justify-content: center; }
@@ -2953,3 +2958,12 @@ body.solo-game .quit-btn { display: inline-block; }
 #mode-oddone:not([hidden]) { position: fixed; inset: 0; z-index: 5; background: var(--bg); display: flex; flex-direction: column; padding: 10px 150px 10px; }
 #mode-oddone:not([hidden]) .odd-head { margin: 0 -134px 0; }
 #mode-oddone:not([hidden]) .odd-wrap { margin-top: 6px; }
+
+/* Find Peeter: a big WANTED picture in the left margin while you search */
+.odd-poster { position: absolute; z-index: 2; left: 12px; top: 84px; width: 126px; padding: 10px 8px 10px; border-radius: 14px; text-align: center;
+  background: linear-gradient(#fff6dc, #f3e2b4); color: #3a2a12; box-shadow: 0 10px 26px rgba(0,0,0,.45); border: 2px solid #c99a3e; }
+.odd-poster .op-title { display: block; font: 900 1.15rem/1 var(--display); letter-spacing: .14em; color: #a3361b; margin-bottom: 6px; }
+.odd-poster .op-pic { background: #fff; border-radius: 10px; border: 1px solid rgba(0,0,0,.12); display: flex; justify-content: center; }
+.odd-poster ul { list-style: none; margin: 8px 0 0; padding: 0; text-align: left; font: 700 .74rem/1.25 var(--body, inherit); }
+.odd-poster li { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.odd-poster li i { flex: none; width: 11px; height: 11px; border-radius: 3px; border: 1px solid rgba(0,0,0,.35); }
